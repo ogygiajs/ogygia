@@ -22,10 +22,13 @@ export class SizedLru<V> {
 
 	readonly max_bytes: number;
 	readonly max_entries: number;
+	readonly #on_drop: ((key: string) => void) | undefined;
 
-	constructor(max_bytes: number, max_entries: number) {
+	/** `on_drop` hears every key that leaves: deleted, overwritten, evicted, expired or cleared. */
+	constructor(max_bytes: number, max_entries: number, on_drop?: (key: string) => void) {
 		this.max_bytes = max_bytes;
 		this.max_entries = max_entries;
+		this.#on_drop = on_drop;
 	}
 
 	/** The live value for `key` (an LRU touch), or `null` on a miss or past `expires`. */
@@ -66,6 +69,7 @@ export class SizedLru<V> {
 		if (e === undefined) return false;
 		this.#entries.delete(key);
 		this.#bytes -= e.bytes;
+		this.#on_drop?.(key);
 		return true;
 	}
 
@@ -80,8 +84,10 @@ export class SizedLru<V> {
 	}
 
 	clear(): void {
+		const keys = [...this.#entries.keys()];
 		this.#entries.clear();
 		this.#bytes = 0;
+		if (this.#on_drop) for (const key of keys) this.#on_drop(key);
 	}
 
 	get size(): number {

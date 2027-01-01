@@ -169,14 +169,14 @@ describe('call sites', () => {
 			...HOLE,
 			`export class Region {`,
 			`	#hole: Hole = createRun(hole);`,
-			`	arm(): boolean { return this.#hole.go('armed'); }`,
-			`	fetch(again: boolean): boolean { return this.#hole.go(again ? 'retrying' : 'fetching', { tries: 1 }); }`,
-			`	lost(): boolean { return this.#hole.move('fetching', 'failed'); }`,
-			`	until() { return this.#hole.wait('failed'); }`,
-			`	busy(): boolean { return this.#hole?.kind === 'fetching' || 'retrying' !== this.#hole.kind; }`,
+			`	arm(): boolean { return this.#hole.$go('armed'); }`,
+			`	fetch(again: boolean): boolean { return this.#hole.$go(again ? 'retrying' : 'fetching', { tries: 1 }); }`,
+			`	lost(): boolean { return this.#hole.$move('fetching', 'failed'); }`,
+			`	until() { return this.#hole.$wait('failed'); }`,
+			`	busy(): boolean { return this.#hole?.$kind === 'fetching' || 'retrying' !== this.#hole.$kind; }`,
 			`	tries(): number { const s = this.#hole.now; return s.kind === 'fetching' ? s.tries : 0; }`,
-			`	word(): string { switch (this.#hole.kind) { case 'idle': return 'rest'; case \`armed\`: return 'set'; default: return 'on'; } }`,
-			`	open(): boolean { const kind = this.#hole.kind; return kind === 'idle' || kind === 'armed'; }`,
+			`	word(): string { switch (this.#hole.$kind) { case 'idle': return 'rest'; case \`armed\`: return 'set'; default: return 'on'; } }`,
+			`	open(): boolean { const kind = this.#hole.$kind; return kind === 'idle' || kind === 'armed'; }`,
 			`}`,
 			`export function told(s: StateOf<S>): boolean { return s.kind !== 'failed'; }`
 		]
@@ -185,16 +185,16 @@ describe('call sites', () => {
 	const at = (name: string, k: number) => `(RULES ? ${JSON.stringify(name)} : ${k})`;
 
 	test('a move, a lost move and a wait name their states’ ints in a production build', () => {
-		expect(code).toContain(`this.#hole.go(${at('armed', 1)})`);
+		expect(code).toContain(`this.#hole.$go(${at('armed', 1)})`);
 		expect(code).toContain(
-			`this.#hole.go(again ? ${at('retrying', 3)} : ${at('fetching', 2)}, { tries: 1 })`
+			`this.#hole.$go(again ? ${at('retrying', 3)} : ${at('fetching', 2)}, { tries: 1 })`
 		);
-		expect(code).toContain(`this.#hole.move(${at('fetching', 2)}, ${at('failed', 4)})`);
-		expect(code).toContain(`this.#hole.wait(${at('failed', 4)})`);
+		expect(code).toContain(`this.#hole.$move(${at('fetching', 2)}, ${at('failed', 4)})`);
+		expect(code).toContain(`this.#hole.$wait(${at('failed', 4)})`);
 	});
 
 	test('a state read is compared or switched on by int, through a const, a now and a StateOf too', () => {
-		const kind = '[RULES ? "kind" : "_k"]';
+		const kind = '[RULES ? "$kind" : "_k"]';
 		expect(code).toContain(
 			`this.#hole?.${kind} === ${at('fetching', 2)} || ${at('retrying', 3)} !== this.#hole${kind}`
 		);
@@ -203,6 +203,27 @@ describe('call sites', () => {
 		expect(code).toContain(`case ${at('idle', 0)}: return 'rest'; case ${at('armed', 1)}:`);
 		expect(code).toContain(`kind === ${at('idle', 0)} || kind === ${at('armed', 1)}`);
 		expect(code).toContain(`s.kind !== ${at('failed', 4)}`);
+	});
+
+	test('a file with no machine call site, though it reads a .kind and calls a .go, gets no rules check and keeps its head', () => {
+		const p = new Package({
+			'hole.ts': [...HOLE_TYPES, ...HOLE],
+			'other.ts': [
+				`/**`,
+				` * Not a machine in sight.`,
+				` *`,
+				` * @packageDocumentation`,
+				` */`,
+				`type Shape = { kind: 'square' | 'circle' };`,
+				`type Car = { go(to: string): boolean };`,
+				`export function round(s: Shape): boolean { return s.kind === 'circle'; }`,
+				`export function drive(c: Car): boolean { return c.go('home'); }`
+			]
+		});
+		const code = p.compile('other.ts');
+		expect(code).not.toContain('RULES');
+		expect(code).not.toContain('import.meta.env');
+		expect(code.startsWith('/**\n * Not a machine in sight.')).toBe(true);
 	});
 
 	test('a definition compiles only with the package’s types', () => {
@@ -217,31 +238,43 @@ describe('refused at build: a site the types cannot tie to its definition', () =
 		new Package({ 'a.ts': [...HOLE_TYPES, ...HOLE, ...rows] }).fails('a.ts');
 
 	test('a machine of no one definition (a bare Run, a type parameter)', () => {
-		expect(site(`export const f = (m: Run) => m.go('armed');`)).toContain(
+		expect(site(`export const f = (m: Run) => m.$go('armed');`)).toContain(
 			'the build cannot tell which machine this is'
 		);
-		expect(site(`export const f = <T,>(m: Run<S, T>) => m.kind === 'idle';`)).toContain(
+		expect(site(`export const f = <T,>(m: Run<S, T>) => m.$kind === 'idle';`)).toContain(
 			'the build cannot tell which machine this is'
 		);
 	});
 
+	test('a member the build rewrites, written without its $, is refused with its $ name', () => {
+		for (const [row, name] of [
+			[`export const f = (m: Hole) => m.go('armed');`, 'go'],
+			[`export const f = (m: Hole) => m.move('idle', 'armed');`, 'move'],
+			[`export const f = (m: Hole) => m.wait('armed');`, 'wait'],
+			[`export const f = (m: Hole | null) => m?.kind === 'idle';`, 'kind']
+		] as const)
+			expect(site(row)).toContain(
+				`.${name} is not a member of a machine: the build rewrites it, so it is written .$${name}`
+			);
+	});
+
 	test('a state named by anything but a literal', () => {
-		expect(site(`export const f = (m: Hole, to: 'idle' | 'armed') => m.go(to);`)).toContain(
+		expect(site(`export const f = (m: Hole, to: 'idle' | 'armed') => m.$go(to);`)).toContain(
 			'a state of machine hole is written out here'
 		);
 	});
 
 	test('a state read for its value', () => {
-		expect(site(`export const f = (m: Hole): string => m.kind;`)).toContain(
+		expect(site(`export const f = (m: Hole): string => m.$kind;`)).toContain(
 			"machine hole's state is read here for its value"
 		);
 		expect(
-			site(`export const f = (m: Hole): string => { const k = m.kind; return String(k); };`)
+			site(`export const f = (m: Hole): string => { const k = m.$kind; return String(k); };`)
 		).toContain("k keeps machine hole's state");
 	});
 
 	test('a state that is not one of its machine’s', () => {
-		expect(site(`export const f = (m: Hole) => m.kind === ('gone' as 'idle');`)).toContain(
+		expect(site(`export const f = (m: Hole) => m.$kind === ('gone' as 'idle');`)).toContain(
 			'"gone" is not a state of machine hole'
 		);
 	});
@@ -251,11 +284,11 @@ describe('refused at build: a site the types cannot tie to its definition', () =
 			'a.ts': [
 				...HOLE_TYPES,
 				...HOLE,
-				`export const note: (m: Hole) => void = $rules(function note(m: Hole): void { console.log(m.kind); });`,
+				`export const note: (m: Hole) => void = $rules(function note(m: Hole): void { console.log(m.$kind); });`,
 				`export function f(m: Hole): void { note(m); }`
 			]
 		});
-		expect(p.compile('a.ts')).toContain('console.log(m.kind)');
+		expect(p.compile('a.ts')).toContain('console.log(m.$kind)');
 	});
 });
 
@@ -284,6 +317,47 @@ describe('refused at build, as define would refuse at runtime', () => {
 		expect(def(`{ a: ['b'], b: ['a'] }`, `, after: { a: { ms: -1, to: 'b' } }`)).toContain(
 			'its ms (-1) is not a time of 0 to'
 		);
+	});
+	test('steps named by a parameter are not the module const of that name', () => {
+		expect(
+			fails(
+				`const steps = { a: ['b'], b: ['a'] };`,
+				`export function make(steps: never) { return $machine<S>()({ name: 'm', initial: 'a', steps }); }`
+			)
+		).toContain('its steps are an object literal');
+	});
+	test('steps in a const some code writes say the build cannot read them', () => {
+		const message = fails(
+			`const STEPS = { a: ['b'], b: ['a'] };`,
+			`Object.assign(STEPS, { c: [] });`,
+			`export const make = () => $machine<S>()({ name: 'm', initial: 'a', steps: STEPS });`
+		);
+		expect(message).toContain('STEPS, a const code may write after it is made');
+		expect(message).toContain('so the build cannot read it');
+	});
+	test('steps in a const a namespace of its name merges with are the const', () => {
+		for (const rows of [
+			[`const STEPS = { a: ['b'], b: ['a'] };`, `namespace STEPS { export type X = 1; }`],
+			[`namespace STEPS { export type X = 1; }`, `const STEPS = { a: ['b'], b: ['a'] };`]
+		]) {
+			const message = fails(
+				...rows,
+				`export const make = () => $machine<S>()({ name: 'm', initial: 'a', steps: STEPS });`
+			);
+			expect(message).not.toContain('its steps are an object literal');
+			expect(message).toContain("compiles only with the package's types");
+		}
+	});
+	test('an ms named by a local is not checked as the module const of that name', () => {
+		const message = fails(
+			`const WAIT = -1;`,
+			`export function make() {`,
+			`	const WAIT = 5;`,
+			`	return $machine<S>()({ name: 'm', initial: 'a', steps: { a: ['b'], b: ['a'] }, after: { a: { ms: WAIT, to: 'b' } } });`,
+			`}`
+		);
+		expect(message).not.toContain('its ms');
+		expect(message).toContain("compiles only with the package's types");
 	});
 	test('steps the build cannot read', () => {
 		expect(def(`make()`)).toContain('its steps are an object literal');
@@ -330,22 +404,22 @@ describe('reference and compiled drive the same', () => {
 				const to = all[next()]!;
 				if (step % 5 === 0) {
 					const target = all[next() % 5]!;
-					waits[0]!.push(a.wait(int(target) as never));
-					waits[1]!.push(b.wait(target));
+					waits[0]!.push(a.$wait(int(target) as never));
+					waits[1]!.push(b.$wait(target));
 				}
 				// every third step a move from a state drawn at random: taken, lost, or refused
 				const from = step % 3 === 2 ? all[next()]! : null;
 				const moved = (m: rt.Run, key: (name: string) => string | number): unknown => {
 					try {
 						return from === null
-							? m.go(key(to) as never)
-							: m.move(key(from) as never, key(to) as never);
+							? m.$go(key(to) as never)
+							: m.$move(key(from) as never, key(to) as never);
 					} catch (error) {
 						return (error as rt.MachineError).code;
 					}
 				};
 				expect(moved(a, int)).toEqual(moved(b, (n) => n));
-				expect(names[a.kind as unknown as number]).toBe(b.kind);
+				expect(names[a.$kind as unknown as number]).toBe(b.$kind);
 				expect(a.epoch).toBe(b.epoch);
 			}
 			a.stop();
@@ -365,11 +439,11 @@ describe('reference and compiled drive the same', () => {
 				`export function walk(): string[] {`,
 				`	const m: Hole = createRun(hole);`,
 				`	const seen: string[] = [];`,
-				`	const say = () => { switch (m.kind) { case 'idle': return 'idle'; case 'armed': return 'armed'; case 'fetching': return 'fetching'; case 'retrying': return 'retrying'; default: return 'failed'; } };`,
-				`	seen.push(say(), String(m.go('armed')), say(), String(m.move('idle', 'fetching')));`,
-				`	seen.push(String(m.go('fetching', { tries: 1 })), say(), String(m.move('fetching', 'retrying', { tries: 2 })));`,
+				`	const say = () => { switch (m.$kind) { case 'idle': return 'idle'; case 'armed': return 'armed'; case 'fetching': return 'fetching'; case 'retrying': return 'retrying'; default: return 'failed'; } };`,
+				`	seen.push(say(), String(m.$go('armed')), say(), String(m.$move('idle', 'fetching')));`,
+				`	seen.push(String(m.$go('fetching', { tries: 1 })), say(), String(m.$move('fetching', 'retrying', { tries: 2 })));`,
 				`	const s = m.now;`,
-				`	seen.push(say(), String(s.kind === 'retrying' && s.tries === 2), String(m.go('idle')), say());`,
+				`	seen.push(say(), String(s.kind === 'retrying' && s.tries === 2), String(m.$go('idle')), say());`,
 				`	m.stop();`,
 				`	return seen;`,
 				`}`

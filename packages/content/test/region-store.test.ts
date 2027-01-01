@@ -36,11 +36,13 @@ describe('RegionStore', () => {
 		docs.set(key, { html: 'A' });
 		expect(fences.get(key)).toBeNull();
 	});
+});
 
-	it('carries the islands field when present', () => {
-		const store = new RegionStore('with-islands');
-		const key = store.key(['k']);
-		store.set(key, { html: '<div/>', islands: [{ module: 'x', wake: 'load' }] });
-		expect(store.get(key)!.islands).toEqual([{ module: 'x', wake: 'load' }]);
+describe('RegionStore addresses', () => {
+	it('two different part lists give different keys, even when a part holds the separator', () => {
+		const store = new RegionStore('x');
+		expect(store.key(['a\0b'])).not.toBe(store.key(['a', 'b']));
+		expect(store.key(['a\0', 'b'])).not.toBe(store.key(['a', '\0b']));
+		expect(store.key(['', ''])).not.toBe(store.key(['\0']));
 	});
 });

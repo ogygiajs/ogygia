@@ -35,24 +35,24 @@ The one setting that isn't here is where reports are stored. A store is a live o
 
 ## Options
 
-| Option           | Default                             | What it does                                                                                                                                                                                                                                                                                                                                                 |
-| ---------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `secret`         | `OGYGIA_PROFILER_SECRET` at runtime | The key that opens the profiler in a build, 16 bytes or more. Leave it out and the server reads the variable when the profiler loads, on its first request. Set it here and the value is baked into the server build ([Secret](/docs/devtools/profiler/production#secret)).                                                                                  |
-| `path`           | `'/__profiler'`                     | Where the profiler's pages and routes live. Every route in these docs is under it.                                                                                                                                                                                                                                                                           |
-| `sampleInterval` | `500`                               | Microseconds between CPU samples in a recording [window](/docs/devtools/profiler/recording#windows), 50 to 1,000. Page profiles use their own `interval` parameter (200 by default), and a header profile samples every 100. (The type's own description says "for recordings"; it's this, [#2304](https://github.com/ogygiajs/ogygia/issues/2304) item 23.) |
-| `maxReports`     | `6`                                 | Finished reports kept in this instance's memory. The oldest goes first. A store keeps up to `maxReports × 8`, and never fewer than 200.                                                                                                                                                                                                                      |
-| `recentRequests` | `500`                               | Requests the always-on request log keeps, for the dashboard's slowest routes and recent requests.                                                                                                                                                                                                                                                            |
-| `network`        | `true`                              | Patch `fetch` and `http` to attribute outbound calls to the request and line that made them. `false` skips the patch entirely: wall timing only, and no network view in any report.                                                                                                                                                                          |
-| `serverTiming`   | on in dev, off in a build           | Add [`Server-Timing`](#server-timing) headers to every response.                                                                                                                                                                                                                                                                                             |
-| `heap`           | `true`                              | Sample heap allocations while recording. `false` leaves out GC attribution and what a render keeps.                                                                                                                                                                                                                                                          |
-| `enabled`        | `true`                              | The master switch. `false` turns the profiler off but keeps it in the build: every request passes straight through.                                                                                                                                                                                                                                          |
-| `onDemand`       | `false`                             | Load the profiler only once someone opens its path ([On demand](#on-demand)).                                                                                                                                                                                                                                                                                |
-| `trap`           | off                                 | `{ over, interval?, window?, keep?, replay? }`: keep a report when a request is slower than `over` ms ([Slow-request trap](/docs/devtools/profiler/recording#catch-the-slow-one)).                                                                                                                                                                           |
-| `sample`         | off                                 | `{ every?, window?, interval? }`: a rolling hot-functions table from short coarse samples ([Always-on sampling](/docs/devtools/profiler/recording#always-on-sampling)).                                                                                                                                                                                      |
-| `clientCpu`      | `true`                              | Record the browser's main-thread CPU on your own visits, in Chromium ([Browser CPU](/docs/devtools/profiler/browser#browser-cpu)).                                                                                                                                                                                                                           |
-| `sink`           | off                                 | `{ url, key?, every? }`: post what each instance saw to a URL you own ([Site sink](/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances)). Set `key`: without it, the profiler's secret is sent to the sink.                                                                                                                     |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `secret` | `OGYGIA_PROFILER_SECRET` at runtime | The key that opens the profiler in a build, 16 bytes or more. Leave it out and the server reads the variable when the profiler loads, on its first request. Set it here and the value is baked into the server build ([Secret](/docs/devtools/profiler/production#secret)). |
+| `path` | `'/__profiler'` | Where the profiler's pages and routes live. Every route in these docs is under it. |
+| `sampleInterval` | `500` | Microseconds between CPU samples in a recording [window](/docs/devtools/profiler/recording#windows), 50 to 1,000. Page profiles use their own `interval` parameter (200 by default), and a header profile samples every 100. (The type's own description says "for recordings"; it's this, [#2304](https://github.com/ogygiajs/ogygia/issues/2304) item 23.) |
+| `maxReports` | `6` | Finished reports kept in this instance's memory. The oldest goes first. A store keeps up to `maxReports × 8`, and never fewer than 200. |
+| `recentRequests` | `500` | Requests the always-on request log keeps, for the dashboard's slowest routes and recent requests. |
+| `network` | `true` | Patch `fetch` and `http` to attribute outbound calls to the request and line that made them. `false` skips the patch entirely: wall timing only, and no network view in any report. |
+| `serverTiming` | on in dev, off in a build | Add [`Server-Timing`](#server-timing) headers to every response. |
+| `heap` | `true` | Sample heap allocations while recording. `false` leaves out GC attribution and what a render keeps. |
+| `enabled` | `true` | The master switch. `false` turns the profiler off but keeps it in the build: every request passes straight through. |
+| `onDemand` | `false` | Load the profiler only once someone opens its path ([On demand](#on-demand)). |
+| `trap` | off | `{ over, interval?, window?, keep?, replay? }`: keep a report when a request is slower than `over` ms ([Slow-request trap](/docs/devtools/profiler/recording#catch-the-slow-one)). |
+| `sample` | off | `{ every?, window?, interval? }`: a rolling hot-functions table from short coarse samples ([Always-on sampling](/docs/devtools/profiler/recording#always-on-sampling)). |
+| `clientCpu` | `true` | Record the browser's main-thread CPU on your own visits, in Chromium ([Browser CPU](/docs/devtools/profiler/browser#browser-cpu)). |
+| `sink` | off | `{ url, key?, every? }`: post what each instance saw to a URL you own ([Site sink](/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances)). Set `key`: without it, the profiler's secret is sent to the sink. |
 
-A `trap` or `sample` on a serverless host is ignored, and the dashboard says so under **In the background**.
+A `trap` or `sample` on a serverless host is ignored, and the dashboard says so under *In the background*.
 
 ## On demand
 
@@ -79,12 +79,12 @@ After the first request to `/__profiler`, that instance runs the profiler as usu
 
 With `serverTiming` on, every response the profiler sees carries `Server-Timing` entries, which your browser's Network panel and the dock's Record tab read:
 
-| Entry          | What it is                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------------- |
-| `ssr`          | The request's wall time on the server.                                                            |
-| `cpu`          | The process's CPU while the request ran. The rest of `ssr` is waiting.                            |
-| `net`          | The outbound calls' total time, with their count in its description. Only on attributed requests. |
-| `up1` to `up3` | The three slowest outbound calls, by method, host and path, without their query string.           |
+| Entry | What it is |
+| --- | --- |
+| `ssr` | The request's wall time on the server. |
+| `cpu` | The process's CPU while the request ran. The rest of `ssr` is waiting. |
+| `net` | The outbound calls' total time, with their count in its description. Only on attributed requests. |
+| `up1` to `up3` | The three slowest outbound calls, by method, host and path, without their query string. |
 
 `net` and `up1` to `up3` need the request to be attributed: on the dev server every request is, and in a build only while a page profile runs, and on a request profiled with `x-profile`. On other requests `ssr` and `cpu` are all there is.
 
@@ -92,18 +92,18 @@ With `serverTiming` on, every response the profiler sees carries `Server-Timing`
 
 ## Environment variables {#env}
 
-| Variable                          | What it does                                                                                                                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `OGYGIA_PROFILER_SECRET`          | The secret, read when the profiler loads on the first request (with `onDemand`, the first request to `/__profiler`), when `secret` isn't set in the config.                                 |
-| `OGYGIA_PROFILER_BUDGET_MS`       | How long a page profile may take, in ms, on a host that cuts requests. Wins over the profiler's guess from `VERCEL`, `NETLIFY` and `AWS_LAMBDA_FUNCTION_NAME`.                              |
-| `OGYGIA_PROFILER_DEBUG`           | Print the failures the profiler otherwise recovers from quietly: a store that failed a write or a read, and GC attribution that couldn't run. Also logs memory at each step of a recording. |
-| `AWS_LAMBDA_FUNCTION_MEMORY_SIZE` | Read, not set: on Lambda the memory countdown uses the function's size instead of the heap's limit.                                                                                         |
+| Variable | What it does |
+| --- | --- |
+| `OGYGIA_PROFILER_SECRET` | The secret, read when the profiler loads on the first request (with `onDemand`, the first request to `/__profiler`), when `secret` isn't set in the config. |
+| `OGYGIA_PROFILER_BUDGET_MS` | How long a page profile may take, in ms, on a host that cuts requests. Wins over the profiler's guess from `VERCEL`, `NETLIFY` and `AWS_LAMBDA_FUNCTION_NAME`. |
+| `OGYGIA_PROFILER_DEBUG` | Print the failures the profiler otherwise recovers from quietly: a store that failed a write or a read, and GC attribution that couldn't run. Also logs memory at each step of a recording. |
+| `AWS_LAMBDA_FUNCTION_MEMORY_SIZE` | Read, not set: on Lambda the memory countdown uses the function's size instead of the heap's limit. |
 
 ## Overhead {#cost-and-safety}
 
-- **Idle cost is almost nothing.** The CPU is sampled only during a recording. Per request the profiler reads two CPU counters and a clock and pushes one entry into the request log, which takes microseconds. A cold start pays one import of the profiler's chunk, about 30 ms, unless you set [`onDemand`](#on-demand).
-- **Network attribution only while recording.** In a build, the per-request `AsyncLocalStorage` that ties a call to its request exists only while a recording runs, because on Node 20 every one in flight costs a copy per async hop. The `fetch` and `http` patch stays installed; `network: false` removes it.
-- **A recording costs the instance.** A page profile renders the page many times on the server you profile; a CPU sample every 200 µs costs a few percent, and the inspector's start-up scan of compiled code takes hundreds of milliseconds on a big process. The report takes [the profiler's own share](/docs/devtools/profiler/timeline#what-the-profiler-takes-out-of-every-number) out of every number.
-- **Background windows** (the trap and sampling) cost about 1 to 3 percent CPU while they watch.
-- **Memory** holds the last `maxReports` reports, with their raw CPU profile gzipped, and the last `recentRequests` request rows.
-- **The browser side costs visitors nothing.** The script that reports a visit goes only into documents served to the profiler's own logged-in user. Those documents are marked `private, no-store`, so no shared cache keeps them.
+- *Idle cost is almost nothing.* The CPU is sampled only during a recording. Per request the profiler reads two CPU counters and a clock and pushes one entry into the request log, which takes microseconds. A cold start pays one import of the profiler's chunk, about 30 ms, unless you set [`onDemand`](#on-demand).
+- *Network attribution only while recording.* In a build, the per-request `AsyncLocalStorage` that ties a call to its request exists only while a recording runs, because on Node 20 every one in flight costs a copy per async hop. The `fetch` and `http` patch stays installed; `network: false` removes it.
+- *A recording costs the instance.* A page profile renders the page many times on the server you profile; a CPU sample every 200 µs costs a few percent, and the inspector's start-up scan of compiled code takes hundreds of milliseconds on a big process. The report takes [the profiler's own share](/docs/devtools/profiler/timeline#what-the-profiler-takes-out-of-every-number) out of every number.
+- *Background windows* (the trap and sampling) cost about 1 to 3 percent CPU while they watch.
+- *Memory* holds the last `maxReports` reports, with their raw CPU profile gzipped, and the last `recentRequests` request rows.
+- *The browser side costs visitors nothing.* The script that reports a visit goes only into documents served to the profiler's own logged-in user. Those documents are marked `private, no-store`, so no shared cache keeps them.

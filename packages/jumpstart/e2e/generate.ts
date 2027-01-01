@@ -4,7 +4,7 @@
  * light pages (`/`, `/about`), the CMS page (`/p/<n>`), a page marking one region in its own markup
  * (`/inline`), a page with a server hole (`/hole`) and one importing a dependency that reads a file
  * beside itself (`/file`). This writes the research fixture's block registry
- * (internal/notes/design/server-chunks.md on the research/server-chunks branch) beside them: `src/lib/registry.ts`, whose blocks are each
+ * (the design note on the research/server-chunks branch) beside them: `src/lib/registry.ts`, whose blocks are each
  * a region that wakes when visible, with their UI parts, icons and utils under `src/lib/gen`. The
  * other apps get e2e/app's hand-written files copied. Seeded: the same command writes the same files.
  *

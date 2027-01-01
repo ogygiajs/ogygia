@@ -1,6 +1,7 @@
 import { dedent } from '@ogygia/core/plugin/utils';
 import { fix_impact } from './patterns.ts';
 import type { ReportJson } from './report.ts';
+import { median } from './stats.ts';
 
 /** A profiler report: the JSON `/__profiler/page?format=json` answers, and `report_json` builds. */
 export type ProfileReport = ReportJson;
@@ -180,13 +181,6 @@ const DRILL_KIND: Record<string, string> = {
 	wait: 'waiting',
 	gap: 'nothing recorded',
 	lane: 'load file'
-};
-
-const median = (xs: number[]): number => {
-	if (!xs.length) return 0;
-	const s = [...xs].sort((a, b) => a - b);
-	const m = Math.floor(s.length / 2);
-	return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 
 const base = (p?: string) => (p ? p.split('?')[0].split('/').pop() || p : '');

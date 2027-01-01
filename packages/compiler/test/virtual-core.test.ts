@@ -306,12 +306,4 @@ describe('core’s server modules', () => {
 			expect(calls).toEqual(['prescan']);
 		}
 	});
-
-	it('marks the regions the build’s server-regions module wrote, so a later one is a late region', () => {
-		const a = app({ ctx: BUILD });
-		load('ogygia:server/server-regions', a, true);
-		expect((a.program as unknown as Record<string, unknown>).server_regions_written).toBeInstanceOf(
-			Set
-		);
-	});
 });

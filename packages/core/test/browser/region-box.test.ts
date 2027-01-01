@@ -88,13 +88,6 @@ it('a region that draws only text lies where its text draws (#2470 review 1)', (
 	expect(box!.bottom - box!.top).toBeGreaterThan(0);
 });
 
-it('a region that draws only text, on screen, is seen on screen (#2470 review 1)', async () => {
-	const el = region('hello');
-	let fired = 0;
-	once_on_screen(el, '0px', () => fired++);
-	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
-});
-
 it('a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1)', async () => {
 	root = document.createElement('div');
 	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><p><ogygia-region style="display:contents">hello</ogygia-region></p><div style="height: ${innerHeight}px"></div>`;
@@ -579,9 +572,6 @@ it('a region holding a button and a hidden panel holding only elements the walk 
 
 it('a region holding twenty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
 	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(20)));
-
-it('a region holding fifty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
-	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(50)));
 
 const SHOWN = `<style>.p { display: none } .open .p { display: contents } .q { display: none } .open .q { display: block; height: 0 } .t { display: none } .open .t { display: block } .open .v { display: none } .g::before { content: 'hello world' } .e::before { content: '' } .open .w, .w.c { display: contents }</style>`;
 

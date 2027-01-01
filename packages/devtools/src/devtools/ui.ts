@@ -27,7 +27,7 @@ import {
 	OG_PANEL_TOGGLE,
 	OGYGIA_DEVTOOLS_HOST
 } from '@ogygia/core/internal/instruments';
-import { machine, STALE, type Machine, type Scope } from '@ogygia/machine';
+import { STALE, type Life, type RunOf } from '@ogygia/machine';
 import { OgygiaError } from '../messages/runtime.ts';
 
 /** The dock's code: after a failed download, asked for again under a fresh URL. */
@@ -56,7 +56,7 @@ const dock_steps = {
 	off: []
 } as const;
 
-const dock_definition = machine<DockStates>()({
+const dock_definition = $machine<DockStates>()({
 	name: 'devtools-dock',
 	initial: 'button',
 	steps: dock_steps
@@ -64,7 +64,7 @@ const dock_definition = machine<DockStates>()({
 
 /** The page's dock: its machine, and what turning it off takes away. */
 interface Dock {
-	readonly run: Machine<DockStates, typeof dock_steps>;
+	readonly run: RunOf<typeof dock_definition>;
 	/** the host element, and the launcher's button and Alt+O listener */
 	readonly host: HTMLElement;
 	readonly launcher: AbortController;
@@ -122,7 +122,7 @@ function mount_launcher(opts?: { csr_true?: boolean }): void {
 	document.documentElement.appendChild(host);
 	const root = host.attachShadow({ mode: 'open' });
 	const csr_true = opts?.csr_true ?? false;
-	const here: Dock = { run: dock_definition.create(), host, launcher: new AbortController() };
+	const here: Dock = { run: $machine.$run(dock_definition), host, launcher: new AbortController() };
 	dock = here;
 	const state = here.run;
 
@@ -136,15 +136,16 @@ function mount_launcher(opts?: { csr_true?: boolean }): void {
 	// "loading…" for good. Devtools turned off meanwhile: the download's answer is dropped (a task of
 	// `loading`), so nothing mounts into the detached root.
 	const load = () => {
-		if (!state.move('button', 'loading')) return;
-		void state.scope
+		if (!state.$move('button', 'loading')) return;
+		void state
+			.visit()
 			.task(() => import_app())
 			.then(
 				(app) => {
-					if (app === STALE || !state.move('loading', 'mounted')) return;
+					if (app === STALE || !state.$move('loading', 'mounted')) return;
 					here.launcher.abort();
 					button.remove();
-					state.scope.defer(
+					state.visit().defer(
 						app.mount_app(root, {
 							csr_true,
 							start_open: want_open || pressed,
@@ -153,7 +154,7 @@ function mount_launcher(opts?: { csr_true?: boolean }): void {
 					);
 				},
 				(error: unknown) => {
-					if (!state.move('loading', 'button')) return;
+					if (!state.$move('loading', 'button')) return;
 					want_open = false;
 					button.textContent = 'og devtools';
 					console.error(new OgygiaError('devtools_dock_load_failed'), error);
@@ -192,26 +193,26 @@ function mount_launcher(opts?: { csr_true?: boolean }): void {
 	// not land in the page load it measures (it once pushed a healthy island's wake a second late)
 	if (was_open()) load();
 	// (the waits are the launcher's visit: a click that loads it sooner, or devtools turned off, ends them)
-	else if (!LAZY) after_load_idle(state.scope, load);
+	else if (!LAZY) after_load_idle(state.visit(), load);
 }
 
 /** Runs `fn` once the page is loaded and the browser idle, unless `s` closes first. */
-function after_load_idle(s: Scope, fn: () => void): void {
+function after_load_idle(s: Life, fn: () => void): void {
 	const idle = () => {
 		const host = globalThis as {
 			requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
 			cancelIdleCallback?: (id: number) => void;
 		};
 		if (!host.requestIdleCallback) {
-			s.timeout(fn, 1000);
+			s.later(fn, 1000);
 			return;
 		}
 		// (a scope's idle wait has no deadline: this one gives up waiting after 3 s)
 		const id = host.requestIdleCallback(fn, { timeout: 3000 });
 		s.defer(() => host.cancelIdleCallback?.(id));
 	};
-	if (document.readyState === 'complete') s.timeout(idle, 500);
-	else s.on(globalThis, 'load', () => s.timeout(idle, 500), { once: true });
+	if (document.readyState === 'complete') s.later(idle, 500);
+	else s.listen(globalThis, 'load', () => s.later(idle, 500), { once: true });
 }
 
 /** Has this browser opened the dock before (from then on the page is measured from the start). */
@@ -245,7 +246,7 @@ export function devtools_off(): void {
 	} catch {}
 	// the dock goes whatever it is doing: a mounted one is unmounted, a download's answer is dropped
 	if (dock) {
-		dock.run.go('off');
+		dock.run.$go('off');
 		dock.launcher.abort();
 		dock.host.remove();
 		dock = null;

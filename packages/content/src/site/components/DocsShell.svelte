@@ -47,8 +47,9 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 		/** Brand text in the header (used when the `brand` snippet is absent). Default: the site's
 		 *  `data.title`, else `'Docs'`. */
 		title?: string;
-		/** Top-nav links (data — they cross into the mobile island, which snippets can't). */
-		links?: { text: string; href: string }[];
+		/** Top-nav links (data — they cross into the mobile island, which snippets can't). A link
+		 *  with `nav: true` gives the phone menu two levels: the links, that one leading to the tree. */
+		links?: { text: string; href: string; nav?: boolean }[];
 		/** Mount prefix override; default derived by subtraction from the current page. */
 		base?: string;
 		/** Where the brand/logo links. Defaults to `base` (the docs root); set `home="/"` for a site

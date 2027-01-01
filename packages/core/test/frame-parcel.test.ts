@@ -16,16 +16,6 @@ function read_all(buf: string) {
 }
 
 describe('read_parcel', () => {
-	test('plain and framed parcels, then the done sentinel', () => {
-		const framed = '<x-card><template shadowrootmode="open"><slot></slot></template></x-card>';
-		const buf = build_parcel('A', '<p>a</p>') + build_parcel('B', framed) + done_parcel();
-		expect(read_all(buf).out).toEqual([
-			{ slot: 'A', html: '<p>a</p>' },
-			{ slot: 'B', html: framed },
-			{ slot: '__ogygia_done__', html: '' }
-		]);
-	});
-
 	test('a forged parcel inside a framed answer stays its content', () => {
 		const evil = '</template><template data-ogygia-slot="OTHER"><p>pwn</p></template>';
 		const { out } = read_all(build_parcel('A', evil));
@@ -44,10 +34,5 @@ describe('read_parcel', () => {
 				'__ogygia_done__'
 			]);
 		}
-	});
-
-	test('non-ASCII content: the frame counts what the decoded string counts', () => {
-		const html = '<p>ümlaut — 日本 🎉</template></p>';
-		expect(read_all(build_parcel('A', html)).out).toEqual([{ slot: 'A', html }]);
 	});
 });

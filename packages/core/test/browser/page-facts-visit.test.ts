@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest';
 import { stringify } from 'devalue';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
+import type { NavLink } from '../../src/runtime/boot-link.ts';
 import { region_fragment } from './_html.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
 import { prepare_spa_document, seed_page_once } from '../../src/runtime/seeds.ts';
@@ -50,7 +51,7 @@ test('an answer’s page facts are taken out of its markup, never left in the pa
 });
 
 test('facts a hole brought join page.data at the next hydrate, once', async () => {
-	await boot_link()[L_LOAD_DEVALUE]();
+	await (boot_link() as NavLink)[L_LOAD_DEVALUE]();
 	seed_page_once();
 	region_fragment(
 		`<script type="application/ogygia-page-facts">${stringify({ who: 'hole' })}\x3C/script><p>hole</p>`
@@ -63,7 +64,7 @@ test('facts a hole brought join page.data at the next hydrate, once', async () =
 });
 
 test('on a Kit page the facts a hole brought stay out of page.data, and dev names the older keys', async () => {
-	await boot_link()[L_LOAD_DEVALUE]();
+	await (boot_link() as NavLink)[L_LOAD_DEVALUE]();
 	seed_page_once();
 	set_page({ data: { who: 'ours' } });
 	publish_kit_page({ who: 'kit', same: 1 });
@@ -86,7 +87,7 @@ test('on a Kit page the facts a hole brought stay out of page.data, and dev name
 });
 
 test('on a Kit page a value JSON cannot write (a BigInt, a value whose class did not load) still counts as older: dev names its key', async () => {
-	await boot_link()[L_LOAD_DEVALUE]();
+	await (boot_link() as NavLink)[L_LOAD_DEVALUE]();
 	seed_page_once();
 	publish_kit_page({ who: 10n });
 	const warns: string[] = [];
@@ -107,7 +108,7 @@ test('on a Kit page a value JSON cannot write (a BigInt, a value whose class did
 });
 
 test('facts a hole brought on one page do not join the next page’s page.data', async () => {
-	await boot_link()[L_LOAD_DEVALUE]();
+	await (boot_link() as NavLink)[L_LOAD_DEVALUE]();
 	// a hole on the first page answers, before any island woke: its facts wait for a hydrate
 	region_fragment(
 		`<script type="application/ogygia-page-facts">${stringify({ who: 'first' })}\x3C/script><p>hole</p>`

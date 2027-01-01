@@ -28,8 +28,9 @@ const FOLLOWING = 4;
  *
  * - **Lockstep** first: old and new children walk together while they agree (the same key; or both
  *   key-less, the same tag, and holding the same keys inside). The rest goes to the keyed pass.
- * - **Keyed hit**: a new node's key (`data-key`, else `id`) finds the old node wherever it sits; it
- *   moves into place and morphs.
+ * - **Keyed hit**: a new node's key (`data-key`, else `id`) finds the old node wherever it sits and
+ *   morphs. The longest run of hits still in their old order stays put; only the others move (the
+ *   fewest moves), with `moveBefore` where the browser has it, so a moved node keeps its state too.
  * - **Id-set hit** (wrapper matching): a key-less wrapper is matched by the keys inside it. The old
  *   sibling of the same tag holding them moves into place, so a banner added or removed above an
  *   island's wrapper does not re-mount the island; an old wrapper a later new sibling wants is not
@@ -251,12 +252,13 @@ function reconcile_children(
 		return;
 	}
 
-	let old_keys: Map<string, ChildNode> | null = null;
+	let old_keys: Map<string, number> | null = null;
+	const old_list: ChildNode[] = [];
 	let old_inner: Map<string, Element> | null = null;
 	for (let n: ChildNode | null = cursor; n; n = step(n.nextSibling)) {
 		const k = key_of(n);
 		if (k !== null) {
-			(old_keys ??= new Map()).set(k, n);
+			(old_keys ??= new Map()).set(k, old_list.push(n) - 1);
 		} else if (sets !== null && n.nodeType === ELEMENT) {
 			const held = sets.get(n as Element);
 			if (held !== undefined) {
@@ -290,18 +292,29 @@ function reconcile_children(
 			}
 		}
 	} else {
+		const waiting = (n: ChildNode, k: string): boolean => old_list[old_keys!.get(k)!] === n;
+		const kept =
+			old_keys === null ? null : old_places_kept(old_keys, old_list.length, new_nodes, idx);
 		for (; idx < count; idx++) {
 			const next = new_nodes[idx];
 			const next_key = key_of(next);
 
 			if (next_key !== null) {
-				const matched = old_keys?.get(next_key);
-				if (matched !== undefined) {
+				const at = old_keys?.get(next_key);
+				if (at !== undefined) {
+					const matched = old_list[at];
+					if (kept === null || kept[at] === 1) {
+						while (cursor !== null && cursor !== matched) {
+							const k = key_of(cursor);
+							if (k === null || !waiting(cursor, k)) break;
+							cursor = step(cursor.nextSibling);
+						}
+					}
 					old_keys!.delete(next_key);
 					if (matched === cursor) {
 						cursor = step(cursor.nextSibling);
 					} else {
-						parent.insertBefore(matched, cursor);
+						move_before(parent, matched, cursor);
 					}
 					morph_node(matched, next, sets, walk);
 					continue;
@@ -314,7 +327,7 @@ function reconcile_children(
 					if (holder === cursor) {
 						cursor = step(cursor.nextSibling);
 					} else {
-						parent.insertBefore(holder, cursor);
+						move_before(parent, holder, cursor);
 					}
 					morph_same(holder, next, sets, walk);
 					continue;
@@ -322,9 +335,12 @@ function reconcile_children(
 			}
 
 			let cur_key: string | null = null;
+			let first_staying: ChildNode | null = null;
 			while (cursor) {
 				cur_key = key_of(cursor);
-				if (cur_key === null || old_keys === null || !old_keys.has(cur_key)) break;
+				if (cur_key === null || old_keys === null || !waiting(cursor, cur_key)) break;
+				if (first_staying === null && (kept === null || kept[old_keys.get(cur_key)!] === 1))
+					first_staying = cursor;
 				cursor = step(cursor.nextSibling);
 			}
 
@@ -353,6 +369,7 @@ function reconcile_children(
 				continue;
 			}
 
+			if (first_staying !== null) cursor = first_staying;
 			parent.insertBefore(clone(next), cursor);
 		}
 	}
@@ -363,11 +380,58 @@ function reconcile_children(
 		parent.removeChild(gone);
 	}
 	if (old_keys) {
-		for (const node of old_keys.values()) {
+		for (const at of old_keys.values()) {
+			const node = old_list[at];
 			if (node.parentNode === parent) parent.removeChild(node);
 		}
 	}
 }
+
+function old_places_kept(
+	old_keys: Map<string, number>,
+	size: number,
+	new_nodes: ArrayLike<Node>,
+	from: number
+): Uint8Array | null {
+	const at: number[] = [];
+	for (let i = from; i < new_nodes.length; i++) {
+		const p = old_keys.get(key_of(new_nodes[i])!);
+		if (p !== undefined) at.push(p);
+	}
+	return longest_rising(at, size);
+}
+
+function longest_rising(at: ArrayLike<number>, size: number): Uint8Array | null {
+	const count = at.length;
+	const tails: number[] = [];
+	const prev = new Int32Array(count).fill(-1);
+	for (let k = 0; k < count; k++) {
+		const p = at[k];
+		let lo = 0;
+		let hi = tails.length;
+		if (hi > 0 && at[tails[hi - 1]] < p) lo = hi;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			if (at[tails[mid]] < p) lo = mid + 1;
+			else hi = mid;
+		}
+		if (lo > 0) prev[k] = tails[lo - 1];
+		tails[lo] = k;
+	}
+	if (tails.length === count) return null;
+	const stay = new Uint8Array(size);
+	for (let k = tails[tails.length - 1]; k >= 0; k = prev[k]) stay[at[k]] = 1;
+	return stay;
+}
+
+function move_before(parent: Element, node: ChildNode, ref: ChildNode | null): void {
+	const move = (parent as MovingParent).moveBefore;
+	// @why an engine that shipped moveBefore early refuses a parent outside the document (test: test/browser/morph-keyed-moves.test.ts › a keyed list outside the document reorders where moveBefore wants a connected parent)
+	if (move !== undefined && parent.isConnected) move.call(parent, node, ref);
+	else parent.insertBefore(node, ref);
+}
+
+type MovingParent = Element & { moveBefore?: (node: Node, ref: Node | null) => void };
 
 class OldKinds {
 	#start: ChildNode | null;
@@ -439,12 +503,15 @@ function reconcile_by_identity(parent: Element, new_nodes: ArrayLike<Node>, sets
 		if (new_nodes[i].nodeType === ELEMENT) render_tags.add((new_nodes[i] as Element).localName);
 
 	let by_key: Map<string, ChildNode> | null = null;
+	const shadowed: ChildNode[] = [];
 	const by_tag = new Map<string, Element[]>();
 	const others: ChildNode[] = [];
 	let old_inner: Map<string, Element> | null = null;
 	for (let n: ChildNode | null = parent.firstChild; n; n = n.nextSibling) {
 		const k = key_of(n);
 		if (k !== null) {
+			const earlier = by_key?.get(k);
+			if (earlier !== undefined) shadowed.push(earlier);
 			(by_key ??= new Map()).set(k, n);
 		} else if (n.nodeType === ELEMENT) {
 			if (!render_made(n, render_tags)) continue;
@@ -533,9 +600,8 @@ function reconcile_by_identity(parent: Element, new_nodes: ArrayLike<Node>, sets
 
 	for (const list of by_tag.values())
 		for (const el of list) if (!claimed.has(el) && el.parentNode === parent) parent.removeChild(el);
-	if (by_key)
-		for (const n of by_key.values())
-			if (n.parentNode === parent && render_made(n, render_tags)) parent.removeChild(n);
+	for (const n of by_key ? [...shadowed, ...by_key.values()] : shadowed)
+		if (n.parentNode === parent && render_made(n, render_tags)) parent.removeChild(n);
 	if (slotted) {
 		for (const o of others)
 			if (!claimed.has(o) && o.parentNode === parent && is_block_marker(o)) parent.removeChild(o);
@@ -555,31 +621,18 @@ function order_render_nodes(parent: Element, nodes: ChildNode[]): void {
 	const at = new Map<Node, number>();
 	let index = 0;
 	for (let n = parent.firstChild; n; n = n.nextSibling) at.set(n, index++);
-	const tails: number[] = [];
-	const prev = new Int32Array(count).fill(-1);
-	for (let k = 0; k < count; k++) {
-		const p = at.get(nodes[k])!;
-		let lo = 0;
-		let hi = tails.length;
-		while (lo < hi) {
-			const mid = (lo + hi) >> 1;
-			if (at.get(nodes[tails[mid]])! < p) lo = mid + 1;
-			else hi = mid;
-		}
-		if (lo > 0) prev[k] = tails[lo - 1];
-		tails[lo] = k;
-	}
-	if (tails.length === count) return;
-	const stay = new Uint8Array(count);
-	for (let k = tails[tails.length - 1]; k >= 0; k = prev[k]) stay[k] = 1;
+	const order = new Int32Array(count);
+	for (let k = 0; k < count; k++) order[k] = at.get(nodes[k])!;
+	const stay = longest_rising(order, index);
+	if (stay === null) return;
 	let first_stay: ChildNode | null = null;
-	for (let k = 0; k < count && first_stay === null; k++) if (stay[k]) first_stay = nodes[k];
+	for (let k = 0; k < count && first_stay === null; k++) if (stay[order[k]]) first_stay = nodes[k];
 	let last: ChildNode | null = null;
 	for (let k = 0; k < count; k++) {
 		const n = nodes[k];
-		if (!stay[k]) {
+		if (!stay[order[k]]) {
 			const ref: ChildNode | null = last ? last.nextSibling : first_stay;
-			if (ref !== n) parent.insertBefore(n, ref);
+			if (ref !== n) move_before(parent, n, ref);
 		}
 		last = n;
 	}

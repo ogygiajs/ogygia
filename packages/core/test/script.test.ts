@@ -109,13 +109,6 @@ describe('script()', () => {
 		expect(() => script({ run: rewritten, type: 'module' })).toThrow(/imports/);
 	});
 
-	it('spreads', () => {
-		const base = { type: 'module', nonce: 'abc' } as const;
-		expect(script({ ...base, run: () => 0 })).toBe(
-			'<script type="module" nonce="abc">await (() => 0)();</script>'
-		);
-	});
-
 	it('refuses no payload, two payloads, and a bad attribute name', () => {
 		expect(() => script({} as never)).toThrow(/exactly one/);
 		expect(() => script({ json: 1, ld: 2 } as never)).toThrow(/exactly one/);

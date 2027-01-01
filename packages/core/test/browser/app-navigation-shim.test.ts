@@ -147,10 +147,3 @@ test('refreshAll with no runtime at all refreshes the queries alone', async () =
 		live_query_map.clear();
 	}
 });
-
-test('with no runtime at all, the browser fallback keeps goto’s contract: same-origin only', async () => {
-	delete scope[NAV];
-	// A cross-origin goto without `external` rejects — the same contract the router's goto has (with
-	// no runtime to word it, the message is its code's link: messages/island.ts).
-	await expect(shim.goto('https://elsewhere.example/x')).rejects.toThrow(/e\/goto_cross_origin/);
-});

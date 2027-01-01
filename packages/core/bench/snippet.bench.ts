@@ -41,3 +41,50 @@ bench(
 		scale: (_, k) => ({ props: { data: page_of(4 * k) } })
 	}
 );
+
+const rows = (n: number) =>
+	Array.from({ length: n }, (_, i) => ({
+		id: i,
+		name: `Row ${i}`,
+		tags: ['a', 'b', `t${i % 7}`],
+		price: { amount: i * 3, currency: 'EUR' },
+		on: i % 2 === 0
+	}));
+
+bench(
+	'props prep: 5,000 rows, each holding a Date, every Date and its class read',
+	({ held }) => prepare_region_props({ rows: held }),
+	{
+		setup: () => ({ held: rows(5_000).map((r) => ({ ...r, at: new Date(r.id) })) }),
+		scale: (_, k) => ({ held: rows(5_000 * k).map((r) => ({ ...r, at: new Date(r.id) })) })
+	}
+);
+
+bench(
+	'props prep: 5,000 rows, each holding a small Map, every Map entry walked',
+	({ held }) => prepare_region_props({ rows: held }),
+	{
+		setup: () => ({ held: rows(5_000).map((r) => ({ ...r, m: new Map([['k', r.id]]) })) }),
+		scale: (_, k) => ({ held: rows(5_000 * k).map((r) => ({ ...r, m: new Map([['k', r.id]]) })) })
+	}
+);
+
+bench(
+	'props prep: 5,000 plain records, each record asked its kind',
+	({ held }) => prepare_region_props({ rows: held }),
+	{
+		setup: () => ({ held: rows(5_000) }),
+		scale: (_, k) => ({ held: rows(5_000 * k) })
+	}
+);
+
+const bare = (n: number) => rows(n).map((r) => Object.assign(Object.create(null) as object, r));
+
+bench(
+	'props prep: 5,000 null-prototype records, each record asked its kind',
+	({ held }) => prepare_region_props({ rows: held }),
+	{
+		setup: () => ({ held: bare(5_000) }),
+		scale: (_, k) => ({ held: bare(5_000 * k) })
+	}
+);

@@ -17,25 +17,25 @@ This page gives the numbers for both, shows how to measure your own pages, and l
 
 ## Runtime cost {#runtime}
 
-The runtime is **feature-selected**: the build reads your marks and ships only the code they use. A page with no lakes carries no lake code, and `router: false` leaves the router out. So its size depends on which features your app uses.
+The runtime is *feature-selected*: the build reads your marks and ships only the code they use. A page with no lakes carries no lake code, and `router: false` leaves the router out. So its size depends on which features your app uses.
 
 The repository measures it for ten app profiles on every pull request, and a change that grows it by more than 0.5% needs a reason in the pull request. These numbers come from `pnpm bundle-size` (`node apps/palaestra/e2e/bundle-size.ts`) on ogygia 0.16.2: an isolated production build of each profile's runtime, brotli-compressed, in KB of 1024 bytes. They leave out Svelte, which an island loads when it first wakes, and your own components.
 
-- **Boot** is what every page of that profile downloads to start.
-- **Total** adds every chunk the runtime loads only when it needs it: the hydration code on the first island wake, the router's navigation code on the first prefetch or click, the replay code on the first `interaction` island, and the rest. It's the most the runtime can ever load on one page.
+- *Boot* is what every page of that profile downloads to start.
+- *Total* adds every chunk the runtime loads only when it needs it: the hydration code on the first island wake, the router's navigation code on the first prefetch or click, the replay code on the first `interaction` island, and the rest. It's the most the runtime can ever load on one page.
 
-| Profile          | What the app uses                                                                | Boot     | Total    |
-| ---------------- | -------------------------------------------------------------------------------- | -------- | -------- |
-| Static content   | `load` islands, `router: false`                                                  | 20.08 KB | 38.27 KB |
-| Interactive      | `interaction` islands, `router: false`                                           | 20.08 KB | 38.27 KB |
-| Context          | `load` islands sharing context, `router: false`                                  | 20.07 KB | 38.56 KB |
-| Forms            | `load` islands and form actions, `router: false`                                 | 20.64 KB | 38.70 KB |
-| Rewrite          | `load` islands with [`@ogygia/rewrite`](/docs/rewrite/overview), `router: false` | 21.02 KB | 44.19 KB |
-| SPA router       | `load` islands with the router on (the default)                                  | 25.37 KB | 46.86 KB |
-| Frozen regions   | [lakes](/docs/regions/lakes), `router: false`                                    | 26.59 KB | 43.98 KB |
-| Deferred regions | [server islands](/docs/regions/server-islands), `router: false`                  | 29.25 KB | 46.83 KB |
-| Live regions     | [live regions](/docs/regions/live-regions), `router: false`                      | 29.94 KB | 48.58 KB |
-| Everything       | every feature, the profiler's beacon and a client plugin                         | 35.67 KB | 58.59 KB |
+| Profile | What the app uses | Boot | Total |
+| --- | --- | --- | --- |
+| Static content | `load` islands, `router: false` | 20.08 KB | 38.27 KB |
+| Interactive | `interaction` islands, `router: false` | 20.08 KB | 38.27 KB |
+| Context | `load` islands sharing context, `router: false` | 20.07 KB | 38.56 KB |
+| Forms | `load` islands and form actions, `router: false` | 20.64 KB | 38.70 KB |
+| Rewrite | `load` islands with [`@ogygia/rewrite`](/docs/rewrite/overview), `router: false` | 21.02 KB | 44.19 KB |
+| SPA router | `load` islands with the router on (the default) | 25.37 KB | 46.86 KB |
+| Frozen regions | [lakes](/docs/regions/lakes), `router: false` | 26.59 KB | 43.98 KB |
+| Deferred regions | [server islands](/docs/regions/server-islands), `router: false` | 29.25 KB | 46.83 KB |
+| Live regions | [live regions](/docs/regions/live-regions), `router: false` | 29.94 KB | 48.58 KB |
+| Everything | every feature, the profiler's beacon and a client plugin | 35.67 KB | 58.59 KB |
 
 Each island adds its own chunk, the code of its component and what it imports, and it loads only when the island wakes. The same component with the same schedule is one chunk however many times the page places it. Server islands and lakes add no component code at all.
 
@@ -51,7 +51,7 @@ The benchmark builds the same blog post four ways: the same prose, the same five
 
 Every island framework in it ships Svelte 5 islands, so the difference between them is the architecture, not the component framework. The method is a port of Stanislav Khromov's [interactive-blogs-benchmark](https://github.com/khromov/interactive-blogs-benchmark), run on the latest version of each tool.
 
-<BenchCharts />
+<BenchCharts/>
 
 The benchmark lives in its own repository, [ogygiajs/bench](https://github.com/ogygiajs/bench), which runs it on every change to ogygia's `main` and publishes the results. These charts read the newest results when the docs are built, and name the ogygia version they measured. If that read fails, they show the last copy kept in the docs. The same repository also runs it on every ogygia pull request and posts the difference, so a change that makes pages heavier or slower shows up before it merges. To run it yourself, follow its README.
 
@@ -59,9 +59,9 @@ The benchmark lives in its own repository, [ogygiajs/bench](https://github.com/o
 
 The numbers above are for a test app. Yours depend on your islands, your data and your server. Four tools measure them, and all of them read the same events the runtime and the server emit, so they agree with each other.
 
-- **The dock** ([`@ogygia/devtools`](/docs/devtools/dock/overview)): open any `csr = false` page in dev and click **og devtools** (or press **Alt+O**). Lens outlines every region with its kind and wake. The Bytes tab weighs each island's code, the Timeline shows when it woke, and the Page tab shows the vitals, a waterfall of island wakes and hole answers, what held the first paint, and findings that name the islands at fault.
-- **The SSR profiler** ([`/__profiler`](/docs/devtools/profiler/overview)): profile a route by URL to see where its server render spent its time, by component, function, network call and allocation. Compare numbers on a build (one made in a non-production mode, such as `vite build --mode staging`): the dev server finds the same lines, but its timings include Vite's work.
-- **Tests** ([`@ogygia/testing`](/docs/testing/overview)): the same measurements as Playwright checks, so a slow page fails CI instead of being found by hand a few releases later.
+- *The dock* ([`@ogygia/devtools`](/docs/devtools/dock/overview)): open any `csr = false` page in dev and click *og devtools* (or press *Alt+O*). Lens outlines every region with its kind and wake. The Bytes tab weighs each island's code, the Timeline shows when it woke, and the Page tab shows the vitals, a waterfall of island wakes and hole answers, what held the first paint, and findings that name the islands at fault.
+- *The SSR profiler* ([`/__profiler`](/docs/devtools/profiler/overview)): profile a route by URL to see where its server render spent its time, by component, function, network call and allocation. Compare numbers on a build (one made in a non-production mode, such as `vite build --mode staging`): the dev server finds the same lines, but its timings include Vite's work.
+- *Tests* ([`@ogygia/testing`](/docs/testing/overview)): the same measurements as Playwright checks, so a slow page fails CI instead of being found by hand a few releases later.
 
 For your own tools, [`@ogygia/insights`](/docs/api/insights) is the analysis behind all four, as a library.
 
@@ -87,23 +87,23 @@ test('home stays fast', async ({ page, ogygia }) => {
 
 Most of a page's JavaScript is its islands. These are the settings that cut it, roughly in the order they pay off.
 
-- **Mark less.** Unmarked markup is free server HTML. Make the smallest component that needs the browser an island, not the section around it, and never the whole page. See [Client islands](/docs/regions/client-islands).
-- **Wake later.** `visible`, `idle` and a media query load an island's code only when it's needed, and an island that never wakes downloads nothing. `interaction` ships nothing until the first hover, focus or touch inside it. See [Pick a schedule](/docs/regions/timing-nesting#schedules).
-- **Keep static parts static.** A heavy subtree inside an island (prose, a chart, highlighted code) compiles into the island's chunk unless you mark it `wake: 'none'`. Then it's a [lake](/docs/regions/lakes): server HTML with no code.
-- **Render on the server what isn't interactive.** A greeting or an unread count is a [server island](/docs/regions/server-islands), with no JavaScript, not a client island that fetches.
-- **Ship less page data.** An island that reads `page.data` gets it in the page seed. [`datashake()`](/docs/datashake/overview) ships only the keys your islands read, and reading literal keys (`page.data.user`) lets it pin them. The build's seed report names each read it couldn't pin.
-- **Cut barrel imports.** One name imported from an `index.ts` can pull its whole module graph into an island's chunk. [`barrels()`](/docs/barrels/overview) rewrites those imports to the files they name.
-- **Leave out what you don't use.** `router: false` drops the router, about 5 KB of boot. Each other feature costs only when a mark uses it.
+- *Mark less.* Unmarked markup is free server HTML. Make the smallest component that needs the browser an island, not the section around it, and never the whole page. See [Client islands](/docs/regions/client-islands).
+- *Wake later.* `visible`, `idle` and a media query load an island's code only when it's needed, and an island that never wakes downloads nothing. `interaction` ships nothing until the first hover, focus or touch inside it. See [Pick a schedule](/docs/regions/timing-nesting#schedules).
+- *Keep static parts static.* A heavy subtree inside an island (prose, a chart, highlighted code) compiles into the island's chunk unless you mark it `wake: 'none'`. Then it's a [lake](/docs/regions/lakes): server HTML with no code.
+- *Render on the server what isn't interactive.* A greeting or an unread count is a [server island](/docs/regions/server-islands), with no JavaScript, not a client island that fetches.
+- *Ship less page data.* An island that reads `page.data` gets it in the page seed. [`datashake()`](/docs/datashake/overview) ships only the keys your islands read, and reading literal keys (`page.data.user`) lets it pin them. The build's seed report names each read it couldn't pin.
+- *Cut barrel imports.* One name imported from an `index.ts` can pull its whole module graph into an island's chunk. [`barrels()`](/docs/barrels/overview) rewrites those imports to the files they name.
+- *Leave out what you don't use.* `router: false` drops the router, about 5 KB of boot. Each other feature costs only when a mark uses it.
 
 ## Faster pages {#faster}
 
 These change when bytes move, not how many.
 
-- **Mark your hero image.** Every wake except `interaction` waits until the page has painted and every `fetchpriority="high"` image has loaded (at most 2.5 s), so island code doesn't compete with your largest paint. See [How the code downloads](/docs/regions/timing-nesting#downloads).
-- **Prefetch the next page.** With the router on, Kit's `data-sveltekit-preload-data` attributes fetch the next page and its islands' code before the click. See [Prefetch the next page](/docs/app/spa-router#link-prefetch).
-- **Warm a hole before it swaps.** `prefetch: 'idle'` on an on-demand server island fetches its HTML early, so the first hover needs no request. See [Warm it before it swaps](/docs/regions/server-islands#prefetch).
-- **Let navigations batch.** The router fetches every server island of the next page in one request, streamed back as each is ready. That's on with no setup. See [Fetch every hole in one request](/docs/app/spa-router#single-flight).
-- **Skip unchanged islands.** `router: { serverDelta: true }` tells the server which islands the browser already holds, so it doesn't render them again. See [Skip re-rendering what didn't change](/docs/app/spa-router#server-delta). It works with postrender, which never stores a partial render.
-- **Inline small styles.** Kit's `inlineStyleThreshold` covers island styles too, so small island sheets ship as `<style>` with no request. See [Where props and styles go](/docs/regions/timing-nesting#props-css).
-- **Render once.** A prerendered page with server islands is a static shell that fills per visitor ([PPR](/docs/app/spa-router#ppr)). [Postrender](/docs/postrender/overview) does the same for server-rendered pages: it stores a page on its first request and serves the bytes until something changes.
-- **Start the server faster.** On a slow serverless box, [`jumpstart()`](/docs/jumpstart/overview) builds the server into a few files, so a cold start loads less.
+- *Mark your hero image.* Every wake except `interaction` waits until the page has painted and every `fetchpriority="high"` image has loaded (at most 2.5 s), so island code doesn't compete with your largest paint. See [How the code downloads](/docs/regions/timing-nesting#downloads).
+- *Prefetch the next page.* With the router on, Kit's `data-sveltekit-preload-data` attributes fetch the next page and its islands' code before the click. See [Prefetch the next page](/docs/app/spa-router#link-prefetch).
+- *Warm a hole before it swaps.* `prefetch: 'idle'` on an on-demand server island fetches its HTML early, so the first hover needs no request. See [Warm it before it swaps](/docs/regions/server-islands#prefetch).
+- *Let navigations batch.* The router fetches every server island of the next page in one request, streamed back as each is ready. That's on with no setup. See [Fetch every hole in one request](/docs/app/spa-router#single-flight).
+- *Skip unchanged islands.* `router: { serverDelta: true }` tells the server which islands the browser already holds, so it doesn't render them again. See [Skip re-rendering what didn't change](/docs/app/spa-router#server-delta). It works with postrender, which never stores a partial render.
+- *Inline small styles.* Kit's `inlineStyleThreshold` covers island styles too, so small island sheets ship as `<style>` with no request. See [Where props and styles go](/docs/regions/timing-nesting#props-css).
+- *Render once.* A prerendered page with server islands is a static shell that fills per visitor ([PPR](/docs/app/spa-router#ppr)). [Postrender](/docs/postrender/overview) does the same for server-rendered pages: it stores a page on its first request and serves the bytes until something changes.
+- *Start the server faster.* On a slow serverless box, [`jumpstart()`](/docs/jumpstart/overview) builds the server into a few files, so a cold start loads less.

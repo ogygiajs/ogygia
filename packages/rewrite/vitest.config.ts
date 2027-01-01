@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import { browser_runs, pluginTests } from '@ogygia/config/vitest';
+import { browser_runs, pluginTests, TEST_TIMEOUTS } from '@ogygia/config/vitest';
 
 // The server half (the marks, the settle, the region splitter) runs in node; the restorer, which
 // moves real DOM, runs in real browsers (`test/browser`).
@@ -41,6 +41,7 @@ export default defineConfig({
 	// changes the URLs a test file still imports)
 	optimizeDeps: { include: ['esm-env'] },
 	test: {
+		...TEST_TIMEOUTS,
 		projects: [
 			{
 				extends: true,

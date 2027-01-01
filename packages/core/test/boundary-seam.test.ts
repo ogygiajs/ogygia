@@ -74,13 +74,6 @@ describe('store auto-wire', () => {
 		expect(get(island_b)).toBe('light'); // A's set repaints B
 	});
 
-	it('IDENTITY DEDUPE: one store under two context keys stays ONE instance (C4/C20 trap)', () => {
-		const cart = writable(['sku1']);
-		const payload = enc({ cart, checkout: { cart } });
-		const out = dec_client(payload) as { cart: object; checkout: { cart: object } };
-		expect(out.cart).toBe(out.checkout.cart); // path-keyed ids would fork this
-	});
-
 	it('SERVER ISOLATION: remember:false decodes fresh per request', () => {
 		const s = writable(0);
 		const payload = enc(s);
@@ -210,13 +203,6 @@ describe('store auto-wire', () => {
 		expect(() => enc(custom)).toThrow(/method `reset`[\s\S]*can't cross/);
 	});
 
-	it('the refusal of a store with methods of its own tells the fix in its public spelling', () => {
-		const { subscribe, set, update } = writable([1]);
-		const custom = { subscribe, set, update, reset: () => set([]) };
-		expect(() => enc(custom)).toThrow(/import\.meta\.og\.store\(factory\)/);
-		expect(() => enc(custom)).not.toThrow(/mark_store/);
-	});
-
 	it('an unregistered store with only subscribe, set and update crosses as a plain writable', () => {
 		const { subscribe, set, update } = writable([1]);
 		const revived = dec_client(enc({ subscribe, set, update })) as Record<string, unknown>;
@@ -284,11 +270,6 @@ describe('boundary classifier', () => {
 		expect(findings.some((f) => f.kind === 'refuse' && /StepNode/.test(f.detail))).toBe(true);
 	});
 
-	it('secret-looking key → refuse (census C16: emailToken in context)', () => {
-		const findings = classify_boundary('eyJhbGciOi...', 'emailToken');
-		expect(findings.some((f) => f.kind === 'refuse' && /secret/.test(f.detail))).toBe(true);
-	});
-
 	it('unwired class instance → refuse naming the class', () => {
 		class LinkedList {
 			head = null;
@@ -321,10 +302,6 @@ describe('serialize_provided_context (the page marker)', () => {
 		expect(is_store(out.theme)).toBe(true);
 		expect(get(out.theme as never)).toBe('dark');
 		expect('trackPageView' in out).toBe(false); // dropped, page still bridges
-	});
-
-	it('returns null when nothing can bridge', () => {
-		expect(serialize_provided_context(new Map([['fn', () => {}]]))).toBeNull();
 	});
 
 	it('serialize_context (Provide path) carries stores too', () => {

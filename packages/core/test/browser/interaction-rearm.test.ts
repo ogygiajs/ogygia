@@ -17,6 +17,17 @@ const island = () =>
 
 const tick = (ms = 50) => new Promise((r) => setTimeout(r, ms));
 
+/** Where the next wake that leaves `waking` goes: however long a loaded runner takes to get there. */
+function wake_settles(): Promise<string> {
+	return new Promise((resolve) => {
+		const off = observe((name, from, to) => {
+			if (name !== 'wake' || from?.kind !== 'waking' || !to) return;
+			off();
+			resolve(to.kind);
+		});
+	});
+}
+
 function click(el: Element): MouseEvent {
 	const e = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true });
 	el.dispatchEvent(e);
@@ -50,11 +61,13 @@ test('a capture armed again while the first one’s wake loads catches the next 
 	expect(el.hasAttribute('data-hydrated'), 'the old visit did not hydrate it').toBe(false);
 	expect(count(), 'the old capture replayed nothing onto the new visit').toBe('3');
 	// a click in the new visit is caught by its capture, wakes it, and is replayed once it is live
+	const settled = wake_settles();
 	expect(click(el.querySelector('button')!).defaultPrevented, 'the new capture caught it').toBe(
 		true
 	);
-	await expect.poll(() => el.hasAttribute('data-hydrated'), { timeout: 5_000 }).toBe(true);
-	await expect.poll(count, { timeout: 2_000 }).toBe('4');
+	expect(await settled, 'the new visit’s wake').toBe('awake');
+	expect(el.hasAttribute('data-hydrated'), 'live').toBe(true);
+	await expect.poll(count).toBe('4');
 	await tick(100);
 	expect(count(), 'one replay: the click of the new visit').toBe('4');
 });

@@ -87,22 +87,6 @@ test('a page that becomes csr=false while dev runs is compiled again, with its r
 	expect(program.registry.size).toBeGreaterThan(0);
 });
 
-test('a page that becomes csr=true while dev runs is compiled again, and lets its regions go', async () => {
-	const files = memory_fs({
-		[PAGE]: IDLE_PAGE,
-		[LAYOUT_OPTIONS]: `export const csr = false;\n`,
-		[`${ROOT}/src/lib/C0.svelte`]: `<p>C0</p>\n`
-	});
-	const { compiler, program } = dev_compiler(files);
-	await transform(compiler, files);
-	expect(program.registry.size).toBeGreaterThan(0);
-
-	files.set(LAYOUT_OPTIONS, null);
-	expect(dev_route_change(compiler, LAYOUT_OPTIONS, 'delete')).toContain(PAGE);
-	await transform(compiler, files);
-	expect(program.registry.size).toBe(0);
-});
-
 test('a page whose csr flips and flips back while dev runs has its regions again', async () => {
 	const files = memory_fs({
 		[PAGE]: IDLE_PAGE,

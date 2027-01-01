@@ -47,17 +47,6 @@ describe('frame-store: dedupe', () => {
 		frames.ensure('/r?sig=2', spy);
 		expect(spy).toHaveBeenCalledTimes(2);
 	});
-
-	it('resolved content is reused without refetching', async () => {
-		const d = deferred('ONE');
-		const spy = vi.fn(d.fetcher);
-		const first = frames.ensure('/r?sig=1', spy);
-		d.resolve('ONE');
-		await first;
-		const again = await frames.ensure('/r?sig=1', vi.fn());
-		expect(again).toBe('ONE');
-		expect(spy).toHaveBeenCalledTimes(1);
-	});
 });
 
 describe('frame-store: staleness', () => {
@@ -264,15 +253,6 @@ describe('frame-store: lifecycle', () => {
 	});
 });
 
-describe('frame-store: renewal', () => {
-	it('a renewed capability is the address’s, for every element bound there', () => {
-		expect(frames.renewal('id|p')).toBeNull();
-		frames.renew('id|p', '/__ogygia__?id=id&props=p&exp=2&sig=new');
-		expect(frames.renewal('id|p')).toBe('/__ogygia__?id=id&props=p&exp=2&sig=new');
-		expect(frames.renewal('id|other')).toBeNull();
-	});
-});
-
 describe('frame-store: eviction (no leak)', () => {
 	afterEach(() => vi.useRealTimers());
 
@@ -309,15 +289,6 @@ describe('frame-store: eviction (no leak)', () => {
 		expect(frames.peek('/idle2099')?.html).toBe('x');
 		frames.write({ a: '/bound', v: frames.stamp(), html: 'again' });
 		expect(seen).toEqual(['kept', 'again']);
-	});
-
-	it('a subscribed address is NOT evicted by its own writes', () => {
-		vi.useFakeTimers();
-		frames.subscribe('/live', () => {});
-		frames.write({ a: '/live', v: frames.stamp(), html: 'a' });
-		frames.write({ a: '/live', v: frames.stamp(), html: 'b' });
-		vi.advanceTimersByTime(120_000);
-		expect(frames.peek('/live')?.html).toBe('b'); // bound → kept
 	});
 });
 

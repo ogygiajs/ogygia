@@ -78,7 +78,9 @@ describe('the virtual modules’ declarations', () => {
 			kit_major: 2,
 			kit_pages: false,
 			version: '1.2.3',
-			dev_server: false
+			dev_server: false,
+			views: false,
+			route_config: []
 		});
 		expect(Object.keys(defines).length).toBe(core.CORE_CONSTANTS.length);
 		expect(defines.__OGYGIA_DEVTOOLS__).toBe('true');
@@ -86,6 +88,23 @@ describe('the virtual modules’ declarations', () => {
 		expect(Object.keys(defines).some((d) => d.startsWith('__OGYGIA_HOOK_'))).toBe(false);
 		expect(defines.__OGYGIA_VERSION__).toBe('"1.2.3"');
 		expect(defines.__OGYGIA_DEV_HMR_URL__).toBe('""');
+	});
+
+	it('say the dev server only under `vite serve`, so a build is never one whatever NODE_ENV says (#2697)', () => {
+		const input = {
+			continuity_forms: false,
+			server_delta: false,
+			devtools: false,
+			devtools_lazy: false,
+			rules: false,
+			kit_major: 2,
+			kit_pages: false,
+			version: '1.2.3',
+			views: false,
+			route_config: []
+		};
+		expect(core.core_defines({ ...input, dev_server: true }).__OGYGIA_DEV_SERVER__).toBe('true');
+		expect(core.core_defines({ ...input, dev_server: false }).__OGYGIA_DEV_SERVER__).toBe('false');
 	});
 
 	it('type each realm export from core’s contract, never from the compiler', () => {

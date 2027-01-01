@@ -1,0 +1,30 @@
+ScrollHold, with the planted bug deadline_waits: SCROLL_HOLD_MS, come while an island above still sleeps, waits another while, and again, so an island whose code failed holds the page for ever
+It breaks Ends.
+
+1. It starts.
+     room = 1
+     at = "clamp"
+     y = "clamp"
+     why = ""
+     open = TRUE
+     zero = FALSE
+     frame = FALSE
+     scrolled = TRUE
+     left = FALSE
+     visitor = FALSE
+     resized = FALSE
+     anchor = "off"
+     asleep = {"r1"}
+     rounds = 0
+2. Grow.
+     room: 1
+       -> 2
+     resized: FALSE
+       -> TRUE
+3. App scroll.
+     y: "clamp"
+       -> "app"
+4. Deadline.
+     rounds: 0
+       -> 1
+Then it goes back to step 3, and round again for ever.

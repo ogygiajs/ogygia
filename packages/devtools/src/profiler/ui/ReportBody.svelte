@@ -71,6 +71,7 @@
 	import { PHASE_LABEL } from '../timeline.ts';
 	import { sync_io, memo_candidates, span_values } from '../insights.ts';
 	import { render_steps } from '../steps.ts';
+	import { median } from '../stats.ts';
 	import { row_href } from './row-anchor.svelte.ts';
 	import type { Since } from '../compare.ts';
 	import type { Analysis } from '../analyze.ts';
@@ -146,11 +147,7 @@
 	const net_total = $derived(net.reduce((s, c) => s + c.ms + (c.body_ms ?? 0), 0));
 	const findings = $derived(derive_findings(a, meta, extras));
 	// what fixing every slow pattern is worth, against the median render (page mode) or the window
-	const render_ms = $derived(
-		meta.runs?.length
-			? [...meta.runs].sort((x, y) => x - y)[Math.floor(meta.runs.length / 2)]
-			: a.duration_ms
-	);
+	const render_ms = $derived(meta.runs?.length ? median(meta.runs) : a.duration_ms);
 	// a CPU pattern's numbers cover every profiled render; a wait pattern's, one
 	const renders = $derived(meta.runs?.length || 1);
 	// the report's own forecast (overlapping fixes counted once, moot ones left out, deleted work in);
@@ -384,11 +381,7 @@
 		return out;
 	});
 
-	const runsMedian = $derived(
-		meta.trigger === 'page' && meta.runs?.length
-			? [...meta.runs].sort((x, y) => x - y)[Math.floor(meta.runs.length / 2)]
-			: 0
-	);
+	const runsMedian = $derived(meta.trigger === 'page' && meta.runs?.length ? median(meta.runs) : 0);
 
 	const budget = $derived(budget_segments(a));
 	const tree = $derived(build_treemap(a));

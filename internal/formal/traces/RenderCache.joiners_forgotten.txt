@@ -1,0 +1,64 @@
+RenderCache, with the planted bug joiners_forgotten: a render that ends answers the call it ran for and none of the calls that joined it, and its flight stays, so they and every later call for its key wait for ever
+It breaks Settles.
+
+1. It starts.
+     how = <<"none", "none", "none">>
+     what = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     asked = 0
+     told = <<<<>>, <<>>, <<>>>>
+     flight = ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+     kept = ("v1" :> [by |-> 0, age |-> 0] @@ "v2" :> [by |-> 0, age |-> 0] @@ "" :> [by |-> 0, age |-> 0])
+     st = <<"idle", "idle", "idle">>
+     waits = <<0, 0, 0>>
+     got = <<[by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"], [by |-> 0, age |-> 0, kind |-> "none"]>>
+     run = <<"none", "none", "none">>
+     key = (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+     order = <<>>
+     dyn = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE @@ 3 :> FALSE)
+2. Asks.
+     asked: 0
+       -> 1
+     flight: ("v1" :> 0 @@ "v2" :> 0 @@ "" :> 0)
+       -> ("v1" :> 1 @@ "v2" :> 0 @@ "" :> 0)
+     st: <<"idle", "idle", "idle">>
+       -> <<"waiting", "idle", "idle">>
+     waits: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     run: <<"none", "none", "none">>
+       -> <<"shared", "none", "none">>
+     key: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+3. Asks.
+     asked: 1
+       -> 2
+     st: <<"waiting", "idle", "idle">>
+       -> <<"waiting", "waiting", "idle">>
+     waits: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     key: (0 :> "none" @@ 1 :> "v1" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "v1" @@ 3 :> "none")
+4. Asks.
+     asked: 2
+       -> 3
+     st: <<"waiting", "waiting", "idle">>
+       -> <<"waiting", "waiting", "waiting">>
+     waits: <<1, 1, 0>>
+       -> <<1, 1, 1>>
+     key: (0 :> "none" @@ 1 :> "v1" @@ 2 :> "v1" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "v1" @@ 2 :> "v1" @@ 3 :> "v1")
+5. Leaves.
+     st: <<"waiting", "waiting", "waiting">>
+       -> <<"left", "waiting", "waiting">>
+     waits: <<1, 1, 1>>
+       -> <<0, 1, 1>>
+6. Leaves.
+     st: <<"left", "waiting", "waiting">>
+       -> <<"left", "waiting", "left">>
+     waits: <<0, 1, 1>>
+       -> <<0, 1, 0>>
+7. Owed by.
+     what: (0 :> "none" @@ 1 :> "none" @@ 2 :> "none" @@ 3 :> "none")
+       -> (0 :> "none" @@ 1 :> "over" @@ 2 :> "none" @@ 3 :> "none")
+     run: <<"shared", "none", "none">>
+       -> <<"ended", "none", "none">>
+Then nothing more happens, for ever.

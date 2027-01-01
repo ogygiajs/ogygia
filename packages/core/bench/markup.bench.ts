@@ -4,6 +4,7 @@
 // packages/rewrite/bench.)
 import { bench } from '@bench/heisenbench/bench';
 import { assemble, locate } from '../src/server/document-assembly.ts';
+import { body_end, read_body, templates_open } from '../src/markup-walk.ts';
 import {
 	dedupe_head_links,
 	HeadTags,
@@ -13,7 +14,11 @@ import {
 	page_declares_speculation_rules,
 	runtime_first
 } from '../src/server/head-presence.ts';
-import { with_early_holes_meta_csp } from '../src/server/early-holes-csp.ts';
+import {
+	add_inline_csp,
+	EMPTY_REGION_SOURCE,
+	with_inline_meta_csp
+} from '../src/server/early-holes-csp.ts';
 import { absolutize_hole_html } from '../src/server/hole-urls.ts';
 import { hole_head } from '../src/server/hole-graph.ts';
 import { island_graph_script } from '../src/server/document-tail.ts';
@@ -95,6 +100,52 @@ bench(
 );
 
 bench(
+	'body end: a page of about a megabyte with no template, read from the back',
+	({ html }) => body_end(html),
+	{
+		setup: () => ({ html: document(1200) }),
+		scale: (_ctx, k) => ({ html: document(1200 * k) })
+	}
+);
+
+bench(
+	'templates open: a streamed chunk of about a megabyte whose declarative shadow roots all close',
+	({ html }) => templates_open(html, 0),
+	{
+		setup: () => ({
+			html: document(1200).replaceAll(
+				'<section',
+				'<template shadowrootmode="open"><b></b></template><section'
+			)
+		}),
+		scale: (_ctx, k) => ({
+			html: document(1200 * k).replaceAll(
+				'<section',
+				'<template shadowrootmode="open"><b></b></template><section'
+			)
+		})
+	}
+);
+
+bench(
+	'body end: a document followed by a template left open with a </body> in it, walked to the real one',
+	({ html }) => body_end(html),
+	{
+		setup: () => ({ html: `${document(300)}<template></body>` }),
+		scale: (_ctx, k) => ({ html: `${document(300 * k)}<template></body>` })
+	}
+);
+
+bench(
+	'read body: the last chunk of a response, with a template after its body end that no next chunk needs walked',
+	({ html }) => read_body(html, 0, false).end,
+	{
+		setup: () => ({ html: `${document(300)}<template>` }),
+		scale: (_ctx, k) => ({ html: `${document(300 * k)}<template>` })
+	}
+);
+
+bench(
 	'assemble: inject the head and the tail into a document',
 	({ html, h, tail }) => assemble(html, locate(html), h, '<meta name="x">', tail).length,
 	{
@@ -147,13 +198,43 @@ bench('region CSS: the tags of a region render’s head', ({ h }) => region_css_
 
 bench(
 	'head: the early start’s hash into a policy meta',
-	({ h }) => with_early_holes_meta_csp(h).length,
+	({ h }) => with_inline_meta_csp(h).length,
 	{
 		setup: () => ({
 			h: head(40).replace(
 				'<title>',
 				`<meta http-equiv="content-security-policy" content="script-src 'self' 'nonce-abc'"><title>`
 			)
+		})
+	}
+);
+
+bench(
+	'head: no policy meta, so no hash pass (every page head)',
+	({ h }) => with_inline_meta_csp(h, [EMPTY_REGION_SOURCE]).length,
+	{ setup: () => ({ h: head(40) }) }
+);
+
+bench(
+	'headers: no CSP header, so no hash pass (every HTML response)',
+	({ h }) => {
+		add_inline_csp(h, [EMPTY_REGION_SOURCE]);
+		return h.has('content-security-policy');
+	},
+	{
+		setup: () => ({ h: new Headers({ 'content-type': 'text/html', 'cache-control': 'no-store' }) })
+	}
+);
+
+bench(
+	'headers: a style-src policy gets the empty-region hash',
+	({ h }) => {
+		add_inline_csp(h, [EMPTY_REGION_SOURCE]);
+		return h.get('content-security-policy')!.length;
+	},
+	{
+		setup: () => ({
+			h: new Headers({ 'content-type': 'text/html', 'content-security-policy': "style-src 'self'" })
 		})
 	}
 );
@@ -279,7 +360,19 @@ const SPLIT_CARDS = [
 	'<x-card><template><x-y></x-y><tr og-h="5">r</tr></template><template><tr><td class="c">c</td></tr></template></x-card>',
 	'<x-card><table><input type="hidden"><tr><td>c</td></tr></table><template><col><x-y></x-y><col></template></x-card>'
 ];
-const CARDS = [MODEL_CARD, TEMPLATE_CARD, CDATA_CARD, SELECT_CARD, REOPEN_CARD, ...SPLIT_CARDS];
+/** Links and a `<b>` the browser adopts away past a block: exactly where only the block sits above,
+ *  unsure where a `<span>` does. */
+const ADOPT_CARD =
+	'<x-card><a>1<div>2<a>3</a></div><b>4<div>5</b>6</div><a>7<div><span>8</a>9</span></div></x-card>';
+const CARDS = [
+	MODEL_CARD,
+	TEMPLATE_CARD,
+	CDATA_CARD,
+	SELECT_CARD,
+	REOPEN_CARD,
+	ADOPT_CARD,
+	...SPLIT_CARDS
+];
 const model_cards = (n: number): string[] =>
 	Array.from({ length: n }, (_, i) => CARDS[i % CARDS.length]);
 
@@ -292,7 +385,12 @@ bench(
 			for (const at = new MarkupCursor(html, open); at.next();) {
 				if (at.kind === 2) n += open.innermost_special.length;
 				if (at.kind !== 1) continue;
-				n += open.would_close('p') + open.would_close('td') + +open.foreign_open + +open.form;
+				n +=
+					open.would_close('p') +
+					open.would_close('td') +
+					+open.foreign_open +
+					+open.form +
+					+open.opens_html('p', false);
 				if (open.height !== 0) n += open.name_at(open.height - 1).length;
 				if (at.contested) n++;
 			}

@@ -30,7 +30,7 @@ function event(url: string, init?: RequestInit) {
 		url: u,
 		request: new Request(u, init),
 		getClientAddress: () => '203.0.113.7',
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,
@@ -67,15 +67,6 @@ describe('a region request, as a machine', () => {
 		expect(into('verified')).toEqual(['probed']);
 		expect(into('probed')).toEqual(['prechecked']);
 		expect(into('prechecked')).toEqual(['received']);
-	});
-
-	it('render before verify is an illegal move', () => {
-		const r = fsm.createRun(region_request);
-		r.go('prechecked');
-		r.go('probed');
-		const loose = r as unknown as { go(to: string): boolean };
-		expect(() => loose.go('rendering')).toThrow(/machine_illegal_move/);
-		expect(() => loose.go('charged')).toThrow(/machine_illegal_move/);
 	});
 
 	it('a GET walks every step in order', async () => {

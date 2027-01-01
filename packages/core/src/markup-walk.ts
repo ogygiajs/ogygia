@@ -798,11 +798,57 @@ function walk_head(
 	return -1;
 }
 
-/** Where a document's body ends: the `<` of its LAST `</body` (any case), found from the back.
- *  Not walked: a page's body is megabytes, and its end is its last bytes. So a `</body>` in a
- *  script or comment AFTER the real end tag would be taken for it, which Kit never writes
+/** Where a document's body ends: the `<` of its LAST `</body` (any case) outside every
+ *  `<template>`, found from the back. `depth`: the templates earlier chunks of the response left
+ *  open ({@link read_body}). Walked only when a template may still be open in front of it (the
+ *  browser ignores a `</body>` there, while one in a table or a select still ends the body for a
+ *  script put before it): a page's body is megabytes, and its end is its last bytes. So a `</body>`
+ *  in a script or comment AFTER the real end tag would be taken for it, which Kit never writes
  *  (test/document-assembly.test.ts names that case). */
-export function body_end(html: string): number {
+export function body_end(html: string, depth: number = 0): number {
+	const at = last_body_end(html);
+	return at === -1 ? -1 : read_from(html, depth, at, false).end;
+}
+
+/** How many `<template>`s are open where `html` ends, when `depth` were open where it starts
+ *  ({@link read_body}). */
+export function templates_open(html: string, depth: number): number {
+	return read_body(html, depth).open;
+}
+
+/** A chunk's body end ({@link body_end}) and the templates it leaves open, from one read: `depth`
+ *  were open where it starts, and `open` goes on to the next chunk of the response. Read as the
+ *  browser reads the markup (a `<template` in script text, a comment, an attribute or svg opens
+ *  nothing, and a stray `</template>` closes nothing) whenever a quick count says a template may be
+ *  open; a chunk that spells no `<template` costs one quick check. With `carry` false (a response's
+ *  last chunk, whose `open` nobody reads) a template after the body end is not walked. */
+export function read_body(
+	html: string,
+	depth: number,
+	carry: boolean = true
+): { end: number; open: number } {
+	return read_from(html, depth, last_body_end(html), carry);
+}
+
+function read_from(
+	html: string,
+	depth: number,
+	at: number,
+	carry: boolean
+): { end: number; open: number } {
+	if (depth === 0 && !ANY_TEMPLATE_RE.test(html)) return { end: at, open: 0 };
+	let open = depth;
+	let before = at === -1 ? 0 : -1;
+	TEMPLATE_RE.lastIndex = 0;
+	for (let m = TEMPLATE_RE.exec(html); m !== null; m = TEMPLATE_RE.exec(html)) {
+		if (before === -1 && m.index > at) before = open;
+		open = html.charCodeAt(m.index + 1) === 47 ? Math.max(0, open - 1) : open + 1;
+	}
+	if (before === -1) before = open;
+	return before === 0 && (open === 0 || !carry) ? { end: at, open } : walk_templates(html, depth);
+}
+
+function last_body_end(html: string): number {
 	// (the usual spelling from the back first; any case from there on, or from the start when it is
 	// not there: a chunk with no body end, or one written in another case)
 	let at = html.lastIndexOf('</body');
@@ -814,6 +860,19 @@ export function body_end(html: string): number {
 
 // static: one search for `body_end`, reset before each use
 const BODY_END_RE = /<\/body[\t\n\f\r />]/gi;
+const ANY_TEMPLATE_RE = /<template/i;
+const TEMPLATE_RE = /<\/?template[\t\n\f\r />]/gi;
+
+function walk_templates(html: string, depth: number): { end: number; open: number } {
+	let open = depth;
+	let end = -1;
+	for (const at = new MarkupCursor(html, new OpenElements(['html', 'body'])); at.next();) {
+		if (at.name === 'template' && at.space === false)
+			open = at.kind === 1 ? open + 1 : Math.max(0, open - 1);
+		else if (open === 0 && at.kind === 2 && at.name === 'body') end = at.start;
+	}
+	return { end, open };
+}
 
 /** What a piece of `markup_tokens` is: text (a raw-text element's whole text too), a start tag, an
  *  end tag, or a comment (a bogus comment and a doctype too). */
@@ -915,6 +974,22 @@ export function html_attrs(html: string, name: string, ne: number): number {
  * of pieces; an object per piece is garbage paid on every request). Read the fields before the next
  * `next()`. `raw`: a text piece that is a raw-text element's text (a script's, a style's…).
  */
+/** A reader that opens some start tags as a stand-in (`<og-as>`) rather than as written: asked for
+ *  each start tag before the model takes it. */
+export interface StandIns {
+	/** Should the start tag `name` (its name ending at `ne`, the tag spanning `start` to `end`, with
+	 *  `attrs` as {@link html_attrs} reads them) open as a stand-in, given the elements `open`? */
+	stands_in(
+		html: string,
+		name: string,
+		ne: number,
+		start: number,
+		end: number,
+		attrs: number,
+		open: OpenElements
+	): boolean;
+}
+
 export class MarkupCursor {
 	kind: MarkupKind = 0;
 	start = 0;
@@ -936,12 +1011,23 @@ export class MarkupCursor {
 	#v = 0;
 	#tag = '';
 	#cdata: boolean;
+	readonly #stand_ins: StandIns | null;
+	readonly #more: boolean;
 	/** `open`: the elements open where `html` starts (a chunk's, read on from the last one), updated
-	 *  as the walk goes. */
-	constructor(html: string, open: OpenElements | null = null) {
+	 *  as the walk goes. `stand_ins`: opens the start tags it picks as `<og-as>`. `more`: `html` is
+	 *  one chunk of a stream that goes on, so a tag its end cuts (`<`, `<d`, `</p`, `<div class="a`)
+	 *  is not text to `open`: the next chunk reads it again, whole. */
+	constructor(
+		html: string,
+		open: OpenElements | null = null,
+		stand_ins: StandIns | null = null,
+		more = false
+	) {
 		this.#html = html;
 		this.open = open ?? new OpenElements();
 		this.#cdata = this.open.cdata;
+		this.#stand_ins = stand_ins;
+		this.#more = more;
 	}
 
 	/** A tag's space: for a start tag, the one it opens in; for an end tag, the one it is read in;
@@ -978,7 +1064,8 @@ export class MarkupCursor {
 			if (i >= n) return false;
 			const open = this.open;
 			if (!step(html, i, null, true, this.#cdata)) {
-				open.text(html, i, n);
+				const cut = this.#more ? tag_cut(html, i, n) : -1;
+				if (cut !== i) open.text(html, i, cut === -1 ? n : cut);
 				q.push(0, i, n, i, open.text_code());
 				this.#i = n;
 			} else {
@@ -996,13 +1083,13 @@ export class MarkupCursor {
 				if (kind === 1) {
 					const name = name_of(html, ns, ne);
 					const raw = raw_name(html, ns, ne);
+					const self = html.charCodeAt(end - 2) === 47;
+					const attrs = html_attrs(html, name, ne);
 					code = space_code(
-						open.start(
-							name,
-							html.charCodeAt(end - 2) === 47,
-							raw !== null,
-							html_attrs(html, name, ne)
-						)
+						this.#stand_ins !== null &&
+							this.#stand_ins.stands_in(html, name, ne, lt, end, attrs, open)
+							? open.start('og-as', self, false, 0, name)
+							: open.start(name, self, raw !== null, attrs)
 					);
 					if (raw !== null && code === 0) next = raw_close(html, end, raw);
 					this.#tag = name;
@@ -1033,6 +1120,17 @@ export class MarkupCursor {
 		this.#at = k + 5;
 		return true;
 	}
+}
+
+/** Where a tag the end of `html` cuts starts in the text `[from, to)` (`to` its end): a `<` before
+ *  a letter, `!` or `/`, or a `<` that is its last character. -1 when none. */
+export function tag_cut(html: string, from: number, to: number): number {
+	for (let lt = html.indexOf('<', from); lt !== -1 && lt < to; lt = html.indexOf('<', lt + 1)) {
+		if (lt + 1 === to) return lt;
+		const c = html.charCodeAt(lt + 1) | 32;
+		if ((c >= 97 && c <= 122) || c === 33 || c === 47) return lt;
+	}
+	return -1;
 }
 
 /** The text of `html` as written, cut where the browser cuts it: each tag and comment, and each

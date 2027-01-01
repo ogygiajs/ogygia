@@ -47,7 +47,14 @@ const RULES =
 import { escape_text } from './escape.ts';
 import { mark_attr, response_mark } from './server/response-mark.ts';
 import { early_holes_head, take_early_holes } from './early-holes-head.ts';
-import { add_early_holes_csp, with_early_holes_meta_csp } from './server/early-holes-csp.ts';
+import {
+	add_inline_csp,
+	EARLY_HOLES_SOURCE,
+	EMPTY_REGION_SOURCE,
+	with_inline_meta_csp
+} from './server/early-holes-csp.ts';
+import { EMPTY_REGION_STYLE_TAG } from './empty-region-style.ts';
+import { join_inline_styles } from './server/inline-styles.ts';
 import { next_tag } from './wire-markup.ts';
 import {
 	page_declares_router_meta,
@@ -155,7 +162,7 @@ export async function document(
 	if (options.title && next_tag(head_so_far(), 'title', 0) === null) {
 		head.push(`<title>${escape_text(options.title)}</title>`);
 	}
-	head.push(CSR_FALSE_META);
+	head.push(CSR_FALSE_META, EMPTY_REGION_STYLE_TAG);
 	if (router_enabled && !page_declares_router_meta(head_so_far())) {
 		head.push(`<meta name="ogygia-router" content="${view_transitions ? 'vt' : 'plain'}">`);
 	}
@@ -212,11 +219,14 @@ export async function document(
 
 	// The runtime bootstrap goes before any script the component's head carries (after its non-JS
 	// head content) — the same order the handle gives a Kit page (head-presence.ts `runtime_first`).
-	const head_html = early.length
-		? with_early_holes_meta_csp(
-				runtime_first(head.join(''), null, page_code_origins(), response_mark(mark_key))
-			)
-		: runtime_first(head.join(''), null, page_code_origins(), response_mark(mark_key));
+	const csp_sources = early.length
+		? [EARLY_HOLES_SOURCE, EMPTY_REGION_SOURCE]
+		: [EMPTY_REGION_SOURCE];
+	join_inline_styles(csp_sources, live_event()?.request);
+	const head_html = with_inline_meta_csp(
+		runtime_first(head.join(''), null, page_code_origins(), response_mark(mark_key)),
+		csp_sources
+	);
 	const html = `<!doctype html>\n<html lang="${escape_text(options.lang ?? 'en')}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${head_html}</head><body>${r.body}${page_context_script()}</body></html>`;
 
 	const headers = new Headers({ 'content-type': 'text/html; charset=utf-8' });
@@ -228,7 +238,6 @@ export async function document(
 	if (options.headers) {
 		for (const [k, v] of new Headers(options.headers)) headers.set(k, v);
 	}
-	// (the early start's script under the caller's policy: server/early-holes-csp.ts)
-	if (early.length) add_early_holes_csp(headers);
+	add_inline_csp(headers, csp_sources);
 	return new Response(html, { status: options.status ?? 200, headers });
 }

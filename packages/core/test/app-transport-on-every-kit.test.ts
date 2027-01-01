@@ -122,7 +122,7 @@ describe("the app's transport, on every Kit", () => {
 			const tail = await with_request_store({ event, state } as never, async () => {
 				await kit_page_ready(true);
 				record_page({}, ['price']);
-				return kit_page_facts_tail();
+				return kit_page_facts_tail(null);
 			});
 			expect(tail).toContain('"Money"');
 			expect(tail).toContain('250');

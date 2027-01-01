@@ -169,9 +169,6 @@ test.describe('holes outlive a CDN-cached document', () => {
 		page,
 		baseURL
 	}) => {
-		const live = await hole_endpoint(baseURL!, '/server');
-		const lp = new URL(live).searchParams;
-		const expired = new URL(signed_at(live, now() - 2 * 3600)).searchParams;
 		// Serve /server as a cache would have kept it: the same document, its hole minted 2h+ ago,
 		// everywhere the document names it (the hole's attribute, and the head's early start). Its
 		// `exp` and `sig` are swapped each on its own: other params (`v`, `ttl`) sit between them.
@@ -179,7 +176,13 @@ test.describe('holes outlive a CDN-cached document', () => {
 			`${baseURL}/server`,
 			while_open(async (route) => {
 				const res = await route.fetch();
-				const html = (await res.text())
+				const served = await res.text();
+				const m = served.match(ENDPOINT_ATTR_RE);
+				if (!m) throw new Error('/server names no hole endpoint');
+				const live = new URL(m[1].replace(AMP_ENTITY_G_RE, '&'), `${baseURL}/server`).href;
+				const lp = new URL(live).searchParams;
+				const expired = new URL(signed_at(live, now() - 2 * 3600)).searchParams;
+				const html = served
 					.replaceAll(`exp=${lp.get('exp')}&`, `exp=${expired.get('exp')}&`)
 					.replaceAll(`sig=${lp.get('sig')}`, `sig=${expired.get('sig')}`);
 				await route.fulfill({ response: res, body: html });

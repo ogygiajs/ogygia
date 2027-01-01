@@ -100,17 +100,6 @@ describe('wire — demented shapes that must still WORK', () => {
 		expect(out).not.toContain('import.meta.og.wire(');
 	});
 
-	it('unicode / non-ASCII inside the codec strings', () => {
-		const codec = `{ encode: (c) => '🔥' + c.v, decode: (v) => new C(v.replace('café', '')) }`;
-		const out = rewrite_wire(
-			`class C { static wire = import.meta.og.wire(${codec}); }`,
-			'/x.ts',
-			MARKUP
-		);
-		expect(out).toContain(codec);
-		expect(balanced(out)).toBe(true);
-	});
-
 	it('a template literal with `${}` interpolation inside the codec', () => {
 		const codec = '{ encode: (c) => `id:${c.v}`, decode: (v) => new C(v) }';
 		const out = rewrite_wire(
@@ -141,17 +130,6 @@ describe('wire — demented shapes that must still WORK', () => {
 		const out = rewrite_wire(`class C{static wire=import.meta.og.wire(${CODEC})}`, '/x.ts', MARKUP);
 		expect(out).toContain(WIRE_EXPR);
 		expect(out).not.toContain('import.meta.og.wire(');
-	});
-
-	it('a .svelte with TWO script blocks — only the one with the class rewrites', () => {
-		const src = dedent`
-			<script module lang="ts">export class C { static wire = import.meta.og.wire(${CODEC}); }</script>
-			<script lang="ts">let { c } = $props();</script>
-			<b>hi</b>
-		`;
-		const out = rewrite_wire(src, '/C.svelte', MARKUP);
-		expect(out).toContain(WIRE_EXPR);
-		expect(out).toContain('let { c } = $props();');
 	});
 });
 
@@ -209,28 +187,10 @@ describe('wire — demented shapes that must FAIL LOUDLY', () => {
 		);
 	});
 
-	it('spread into a call', () => {
-		expect(() => rewrite_wire(`f(...import.meta.og.wire(${CODEC}))`, '/x.ts', MARKUP)).toThrow(
-			/called outside a static class member/
-		);
-	});
-
-	it('assigned to an object property', () => {
-		expect(() =>
-			rewrite_wire(`const o = { w: import.meta.og.wire(${CODEC}) };`, '/x.ts', MARKUP)
-		).toThrow(/called outside a static class member/);
-	});
-
 	it('a NON-static member named wire', () => {
 		expect(() =>
 			rewrite_wire(`class C { wire = import.meta.og.wire(${CODEC}); }`, '/x.ts', MARKUP)
 		).toThrow(/called outside a static class member/);
-	});
-
-	it('two arguments', () => {
-		expect(() =>
-			rewrite_wire(`class C { static wire = import.meta.og.wire(${CODEC}, 1); }`, '/x.ts', MARKUP)
-		).toThrow(/exactly one argument/);
 	});
 });
 

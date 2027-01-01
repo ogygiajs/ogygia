@@ -1,0 +1,46 @@
+PeerProbe, with the planted bug abort_unreachable: the caller's abort reads as no answer: the probe answers unreachable instead of rejecting with the signal's reason
+It breaks AbortRejects.
+
+1. It starts.
+     aborted = FALSE
+     wire = [catalog |-> "none", page |-> "none"]
+     catalog = "none"
+     listening = FALSE
+     pages = "none"
+     asks = [catalog |-> 0, page |-> 0]
+     settled = "no"
+     first = FALSE
+     body = "none"
+     called = FALSE
+     get = [catalog |-> "none", page |-> "none"]
+     timer = "none"
+2. Probe.
+     wire: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     listening: FALSE
+       -> TRUE
+     asks: [catalog |-> 0, page |-> 0]
+       -> [catalog |-> 1, page |-> 1]
+     called: FALSE
+       -> TRUE
+     get: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     timer: "none"
+       -> "set"
+3. Abort.
+     aborted: FALSE
+       -> TRUE
+     catalog: "none"
+       -> "null"
+     listening: TRUE
+       -> FALSE
+     pages: "none"
+       -> "unreachable"
+     settled: "no"
+       -> "answer"
+     first: FALSE
+       -> TRUE
+     get: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "null", page |-> "null"]
+     timer: "set"
+       -> "cleared"

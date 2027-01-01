@@ -9,7 +9,20 @@
 import { define_messages, prose, type MessagesOf } from '@ogygia/core/internal/messages';
 
 /** The errors: `throw new OgygiaError(code, args)`. */
-export const BARRELS_ERRORS = {};
+export const BARRELS_ERRORS = {
+	barrels_import_moved: {
+		until: '0.20',
+		text: (): string => 'barrels() moved to @ogygia/barrels/vite: change the import.',
+		details: (): string => prose`
+			\`barrels()\` is a Vite plugin, and like every other ogygia plugin package it lives at
+			the package's \`/vite\` entry now. The root \`@ogygia/barrels\` entry keeps only this
+			error, so an old vite.config stops here instead of with a bare \`is not a function\`.
+
+			Change the import to \`import { barrels } from '@ogygia/barrels/vite'\`. The options, and
+			the \`BarrelsOptions\` and \`Matcher\` types, are the same there.
+		`
+	}
+};
 
 /** The warnings: `warn(code, args, ...rest)`; the build's reports print with `line(code, args)`. */
 export const BARRELS_WARNINGS = {

@@ -21,6 +21,7 @@ export { default as Search } from './Search.svelte';
 export { default as ThemeToggle } from './ThemeToggle.svelte';
 export { default as Sheet } from './Sheet.svelte';
 export { default as BottomBar } from './BottomBar.svelte';
+export { default as ShellBar } from './ShellBar.svelte';
 export { default as Switcher } from './Switcher.svelte';
 export { default as SiteSlot } from './SiteSlot.svelte';
 export { roving } from './roving.ts';

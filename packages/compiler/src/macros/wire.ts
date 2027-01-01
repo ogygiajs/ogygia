@@ -7,7 +7,7 @@ import { splice_text, type Edit } from '../splice.ts';
 const STATIC_WIRE_TAIL_RE = /\bstatic\s+wire\s*=\s*$/;
 
 /** The key expression a wire member rewrites to — the same symbol the runtime registry uses. */
-export const WIRE_EXPR = "Symbol.for('ogygia.wire')";
+export const WIRE_EXPR = "globalThis.Symbol.for('ogygia.wire')";
 const MARKER = 'import.meta.og.wire';
 
 type Node = AstNode;

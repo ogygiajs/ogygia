@@ -1,0 +1,21 @@
+Queue, with the planted bug throw_quiet: a start that throws is not reported
+It breaks ThrowReported.
+
+1. It starts.
+     holding = 0
+     throws = <<FALSE, FALSE, FALSE>>
+     line = <<>>
+     said = <<0, 0, 0>>
+     pushed = <<>>
+     last = <<>>
+     st = <<"new", "new", "new">>
+     due = <<FALSE, FALSE, FALSE>>
+     closed = FALSE
+     timed = <<FALSE, FALSE, FALSE>>
+2. Pushes.
+     throws: <<FALSE, FALSE, FALSE>>
+       -> <<TRUE, FALSE, FALSE>>
+     pushed: <<>>
+       -> <<1>>
+     st: <<"new", "new", "new">>
+       -> <<"threw", "new", "new">>

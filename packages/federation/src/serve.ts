@@ -7,27 +7,18 @@
  * handle owns all of it, so a `federate()` in hooks.server.ts is the whole wiring.
  */
 import { version } from '$app/env';
-import {
-	backoffAfter,
-	clock,
-	flights,
-	machine,
-	policy,
-	random,
-	say,
-	type Policy
-} from '@ogygia/machine';
+import { backoffAfter, clock, flights, policy, random, say, type Policy } from '@ogygia/machine';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { ServerApp } from '@ogygia/core/plugin';
-import { OG_MOVED } from '@ogygia/core/internal/server';
+import { EMPTY_REGION_STYLE_TAG, note_fragment, OG_MOVED } from '@ogygia/core/internal/server';
 import { current_federation } from './registry.ts';
 import { broadcast_thaw, deploy_thaws, SourceCapture } from './federate.ts';
 import { set_hole_signer } from './hole.ts';
 import { fed_app } from './app.ts';
+import { reads_of } from './carry.ts';
 import { warn } from './messages.ts';
 import {
 	verify_signed_request,
-	attach_claims,
 	absolutize,
 	lift_document,
 	moved_card,
@@ -43,7 +34,7 @@ import {
 	type Claims,
 	type VerifyConfig
 } from './wire.ts';
-import type { Federation, Peer } from './types.ts';
+import type { Federation, Peer, Widget } from './types.ts';
 import { hop_failure_status } from './peer.ts';
 
 const HOLE_PATH = '/og/frag';
@@ -94,7 +85,7 @@ export function install_federation(app: ServerApp): void {
 /** A thaw found due: its notice id, the peers that have not taken it, and the rounds sent so far. */
 type Owed = { id: string; peers: ReadonlySet<string>; rounds: number };
 
-const deploy_thaw = machine<{
+const deploy_thaw = $machine<{
 	unchecked: { after: number; owed: Owed | null };
 	checking: { run: Promise<void> };
 	done: {};
@@ -119,11 +110,11 @@ const DEPLOY_RETRY_MS = backoffAfter(DEPLOY_THAW_POLICY, 1);
 /** How many rounds an owed thaw is sent to the peers that missed it before it is given up. */
 export const DEPLOY_THAW_ROUNDS: number = DEPLOY_THAW_POLICY.attempts;
 
-let deploy = deploy_thaw.create({ after: 0, owed: null });
+let deploy = $machine.$run(deploy_thaw, { after: 0, owed: null });
 
 /** Tests: forget the deploy thaw's state (a fresh boot). */
 export function reset_deploy_thaw_for_tests(): void {
-	deploy = deploy_thaw.create({ after: 0, owed: null });
+	deploy = $machine.$run(deploy_thaw, { after: 0, owed: null });
 }
 
 /** The deploy check for this request: start it, join the one running, or nothing (done, or one to
@@ -134,7 +125,7 @@ export function deploy_thaw_check(fed: Federation): Promise<void> {
 	if (s.kind === 'checking') return s.run;
 	if (s.kind === 'done' || clock.mono() < s.after) return Promise.resolve();
 	const run = check_deploy(fed, s.owed).then(checked);
-	deploy.move('unchecked', 'checking', { run });
+	deploy.$move('unchecked', 'checking', { run });
 	return run;
 }
 
@@ -143,9 +134,9 @@ type Checked = { done: true } | { done: false; owed: Owed | null };
 
 /** A check ended: done, or tried again by a request after DEPLOY_RETRY_MS. */
 function checked(c: Checked): void {
-	if (c.done) deploy.move('checking', 'done');
+	if (c.done) deploy.$move('checking', 'done');
 	else
-		deploy.move('checking', 'unchecked', { after: clock.mono() + DEPLOY_RETRY_MS, owed: c.owed });
+		deploy.$move('checking', 'unchecked', { after: clock.mono() + DEPLOY_RETRY_MS, owed: c.owed });
 }
 
 /** One check (it never throws). `owed`: the thaw an earlier check found due, still owed. */
@@ -256,7 +247,9 @@ async function serve_expose(fed: Federation, event: RequestEvent): Promise<Respo
 	const fwd = new Request(target, { method: request.method, headers: request.headers, body });
 	fwd.headers.delete(USER_HEADER_NAME); // the raw header never counts as identity
 	fwd.headers.set('traceparent', trace.traceparent);
-	attach_claims(fwd, claims);
+	const app = fed_app();
+	app?.linkRequest(fwd, request, 'forward', claims ?? {});
+	note_fragment(request, fed.base + path);
 
 	const capture = new SourceCapture(request);
 	const sources = capture.sources;
@@ -267,11 +260,16 @@ async function serve_expose(fed: Federation, event: RequestEvent): Promise<Respo
 		capture.end();
 	}
 
+	const reads = app ? reads_of(app, fwd, request) : {};
+	for (const [name, value] of Object.entries(reads))
+		if (value === null) app?.vary(request, name);
+		else app?.vary(request, name, value);
 	const doc = (d: Record<string, unknown>) => {
 		const ms = Math.round((clock.mono() - t0) * 10) / 10;
 		return json_response(
 			{
 				...d,
+				reads,
 				sources: [...sources],
 				build: version,
 				trace: { trace_id: trace.trace_id, span_id: trace.span_id },
@@ -304,7 +302,7 @@ async function serve_widget(fed: Federation, event: RequestEvent, name: string):
 		const widgets = Object.fromEntries(
 			names.map((n) => [n, { props: [...(fed.widgets.get(n)!.props ?? [])].sort() }])
 		);
-		return json_response({ names, widgets });
+		return json_response({ names, widgets, vary: [...fed.vary].sort() });
 	}
 	let user: Claims | undefined;
 	if (!fed.open) {
@@ -321,7 +319,7 @@ async function serve_widget(fed: Federation, event: RequestEvent, name: string):
 
 	const capture = new SourceCapture(request);
 	const sources = capture.sources;
-	let baked: { html: string | null };
+	let baked: Awaited<ReturnType<Widget>>;
 	try {
 		baked = await def.make(props, { user, request, url });
 	} finally {
@@ -331,7 +329,7 @@ async function serve_widget(fed: Federation, event: RequestEvent, name: string):
 	const ms = Math.round((clock.mono() - t0) * 10) / 10;
 	return json_response(
 		{
-			html: absolutize(baked.html, url.origin),
+			html: with_empty_region_style(absolutize(baked.html, url.origin)),
 			origin: url.origin,
 			sources: [...sources],
 			build: version,
@@ -341,6 +339,12 @@ async function serve_widget(fed: Federation, event: RequestEvent, name: string):
 		200,
 		{ 'server-timing': `og-fragment;dur=${ms}` }
 	);
+}
+
+/** A widget's HTML, with the empty-region style before it when it holds a region: a host page
+ *  without ogygia's head still gives its empty regions a box. */
+export function with_empty_region_style(html: string): string {
+	return html.includes('<ogygia-region') ? EMPTY_REGION_STYLE_TAG + html : html;
 }
 
 // ── deferred holes: /og/frag (the shell's own signed capability) ──────────────────────────────
@@ -371,23 +375,16 @@ async function serve_hole(fed: Federation, event: RequestEvent): Promise<Respons
 		return hole_html(got.html, opened.headers);
 	}
 
-	// claims are derived HERE, server-side, from the shell's own session — never from the browser
-	const claims = fed.visitor?.({
-		request: event.request,
-		url,
-		cookies: event.cookies,
-		locals: event.locals
-	});
 	// (a renewal's answer carries the fresh capability, which the runtime adopts for later fetches)
 	const answer = (html: string, status = 200) => hole_html(html, opened.headers, status);
 	try {
 		if (kind === 'widget') {
 			const props: Record<string, string> = {};
 			for (const [k, v] of new URLSearchParams(search)) props[k] = v;
-			const wdoc = await peer.widgetDoc(target, props, { claims, traceparent });
+			const wdoc = await peer.widgetDoc(event.request, target, props, traceparent);
 			return answer(wdoc.html);
 		}
-		const doc = await peer.doc(target, search, claims, traceparent);
+		const doc = await peer.doc(event.request, target, search, traceparent);
 		if (doc.location) return answer(String(moved_card(OG_MOVED, 'section', doc.location)));
 		if (doc.status >= 400) return answer('', doc.status);
 		return answer((doc.css?.join('') ?? '') + (doc.head ?? '') + doc.body);
@@ -453,8 +450,8 @@ async function apply_thaw(n: Received): Promise<number> {
 	const local = map_thaw_tags(n.sender_name, n.tags);
 	// the cached documents from that peer go either way (they are this app's own memory); the
 	// stored pages go through the store, which can fail (the store said why: plugin_hook_failed)
-	if (local.length) n.sender.drop(new Set(local));
-	else if (n.tags === 'all') n.sender.drop('all');
+	if (local.length) await n.sender.drop(new Set(local));
+	else if (n.tags === 'all') await n.sender.drop('all');
 	if (local.length) await fed_app()?.notify.invalidate(local);
 	else if (n.tags === 'all') await fed_app()?.notify.invalidate([`a:${n.sender_name}`]);
 	// chain: tell MY consumers, with the tags I just applied, hop+1 (an outbox send, kept alive past

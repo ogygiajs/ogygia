@@ -1,5 +1,4 @@
 import { plainFlights, STALE, type Life, type Run, type Stale } from '@ogygia/machine';
-import { createRun } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
 import { import_again } from './import-again.ts';
 import { download_next, GIVE_UP, WAIT_ONLINE, type DownloadVerdict } from './network.ts';
@@ -208,39 +207,39 @@ const settled_now = (path: string, holder: Holder): boolean =>
 	class_download_failure(path) === undefined || given_up_for(path, holder);
 
 async function attempt(m: PageClass, path: string, holder: Holder, tries: number): Promise<void> {
-	m.go('loading', { tries });
+	m.$go('loading', { tries });
 	const visit = m.visit();
 	$await(visit.task(() => load(path)));
 	const failure = class_download_failure(path);
 	if (failure === undefined || given_up_for(path, holder)) {
-		m.go('settled');
+		m.$go('settled');
 		return;
 	}
 	const after = $await(visit.task(() => download_next(failure, tries + 1, region_fetch)));
-	if (settled_now(path, holder)) m.go('settled');
+	if (settled_now(path, holder)) m.$go('settled');
 	else if (after.next === GIVE_UP) {
 		const how = VERDICT_FAILURE[after.verdict];
 		const tab = FOR_TAB.has(how) && holder.key === holder.visit;
 		give_up_class(path, how, tab ? null : holder.life);
-		m.go('settled');
+		m.$go('settled');
 	} else if (after.next === WAIT_ONLINE) {
-		m.go('offline', { error: failure });
+		m.$go('offline', { error: failure });
 		// oxlint-disable-next-line ogygia/no-silent-failures -- an attempt never rejects: it moves its machine, which its waiters read
 		m.visit().listen(window, 'online', () => void attempt(m, path, holder, 0));
 	} else {
-		m.go('retrying', { tries: tries + 1, error: failure });
+		m.$go('retrying', { tries: tries + 1, error: failure });
 		// oxlint-disable-next-line ogygia/no-silent-failures -- an attempt never rejects: it moves its machine, which its waiters read
 		m.visit().later(() => void attempt(m, path, holder, tries + 1), after.next);
 	}
 }
 
 function settle(path: string, holder: Holder): Promise<unknown> {
-	const m: PageClass = createRun(page_class_definition);
+	const m: PageClass = $machine.$run(page_class_definition);
 	holder.life.defer(() => m.stop());
-	if (given_up_for(path, holder)) m.go('settled');
+	if (given_up_for(path, holder)) m.$go('settled');
 	// oxlint-disable-next-line ogygia/no-silent-failures -- an attempt never rejects: it moves its machine, which its waiters read
 	else void attempt(m, path, holder, 0);
-	return m.wait('settled');
+	return m.$wait('settled');
 }
 
 // oxlint-disable-next-line ogygia/no-promise-cache -- not a cache of work: each holder's one settle of each class, which never rejects, shared by the regions that wait on it and gone with the holder

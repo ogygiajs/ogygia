@@ -1,0 +1,61 @@
+ScopeHolds, with the planted bug task_hangs: a close does not settle the tasks still waiting: each waits for its work, which may never land
+It breaks StaleOnceClosed.
+
+1. It starts.
+     phase = "none"
+     aborted = FALSE
+     thrown = {}
+     throwing = <<FALSE, FALSE, FALSE>>
+     cleanup = "held"
+     list = <<>>
+     errs = {}
+     threw = {}
+     act = <<"none", 0>>
+     worked = <<FALSE, FALSE>>
+     task = <<"none", "none">>
+     closed = FALSE
+     frees = <<0, 0, 0>>
+     hold = <<"none", "none", "none">>
+2. App starts.
+     phase: "none"
+       -> "signal"
+     act: <<"none", 0>>
+       -> <<"task_closes", 1>>
+     worked: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     task: <<"none", "none">>
+       -> <<"waiting", "none">>
+     closed: FALSE
+       -> TRUE
+3. Aborts.
+     phase: "signal"
+       -> "heard"
+     aborted: FALSE
+       -> TRUE
+     act: <<"task_closes", 1>>
+       -> <<"none", 0>>
+4. Signal heard.
+     phase: "heard"
+       -> "take"
+     act: <<"none", 0>>
+       -> <<"nothing", 0>>
+5. Takes.
+     phase: "take"
+       -> "release"
+     act: <<"nothing", 0>>
+       -> <<"none", 0>>
+6. Released.
+     phase: "release"
+       -> "cleanup"
+7. Cleanup runs.
+     phase: "cleanup"
+       -> "return"
+     cleanup: "held"
+       -> "ran"
+     act: <<"none", 0>>
+       -> <<"nothing", 0>>
+8. Returns.
+     phase: "return"
+       -> "none"
+     act: <<"nothing", 0>>
+       -> <<"none", 0>>

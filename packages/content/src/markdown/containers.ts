@@ -1,4 +1,5 @@
 import { html } from '@ogygia/core/plugin/utils';
+import { LINE_BREAK_RE } from './lines.ts';
 
 const LABELS: Record<string, string> = {
 	tip: 'TIP',
@@ -44,32 +45,42 @@ export function has_containers(src: string): boolean {
  * side of the body, so Markdown still renders inside. The title is written into the `.svx` source as
  * Svelte markup, braces escaped (#469). A `:::` inside fenced code is left as it is. Containers nest,
  * and one the author never closed is closed at the end. Only `:::` lines change.
+ *
+ * Returns the code, with the source line (from 0) each line of it came from, or null for a source
+ * with no container.
  */
-export function transform_containers(src: string): string {
-	if (!has_containers(src)) return src;
+export function container_lines(src: string): { code: string; from: readonly number[] | null } {
+	if (!has_containers(src)) return { code: src, from: null };
 
-	const lines = src.split('\n');
+	const lines = src.split(LINE_BREAK_RE);
 	const out: string[] = [];
+	const from: number[] = [];
 	const open_kinds: string[] = [];
 	let fence: string | null = null;
+	let at = 0;
+	const push = (...written: string[]): void => {
+		out.push(...written);
+		for (let k = 0; k < written.length; k++) from.push(at);
+	};
 
-	for (const line of lines) {
+	for (; at < lines.length; at++) {
+		const line = lines[at]!;
 		const fm = FENCE.exec(line);
 		if (fm) {
 			const ch = fm[2][0];
 			if (fence === null) fence = ch;
 			else if (ch === fence) fence = null;
-			out.push(line);
+			push(line);
 			continue;
 		}
 		if (fence !== null) {
-			out.push(line);
+			push(line);
 			continue;
 		}
 
 		if (CLOSE.test(line) && open_kinds.length) {
 			const kind = open_kinds.pop()!;
-			out.push('', kind === 'details' ? '</details>' : '</div>', '');
+			push('', kind === 'details' ? '</details>' : '</div>', '');
 			continue;
 		}
 
@@ -81,14 +92,14 @@ export function transform_containers(src: string): string {
 				const title = om[2].trim() || LABELS[name] || name.toUpperCase();
 				open_kinds.push(kind);
 				if (kind === 'details') {
-					out.push(
+					push(
 						'',
 						`<details class="og-admonition og-admonition-details">`,
 						String(html.svelte`<summary class="og-admonition-title">${title}</summary>`),
 						''
 					);
 				} else {
-					out.push(
+					push(
 						'',
 						`<div class="og-admonition og-admonition-${kind}" role="note">`,
 						String(html.svelte`<p class="og-admonition-title">${title}</p>`),
@@ -99,13 +110,14 @@ export function transform_containers(src: string): string {
 			}
 		}
 
-		out.push(line);
+		push(line);
 	}
 
+	at = lines.length - 1;
 	while (open_kinds.length) {
 		const kind = open_kinds.pop()!;
-		out.push('', kind === 'details' ? '</details>' : '</div>', '');
+		push('', kind === 'details' ? '</details>' : '</div>', '');
 	}
 
-	return out.join('\n');
+	return { code: out.join('\n'), from };
 }

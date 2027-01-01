@@ -16,7 +16,8 @@ import {
 	core_compile
 } from '../../../packages/core/macros.config.ts';
 import { macro_packages } from '../../../packages/config/src/macro-packages.ts';
-import { compile_file, package_options } from '../../macros/src/plugin.ts';
+import { compile_file, package_options, read_options } from '../../macros/src/plugin.ts';
+import { write_whole } from './whole-file.ts';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
 const MODE = process.env.NODE_ENV === 'production' ? 'prod' : 'dev';
@@ -35,7 +36,7 @@ const MACRO_ROOTS: ReadonlyArray<{ readonly root: string; readonly compile: Comp
 		compile: (code: string, file: string) => core_compile(code, file, MODE)
 	})),
 	...macro_packages().map((dir) => {
-		const options = { ...package_options(dir), mode: MODE } as const;
+		const options = read_options({ ...package_options(dir), mode: MODE });
 		return {
 			root: join(dir, 'src') + sep,
 			compile: (code: string, file: string) => compile_file(options, code, file)
@@ -55,21 +56,27 @@ export function mirrored(file: string): string | null {
 	const known = compiled.get(file);
 	if (known !== undefined) return known;
 	let out: string | null = null;
+	const code = macro_compiled(file);
+	if (code !== null) {
+		out = join(MIRROR, relative(REPO, file));
+		mkdirSync(dirname(out), { recursive: true });
+		write_whole(out, code);
+	}
+	compiled.set(file, out);
+	return out;
+}
+
+/** A source file as its build compiles it with the macros, or null when it has none (it loads as
+ *  it is). */
+export function macro_compiled(file: string): string | null {
 	const compile =
 		file.endsWith('.ts') && !file.endsWith('.d.ts') && !SVELTE_RE.test(file)
 			? compiler_of(file)
 			: null;
-	if (compile !== null) {
-		const code = readFileSync(file, 'utf8');
-		const result = compile(code, file);
-		if (result !== null && result.code !== code) {
-			out = join(MIRROR, relative(REPO, file));
-			mkdirSync(dirname(out), { recursive: true });
-			writeFileSync(out, result.code);
-		}
-	}
-	compiled.set(file, out);
-	return out;
+	if (compile === null) return null;
+	const code = readFileSync(file, 'utf8');
+	const result = compile(code, file);
+	return result !== null && result.code !== code ? result.code : null;
 }
 
 /** A mirror file's URL as the source file it compiles, keeping its query (a fresh module graph). */
@@ -110,9 +117,10 @@ export function as_run(files: readonly string[]): string[] {
 	});
 }
 
-/** The files of another checkout (`files`, repository paths under `root`) made the form a run
- *  loads, in place, as {@link as_run} names this checkout's: each core file with macros compiled.
- *  The files this checkout's macros cannot compile stay as written, and are returned. */
+/** `files` (repository paths under `root`, a copy of this checkout's files) made the form a run
+ *  loads, in place, as {@link as_run} names them: each file with macros compiled as this checkout's
+ *  build compiles it. The gate calls a base commit's own copy of this on that commit's files
+ *  (./base-compile.ts). The files these macros cannot compile stay as written, and are returned. */
 export function compile_as_run(root: string, files: readonly string[]): string[] {
 	const kept: string[] = [];
 	for (const f of files) {

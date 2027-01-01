@@ -94,7 +94,7 @@ export const router = routes(
 
 ## Shared loads {#share}
 
-The loads on a branch all start at once, as in Kit, so a page with three loads waits for the slowest, not the sum. When one load needs another's result, wrap the shared one in `load()` and await it. A `load()` value runs **once per request**: the layout's own run and every `await` of it share one result. That's Kit's `await parent()`, without waiting on the whole parent.
+The loads on a branch all start at once, as in Kit, so a page with three loads waits for the slowest, not the sum. When one load needs another's result, wrap the shared one in `load()` and await it. A `load()` value runs *once per request*: the layout's own run and every `await` of it share one result. That's Kit's `await parent()`, without waiting on the whole parent.
 
 ```ts title=src/lib/router.ts
 import {

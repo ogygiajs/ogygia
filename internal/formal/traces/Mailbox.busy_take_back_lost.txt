@@ -3,12 +3,16 @@ It breaks GetsItsTurn.
 
 1. It starts.
      posted = <<>>
+     answer = <<"none", "none", "none">>
+     said = <<"none", "none", "none">>
      pc = <<"new", "new", "new">>
      waited = <<0, 0, 0>>
      holder = 0
+     late = <<>>
      queue = <<>>
      started = <<>>
      closed = FALSE
+     form = <<"post", "post", "post">>
 2. Post.
      posted: <<>>
        -> <<1>>
@@ -66,37 +70,7 @@ It breaks GetsItsTurn.
 10. Taken back.
      pc: <<"lost", "settled", "running">>
        -> <<"lost", "lost", "running">>
-11. Handler waits.
-     pc: <<"lost", "lost", "running">>
-       -> <<"lost", "lost", "waiting">>
-     waited: <<1, 1, 0>>
-       -> <<1, 1, 1>>
-     holder: 3
-       -> 0
-12. Work settled.
-     pc: <<"lost", "lost", "waiting">>
-       -> <<"lost", "lost", "settled">>
-13. Taken back.
-     pc: <<"lost", "lost", "settled">>
-       -> <<"lost", "lost", "running">>
-     holder: 0
-       -> 3
-14. Handler waits.
-     pc: <<"lost", "lost", "running">>
-       -> <<"lost", "lost", "waiting">>
-     waited: <<1, 1, 1>>
-       -> <<1, 1, 2>>
-     holder: 3
-       -> 0
-15. Work settled.
-     pc: <<"lost", "lost", "waiting">>
-       -> <<"lost", "lost", "settled">>
-16. Taken back.
-     pc: <<"lost", "lost", "settled">>
-       -> <<"lost", "lost", "running">>
-     holder: 0
-       -> 3
-17. Handler ends.
+11. Handler ends.
      pc: <<"lost", "lost", "running">>
        -> <<"lost", "lost", "done">>
      holder: 3

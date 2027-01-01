@@ -152,7 +152,7 @@ function serve(request: Request, kit: Kit, route: string | null = null): Promise
 }
 
 /** The visitor's view of the page itself: Kit matched it to the route. */
-const view_page = (kit: Kit) => serve(new Request(PAGE), kit, ROUTE);
+const view_page = (kit: Kit, page = PAGE) => serve(new Request(page), kit, ROUTE);
 
 function hole(endpoint: string, kit: Kit, headers: Record<string, string> = {}): Promise<string> {
 	const request = new Request(new URL(endpoint, ORIGIN), {
@@ -391,14 +391,15 @@ describe('a page lookup that ran only some loads, in a rules build', () => {
 		install_server_rules();
 		nodes[ROUTE] = { nodes: [['locale'], []], universal: false };
 		const kit = new Kit([layout_locale, () => ({})]);
-		await view_page(kit);
-		await hole(mint_server_region(HEAVY, {}), kit);
+		const boots = `${ORIGIN}/shop/boots`;
+		await view_page(kit, boots);
+		await hole(mint_server_region(HEAVY, {}), kit, { referer: boots });
 		await new Promise((r) => setTimeout(r, 0));
 		expect(
 			server_rules
 				.broken()
 				.filter(
-					(b) => b.code === 'rule_page_lookup_key_skipped' && b.detail.includes('/shop/socks')
+					(b) => b.code === 'rule_page_lookup_key_skipped' && b.detail.includes('/shop/boots')
 				)
 		).toEqual([]);
 	});

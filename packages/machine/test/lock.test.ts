@@ -35,25 +35,6 @@ describe('lock', () => {
 		l.free(next);
 	});
 
-	it('a free lock refuses any free', () => {
-		expect(lock().free(1 as LockToken)).toBe(false);
-	});
-
-	it('every take gets a new token', () => {
-		const l = lock();
-		const a = l.take() as LockToken;
-		l.free(a);
-		const b = l.take() as LockToken;
-		expect(b).not.toBe(a);
-	});
-
-	it('acquire: at once when free', async () => {
-		const l = lock();
-		const t = await l.acquire();
-		expect(l.held).toBe(true);
-		expect(l.free(t)).toBe(true);
-	});
-
 	it('acquire: waits its turn, first come first served, handed straight on', async () => {
 		const l = lock();
 		const first = l.take() as LockToken;

@@ -122,3 +122,21 @@ describe('links() and a dotted page id', () => {
 		]);
 	});
 });
+
+describe('two coordinates whose axis values run together', () => {
+	it('each read its own outline', async () => {
+		const asked: string[] = [];
+		const s = site({
+			outline: dimensions({
+				axes: { a: { values: ['x', 'x\0y'] }, b: { values: ['z', 'y\0z'] } },
+				resolve: ({ a, b }) => {
+					asked.push(`${a}+${b}`);
+					return coll([entry('guide/a', 0, { title: `${a}+${b}` })]);
+				}
+			})
+		});
+		await s.nav({ slug: 'x\0y/guide/a' });
+		await s.nav({ slug: 'y\0z/guide/a' });
+		expect(asked).toEqual(['x\0y+z', 'x+y\0z']);
+	});
+});

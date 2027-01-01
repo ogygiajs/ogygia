@@ -10,12 +10,7 @@ import type { Component } from 'svelte';
 import Region from '../src/Region.svelte';
 import Tiny from './_fixtures/Tiny.svelte';
 import KitPagePass from './_fixtures/KitPagePass.svelte';
-import {
-	DocumentTail,
-	set_tail_reader,
-	document_tail,
-	props_preview
-} from '../src/server/document-tail.ts';
+import { DocumentTail, set_tail_reader, props_preview } from '../src/server/document-tail.ts';
 import { decode_island_graph } from '../src/island-graph-read.ts';
 import { PropsWire } from '../src/server/props-wire.ts';
 import { SeedIndex } from '../src/seed-index.ts';
@@ -190,12 +185,6 @@ describe('DocumentTail', () => {
 		expect(t.empty).toBe(false);
 		expect(t.render()).toContain('<script type="application/ogygia-holes" data-ogygia-holes>');
 	});
-
-	it('document_tail() is null until a reader is installed', () => {
-		expect(document_tail()).toBeNull();
-		install_tail();
-		expect(document_tail()).toBe(tail);
-	});
 });
 
 describe('Region.svelte × the tail', () => {
@@ -313,10 +302,12 @@ describe('Region.svelte × the tail', () => {
 		set_wake_code(['/chunks/core.js', '/chunks/svelte.js']);
 		try {
 			install_tail();
-			void render_in_kit_pass([{ ...island({ n: 7 }), load: undefined, visible: true }]).body;
+			const _visible = render_in_kit_pass([
+				{ ...island({ n: 7 }), load: undefined, visible: true }
+			]).body;
 			expect(tail.wakes_at_load).toBe(false);
 			install_tail();
-			void render_in_kit_pass([
+			const _both = render_in_kit_pass([
 				island({ n: 1 }),
 				{ ...island({ n: 2 }), load: undefined, visible: true }
 			]).body;

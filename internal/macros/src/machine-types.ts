@@ -1,6 +1,6 @@
 /**
  * Which `$machine` definition a call site belongs to, read from types: a site does not say
- * (`this.#hole.go('armed')`: `#hole` is a private field typed `Hole`), so the build asks the
+ * (`this.#hole.$go('armed')`: `#hole` is a private field typed `Hole`), so the build asks the
  * TypeScript checker, over one Program of the package (compilerkit's `TypedProgram`).
  *
  * - A machine (`Run<S, T>`, `@ogygia/machine`'s run.ts) is resolved by its steps' type `T`, the
@@ -13,6 +13,7 @@
  * @packageDocumentation
  */
 import { TypedProgram, nodeAt, ts } from 'ogygia-internal-compilerkit/checker';
+import { REWRITTEN } from './names.ts';
 
 /** A definition as the types read it: its name and its states in order (a state's int is its
  *  index). */
@@ -22,10 +23,12 @@ export interface MachineAt {
 }
 
 /** What a site is: a machine's (`run`: a machine itself; `state`: one of its states' values), not
- *  one (`null`), or one the types cannot name (`refused`, why). */
+ *  one (`null`), one the types cannot name (`refused`, why), or a member the build rewrites
+ *  written on a machine without its `$` (`unprefixed`: the name as written). */
 export type SiteAt =
 	| { readonly of: 'run' | 'state'; readonly machine: MachineAt }
 	| { readonly refused: string }
+	| { readonly unprefixed: string }
 	| null;
 
 interface Read {
@@ -35,8 +38,8 @@ interface Read {
 	readonly t: ts.Type;
 }
 
-/** `@ogygia/machine`'s run.ts or machine.ts, as its source or its built declarations. */
-const MACHINE_FILE_RE = /[/\\]machine[/\\](?:src|dist)[/\\](run|machine)\.(?:d\.)?ts$/;
+/** `@ogygia/machine`'s run.ts, as its source or its built declarations. */
+const MACHINE_FILE_RE = /[/\\]machine[/\\](?:src|dist)[/\\](run)\.(?:d\.)?ts$/;
 const STATE_ALIASES: ReadonlySet<string> = new Set(['StateOf', 'StateIn']);
 /** The types whose `kind` is a state's: a state's value, typed or plain. */
 const STATE_TYPES: ReadonlySet<string> = new Set(['StateOf', 'State']);
@@ -80,7 +83,7 @@ export class MachineTypes {
 		return read_definition(at.checker, node);
 	}
 
-	/** What the member read (`X.kind`) or the call (`X.go(…)`) spanning `start`–`end` of `file`
+	/** What the member read (`X.$kind`) or the call (`X.$go(…)`) spanning `start`–`end` of `file`
 	 *  is. */
 	site(file: string, code: string, start: number, end: number): SiteAt {
 		const at = this.typed.at(file, code);
@@ -93,6 +96,12 @@ export class MachineTypes {
 		if (access === null || !ts.isPropertyAccessExpression(access)) return null;
 		const checker = at.checker;
 		const symbol = checker.getSymbolAtLocation(access.name);
+		if (
+			symbol === undefined &&
+			Object.hasOwn(REWRITTEN, `$${access.name.text}`) &&
+			is_run(checker, access.expression)
+		)
+			return { unprefixed: access.name.text };
 		const where = declared_in(symbol);
 		if (where === null) return null;
 		const defs = this.definitions(at.program);
@@ -137,8 +146,7 @@ function type_arguments(checker: ts.TypeChecker, type: ts.Type): readonly ts.Typ
 }
 
 /** Where a property is declared: a machine's own (`run`: class `Run`'s, run.ts), a state's (`state`:
- *  the `kind` of `StateOf` or `State`), or neither (a machine with names, `Named` or `machine()`'s
- *  `Machine`, keeps them in every build). */
+ *  the `kind` of `StateOf` or `State`), or neither. */
 function declared_in(symbol: ts.Symbol | undefined): 'run' | 'state' | null {
 	const decls = symbol?.declarations ?? [];
 	let found: 'run' | 'state' | null = null;
@@ -169,6 +177,12 @@ function run_arguments(checker: ts.TypeChecker, type: ts.Type): readonly ts.Type
 	if (decl === undefined || !ts.isClassDeclaration(decl) || decl.name?.text !== 'Run') return null;
 	if (MACHINE_FILE_RE.exec(decl.getSourceFile().fileName)?.[1] !== 'run') return null;
 	return type_arguments(checker, type);
+}
+
+/** Whether `receiver` is typed as a machine (class `Run`, or a union of them). */
+function is_run(checker: ts.TypeChecker, receiver: ts.Expression): boolean {
+	const type = checker.getNonNullableType(checker.getTypeAtLocation(receiver));
+	return (type.isUnion() ? type.types : [type]).some((t) => run_arguments(checker, t) !== null);
 }
 
 const refused = (why: string): SiteAt => ({ refused: why });

@@ -24,7 +24,7 @@ import { REGION_BRAND } from '../region-brand.ts';
 import { OG_FORMAT, OGYGIA_PAGE } from '../wire-markup.ts';
 import { RESPONSE_MARK } from '../contract/response-mark.ts';
 import type { DocumentTail } from './document-tail.ts';
-import { EARLY_CODE_SOURCE } from './early-holes-csp.ts';
+import { type CspSource, EARLY_CODE_SOURCE } from './early-holes-csp.ts';
 import { ogygia_script } from './document-assembly.ts';
 import { PageSeed, type SeedText } from './page-seed.ts';
 import {
@@ -50,7 +50,7 @@ export interface SeedBag {
 	readonly ask: PageAsk;
 	readonly tail: DocumentTail;
 	/** the inline scripts the document's head allowed (./early-holes-csp.ts) */
-	readonly csp_sources?: readonly string[];
+	readonly csp_sources?: readonly CspSource[];
 	readonly facts: RequestFacts;
 	/** the request's measure memo (seed-refs.ts): this step runs after Kit cleared its request
 	 *  store, where the installed reader finds no request */
@@ -137,7 +137,7 @@ export async function ship_page_seed(
 	const data_shape = analyze(shaped_data, memo);
 	const form_shape = analyze(page_snap.form ?? null, memo);
 	const has_pending = data_shape.thenable || form_shape.thenable;
-	if (has_pending) bag.facts.reads.visitor('streamed load (promise in page data)');
+	if (has_pending) bag.facts.reads.vary('streamed load (promise in page data)');
 	if (has_pending && event?.request.headers.get('sec-fetch-mode') === 'navigate') {
 		const staged_data = stage_deferred(shaped_data, 0);
 		const staged_form = stage_deferred(page_snap.form, staged_data.next_id);

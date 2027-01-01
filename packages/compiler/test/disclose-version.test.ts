@@ -13,6 +13,14 @@ afterEach(() => {
 	delete win.__ogygia;
 });
 
+/** `page` with the realm's globals (`Set`) under its own data, as a browser window has them. */
+function windowed<T extends object>(page: T): T {
+	let p: object = page;
+	while (Object.getPrototypeOf(p) !== Object.prototype) p = Object.getPrototypeOf(p) as object;
+	Object.setPrototypeOf(p, globalThis);
+	return page;
+}
+
 test('the version the plugin defined joins window.__ogygia.v', async () => {
 	vi.stubGlobal('window', win);
 	vi.stubGlobal('__OGYGIA_VERSION__', '0.12.4');
@@ -46,11 +54,12 @@ test("a Kit page's app discloses the version on a window datum of its own, past 
 		.split('\n')
 		.filter((l) => l.includes('__ogygia'))
 		.join('\n');
-	const disclose = runInThisContext(dedent`
+	const disclose_on = runInThisContext(dedent`
 		(function (globalThis) {
 			${line}
 		})
 	`) as (page: Own) => void;
+	const disclose = (page: Own) => disclose_on(windowed(page));
 	const form = () => ({ nodeType: 1, localName: 'form', v: { nodeType: 1, localName: 'input' } });
 	for (const page of [Object.create({ __ogygia: form() }), { __ogygia: form() }] as Own[]) {
 		disclose(page);
@@ -70,11 +79,12 @@ test("a Kit page's app writes its version to a Set of the window's own, never to
 		.split('\n')
 		.filter((l) => l.includes('__ogygia'))
 		.join('\n');
-	const disclose = runInThisContext(dedent`
+	const disclose_on = runInThisContext(dedent`
 		(function (globalThis) {
 			${line}
 		})
 	`) as (page: Own) => void;
+	const disclose = (page: Own) => disclose_on(windowed(page));
 	const inherited = new Set(['0.8.12']);
 	const page = Object.create({ __ogygia: { v: inherited } }) as Own;
 	disclose(page);

@@ -28,18 +28,18 @@ That's all `DocsShell` needs: its search box loads `{base}/search.json` the firs
 
 `<Search>` is the search box `DocsShell` and `BlogShell` show, and you can place it anywhere as an island: `import { Search } from '@ogygia/content' with { wake: 'idle' }`. It comes in two halves so a visitor who never searches pays almost nothing:
 
-- **The trigger** is rendered on the server: a real link to the search page, labeled with `placeholder`, with a ⌘K hint. ⌘K or Ctrl+K opens the palette and closes it again. `/` opens it too, unless you're typing in a field or an editor.
-- **The palette** loads on the first sign of intent: the pointer over the trigger, focus on it, a click or a key. It's a dialog with a search field and a result list, and it starts a worker that fetches the index and builds it off the main thread. Typing searches once you pause. When the palette's code can't load, a click follows the link to the search page instead.
+- *The trigger* is rendered on the server: a real link to the search page, labeled with `placeholder`, with a ⌘K hint. ⌘K or Ctrl+K opens the palette and closes it again. `/` opens it too, unless you're typing in a field or an editor.
+- *The palette* loads on the first sign of intent: the pointer over the trigger, focus on it, a click or a key. It's a dialog with a search field and a result list, and it starts a worker that fetches the index and builds it off the main thread. Typing searches once you pause. When the palette's code can't load, a click follows the link to the search page instead.
 
-| Prop          | Default              | What it does                                                                                                     |
-| ------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `base`        | the shell's `base`   | The mount prefix: hits link under it, and the index is fetched from `{base}/search.json`.                        |
-| `endpoint`    | `{base}/search.json` | Where the index is, if you mounted `emit.search()` somewhere else.                                               |
-| `action`      | `{base}/search`      | The trigger's link, the [page that works without JavaScript](#no-js).                                            |
-| `placeholder` | `'Search'`           | The trigger's label and the field's placeholder.                                                                 |
-| `limit`       | `10`                 | The most hits shown, from the built-in index or from `query`.                                                    |
-| `query`       | none                 | A function `(q) => Promise<SearchHit[]>` that answers instead of the worker. See [Query on the server](#server). |
-| `mode`        | `'dialog'`           | `'inline'` drops the trigger and the keys and shows the field and list in place, as the phone sheet does.        |
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `base` | the shell's `base` | The mount prefix: hits link under it, and the index is fetched from `{base}/search.json`. |
+| `endpoint` | `{base}/search.json` | Where the index is, if you mounted `emit.search()` somewhere else. |
+| `action` | `{base}/search` | The trigger's link, the [page that works without JavaScript](#no-js). |
+| `placeholder` | `'Search'` | The trigger's label and the field's placeholder. |
+| `limit` | `10` | The most hits shown, from the built-in index or from `query`. |
+| `query` | none | A function `(q) => Promise<SearchHit[]>` that answers instead of the worker. See [Query on the server](#server). |
+| `mode` | `'dialog'` | `'inline'` drops the trigger and the keys and shows the field and list in place, as the phone sheet does. |
 
 ```svelte title=src/lib/Header.svelte
 <script lang="ts">
@@ -147,9 +147,9 @@ On a site with no server at all, prerender the page without a load (`<SearchPage
 
 `docs.emit.search()` and `docs.search` build the same documents:
 
-- **A markdown page** is split at its `##`, `###` and `####` headings. Each section is one document that links to its heading; the text before the first heading is one more that links to the page. The text is the page's prose with the frontmatter, code blocks, HTML tags and markdown syntax taken out; inline code stays as words. The split follows the headings the markdown parser finds: a `##` line in a code fence, an HTML comment, an HTML block or a `<script>` starts no section, and a heading inside `:::` tabs and containers starts its own.
-- **A page with no markdown source** (a JSON entry, say) is one document made of its `summary` and every other text field in its data.
-- **Each document** also carries the page title and the top-level section label.
+- *A markdown page* is split at its `##`, `###` and `####` headings. Each section is one document that links to its heading; the text before the first heading is one more that links to the page. The text is the page's prose with the frontmatter, code blocks, HTML tags and markdown syntax taken out; inline code stays as words. The split follows the headings the markdown parser finds: a `##` line in a code fence, an HTML comment, an HTML block or a `<script>` starts no section, and a heading inside `:::` tabs and containers starts its own.
+- *A page with no markdown source* (a JSON entry, say) is one document made of its `summary` and every other text field in its data.
+- *Each document* also carries the page title and the top-level section label.
 
 The index covers what the public sees: pages hidden by the collection's `filter` are left out even in a preview. On a [site with dimensions](/docs/content/sites/dimensions#matrix), only the default version and language are indexed.
 
@@ -163,15 +163,15 @@ The default engine matches with a typo tolerance of one letter and weighs a matc
 
 Each hit is plain data:
 
-| Field     | What it holds                                                                                                                |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `href`    | The link, with `base` in front and `#heading` for a section.                                                                 |
-| `slug`    | The page's address.                                                                                                          |
-| `title`   | The page title.                                                                                                              |
-| `section` | The page's top-level section label.                                                                                          |
-| `heading` | The heading of the matched section; empty for the page's opening text.                                                       |
+| Field | What it holds |
+| --- | --- |
+| `href` | The link, with `base` in front and `#heading` for a section. |
+| `slug` | The page's address. |
+| `title` | The page title. |
+| `section` | The page's top-level section label. |
+| `heading` | The heading of the matched section; empty for the page's opening text. |
 | `excerpt` | About 150 characters around the first match, HTML-escaped, with `<mark>` around each matched word. Render it with `{@html}`. |
-| `score`   | The rank, highest first.                                                                                                     |
+| `score` | The rank, highest first. |
 
 ## Custom UI {#client}
 
@@ -268,14 +268,30 @@ export const docs = site({
 
 ## Error handling {#errors}
 
-- **The index can't be fetched**: the worker reports [`content_search_index_fetch_failed`](/e/content_search_index_fetch_failed) with the URL and status. Mount `emit.search()` at `{base}/search.json`, or point `endpoint` at it.
-- **The palette can't load its index**: it logs [`content_search_unavailable`](/e/content_search_unavailable) and shows the reason in place of results. The next term loads the index again: at once the first time, then waiting longer while it keeps failing.
-- **One query fails**: the palette logs [`content_search_query_failed`](/e/content_search_query_failed) and shows the error for that term. With a server `query` that failed once (a server that was down), the next term asks again.
-- **The worker crashes**, or the page refuses to start it: the next term starts a new worker and loads the index again, with the same growing wait while it keeps failing.
+- *The index can't be fetched*: the worker reports [`content_search_index_fetch_failed`](/e/content_search_index_fetch_failed) with the URL and status. Mount `emit.search()` at `{base}/search.json`, or point `endpoint` at it.
+- *The palette can't load its index*: it logs [`content_search_unavailable`](/e/content_search_unavailable) and shows the reason in place of results. The next term loads the index again: at once the first time, then waiting longer while it keeps failing.
+- *One query fails*: the palette logs [`content_search_query_failed`](/e/content_search_query_failed) and shows the error for that term. With a server `query` that failed once (a server that was down), the next term asks again.
+- *The worker crashes*, or the page refuses to start it: the next term starts a new worker and loads the index again, with the same growing wait while it keeps failing.
+
+## Sections for your own index
+
+The index reads each page once. A page that `markdown()` compiled brings the plain text its compile read, split by heading, so building the index parses nothing again. That text is a file of its own in the build cache: a page module only imports it when the index reads the page, so a page search never reads carries none of it. A page from a source of your own (a CMS that hands back markdown) is parsed once, when the index reads it. To feed the same sections to another engine, pass an entry to `splitSections`, or to `stripProse` for the page's plain text in one string. Both are async:
+
+```ts
+import { splitSections, stripProse } from '@ogygia/content';
+
+const entry = await guides.get('install'); // an entry of a content() collection
+for (const { heading, text } of await splitSections(entry)) {
+  // heading: one of entry.meta.headings, or null for the text before the first one
+}
+const all = await stripProse(entry);
+```
+
+The text is what a reader sees: code blocks, tags and markdown marks are left out, and a `:::` container or tab group reads as its content.
 
 ## Do and don't
 
-- **Do** ship the static index for a prerendered site. It's free to serve and keeps every keystroke on the visitor's device.
-- **Do** mount the index at `{base}/search.json`, where the search box looks for it.
-- **Do** pass `base` to `docs.search`, or hit links miss the mount prefix.
-- **Don't** build an index from raw bodies yourself. The section split is what lets a hit land on the right heading.
+- *Do* ship the static index for a prerendered site. It's free to serve and keeps every keystroke on the visitor's device.
+- *Do* mount the index at `{base}/search.json`, where the search box looks for it.
+- *Do* pass `base` to `docs.search`, or hit links miss the mount prefix.
+- *Don't* build an index from raw bodies yourself. The section split is what lets a hit land on the right heading.

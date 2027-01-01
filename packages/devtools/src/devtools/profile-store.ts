@@ -7,6 +7,7 @@
  */
 import { cache, STALE, type Scope } from '@ogygia/machine';
 import { fetch_when_free } from '../profiler/busy.ts';
+import { median } from '../profiler/stats.ts';
 
 export interface SlimIsland {
 	name: string;
@@ -171,13 +172,6 @@ function slim_hazard(v: unknown): { hazard?: NonNullable<SlimIsland['hazard']> }
 				}
 			}
 		: {};
-}
-
-function median(xs: number[]): number {
-	if (!xs.length) return 0;
-	const s = [...xs].sort((a, b) => a - b);
-	const m = s.length >> 1;
-	return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
 /** The profiler's JSON answer (`/page?format=json`) cut to what the dock shows. Tolerant: a field

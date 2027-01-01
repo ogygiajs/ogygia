@@ -1,5 +1,4 @@
 import type { Scope } from '@ogygia/machine';
-import { createRun } from '@ogygia/machine';
 import { OG_LEN, OGYGIA_SLOT } from '../wire-markup.ts';
 
 const STREAM_DONE_SLOT = '__ogygia_done__';
@@ -63,13 +62,13 @@ export function batch_stream(
 	owner?: Scope
 ): ReadableStream<Uint8Array> {
 	const encoder = new TextEncoder();
-	const batch = createRun((batch_def ??= batch_definition()));
+	const batch = $machine.$run((batch_def ??= batch_definition()));
 	owner?.defer(() => {
-		batch.move('streaming', 'cancelled');
+		batch.$move('streaming', 'cancelled');
 	});
 	return new ReadableStream<Uint8Array>({
 		async start(controller) {
-			if (batch.kind === 'streaming') {
+			if (batch.$kind === 'streaming') {
 				const streaming = batch.epoch;
 				$await(
 					batch.visit().task((signal) =>
@@ -83,13 +82,13 @@ export function batch_stream(
 						)
 					)
 				);
-				if (!batch.move('streaming', 'ended')) return;
+				if (!batch.$move('streaming', 'ended')) return;
 				controller.enqueue(encoder.encode(done_parcel()));
 			}
 			controller.close();
 		},
 		cancel() {
-			batch.move('streaming', 'cancelled');
+			batch.$move('streaming', 'cancelled');
 		}
 	});
 }

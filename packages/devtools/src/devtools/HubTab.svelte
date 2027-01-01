@@ -3,7 +3,7 @@
 
 <script lang="ts">
 	/**
-	 * The Hub tab (hub inspector, internal/notes/devtools.md, Rung 5 · 6): ogygia's identity spine made
+	 * The Hub tab (hub inspector): ogygia's identity spine made
 	 * visible. Every transportable that crosses an island boundary — a wired class, a store, a snippet,
 	 * a held region, a hoisted fn — is a hub Ref with one id, and the browser MEMOIZES decode by id so
 	 * N islands holding the same handle REUNITE on ONE live instance. This tab shows that: per id, its

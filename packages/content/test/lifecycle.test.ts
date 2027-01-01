@@ -101,15 +101,6 @@ afterEach(() => {
 });
 
 describe('a collection never keeps a failed start (#189)', () => {
-	it('a source that is down for the first read: the next read loads', async () => {
-		const { source, ctl } = liveSource([row('a', 'A')]);
-		ctl.refs_fail = 1;
-		const c = content({ schema, loader: source });
-		await expect(c.refs()).rejects.toThrow('source down');
-		const all = await c.refs();
-		expect(all.map((e) => e.id)).toEqual(['a']);
-	});
-
 	it('a source whose init fails once: the next read starts it again', async () => {
 		const { source, ctl } = liveSource([row('a', 'A')]);
 		ctl.init_fail = 1;
@@ -601,6 +592,57 @@ describe('a collection a newer run of its module replaces stops following (#247)
 		expect(in_graph()).toBe(false);
 		expect((await c.refs()).map((e) => e.id)).toEqual(['a']);
 		expect(in_graph()).toBe(true);
+	});
+
+	it('read again after it was replaced, its old read that answers late never puts back an older version (#2917)', async () => {
+		let rows = [row('a', 'A')];
+		const gates: Array<() => void> = [];
+		const source: Source<Meta> = {
+			refs() {
+				const answer = rows;
+				if (gates.length > 0) return Promise.resolve(answer);
+				return new Promise((resolve) => gates.push(() => resolve(answer)));
+			},
+			get: async (id) => rows.find((r) => r.id === id) ?? null,
+			live: () => ({ [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) })
+		};
+		const c = in_run('1', () => content({ schema, loader: source }));
+		const late = c.refs();
+		await settle();
+		expect(gates).toHaveLength(1);
+		in_run('2', () => content({ schema, loader: liveSource([]).source }));
+		rows = [row('a', 'A'), row('b', 'B')];
+		expect((await c.refs()).map((e) => e.id)).toEqual(['a', 'b']);
+		gates[0]!();
+		await late;
+		await settle();
+		expect((await c.refs()).map((e) => e.id)).toEqual(['a', 'b']);
+	});
+
+	it('a read that waited on its replaced visit gets the catalog of the visit that loads it, never one that did not load (#2917)', async () => {
+		let rows = [row('a', 'A')];
+		const gates: Array<() => void> = [];
+		const source: Source<Meta> = {
+			refs() {
+				const answer = rows;
+				return new Promise((resolve) => gates.push(() => resolve(answer)));
+			},
+			get: async (id) => rows.find((r) => r.id === id) ?? null,
+			live: () => ({ [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) })
+		};
+		const c = in_run('1', () => content({ schema, loader: source }));
+		const waited = c.refs();
+		await settle();
+		in_run('2', () => content({ schema, loader: liveSource([]).source }));
+		rows = [row('a', 'A'), row('b', 'B')];
+		const again = c.refs();
+		await settle();
+		expect(gates).toHaveLength(2);
+		gates[0]!();
+		await settle();
+		gates[1]!();
+		expect((await waited).map((e) => e.id)).toEqual(['a', 'b']);
+		expect((await again).map((e) => e.id)).toEqual(['a', 'b']);
 	});
 
 	it('a collection the same run builds replaces nothing', async () => {

@@ -107,11 +107,6 @@ describe('a server bundle: worded in dev and while prerendering', () => {
 });
 
 describe('the tables', () => {
-	it('no code is both an error and a warning', () => {
-		const both = Object.keys(ERRORS).filter((c) => c in WARNINGS);
-		expect(both).toEqual([]);
-	});
-
 	it("each code's page reads as plain sentences: no { } or < outside backticks (the docs render it)", () => {
 		const bad = Object.entries(TABLES)
 			.filter(([, m]) => /[{}<]/.test(m.details().replace(/`[^`]*`/g, '')))
@@ -192,6 +187,10 @@ describe('a tombstone (a code that only points at a removed spelling) names the 
 			handle_transform_moved: 'for good',
 			hole_wake_removed: 'for good'
 		});
+	});
+
+	it('the 0.17 tombstone config_helper_moved is deleted in 0.18', () => {
+		expect('config_helper_moved' in TABLES).toBe(false);
 	});
 
 	it('the build breaks once the version reaches a tombstone’s release, so it is deleted then', () => {

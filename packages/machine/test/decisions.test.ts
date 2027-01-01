@@ -75,11 +75,6 @@ describe('decisions(): decide', () => {
 			'`decisions e inputs.a` must be a list with each value once (got ["x", "x"])'
 		);
 	});
-
-	it('keeps the definition as given', () => {
-		expect(wake.def.name).toBe('wake');
-		expect(wake.def.inputs.trigger).toEqual(['load', 'visible', 'idle']);
-	});
 });
 
 describe('decisions(): types', () => {
@@ -100,10 +95,6 @@ describe('decisions(): types', () => {
 });
 
 describe('testing: count and rows', () => {
-	it('count is the product of the list lengths', () => {
-		expect(count(wake)).toBe(12);
-	});
-
 	it('rows walks every combination in order, the last field fastest, refused ones named', () => {
 		const all = [...rows(wake)];
 		expect(all).toHaveLength(12);

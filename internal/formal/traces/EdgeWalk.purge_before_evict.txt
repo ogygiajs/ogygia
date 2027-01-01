@@ -1,0 +1,23 @@
+EdgeWalk, with the planted bug purge_before_evict: the edges are purged before origin evicted its store, so a refill between them reads origin's old copy back
+It breaks PurgeAfterEvict.
+
+1. It starts.
+     bad = {}
+     node = "none"
+     persisted = FALSE
+     honoured = FALSE
+     h = 1
+     purged = 0
+     fill = [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     ev = "none"
+     edge = ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+     cookied = FALSE
+     trips = 0
+     urlkeyed = FALSE
+     seeker = "a"
+     seek = "idle"
+2. Change.
+     purged: 0
+       -> 1
+     ev: "none"
+       -> "owed"

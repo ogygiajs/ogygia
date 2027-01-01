@@ -1,0 +1,17 @@
+@import '@ogygia/content/code.css';
+
+:root {
+	--twp-fg: light-dark(#121a16, #e6eee9);
+	--twp-comment: light-dark(#5f7268, #708278);
+	--twp-keyword: light-dark(#0f7a4f, #6fe3b0);
+	--twp-string: light-dark(#1a6b4a, #9fc9b0);
+	--twp-constant: light-dark(#0e6e8c, #7ec8e0);
+	--twp-function: light-dark(#2f4f7a, #a8b8e8);
+	--twp-type: light-dark(#5a3d7a, #c4a8e0);
+	--twp-tag: light-dark(#0a5c3b, #8ff0c6);
+	--twp-deleted: light-dark(#8b3a2a, #f0c9a0);
+	--og-accent: var(--accent);
+	--og-accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+	--og-accent-line: color-mix(in srgb, var(--accent) 40%, transparent);
+	--og-code-pad: 0;
+}

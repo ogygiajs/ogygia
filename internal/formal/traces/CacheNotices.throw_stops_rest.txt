@@ -1,0 +1,69 @@
+CacheNotices, with the planted bug throw_stops_rest: a notice that throws drops the notices due after it, so those values are never heard
+It breaks AllHeard.
+
+1. It starts.
+     made = <<>>
+     said = 0
+     heard = <<>>
+     note = [v |-> 0, why |-> "none"]
+     fn = "none"
+     due = <<>>
+     threw = 0
+     went = <<>>
+     held = <<>>
+     ended = FALSE
+2. Set.
+     made: <<>>
+       -> <<1>>
+     held: <<>>
+       -> <<1>>
+3. Set.
+     made: <<1>>
+       -> <<1, 1>>
+     fn: "none"
+       -> "tell"
+     due: <<>>
+       -> <<[v |-> 1, why |-> "delete"]>>
+     went: <<>>
+       -> <<[v |-> 1, why |-> "delete"]>>
+     held: <<1>>
+       -> <<2>>
+4. Notice starts.
+     heard: <<>>
+       -> <<[v |-> 1, why |-> "delete"]>>
+     note: [v |-> 0, why |-> "none"]
+       -> [v |-> 1, why |-> "delete"]
+     due: <<[v |-> 1, why |-> "delete"]>>
+       -> <<>>
+5. Set.
+     made: <<1, 1>>
+       -> <<1, 1, 1>>
+     due: <<>>
+       -> <<[v |-> 2, why |-> "delete"]>>
+     went: <<[v |-> 1, why |-> "delete"]>>
+       -> <<[v |-> 1, why |-> "delete"], [v |-> 2, why |-> "delete"]>>
+     held: <<2>>
+       -> <<3>>
+6. Delete.
+     due: <<[v |-> 2, why |-> "delete"]>>
+       -> <<[v |-> 2, why |-> "delete"], [v |-> 3, why |-> "delete"]>>
+     went: <<[v |-> 1, why |-> "delete"], [v |-> 2, why |-> "delete"]>>
+       -> <<[v |-> 1, why |-> "delete"], [v |-> 2, why |-> "delete"], [v |-> 3, why |-> "delete"]>>
+     held: <<3>>
+       -> <<>>
+7. End.
+     ended: FALSE
+       -> TRUE
+8. Notice ends.
+     said: 0
+       -> 1
+     note: [v |-> 1, why |-> "delete"]
+       -> [v |-> 0, why |-> "none"]
+     due: <<[v |-> 2, why |-> "delete"], [v |-> 3, why |-> "delete"]>>
+       -> <<>>
+     threw: 0
+       -> 1
+9. Tell ends.
+     fn: "tell"
+       -> "none"
+Then nothing more happens, for ever.

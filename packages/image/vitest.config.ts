@@ -11,11 +11,22 @@ const REAL_BUILDS: readonly string[] = [
 	'test/kit-build-races.test.ts'
 ];
 
+/** The ImageBuildEnd rig's walks from where each planted bug forks and its walks told apart: run
+ *  only in the `formal-rig` job (e2e.yml), with `OGYGIA_FORMAL_RIG=1`. */
+const FORMAL_RIG_FILES: readonly string[] = [
+	'test/formal-image-build-end-forks.test.ts',
+	'test/formal-image-build-end-apart.test.ts'
+];
+
 export default defineConfig({
 	...config,
 	test: {
 		...config.test,
-		exclude: [...configDefaults.exclude, ...(process.env.IMAGE_E2E_KIT3 ? [] : REAL_BUILDS)]
+		exclude: [
+			...configDefaults.exclude,
+			...(process.env.IMAGE_E2E_KIT3 ? [] : REAL_BUILDS),
+			...(process.env.OGYGIA_FORMAL_RIG === '1' ? [] : FORMAL_RIG_FILES)
+		]
 	},
 	resolve: {
 		alias: [

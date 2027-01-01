@@ -1,0 +1,8 @@
+---
+title: ogygia/edge-cookie
+summary: The browser id's Set-Cookie line, for an edge function that mints og-vid itself.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [The browser id](/docs/core/request-model#the-browser-id) explains when core mints one.
+
+> MODULE: ogygia/edge-cookie

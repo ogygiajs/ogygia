@@ -40,15 +40,15 @@ describe('a peer request belongs to the generation that started it (#210)', () =
 			{ origin: 'http://mfe.test', cache: { ttl: 60_000 } },
 			'shell'
 		);
-		const old = cms.doc('/p', '');
+		const old = cms.doc(undefined, '/p', '');
 		await tick();
-		cms.drop('all'); // a thaw lands while that fetch is out: its caller reads again
-		const fresh = cms.doc('/p', ''); // the next read joins that new fetch
+		await cms.drop('all'); // a thaw lands while that fetch is out: its caller reads again
+		const fresh = cms.doc(undefined, '/p', ''); // the next read joins that new fetch
 		await tick();
 		expect(answers).toHaveLength(2);
 		answers[0](new Response(doc_json('old'))); // the OLD fetch ends …
 		await tick();
-		const joined = cms.doc('/p', ''); // … and a read now must join the NEW fetch, not start a third
+		const joined = cms.doc(undefined, '/p', ''); // … and a read now must join the NEW fetch, not start a third
 		await tick();
 		expect(answers).toHaveLength(2);
 		for (const answer of answers.slice(1)) answer(new Response(doc_json('new')));

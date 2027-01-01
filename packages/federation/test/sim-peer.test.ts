@@ -2,7 +2,7 @@
 // a thaw of everything (a deploy), mutations, visitors who leave, and the upstream's answers (pages,
 // errors, a dropped connection) in every order the scheduler tries:
 // - no doubled side effect: never two upstream fetches out for one page between two thaws of it
-//   (an old fetch's end never removes the newer one, #210; a thaw of other sources keeps it, #294);
+//   (an old fetch's end never removes the newer one, #210; a thaw of other sources lets it go, #294);
 // - newest answer wins: a read gets the page as it was when it asked, or newer, never the page
 //   from before a thaw or a mutation it came after (#210, #294);
 // - once all is quiet, a read gets the page as it is now;
@@ -10,9 +10,14 @@
 import { afterEach, describe, it } from 'vitest';
 import { fc, simulate } from '@ogygia/config/sim';
 import { isHttpError } from '@ogygia/router';
+import { startPlugin } from '@ogygia/core/plugin/testing';
+import fed_server from '../src/server.ts';
 import { PeerHandle } from '../src/peer.ts';
 import { set_current_request } from '../../core/src/plugin/facts.ts';
 import { server_rules_hold } from '../../core/test/sim/_server.ts';
+
+// (the document cache is the app's vary store: a started app opens it)
+startPlugin(fed_server, { name: '@ogygia/federation' });
 
 type Path = '/p' | '/q';
 /** The source each page reads. */
@@ -105,6 +110,7 @@ describe('a federation peer, simulated', () => {
 					{ origin: 'http://mfe.test', cache: { ttl: 60_000 } },
 					'shell'
 				);
+				await cms.drop('all'); // (the store is the app's: a run starts with nothing kept)
 				type Read = { path: Path; asked: number; got: string; left: boolean };
 				const reads: Read[] = [];
 				const thaw = (p: Path) => epoch[p]++;
@@ -141,7 +147,7 @@ describe('a federation peer, simulated', () => {
 					current = in_request
 						? new Request(`https://shell.test${p}`, { signal: leave?.signal })
 						: undefined;
-					const doc = cms.doc(p, '');
+					const doc = cms.doc(undefined, p, '');
 					current = undefined;
 					return doc.then(
 						(d) => {
@@ -184,7 +190,7 @@ describe('a federation peer, simulated', () => {
 										version[p]++;
 										thaw(p);
 									}
-								cms.drop(new Set([`r:cms:${s.source}`]));
+								return cms.drop(new Set([`r:cms:${s.source}`]));
 							}
 						]);
 					else if (s.kind === 'deploy')
@@ -202,7 +208,13 @@ describe('a federation peer, simulated', () => {
 								thaw('/q');
 								const ended = () => (thaw('/p'), thaw('/q'));
 								return cms
-									.postDoc(s.path, '', new ArrayBuffer(0), 'application/x-www-form-urlencoded')
+									.postDoc(
+										undefined,
+										s.path,
+										'',
+										new ArrayBuffer(0),
+										'application/x-www-form-urlencoded'
+									)
 									.then(ended, ended);
 							}
 						]);

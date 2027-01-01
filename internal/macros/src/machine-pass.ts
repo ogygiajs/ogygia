@@ -13,16 +13,22 @@
  * machines' call sites are compiled to its states' ints the same way (./machine-sites.ts), so a
  * definition compiles only where the build reads the package's types (./machine-types.ts).
  *
+ * `$machine.$run(def, data?)`: a new machine of a definition, in its initial state. It compiles to
+ * the runtime's `createRun(def, data?)`.
+ *
  * Refused at build: a call that is not `$machine<S>()({ … })` with one object literal; a `name` or
  * `initial` that is not a string literal; steps that are not an object literal of arrays of string
  * literals; a step to a state that is not one, written twice, or a state no step reaches from
  * `initial`; a timeout of a state that is not one, whose `to` is not one of its steps, or whose `ms`
- * the build reads (a number written there, or a module const of one) is not a time a timer holds.
+ * the build reads (a number written there, or a module const of one) is not a time a timer holds;
+ * a member of `$machine` other than `$run`, and a `$machine.$run` call with no definition, more than
+ * a definition and its data, or a spread.
  *
  * @packageDocumentation
  */
-import { code, type N, type Pass, type Visit } from 'ogygia-internal-compilerkit';
+import { code, macroName, type N, type Pass, type Visit } from 'ogygia-internal-compilerkit';
 import type { Scope } from 'periscopic';
+import { bound, changed, module_of } from './bound.ts';
 import type { Compiler } from './compiler.ts';
 import { GATES } from './gates.ts';
 import { compile_sites } from './machine-sites.ts';
@@ -35,6 +41,9 @@ const MAX_TIMEOUT_MS = 2_147_483_647;
 
 const SHAPE =
 	'$machine<S>()({ name, initial, steps, after }) is one expression: the states’ data as its type, then one object literal.';
+
+const RUN_SHAPE =
+	'$machine.$run(def, data?) makes a machine of one definition: the definition, then its initial state’s data when that state has data.';
 
 /** A definition as the build read it. */
 export interface ReadMachine {
@@ -55,8 +64,10 @@ export class MachinePass implements Pass<Scope> {
 		this.#c = c;
 	}
 
-	call(node: N, _v: Visit<Scope>): boolean {
+	call(node: N, v: Visit<Scope>): boolean {
 		const c = this.#c;
+		const mark = macroName(node);
+		if (mark?.startsWith('$machine.')) return this.#run(node, mark, v);
 		const inner = node.callee;
 		if (node.callee?.type === 'Identifier' && node.callee.name === '$machine')
 			c.report.fail(node, SHAPE);
@@ -65,7 +76,7 @@ export class MachinePass implements Pass<Scope> {
 		if (inner.arguments.length !== 0 || node.arguments.length !== 1) c.report.fail(node, SHAPE);
 		const config = node.arguments[0];
 		if (config.type !== 'ObjectExpression') c.report.fail(config, SHAPE);
-		const read = read_machine(this.#c, config);
+		const read = read_machine(this.#c, v.scope, config);
 		this.#typed(node, read);
 		const e = this.#c.emitter;
 		const define = e.imported(MACHINE_RUNTIME, 'runDef');
@@ -76,6 +87,22 @@ export class MachinePass implements Pass<Scope> {
 		);
 		const data = `${JSON.stringify(read.name)}, ${read.names.length}, ${read.initial}, [${read.masks.join(', ')}]${timed.length === 0 ? '' : `, [${timed.join(', ')}]`}`;
 		e.rewrite(node, code`(${rules} ? ${define}(${config}) : ${compiled}(${data}))`);
+		return true;
+	}
+
+	/** `$machine.$run(def, data?)`: the runtime's `createRun`, called with the same arguments. */
+	#run(node: N, mark: string, v: Visit<Scope>): boolean {
+		const c = this.#c;
+		if (mark !== '$machine.$run')
+			c.report.fail(
+				node,
+				`${mark} is not a member of $machine: the build rewrites $machine's members, so each starts with $ ($machine.$run).`
+			);
+		const args = node.arguments as Array<N>;
+		if (args.length < 1 || args.length > 2 || args.some((a) => a.type === 'SpreadElement'))
+			c.report.fail(node, RUN_SHAPE);
+		c.emitter.rewrite(node.callee, code`${c.emitter.imported(MACHINE_RUNTIME, 'createRun')}`);
+		v.next();
 		return true;
 	}
 
@@ -110,39 +137,42 @@ const key_of = (p: N): string | null =>
 				? (p.key.value as string)
 				: null;
 
-/** The object literal `node` is, or names: a module const (`as const` or `satisfies` too). */
-function object_of(c: Compiler, node: N): N {
+/** The object literal `node` is, written in `scope`, or names: a module const the build reads
+ *  (`as const` or `satisfies` too). */
+function object_of(c: Compiler, scope: Scope, node: N): N {
 	let n = node;
 	while (n?.type === 'TSAsExpression' || n?.type === 'TSSatisfiesExpression') n = n.expression;
 	if (n?.type === 'ObjectExpression') return n;
 	if (n?.type !== 'Identifier') return null;
-	const init = module_const(c, n.name as string);
-	return init === null ? null : object_of(c, init);
+	const mod = module_of(c);
+	const b = bound(mod, scope, n.name as string);
+	return b?.kind === 'const' ? object_of(c, mod.root, b.init) : null;
 }
 
-/** The initializer of the module's own `const <name> = …`, or null. */
-function module_const(c: Compiler, name: string): N {
-	for (const statement of c.program.body as Array<N>) {
-		const decl = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-		if (decl?.type !== 'VariableDeclaration' || decl.kind !== 'const') continue;
-		for (const d of decl.declarations as Array<N>)
-			if (d.id.type === 'Identifier' && d.id.name === name) return d.init ?? null;
-	}
-	return null;
+/** Why `node`, written in `scope`, is not an object literal the build reads: `expected`, and
+ *  when it names a const code may write, that the build cannot read it. */
+function not_object(c: Compiler, scope: Scope, node: N, expected: string): string {
+	let n = node;
+	while (n?.type === 'TSAsExpression' || n?.type === 'TSSatisfiesExpression') n = n.expression;
+	return n?.type === 'Identifier' && changed(module_of(c), scope, n.name as string)
+		? `${expected} Here it names ${n.name as string}, a const code may write after it is made (it is exported, or used other than read), so the build cannot read it.`
+		: expected;
 }
 
-/** A number the node is: a literal, `-literal`, or a module const of one. */
-function number_of(c: Compiler, node: N): number | null {
+/** A number the node is, written in `scope`: a literal, `-literal`, or a module const the build
+ *  reads of one. */
+function number_of(c: Compiler, scope: Scope, node: N): number | null {
 	let n = node;
 	while (n?.type === 'TSAsExpression' || n?.type === 'TSSatisfiesExpression') n = n.expression;
 	if (n?.type === 'Literal' && typeof n.value === 'number') return n.value as number;
 	if (n?.type === 'UnaryExpression' && n.operator === '-') {
-		const inner = number_of(c, n.argument);
+		const inner = number_of(c, scope, n.argument);
 		return inner === null ? null : -inner;
 	}
 	if (n?.type === 'Identifier') {
-		const init = module_const(c, n.name as string);
-		return init === null ? null : number_of(c, init);
+		const mod = module_of(c);
+		const b = bound(mod, scope, n.name as string);
+		return b?.kind === 'const' ? number_of(c, mod.root, b.init) : null;
 	}
 	return null;
 }
@@ -150,9 +180,9 @@ function number_of(c: Compiler, node: N): number | null {
 const string_of = (node: N): string | null =>
 	node?.type === 'Literal' && typeof node.value === 'string' ? (node.value as string) : null;
 
-/** Reads and checks the definition `config` (an object literal), as `runDef` and its dev checks
- *  would at runtime. */
-export function read_machine(c: Compiler, config: N): ReadMachine {
+/** Reads and checks the definition `config` (an object literal, written in `scope`), as `runDef`
+ *  and its dev checks would at runtime. */
+export function read_machine(c: Compiler, scope: Scope, config: N): ReadMachine {
 	const props = new Map<string, N>();
 	for (const p of config.properties as Array<N>) {
 		const key = key_of(p);
@@ -170,11 +200,16 @@ export function read_machine(c: Compiler, config: N): ReadMachine {
 	if (name === null)
 		c.report.fail(props.get('name') ?? config, 'a machine’s name is a string literal.');
 	const steps_node = props.get('steps');
-	const steps = steps_node === undefined ? null : object_of(c, steps_node);
+	const steps = steps_node === undefined ? null : object_of(c, scope, steps_node);
 	if (steps === null)
 		c.report.fail(
 			steps_node ?? config,
-			`machine ${name}: its steps are an object literal (written here, or a const of this module).`
+			not_object(
+				c,
+				scope,
+				steps_node,
+				`machine ${name}: its steps are an object literal (written here, or a const of this module).`
+			)
 		);
 	const names: string[] = [];
 	const lists: string[][] = [];
@@ -244,9 +279,12 @@ export function read_machine(c: Compiler, config: N): ReadMachine {
 	const timed: Array<{ state: number; ms: N; to: number; data: N }> = [];
 	const after_node = props.get('after');
 	if (after_node !== undefined) {
-		const after = object_of(c, after_node);
+		const after = object_of(c, scope, after_node);
 		if (after === null)
-			c.report.fail(after_node, `machine ${name}: its timeouts are an object literal.`);
+			c.report.fail(
+				after_node,
+				not_object(c, scope, after_node, `machine ${name}: its timeouts are an object literal.`)
+			);
 		for (const p of after.properties as Array<N>) {
 			const state = key_of(p);
 			if (state === null) c.report.fail(p, `machine ${name}: each timeout's state is written out.`);
@@ -256,9 +294,17 @@ export function read_machine(c: Compiler, config: N): ReadMachine {
 					p,
 					`machine ${name}: "${state}", a state with a timeout, is not one of its states.`
 				);
-			const t = object_of(c, p.value);
+			const t = object_of(c, scope, p.value);
 			if (t === null)
-				c.report.fail(p.value, `machine ${name}: the timeout of "${state}" is an object literal.`);
+				c.report.fail(
+					p.value,
+					not_object(
+						c,
+						scope,
+						p.value,
+						`machine ${name}: the timeout of "${state}" is an object literal.`
+					)
+				);
 			const parts = new Map<string, N>();
 			for (const q of t.properties as Array<N>) {
 				const key = key_of(q);
@@ -277,7 +323,7 @@ export function read_machine(c: Compiler, config: N): ReadMachine {
 			if (ms === undefined)
 				c.report.fail(t, `machine ${name}: the timeout of "${state}" has its ms.`);
 			const fn = ms.type === 'ArrowFunctionExpression' || ms.type === 'FunctionExpression';
-			const n = fn ? null : number_of(c, ms);
+			const n = fn ? null : number_of(c, scope, ms);
 			// (an ms the build cannot read, a const of another module, is checked where the time is
 			// armed, and by runDef in dev and rules builds)
 			if (!fn && n !== null && (!Number.isFinite(n) || n < 0 || n > MAX_TIMEOUT_MS))

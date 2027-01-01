@@ -51,7 +51,7 @@ function event(
 			signal: o.signal
 		}),
 		getClientAddress: o.ip ?? (() => '203.0.113.7'),
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: '/x' },
 		params: {},
 		isDataRequest: !!o.data,
@@ -302,6 +302,13 @@ describe('options the handle refuses', () => {
 
 	it('in production, a secret too short to sign with is refused', () => {
 		vi.stubEnv('DEV', false);
+		expect(() => handle({ secret: 'short' })).toThrow(
+			expect.objectContaining({ code: 'handle_secret_too_short' })
+		);
+	});
+
+	it('a build that says DEV (NODE_ENV=development at build time) still refuses a short secret: only the dev server may use one (#2697)', () => {
+		vi.stubEnv('DEV', true);
 		expect(() => handle({ secret: 'short' })).toThrow(
 			expect.objectContaining({ code: 'handle_secret_too_short' })
 		);

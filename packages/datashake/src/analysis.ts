@@ -143,7 +143,7 @@ function answers_of(
 			route: true,
 			imports: []
 		}));
-	const scan = new Scan(code);
+	const scan = new Scan(code, kind);
 	let imports: string[] | null;
 	try {
 		for (const root of roots) scan.collect_bindings(root);
@@ -347,7 +347,7 @@ export function summarize_export(
 	}
 	const param = (fn as Node).params?.[arg];
 	if (!param || param.type !== 'Identifier') return 'all';
-	const scan = new Scan(code);
+	const scan = new Scan(code, kind);
 	for (const [local, imp] of imports) scan.import_binding(local, imp.specifier, imp.imported);
 	try {
 		scan.seed_param(param.name, fn as Node);
@@ -414,6 +414,14 @@ const SCOPE_TYPES: ReadonlySet<string> = new Set([
 	'Root'
 ]);
 
+// @why Svelte's TypeScript strip drops a component's import or re-export whose every name is an inline `type`, so it loads nothing (test: test/type-imports.test.ts › a .svelte import whose every name is an inline `type`, which Svelte drops)
+function only_type_names(node: Node): boolean {
+	const names = (node.specifiers ?? []) as Node[];
+	if (!names.length) return false;
+	for (const s of names) if (s.importKind !== 'type' && s.exportKind !== 'type') return false;
+	return true;
+}
+
 class Scan {
 	readonly refs = new Set<string>();
 	readonly #scopes = new Map<string, Set<Node | null>>();
@@ -429,10 +437,12 @@ class Scan {
 	readonly #assigned = new Set<string>();
 
 	private readonly code: string;
+	private readonly kind: 'svelte' | 'script';
 	private side: Side = 'client';
 
-	constructor(code: string) {
+	constructor(code: string, kind: 'svelte' | 'script') {
 		this.code = code;
+		this.kind = kind;
 	}
 
 	begin(side: Side): void {
@@ -491,6 +501,8 @@ class Scan {
 
 	#note_import(node: Node): void {
 		if (!IMPORTING_NODES.has(node.type) || !node.source) return;
+		if (node.importKind === 'type' || node.exportKind === 'type') return;
+		if (this.kind === 'svelte' && only_type_names(node)) return;
 		const specifier = static_string(node.source);
 		if (specifier === null) this.computed_import = true;
 		else if (!PAGE_SPECIFIER_RE.test(specifier)) this.imports.add(specifier);

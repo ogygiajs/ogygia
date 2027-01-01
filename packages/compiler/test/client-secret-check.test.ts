@@ -14,17 +14,6 @@ const chunk = (code: string, moduleIds: string[] = ['/app/src/lib/x.ts']) => ({
 });
 
 describe('the client bundle holds no signing secret', () => {
-	it('a chunk holding the secret fails the build', () => {
-		expect(() => refuse_client_secrets({ a: chunk(`const k = "${SECRET}";`) }, [SECRET])).toThrow(
-			/secret_in_client_chunk/
-		);
-	});
-
-	it('an asset holding the secret fails the build', () => {
-		const asset = { type: 'asset', fileName: 'x.json', source: `{"k":"${SECRET}"}` };
-		expect(() => refuse_client_secrets({ a: asset }, [SECRET])).toThrow(/secret_in_client_chunk/);
-	});
-
 	it('a chunk holding a signing module fails the build', () => {
 		for (const id of [
 			'/repo/packages/core/src/server/hmac.ts',

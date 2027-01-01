@@ -69,13 +69,6 @@ describe('a schedule the marks cannot see keeps every arm', () => {
 		const has = Number(/HAS = (\d+);/.exec(generateRuntimeFlagsSource({}, '/rt', true))![1]);
 		expect(has & (F_IDLE | F_VISIBLE | F_MEDIA)).toBe(F_IDLE | F_VISIBLE | F_MEDIA);
 	});
-
-	test("the word holds an arm's bit exactly when the arm ships", () => {
-		const word = (m: Partial<RuntimeMarks>) =>
-			Number(/HAS = (\d+);/.exec(generateRuntimeFlagsSource(marks(m), '/rt'))![1]);
-		expect(word({ hydrate: ['load'] }) & (F_IDLE | F_VISIBLE | F_MEDIA)).toBe(0);
-		expect(word({ hydrate: ['idle'] }) & (F_IDLE | F_VISIBLE | F_MEDIA)).toBe(F_IDLE);
-	});
 });
 
 const roots: string[] = [];

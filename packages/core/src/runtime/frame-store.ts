@@ -10,7 +10,7 @@ import {
 } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import { DISPOSE, rootLife } from '@ogygia/machine';
-import { createRun, type RunOf } from '@ogygia/machine';
+import type { RunOf } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { older_by, stands_at, type DropWhy, type Frame } from '../frame.ts';
 import type { VerifiedHtml } from './html-sink.ts';
@@ -141,7 +141,7 @@ function make_store(): Store {
 
 function shown_of(e: Entry): Shown | null {
 	const answer = e.answer;
-	return answer.kind === 'empty' ? null : (answer.data as Shown);
+	return answer.$kind === 'empty' ? null : (answer.data as Shown);
 }
 
 /** A new stamp of the store's world, newer than every one before it: a fetch or a batch's part
@@ -188,7 +188,7 @@ function entry(a: string, s: Store = store()): Entry {
 	if (!e)
 		s.entries.set(
 			a,
-			(e = { answer: createRun(s.answers), part: null, renewed: null, refused: null })
+			(e = { answer: $machine.$run(s.answers), part: null, renewed: null, refused: null })
 		);
 	return e;
 }
@@ -237,7 +237,7 @@ export function write(f: StoredFrame): boolean {
 	const why = older_by(f, s);
 	if (why !== null) {
 		const shown = s as Shown;
-		e.answer.go('kept', {
+		e.answer.$go('kept', {
 			v: shown.v,
 			d: shown.d,
 			html: shown.html,
@@ -245,9 +245,9 @@ export function write(f: StoredFrame): boolean {
 		});
 		return false;
 	}
-	e.answer.go('shown', { ...stands_at(s, f), html: f.html });
+	e.answer.$go('shown', { ...stands_at(s, f), html: f.html });
 	e.refused = null;
-	if (e.part !== null) e.part.move('promised', 'landed', { html: f.html });
+	if (e.part !== null) e.part.$move('promised', 'landed', { html: f.html });
 	notify(frame_id(f.a), f);
 	schedule_evict(f.a, e);
 	return true;
@@ -265,8 +265,8 @@ export function reserve(a: string): void {
 	const e = entry(a);
 	if (shown_of(e) !== null || flying(a)) return;
 	const s = store();
-	const part = (e.part = createRun(s.parts));
-	const landed = part.wait('landed').then((p) => {
+	const part = (e.part = $machine.$run(s.parts));
+	const landed = part.$wait('landed').then((p) => {
 		if (p !== STALE) return p.html;
 		const now = part.now;
 		if (now.kind === 'failed') throw now.error;
@@ -296,7 +296,7 @@ export function start(a: string, fetcher: FrameFetcher, signal: AbortSignal): vo
  */
 export function release(a: string): void {
 	const part = store().entries.peek(a)?.part;
-	if (part != null) part.move('promised', 'missed');
+	if (part != null) part.$move('promised', 'missed');
 }
 
 /**
@@ -306,7 +306,7 @@ export function release(a: string): void {
  */
 export function fail(a: string, error: Error): void {
 	const part = store().entries.peek(a)?.part;
-	if (part != null) part.move('promised', 'failed', { error });
+	if (part != null) part.$move('promised', 'failed', { error });
 }
 
 /**

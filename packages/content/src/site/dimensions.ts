@@ -17,6 +17,7 @@ import {
 import type { NavGroup, NavItem, NavLeaf, NavRef, NavTree, Resolved } from './types.ts';
 import { OgygiaError, warn } from '../messages/runtime.ts';
 import { flights, STALE } from '@ogygia/machine';
+import { encode_parts } from '@ogygia/core/internal/instruments';
 
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
 const TRAILING_SLASHES_RE = /\/+$/;
@@ -203,7 +204,7 @@ class Dimensions implements Dimensioned {
 	}
 
 	#key(coord: Coordinate) {
-		return this.#names.map((n) => coord[n] ?? this.#def(n)).join('\0');
+		return encode_parts(this.#names.map((n) => coord[n] ?? this.#def(n)));
 	}
 
 	async #outline_for(coord: Coordinate): Promise<Outline> {

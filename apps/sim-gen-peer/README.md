@@ -24,4 +24,4 @@ cd apps/sim-gen-peer && OGYGIA_RULES=1 pnpm build
 
 Then run the simulator on `apps/sim-gen`; it picks up the peer from that app's `plan.json`.
 
-More: [`internal/notes/dst.md`](../../internal/notes/dst.md), "The random app".
+More: the random app is [`internal/sim/src/gen.ts`](../../internal/sim/src/gen.ts).

@@ -21,13 +21,6 @@ describe('flow sequences', () => {
 		expect(parse_yaml("title: '[create your own]'")).toEqual({ title: '[create your own]' });
 	});
 
-	it('one quoted item, one nested list, and many items', () => {
-		expect(parse_yaml('a: ["x, y"]')).toEqual({ a: ['x, y'] });
-		expect(parse_yaml('a: [[1]]')).toEqual({ a: [[1]] });
-		expect(parse_yaml('tags: [a, b]')).toEqual({ tags: ['a', 'b'] });
-		expect(parse_yaml('a: []')).toEqual({ a: [] });
-	});
-
 	it('a value that only starts with a bracketed part (a markdown link) stays text', () => {
 		expect(parse_yaml('title: [docs](/docs)')).toEqual({ title: '[docs](/docs)' });
 	});
@@ -35,11 +28,6 @@ describe('flow sequences', () => {
 	it('several bracket groups in a row (a reference link) stay text, not the first group as a list', () => {
 		expect(parse_yaml('title: [docs][ref]')).toEqual({ title: '[docs][ref]' });
 		expect(parse_yaml('title: [a] [b]')).toEqual({ title: '[a] [b]' });
-	});
-
-	it('a nested list as its own item parses, as YAML reads it', () => {
-		expect(parse_yaml('a: [a, [b, c]]')).toEqual({ a: ['a', ['b', 'c']] });
-		expect(parse_yaml('a: {k: [1, 2]}')).toEqual({ a: { k: [1, 2] } });
 	});
 
 	it('a bracket or brace inside a plain item is the frontmatter error, as YAML rejects it (#620)', () => {

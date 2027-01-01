@@ -211,6 +211,58 @@ describe('put', () => {
 		expect(String(error.mock.calls[0][0])).toContain('machine_outbox_gave_up');
 		expect((error.mock.calls[0][1] as Error).message).toBe('giveUp broke');
 	});
+
+	it('a put from giveUp of the id given up is a new send', async () => {
+		let sends = 0;
+		let again = null as Promise<boolean> | null;
+		const box = outbox<{ id: string; n: number }>({
+			id: (x) => x.id,
+			retry: policy({ attempts: 1, backoff: 0, jitter: 0, deadline: 10_000 }),
+			send: async (x) => {
+				sends++;
+				if (x.n === 1) throw new Error('no');
+			},
+			giveUp: (x) => {
+				if (x.n === 1) again = box.put({ id: x.id, n: 2 });
+			}
+		});
+		const first = await box.put({ id: 'a', n: 1 });
+		expect({ first, second: await again, sends }).toEqual({
+			first: false,
+			second: true,
+			sends: 2
+		});
+	});
+
+	it('with inOrder, a put from giveUp of the id given up is a new send after the line moves', async () => {
+		const sent: number[] = [];
+		let again = null as Promise<boolean> | null;
+		const box = outbox<{ id: string; n: number }>({
+			id: (x) => x.id,
+			inOrder: true,
+			retry: policy({ attempts: 1, backoff: 0, jitter: 0, deadline: 10_000 }),
+			send: async (x) => {
+				sent.push(x.n);
+				if (x.n === 1) throw new Error('no');
+			},
+			giveUp: (x) => {
+				if (x.n === 1) again = box.put({ id: x.id, n: 2 });
+			}
+		});
+		const first = box.put({ id: 'a', n: 1 });
+		const next = box.put({ id: 'b', n: 3 });
+		expect({
+			first: await first,
+			next: await next,
+			second: await again,
+			sent
+		}).toEqual({
+			first: false,
+			next: true,
+			second: true,
+			sent: [1, 3, 2]
+		});
+	});
 });
 
 describe('waitUntil', () => {
@@ -302,23 +354,6 @@ describe('id', () => {
 			retry: quick()
 		});
 		expect(await box.put({ id: 'thaw-1' })).toBe(true);
-		expect(applied).toBe(1);
-	});
-
-	it('a receiver that failed to apply is tried again until it applies', async () => {
-		let store_up = false;
-		let applied = 0;
-		const box = outbox({
-			send: async () => {
-				const ok = store_up;
-				store_up = true;
-				if (!ok) throw new Error('503 not applied');
-				applied++;
-			},
-			id: () => 'one',
-			retry: quick()
-		});
-		expect(await box.put(1)).toBe(true);
 		expect(applied).toBe(1);
 	});
 });

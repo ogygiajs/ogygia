@@ -683,6 +683,10 @@ export interface ConstantInput {
 	kit_pages: boolean;
 	version: string;
 	dev_server: boolean;
+	/** a plugin asked for views (`b.views()`): the runtime sends its view id */
+	views: boolean;
+	/** the keys of Kit's `config` page option that plugins and packages claim */
+	route_config: readonly string[];
 }
 type Constant<T extends boolean | number | string | null = boolean> = ConstantEntry<
 	ConstantInput,
@@ -738,6 +742,29 @@ export const dev_hmr_url: Constant<VirtualConstants['__OGYGIA_DEV_HMR_URL__']> =
 	from: (o: ConstantInput) => (o.dev_server ? DEV_HMR_URL : '')
 });
 
+/** running under the Vite dev server (`vite serve`): never in a build, whatever `NODE_ENV` or the
+ *  mode said, so every gate a dev server opens stays shut in what ships */
+export const dev_server: Constant = virtual.constant({
+	id: '__OGYGIA_DEV_SERVER__',
+	from: (o: ConstantInput) => o.dev_server
+});
+
+/** views are on (a plugin's `b.views()`: flags): the runtime mints a view id at boot and per
+ *  router navigation and sends it as `x-ogygia-view` on the hole and answer fetches it makes; off,
+ *  all of it folds out */
+export const views: Constant = virtual.constant({
+	id: '__OGYGIA_VIEWS__',
+	from: (o: ConstantInput) => o.views
+});
+
+/** the claimed keys of Kit's `config` page option, comma-joined ('': none), so a server half that
+ *  reads a key nobody claimed on a Kit page is told so */
+export const route_config_keys: Constant<VirtualConstants['__OGYGIA_ROUTE_CONFIG_KEYS__']> =
+	virtual.constant({
+		id: '__OGYGIA_ROUTE_CONFIG_KEYS__',
+		from: (o: ConstantInput) => o.route_config.join(',')
+	});
+
 /** Core's constants. */
 export const CORE_CONSTANTS: readonly Constant<boolean | number | string | null>[] = [
 	continuity_forms,
@@ -748,7 +775,10 @@ export const CORE_CONSTANTS: readonly Constant<boolean | number | string | null>
 	kit_major,
 	kit_pages,
 	version,
-	dev_hmr_url
+	dev_hmr_url,
+	dev_server,
+	views,
+	route_config_keys
 ];
 
 /** The `define` map of core's constants, from the resolved options. */

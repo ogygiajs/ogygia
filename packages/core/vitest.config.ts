@@ -7,10 +7,16 @@ import {
 	package_sources_macros,
 	playwright_run,
 	sim_define,
-	stub_aliases
+	stub_aliases,
+	TEST_TIMEOUTS
 } from '@ogygia/config/vitest';
 import { heisenbench_record } from '../../internal/heisenbench/src/record.ts';
 import { core_macros } from './macros.config.ts';
+import { dedent } from './src/contract/dedent.ts';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import type { Plugin } from 'vite';
+import type { RigAsk } from '../../internal/formal/src/rig-worker.ts';
 import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 import type {} from '@vitest/browser-playwright';
 // (the compiler's build plugin, from its source, as core's tests read devtools' own)
@@ -29,6 +35,7 @@ type Frame = Awaited<ReturnType<BrowserCommandContext['frame']>>;
  * - `hold_downloads(path)`: every request for it waits, unanswered, as on a slow network. A
  *   stylesheet still loading, for real.
  * - `keep_downloads(path)` lifts either, and sends the held requests on.
+ * - `held_downloads(path)`: how many requests `hold_downloads(path)` holds now.
  *
  * Test files run one after another in one browser page, each in its own frame, and a run keeps the
  * earlier files' frames, all named `vitest-iframe`. So a route touches only the requests of the
@@ -56,6 +63,10 @@ class TestNetwork {
 		mine.set(path, { matches: (url) => url.pathname.endsWith(path), ...rule });
 		if (before) await send_on(before);
 		await this.#route(ctx);
+	}
+
+	async held(ctx: BrowserCommandContext, path: string): Promise<number> {
+		return this.#rules.get(await test_frame(ctx))?.get(path)?.held?.length ?? 0;
 	}
 
 	async lift(ctx: BrowserCommandContext, path: string): Promise<void> {
@@ -154,19 +165,243 @@ const drop_downloads: BrowserCommand<[path: string, times: number]> = (ctx, path
 const hold_downloads: BrowserCommand<[path: string]> = (ctx, path) =>
 	network.set(ctx, path, { left: 0, held: [] });
 const keep_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.lift(ctx, path);
+const held_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.held(ctx, path);
+
+/** A formal rig's plan (internal/formal/src/rigs.ts): with no `bug`, its design's graph at the rig's
+ *  sizes with `today` planted and walks over every step; with one, the walks to the steps it adds. */
+const formal_rig: BrowserCommand<[name: string, bug?: string]> = (_ctx, name, bug) =>
+	RIG_PLANS.ask({ name, bug });
+/** A formal rig's design walked from each state where one of `bugs` (planted bugs it must tell)
+ *  forks, at each bug's sizes: one plan per sizes. */
+const formal_rig_clean: BrowserCommand<[name: string, bugs: string[]]> = (_ctx, name, bugs) =>
+	RIG_PLANS.ask({ name, clean: bugs });
+
+/** The worker that draws the formal rigs' plans (internal/formal/src/rig-worker.ts), one for the
+ *  run: a graph takes seconds, this thread serves every test's modules, and a graph the worker drew
+ *  once is kept for every plan after it. */
+class RigPlans {
+	#worker: Worker | null = null;
+	readonly #asked = new Map<number, PromiseWithResolvers<unknown>>();
+	#next = 0;
+
+	ask(ask: RigAsk): Promise<unknown> {
+		const id = this.#next++;
+		const answer = Promise.withResolvers<unknown>();
+		this.#asked.set(id, answer);
+		this.#started().postMessage({ id, ...ask });
+		return answer.promise;
+	}
+
+	#started(): Worker {
+		if (this.#worker !== null) return this.#worker;
+		const worker = new Worker(
+			fileURLToPath(new URL('../../internal/formal/src/rig-worker.ts', import.meta.url))
+		);
+		worker.unref();
+		worker.on('message', ({ id, plan, error }: { id: number; plan?: unknown; error?: string }) => {
+			const answer = this.#asked.get(id);
+			this.#asked.delete(id);
+			if (error === undefined) answer?.resolve(plan);
+			else answer?.reject(new Error(`formal rig: drawing its plan threw: ${error}`));
+		});
+		worker.on('error', (error) => this.#gone(error));
+		worker.on('exit', (code) =>
+			this.#gone(new Error(`formal rig: its plans' worker stopped with ${code}`))
+		);
+		return (this.#worker = worker);
+	}
+
+	/** Lets the worker go, once the run's server closes: an idle worker, unref'd or not, holds the
+	 *  run's close until it times out. */
+	async close(): Promise<void> {
+		await this.#worker?.terminate();
+	}
+
+	#gone(error: Error): void {
+		this.#worker = null;
+		for (const answer of this.#asked.values()) answer.reject(error);
+		this.#asked.clear();
+	}
+}
+
+const RIG_PLANS = new RigPlans();
+/** A formal rig's planted bugs: every one of its model's, the ones `today` names, and the ones it
+ *  cannot tell, by name. */
+const formal_rig_bugs: BrowserCommand<[name: string]> = async (_ctx, name) => {
+	const { rig_of } = await import('../../internal/formal/src/rigs.ts');
+	const { planted, today, unseen } = rig_of(name);
+	return { planted, today, unseen };
+};
+
+/** A line a formal rig says on this run's own output, passing or not: how long its walks took. */
+const formal_rig_say: BrowserCommand<[line: string]> = (_ctx, line) => {
+	process.stdout.write(`${line}\n`);
+};
+
+/** The formal rigs' walks that tell the code apart from each planted bug (they check the rig
+ *  itself), and their designs walked from where each planted bug forks (too many walks for every
+ *  PR's runner): left out of every project unless this run is theirs (e2e.yml `formal-rig`). */
+const FORMAL_RIG_FILES = [
+	'test/browser/formal-*-apart.test.ts',
+	'test/browser/formal-*-forks.test.ts',
+	'test/formal-*-apart.test.ts',
+	'test/formal-*-forks.test.ts'
+];
+
+/**
+ * A formal rig's island entries (test/browser/formal-rig.ts): `/@formal-rig/<name>.js` is an entry
+ * that marks its arrival (`rig_arrival`: it and every module it imports downloaded), and whose own
+ * code runs once its rig opens the gate `<name>` (fixtures/rig-hooks.ts), then hands the rig's probe
+ * on. Each name is a module of its own, so each lifetime's load runs its code; it is
+ * served as written, past Vite's transforms and its module graph, which a rig's thousands of
+ * lifetimes would each grow by one module.
+ */
+const RIG_ENTRY = /^\/@formal-rig\/([\w-]+)\.js$/;
+const RIG_REQUESTED = new Set<string>();
+/** Whether the page has asked for the formal rig's entry `name` yet. */
+const formal_rig_requested: BrowserCommand<[name: string]> = (_ctx, name) =>
+	RIG_REQUESTED.has(name);
+function formal_rig_entries(): Plugin {
+	return {
+		name: 'formal-rig-entries',
+		buildEnd: () => RIG_PLANS.close(),
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const name = RIG_ENTRY.exec(new URL(req.url ?? '/', 'http://rig').pathname)?.[1];
+				if (name === undefined) return next();
+				RIG_REQUESTED.add(name);
+				res.setHeader('content-type', 'text/javascript');
+				res.end(dedent`
+					import { rig_arrival, rig_called, rig_gate } from '/test/browser/fixtures/rig-hooks.ts';
+					rig_arrival(${JSON.stringify(name)}).resolve();
+					await rig_gate(${JSON.stringify(name)}).promise;
+					rig_called('module');
+					export { default } from '/test/browser/fixtures/RigProbe.svelte';
+				`);
+			});
+		}
+	};
+}
+
+/**
+ * Island files whose body breaks mid-download (#3179), each re-exporting the Counter fixture:
+ * `/@broken-body/<name>.js`, or a build's pair, the identity `/@broken-body/ogygia/og-region.<name>.js`
+ * located by `/@broken-body/ogygia.json` (the current build's map) at
+ * `/@broken-body/immutable/og-region.<name>.B0dy.js`. A file's first download sends the head (200,
+ * the whole length) and part of the body, then holds the socket until `break_body(name)` destroys
+ * it: the network failing mid-body, after the browser heard a response. Every later download (a
+ * fresh-URL retry) and every `HEAD` is whole. A real socket, so each engine's module map and
+ * resource timing see what a visitor's would.
+ */
+const BROKEN_BODY = /^\/@broken-body\/(?:immutable\/og-region\.([\w-]+)\.B0dy|([\w-]+))\.js$/;
+const BROKEN_BODY_MAP = '/@broken-body/ogygia.json';
+const BROKEN_BODY_CODE = dedent`
+	export { default } from '/test/browser/fixtures/Counter.svelte';
+	/*${'.'.repeat(8192)}*/
+`;
+/** Each name's first download, held: its response, until the test breaks it. */
+const BROKEN_BODY_HELD = new Map<string, import('node:http').ServerResponse | null>();
+/** Whether the first download of `name` is out, its head and part of its body sent. */
+const broken_body_held: BrowserCommand<[name: string]> = (_ctx, name) =>
+	BROKEN_BODY_HELD.get(name) != null;
+/** Destroys the held socket of `name`'s first download: its body breaks. */
+const break_body: BrowserCommand<[name: string]> = (_ctx, name) => {
+	BROKEN_BODY_HELD.get(name)?.socket?.destroy();
+	BROKEN_BODY_HELD.set(name, null);
+};
+function broken_bodies(): Plugin {
+	return {
+		name: 'broken-bodies',
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const path = new URL(req.url ?? '/', 'http://x').pathname;
+				if (path === BROKEN_BODY_MAP) {
+					const map: Record<string, string> = {};
+					for (const name of BROKEN_BODY_HELD.keys())
+						map[`./ogygia/og-region.${name}.js`] = `./immutable/og-region.${name}.B0dy.js`;
+					return res.setHeader('content-type', 'application/json').end(JSON.stringify(map));
+				}
+				const found = BROKEN_BODY.exec(path);
+				const name = found?.[1] ?? found?.[2];
+				if (name === undefined) return next();
+				res.setHeader('cache-control', 'no-store');
+				res.setHeader('content-type', 'text/javascript');
+				res.setHeader('content-length', String(Buffer.byteLength(BROKEN_BODY_CODE)));
+				if (req.method === 'HEAD') return res.end();
+				if (BROKEN_BODY_HELD.has(name)) return res.end(BROKEN_BODY_CODE);
+				BROKEN_BODY_HELD.set(name, res);
+				res.on('close', () => {
+					if (BROKEN_BODY_HELD.get(name) === res) BROKEN_BODY_HELD.set(name, null);
+				});
+				res.writeHead(200);
+				res.write(BROKEN_BODY_CODE.slice(0, BROKEN_BODY_CODE.length / 2));
+			});
+		}
+	};
+}
+
+/**
+ * An island whose page outlived its build (#3180): the identity `/@moved/ogygia/og-region.<name>.js`,
+ * its old file `/@moved/immutable/og-region.<name>.Old.js` still answered with a 200 that cannot
+ * run, and `/@moved/ogygia.json` (the current build's map) naming the new file
+ * `/@moved/immutable/og-region.<name>.New.js`, which re-exports the Counter fixture. The old file
+ * imports `/@moved/gone.js`, which the deploy took (a 404); a name that starts with `html` gets
+ * the host's fallback page instead, HTML with a 200.
+ */
+const MOVED = /^\/@moved\/immutable\/og-region\.([\w-]+)\.(Old|New)\.js$/;
+const MOVED_MAP = '/@moved/ogygia.json';
+/** The names whose old file the page asked for: each one the current map names. */
+const MOVED_ASKED = new Set<string>();
+function moved_builds(): Plugin {
+	return {
+		name: 'moved-builds',
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const path = new URL(req.url ?? '/', 'http://x').pathname;
+				if (path === '/@moved/gone.js') return res.writeHead(404).end();
+				if (path === MOVED_MAP) {
+					const map: Record<string, string> = {};
+					for (const name of MOVED_ASKED)
+						map[`./ogygia/og-region.${name}.js`] = `./immutable/og-region.${name}.New.js`;
+					return res.setHeader('content-type', 'application/json').end(JSON.stringify(map));
+				}
+				const [, name, build] = MOVED.exec(path) ?? [];
+				if (name === undefined) return next();
+				res.setHeader('cache-control', 'no-store');
+				if (build === 'New') {
+					res.setHeader('content-type', 'text/javascript');
+					return res.end(`export { default } from '/test/browser/fixtures/Counter.svelte';`);
+				}
+				MOVED_ASKED.add(name);
+				if (name.startsWith('html')) {
+					res.setHeader('content-type', 'text/html');
+					return res.end('<!doctype html><title>app</title><p>app shell</p>');
+				}
+				res.setHeader('content-type', 'text/javascript');
+				res.end(dedent`
+					import '/@moved/gone.js';
+					export { default } from '/test/browser/fixtures/Counter.svelte';
+				`);
+			});
+		}
+	};
+}
 
 /** Which part of Region's grid runs, `<i>/<n>`; and the fuzz's runs and seed. */
 const GRID = {
 	region_grid_shard: process.env.OGYGIA_REGION_GRID_SHARD ?? '1/1',
 	// (the browser's fuzz reads these here: it has no process.env)
 	fuzz_runs: process.env.OGYGIA_FUZZ_RUNS ?? '',
-	fuzz_seed: process.env.OGYGIA_FUZZ_SEED ?? ''
+	fuzz_seed: process.env.OGYGIA_FUZZ_SEED ?? '',
+	// (the formal rig's part of its long walks, `<i>/<n>`: e2e.yml `formal-rig` runs them in parts)
+	formal_rig_shard: process.env.OGYGIA_FORMAL_RIG_SHARD ?? '1/1'
 };
 
 /** Region's grid files, left out of every project unless this run is the grid's (core's `e2e`). */
 const NOT_GRID = [
 	...configDefaults.exclude,
-	...(region_grid_run(process.env) ? [] : REGION_GRID_FILES)
+	...(region_grid_run(process.env) ? [] : REGION_GRID_FILES),
+	...(process.env.OGYGIA_FORMAL_RIG === '1' ? [] : FORMAL_RIG_FILES)
 ];
 
 /** The hydration grid's server HTML for one kind at one place (test/_region-grid-ssr.ts), rendered
@@ -226,6 +461,7 @@ export default defineConfig({
 		__vitest__: { resolve: { conditions: ['ogygia-source', ...defaultServerConditions] } }
 	},
 	test: {
+		...TEST_TIMEOUTS,
 		// @why expect.poll and expect.element give up after 1 s by default, shorter than a dev-mode module load on a loaded runner running the full suite (test: test/browser/region-left-mid-wake.test.ts › a region taken out while it waits for its hydrate turn never comes alive)
 		expect: { poll: { timeout: 5_000 } },
 		projects: [
@@ -266,7 +502,7 @@ export default defineConfig({
 				extends: true,
 				// each lazy loader's own file, as an app's build hands it over (the ogygia plugin
 				// always carries it): a dropped download is asked for again there
-				plugins: [svelte(), lazy_files()],
+				plugins: [svelte(), lazy_files(), formal_rig_entries(), broken_bodies(), moved_builds()],
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
@@ -274,7 +510,7 @@ export default defineConfig({
 					globalSetup: ['./test/browser/setup.ts'],
 					provide: { svelte_async: true, ...GRID },
 					// a failing test prints its machine moves
-					setupFiles: ['@ogygia/tooling/vitest/trace-setup'],
+					setupFiles: ['./test/browser/_history-budget.ts', '@ogygia/tooling/vitest/trace-setup'],
 					browser: {
 						enabled: true,
 						headless: true,
@@ -284,7 +520,16 @@ export default defineConfig({
 						commands: {
 							region_grid_ssr,
 							region_grid_ssr_specs,
-							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
+							formal_rig,
+							formal_rig_bugs,
+							formal_rig_clean,
+							formal_rig_say,
+							formal_rig_requested,
+							broken_body_held,
+							break_body,
+							...(playwright_run()
+								? { drop_downloads, hold_downloads, keep_downloads, held_downloads }
+								: {})
 						}
 					}
 				}
@@ -303,6 +548,7 @@ export default defineConfig({
 					include: ['test/browser-no-async/**/*.test.ts', 'test/browser/region-grid*.test.ts'],
 					exclude: NOT_GRID,
 					provide: { svelte_async: false, ...GRID },
+					setupFiles: ['./test/browser/_history-budget.ts'],
 					resolveSnapshotPath: (path, extension) =>
 						path.replace(
 							/\/test\/browser\/([^/]+)$/,

@@ -74,17 +74,6 @@ describe('a site read per request', () => {
 		expect(await status(s.load(event('/secret?preview', 'secret')))).toBe(200);
 	});
 
-	it('a context that throws reads the public projection', async () => {
-		const s = site({
-			outline: docs(),
-			context: () => {
-				throw new Error('no session');
-			}
-		});
-		expect(await status(s.load(event('/install', 'install')))).toBe(200);
-		expect(await status(s.load(event('/secret?preview', 'secret')))).toBe(404);
-	});
-
 	it('a page whose meta has no headings has none', async () => {
 		const s = site({
 			outline: content({

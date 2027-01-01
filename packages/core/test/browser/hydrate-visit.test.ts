@@ -1,8 +1,3 @@
-// A HYDRATION RUN IS ITS VISIT'S (runtime/core.ts `#hydrate`). A region taken out of the page while
-// its island's module loads, and put back, starts a new visit of its wake: a web component that
-// re-slots its children, a header that re-renders, a layout that moves a node. The old run is out
-// of its visit and must touch nothing of the new one: the island mounts ONCE, and the old run's
-// failure is not the new visit's (no failed state, no error said for it, no report).
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
 import { Downloads, timeline_full } from '@ogygia/tooling/vitest/downloads';
 import { from_b64 } from './b64.ts';
@@ -33,7 +28,7 @@ async function out_and_back(el: Element, while_out?: () => void): Promise<void> 
 	parent.insertBefore(el, spot);
 }
 
-test('a region put back while its island loads mounts it once', async () => {
+test('a region taken off the page while its island’s module loads, and put back, starts a new visit that mounts the island once', async () => {
 	document.body.innerHTML = island(`${SLOW}?once`);
 	const el = document.querySelector<HTMLElement>('ogygia-region')!;
 	const ssr_button = el.querySelector('button')!;
@@ -51,7 +46,7 @@ test('a region put back while its island loads mounts it once', async () => {
 	expect(el.querySelector('[data-testid="count"]')!.textContent, 'one handler').toBe('4');
 });
 
-test('an old run’s failure leaves the new visit alone', async () => {
+test('an old run’s failure, landing while the region’s new visit wakes, leaves that visit alone (it hydrates once and is live) and is said once, under the old run’s own entry', async () => {
 	// The old visit loads a module that fails as it loads (400 ms); the element comes back carrying
 	// a module that loads (400 ms too), so the old failure lands while the new visit is waking.
 	document.body.innerHTML = island(SLOW_FAIL);
@@ -76,5 +71,9 @@ test('an old run’s failure leaves the new visit alone', async () => {
 	el.querySelector('button')!.click();
 	await tick(0);
 	expect(el.querySelector('[data-testid="count"]')!.textContent, 'the island is live').toBe('4');
-	expect(errors, 'nothing said for a run whose visit was over').toEqual([]);
+	expect(errors, 'the old run’s broken module said once, under its own entry').toEqual([
+		expect.stringContaining(
+			`https://ogygiajs.dev/e/island_hydrate_failed?${new URLSearchParams({ entry: SLOW_FAIL })}`
+		)
+	]);
 });

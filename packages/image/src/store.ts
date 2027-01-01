@@ -185,8 +185,17 @@ export class FileStore {
 		this.#files.set(file, data.byteLength);
 		said.ok(`image_store_write_failed ${this.dir}`);
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the mark only spares this folder from a newer server's tidy: a miss shows as a file made again
-		void touch(path.join(this.dir, USED)).catch(() => {});
+		await touch(path.join(this.dir, USED)).catch(() => {});
 		return true;
+	}
+
+	/** Mark the folder in use (so a newer server's tidy spares it) before this store answers a find or
+	 *  keeps a file: the mark's write is the store's own work, never left running past it. */
+	mark_used(): Promise<void> {
+		const marked = this.#counted.then(() => touch(path.join(this.dir, USED)));
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the mark only spares this folder from a newer server's tidy: a miss shows as a file made again
+		this.#counted = marked.catch(() => {});
+		return this.#counted;
 	}
 
 	/** Count the files already in the folder, oldest first: past `max`, the oldest go. Files older
@@ -258,9 +267,7 @@ async function tidy_versions(root: string, dir: string): Promise<void> {
 function open_store(root: string, dir: string, max: number): FileStore {
 	const store = FileStore.shared(dir, max);
 	// oxlint-disable-next-line ogygia/no-silent-failures -- the mark and the tidy are housekeeping: each catches its own failures
-	void touch(path.join(dir, USED))
-		.catch(() => {})
-		.then(() => tidy_versions(root, dir));
+	void store.mark_used().then(() => tidy_versions(root, dir));
 	return store;
 }
 

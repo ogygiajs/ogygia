@@ -1,0 +1,33 @@
+Outbox, with the planted bug unordered_waits: without inOrder, a put while another send is out waits for it instead of starting at once
+It breaks StartsAtOnce.
+
+1. It starts.
+     line = <<>>
+     put_order = <<>>
+     applied = [a |-> 0, b |-> 0, c |-> 0]
+     joins = [a |-> 0, b |-> 0, c |-> 0]
+     sending = {}
+     past = [a |-> FALSE, b |-> FALSE, c |-> FALSE]
+     result = [a |-> "none", b |-> "none", c |-> "none"]
+     gave_up = [a |-> 0, b |-> 0, c |-> 0]
+     start_order = <<>>
+     tries = [a |-> 0, b |-> 0, c |-> 0]
+     inorder = FALSE
+2. Puts.
+     put_order: <<>>
+       -> <<"a">>
+     sending: {}
+       -> {"a"}
+     result: [a |-> "none", b |-> "none", c |-> "none"]
+       -> [a |-> "out", b |-> "none", c |-> "none"]
+     start_order: <<>>
+       -> <<"a">>
+     tries: [a |-> 0, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]
+3. Puts.
+     line: <<>>
+       -> <<"b">>
+     put_order: <<"a">>
+       -> <<"a", "b">>
+     result: [a |-> "out", b |-> "none", c |-> "none"]
+       -> [a |-> "out", b |-> "out", c |-> "none"]

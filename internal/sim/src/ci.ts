@@ -214,6 +214,8 @@ function batch(from: number):
 		[
 			'--experimental-vm-modules',
 			'--no-warnings',
+			'--import',
+			'../heisenbench/src/macro-hook.ts',
 			'src/cli.ts',
 			'--from',
 			String(from),

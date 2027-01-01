@@ -21,7 +21,7 @@ page seed: 12 islands read page.data — 10 pinned to 7 keys, 2 ship all of it
   src/lib/Meta.svelte:6 — `page.data` is handed whole to describe(…)
 ```
 
-A module that hands the page to a helper names the helper in its reason (``the whole page is passed to `trackPage(…)` ``), with why the helper couldn't be followed: it couldn't be resolved, it hands the page on, or it sits behind four or more re-exports. That last reason says "more than 4 re-exports" today, though four is already too many ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)).
+A module that hands the page to a helper names the helper in its reason (`` the whole page is passed to `trackPage(…)`  ``), with why the helper couldn't be followed: it couldn't be resolved, it hands the page on, or it sits behind four or more re-exports. That last reason says "more than 4 re-exports" today, though four is already too many ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)).
 
 When an island reads the page only through code the build never saw, such as a dependency's module or a federated fragment, there's no line to name, and the report says so.
 

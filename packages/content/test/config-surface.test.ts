@@ -55,7 +55,7 @@ describe('loader macro preset door', () => {
 		expect(code).not.toContain(`preset: 'playground'`); // consumed at compile — never reaches the builder
 		// the app's options object is dropped once empty: only the loader's folder-glob mark is left
 		expect(code).toMatch(
-			/\{ eager: false, query: \{ og_preset: "playground" \} \}\), Object\.assign\(\{ \[Symbol\.for\("ogygia\.content\.folder-glob"\)\]: \{"root":"\.\.\/content\/guides\/"\} \}\)\)/
+			/\{ eager: false, query: \{ og_preset: "playground" \} \}\), globalThis\.Object\.assign\(\{ \[globalThis\.Symbol\.for\("ogygia\.content\.folder-glob"\)\]: \{"root":"\.\.\/content\/guides\/"\} \}\)\)/
 		);
 	});
 
@@ -66,14 +66,6 @@ describe('loader macro preset door', () => {
 		expect(code).toContain('page: /\\.md$/');
 		expect(code).toContain(`og_preset: "playground"`);
 		expect(code).not.toContain(`preset: 'playground'`);
-	});
-
-	it('a presetless call emits no query (bare module — shared with every other presetless glob)', () => {
-		const { code } = rewrite_loaders(
-			`export const g = content({ loader: import.meta.og.loader.folder('../content/guides') });`
-		);
-		expect(code).toContain('{ eager: false }');
-		expect(code).not.toContain('og_preset');
 	});
 
 	it('unknown preset name errors listing the configured names', () => {

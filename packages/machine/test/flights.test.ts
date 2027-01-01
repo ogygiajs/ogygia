@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { flights, MachineError, observe, policy, scope, STALE, type Policy } from '../src/index.ts';
+import { flights, MachineError, observe, policy, STALE, type Policy } from '../src/index.ts';
 import { macrotask } from './_tick.ts';
 import { DISPOSE } from './_dispose.ts';
 
@@ -153,10 +153,6 @@ describe('one key (what once() was)', () => {
 		});
 		await expect(core.get()).rejects.toThrow('sync');
 		await expect(core.get()).resolves.toBe('fine');
-	});
-
-	it('takes a plain value', async () => {
-		await expect(flights({ run: () => 3 }).get()).resolves.toBe(3);
 	});
 
 	it('refuses options it cannot take', () => {
@@ -872,6 +868,31 @@ describe('priority', () => {
 		expect(heard).toEqual(['try 2: 2']);
 	});
 
+	it('a raise in the wait between tries is heard by no try: the failed one is over', async () => {
+		const heard: string[] = [];
+		let tries = 0;
+		const failed = deferred<void>();
+		const pages = flights({
+			name: NAME,
+			retry: policy({ attempts: 2, backoff: [500], jitter: 0, deadline: Infinity }),
+			run: async (_href: string, _signal, f) => {
+				const mine = ++tries;
+				f.onRaise((p) => heard.push(`try ${mine}: ${p}`));
+				if (mine === 1) {
+					failed.resolve();
+					throw new Error('blip');
+				}
+				return `/a at ${f.priority}`;
+			}
+		});
+		const out = pages.get('/a', { priority: 0 });
+		await failed.promise;
+		await macrotask();
+		void pages.get('/a', { priority: 2 });
+		expect(await out).toBe('/a at 2');
+		expect(heard).toEqual([]);
+	});
+
 	it('keyed: two inputs of one key are one flight, raised by the later', () => {
 		let flight!: { readonly priority: number };
 		const pages = flights.keyed<{ href: string; purpose: string }>()({
@@ -934,16 +955,6 @@ describe('owned', () => {
 		await expect(out).resolves.toBe(STALE);
 		await expect(pages.get('/b')).resolves.toBe(STALE);
 		expect(run).toHaveBeenCalledOnce();
-	});
-
-	it('a scope adopts it: closing the scope ends its flights', async () => {
-		const page = scope();
-		const pages = page.adopt(
-			flights<string, Promise<string>>({ run: () => new Promise<string>(() => {}) })
-		);
-		const out = pages.get('/a');
-		page.close();
-		await expect(out).resolves.toBe(STALE);
 	});
 });
 

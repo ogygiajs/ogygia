@@ -1,0 +1,32 @@
+MailboxWaits, with the planted bug ask_reject_hangs: an ask whose handler rejects is never answered, instead of rejecting with its error
+It breaks AskAnswered.
+
+1. It starts.
+     posted = <<>>
+     answer = <<"none", "none">>
+     said = <<"none", "none">>
+     w = <<<<"none", "none">>, <<"none", "none">>>>
+     pc = <<"new", "new">>
+     waited = <<0, 0>>
+     holder = 0
+     queue = <<>>
+     started = <<>>
+     closed = FALSE
+     side = FALSE
+     form = <<"post", "post">>
+2. Post.
+     posted: <<>>
+       -> <<1>>
+     pc: <<"new", "new">>
+       -> <<"running", "new">>
+     holder: 0
+       -> 1
+     started: <<>>
+       -> <<1>>
+     form: <<"post", "post">>
+       -> <<"ask", "post">>
+3. Handler ends.
+     pc: <<"running", "new">>
+       -> <<"failed", "new">>
+     holder: 1
+       -> 0

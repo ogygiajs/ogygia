@@ -1,10 +1,13 @@
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { dedent } from '@ogygia/core/contract';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { read_route_config, page_route_config, route_reader } from '../src/kit.ts';
 import { node_fs } from '../src/fs.ts';
+import { resolve_plugins } from '../src/vite/plugin-api.ts';
+import { route_config_module } from '../src/link/caps.ts';
 import {
 	route_config,
 	set_page_route_config,
@@ -98,6 +101,42 @@ describe('read_route_config — export shapes', () => {
 		}
 	});
 
+	it('an object or array of literals is read whole, nested as written', () => {
+		const dir = routes({
+			'a/+page.ts': dedent`
+				export const config = {
+					postrender: { keep: true, fresh: { ttl: 60 * 5, 'swr': 30 }, forms: ['document', 'data'] as const, note: null }!
+				};
+			`
+		});
+		expect(read_route_config(R, join(dir, 'a/+page.ts'), KEYS)).toEqual({
+			postrender: {
+				keep: true,
+				fresh: { ttl: 300, swr: 30 },
+				forms: ['document', 'data'],
+				note: null
+			}
+		});
+	});
+
+	it('anything computed inside an object is a build error naming where it is', () => {
+		const cases: [string, RegExp][] = [
+			['{ fresh: { ttl: TTL } }', /config\.postrender\.fresh\.ttl` must be a literal/],
+			['{ forms: [...FORMS] }', /config\.postrender\.forms\[0\]` must be a literal/],
+			['{ forms: [, "data"] }', /config\.postrender\.forms\[0\]` must be a literal/],
+			['{ ...base }', /config\.postrender` must be a literal/],
+			['{ [key]: true }', /config\.postrender` must be a literal/],
+			['{ keep }', /config\.postrender\.keep` must be a literal/],
+			['{ get keep() { return true; } }', /config\.postrender` must be a literal/],
+			['{ keep() {} }', /config\.postrender` must be a literal/],
+			['{ __proto__: { keep: true } }', /config\.postrender` must be a literal/]
+		];
+		for (const [value, error] of cases) {
+			const dir = routes({ 'a/+page.ts': `export const config = { postrender: ${value} };` });
+			expect(() => read_route_config(R, join(dir, 'a/+page.ts'), KEYS), value).toThrow(error);
+		}
+	});
+
 	it('nothing is stripped: the route module stays exactly what Kit reads', () => {
 		const src = `${dedent`
 			export const config = { postrender: false };
@@ -130,23 +169,6 @@ describe('page_route_config — Kit’s merge', () => {
 		expect(effective(config, '/', false)).toBe(false);
 		expect(effective(config, '/docs/guide', false)).toBe(true);
 		expect(effective(config, '/docs/draft', false)).toBe(false);
-	});
-
-	it('a layout turns a subtree off and a page below turns itself back on', () => {
-		const dir = routes({
-			'+page.svelte': '<h1>home</h1>',
-			'account/+layout.server.ts': 'export const config = { postrender: false };',
-			'account/+page.svelte': '<h1>account</h1>',
-			'account/orders/+page.svelte': '<h1>orders</h1>',
-			'account/public/+page.svelte': '<h1>public</h1>',
-			'account/public/+page.server.ts': 'export const config = { postrender: true };'
-		});
-		const config = page_route_config(R, dir, KEYS);
-		expect(config['/account']).toEqual({ postrender: false });
-		expect(config['/account/orders']).toEqual({ postrender: false });
-		expect(config['/account/public']).toEqual({ postrender: true });
-		expect(effective(config, '/', true)).toBe(true);
-		expect(effective(config, '/account/orders', true)).toBe(false);
 	});
 
 	it('at one level the server module beats the universal module, as in Kit', () => {
@@ -202,15 +224,98 @@ describe('page_route_config — Kit’s merge', () => {
 		expect(route_config('postrender', '/', '/')).toBe(undefined);
 		expect(route_config('postrender', null, '/dash')).toBe(undefined); // no route: never '/'
 	});
+});
 
-	it('a route-file change is seen after its file event (the dev watcher)', () => {
-		const dir = routes({
-			'a/+page.svelte': '<h1>a</h1>',
-			'a/+page.ts': 'export const config = { postrender: true };'
+describe('a package that claims a key in its manifest', () => {
+	/** An app that depends on the real `@ogygia/postrender`, linked the way a workspace installs it. */
+	function app_with_postrender(files: Record<string, string>): { root: string; routes: string } {
+		const root = routes({
+			'package.json': JSON.stringify({ dependencies: { '@ogygia/postrender': '*' } }),
+			...Object.fromEntries(Object.entries(files).map(([f, c]) => [`src/routes/${f}`, c]))
 		});
-		expect(page_route_config(R, dir, KEYS)['/a']).toEqual({ postrender: true });
-		writeFileSync(join(dir, 'a/+page.ts'), 'export const config = { postrender: false };');
-		expect(R.touch(join(dir, 'a/+page.ts'), 'update')).toBe(true);
-		expect(page_route_config(R, dir, KEYS)['/a']).toEqual({ postrender: false });
+		mkdirSync(join(root, 'node_modules/@ogygia'), { recursive: true });
+		symlinkSync(
+			fileURLToPath(new URL('../../postrender', import.meta.url)),
+			join(root, 'node_modules/@ogygia/postrender'),
+			'dir'
+		);
+		return { root, routes: join(root, 'src/routes') };
+	}
+
+	it("a Kit page's config.postrender object reaches ctx.routeConfig when the app depends on postrender", () => {
+		const app = app_with_postrender({
+			'blog/+page.svelte': '<h1>blog</h1>',
+			'blog/+page.server.ts':
+				"export const config = { postrender: { keep: 'with-credentials', fresh: { ttl: 300, swr: 30 }, forms: ['document', 'data'] } };"
+		});
+		const keys = resolve_plugins([], app.root, false).route_config;
+		const module = route_config_module(true, R, app.routes, keys);
+		set_page_route_config(
+			JSON.parse(module.slice('export const route_config = '.length, -1)) as Record<
+				string,
+				Record<string, unknown>
+			>
+		);
+		expect(route_config('postrender', '/blog', '/blog')).toEqual({
+			keep: 'with-credentials',
+			fresh: { ttl: 300, swr: 30 },
+			forms: ['document', 'data']
+		});
+	});
+
+	it('a manifest whose routeConfig is not a list of keys stops the build, naming the package', () => {
+		const root = routes({
+			'package.json': JSON.stringify({ dependencies: { 'some-store': '*' } }),
+			'node_modules/some-store/package.json': JSON.stringify({
+				name: 'some-store',
+				ogygia: { routeConfig: 'postrender' }
+			})
+		});
+		expect(() => resolve_plugins([], root, false)).toThrow(
+			/some-store: `"ogygia": \{ "routeConfig": \[…\] \}` must be an array/
+		);
+	});
+
+	it('a key a package claims in its manifest and a plugin claims too is refused, naming both', () => {
+		const app = app_with_postrender({});
+		expect(() =>
+			resolve_plugins(
+				[{ name: '@ogygia/postrender', build: (b) => b.routeConfig('postrender') }],
+				app.root,
+				false
+			)
+		).not.toThrow();
+		const other = routes({
+			'package.json': JSON.stringify({ dependencies: { 'some-store': '*' } }),
+			'node_modules/some-store/package.json': JSON.stringify({
+				name: 'some-store',
+				ogygia: { routeConfig: ['postrender'] }
+			})
+		});
+		mkdirSync(join(other, 'node_modules/@ogygia'), { recursive: true });
+		symlinkSync(
+			fileURLToPath(new URL('../../postrender', import.meta.url)),
+			join(other, 'node_modules/@ogygia/postrender'),
+			'dir'
+		);
+		expect(() =>
+			resolve_plugins(
+				[{ name: '@ogygia/postrender', build: (b) => b.routeConfig('postrender') }],
+				other,
+				false
+			)
+		).toThrow(/claimed by both `@ogygia\/postrender` and `some-store`/);
+	});
+
+	it('an app with no package claiming a key bakes nothing, as before', () => {
+		const root = routes({
+			'package.json': JSON.stringify({ dependencies: {} }),
+			'src/routes/a/+page.ts': 'export const config = { postrender: { keep: true } };'
+		});
+		const keys = resolve_plugins([], root, false).route_config;
+		expect(keys).toEqual([]);
+		expect(route_config_module(true, R, join(root, 'src/routes'), keys)).toBe(
+			'export const route_config = {};'
+		);
 	});
 });

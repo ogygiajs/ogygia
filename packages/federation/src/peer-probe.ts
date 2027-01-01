@@ -7,7 +7,7 @@
  */
 import { net, scope } from '@ogygia/machine';
 import type { PeerProbe } from './tools.ts';
-import { moved } from './hop.ts';
+import { drop_answer, moved } from './hop.ts';
 import { OgygiaError } from './tools-messages.ts';
 import { FRAGMENT_BASE, FRAGMENT_ROUTES_PATH } from './wire.ts';
 
@@ -62,7 +62,12 @@ export async function probe_peer(
 	const call = scope();
 	const ac = new AbortController();
 	call.timeout(() => ac.abort(), timeout);
+	call.defer(() => ac.abort());
 	if (signal) call.on(signal, 'abort', () => ac.abort());
+	const no_answer = (e: unknown): void => {
+		signal?.throwIfAborted();
+		if (!ac.signal.aborted && !(e instanceof TypeError)) throw e;
+	};
 	const get = async (url: string): Promise<Response | null> => {
 		try {
 			const res = await net.fetch(url, {
@@ -71,14 +76,11 @@ export async function probe_peer(
 				headers: { accept: 'application/json' }
 			});
 			if (!moved(res, new URL(url)) || (res.status >= 300 && res.status < 400)) return res;
-			// oxlint-disable-next-line ogygia/no-silent-failures -- not the peer's answer: it reads as none
-			await res.body?.cancel().catch(() => {});
+			drop_answer(res);
 			return null;
 		} catch (e) {
-			signal?.throwIfAborted();
-			if (ac.signal.aborted) return null;
-			if (e instanceof TypeError) return null;
-			throw e;
+			no_answer(e);
+			return null;
 		}
 	};
 	try {
@@ -86,8 +88,7 @@ export async function probe_peer(
 			get(`${at}${FRAGMENT_ROUTES_PATH}?path=${encodeURIComponent('/')}`),
 			get(`${at}${FRAGMENT_BASE}__catalog`)
 		]);
-		// oxlint-disable-next-line ogygia/no-silent-failures -- only the page endpoint's status is read
-		await page?.body?.cancel().catch(() => {});
+		drop_answer(page);
 		let catalog: PeerProbe['catalog'] = null;
 		let catalog_read: PeerProbeRead['catalog_read'] = 'none';
 		if (listed?.ok) {
@@ -96,14 +97,10 @@ export async function probe_peer(
 				catalog_read = 'json';
 				catalog = catalog_of(body);
 			} catch (e) {
-				signal?.throwIfAborted();
-				if (!(e instanceof SyntaxError) && !ac.signal.aborted) throw e;
 				if (e instanceof SyntaxError) catalog_read = 'not-json';
+				else no_answer(e);
 			}
-		} else {
-			// oxlint-disable-next-line ogygia/no-silent-failures -- only the catalog's status is read
-			await listed?.body?.cancel().catch(() => {});
-		}
+		} else drop_answer(listed);
 		signal?.throwIfAborted();
 		return {
 			probe: {

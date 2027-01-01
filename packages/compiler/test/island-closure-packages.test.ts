@@ -451,9 +451,4 @@ describe('a rules build stops when a module that reads `$app/*` joins the island
 		expect(compiler.program.island_graph.has(abs)).toBe(true);
 		expect(() => compiler.check_island_order(NO_GRAPH)).not.toThrow();
 	});
-
-	test('a build without the rules does not check', async () => {
-		const { compiler } = await late_join({ rules: false, transform_first: true });
-		expect(() => compiler.check_island_order(NO_GRAPH)).not.toThrow();
-	});
 });

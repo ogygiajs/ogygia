@@ -1,6 +1,6 @@
 /**
  * The DOM stub's MutationObserver (test/_stubs/dom.ts), which the bench files run the runtime's
- * observer paths on: records as the browser makes them for child lists and text, with and without
+ * observer paths on: records as the browser makes them for child lists, text and attributes, with and without
  * `subtree`, taken synchronously or delivered in a microtask, and nothing after `disconnect`.
  */
 import { describe, expect, it } from 'vitest';
@@ -66,8 +66,52 @@ describe('dom stub MutationObserver', () => {
 		expect(seen).toHaveLength(1);
 	});
 
-	it('attributes are refused, not silently missed', () => {
+	it('attributes: each set and removal, with the value it had, of the target or under it with subtree', () => {
+		const root = el('<div a="1"><p b="2"></p></div>');
+		const p = root.firstChild as unknown as {
+			setAttribute(n: string, v: string): void;
+			removeAttribute(n: string): void;
+		};
+		const direct = new MO(() => {});
+		const deep = new MO(() => {});
+		direct.observe(root, { attributes: true, attributeOldValue: true });
+		deep.observe(root, { attributes: true, attributeOldValue: true, subtree: true });
+		(root as unknown as { setAttribute(n: string, v: string): void }).setAttribute('a', '3');
+		p.setAttribute('c', '4');
+		p.removeAttribute('b');
+		const shown = (r: Rec & { attributeName?: string; oldValue?: string | null }) => [
+			r.type,
+			r.target,
+			r.attributeName,
+			r.oldValue
+		];
+		expect(direct.takeRecords().map(shown)).toEqual([['attributes', root, 'a', '1']]);
+		expect(deep.takeRecords().map(shown)).toEqual([
+			['attributes', root, 'a', '1'],
+			['attributes', p, 'c', null],
+			['attributes', p, 'b', '2']
+		]);
+		direct.disconnect();
+		deep.disconnect();
+	});
+
+	it('text through `data`, with the text it had', () => {
+		const root = el('<p>x</p>');
 		const mo = new MO(() => {});
-		expect(() => mo.observe(el('<p></p>'), { attributes: true })).toThrow(/not supported/);
+		mo.observe(root, { characterData: true, characterDataOldValue: true, subtree: true });
+		(root.firstChild as unknown as { data: string }).data = 'y';
+		expect(mo.takeRecords().map((r) => (r as Rec & { oldValue?: string }).oldValue)).toEqual(['x']);
+		mo.disconnect();
+	});
+
+	it('text written through `nodeValue` is not seen (only `data` is), and nothing is recorded while nothing observes', () => {
+		const root = el('<p>x</p>');
+		const mo = new MO(() => {});
+		mo.observe(root, { characterData: true, subtree: true });
+		(root.firstChild as unknown as { nodeValue: string }).nodeValue = 'y';
+		expect(mo.takeRecords()).toEqual([]);
+		mo.disconnect();
+		(root.firstChild as unknown as { data: string }).data = 'z';
+		expect(mo.takeRecords()).toEqual([]);
 	});
 });

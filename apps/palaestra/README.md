@@ -17,7 +17,7 @@ pnpm build                                   # build the libraries, then the pal
 pnpm turbo run e2e --filter=palaestra        # core's e2e suite (libraries built first)
 pnpm --filter palaestra e2e split-brain      # one spec (libraries already built)
 E2E_NO_BUILD=1 pnpm --filter palaestra e2e   # reuse the last palaestra build
-pnpm --filter palaestra check                # svelte-check, then tsc on the specs
+pnpm --filter palaestra check                # svelte-check, then tsrs on the specs
 ```
 
 The suite builds the app and serves that build with `vite preview` on port 3051.

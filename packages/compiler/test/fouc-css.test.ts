@@ -4,8 +4,6 @@ import { dedent } from '@ogygia/core/contract';
 import {
 	buildFoucCssModuleSource,
 	collectFoucCssReachable,
-	compileFoucScopedCss,
-	foucCssVirtualId,
 	foucScopedVirtualId,
 	listStaticImports
 } from '../src/fouc-css.ts';
@@ -13,15 +11,6 @@ import {
 describe('fouc-css collector', () => {
 	const root = '/app';
 	const libDir = '/app/src/lib';
-
-	test('foucCssVirtualId normalizes separators', () => {
-		expect(foucCssVirtualId('src/lib/A.svelte')).toBe(
-			`ogygia:region/fouc-css/${encodeURIComponent('src/lib/A.svelte')}.js`
-		);
-		expect(foucScopedVirtualId('src\\lib\\A.svelte')).toBe(
-			`ogygia:region/fouc-scoped/${encodeURIComponent('src/lib/A.svelte')}.css`
-		);
-	});
 
 	test('walks child .svelte + plain css without emitting component JS', async () => {
 		const files: Record<string, string> = {
@@ -95,57 +84,6 @@ describe('fouc-css collector', () => {
 		expect(names).not.toContain('KitUnused.svelte');
 		expect(names).not.toContain('KitDeep.svelte');
 		expect(names).not.toContain('LocalUnused.svelte');
-	});
-
-	test('a module with code of its own brings every component it imports', async () => {
-		const files: Record<string, string> = {
-			'/app/src/lib/Page.svelte': `<script>import { pick } from './pick';\n</script>{pick()}`,
-			'/app/src/lib/pick.ts': dedent`
-				import A from './A.svelte';
-				import B from './B.svelte';
-				export const pick = () => (Math.random() > 0.5 ? A : B);
-			`,
-			'/app/src/lib/A.svelte': `<i class="a"></i><style>.a { color: red }</style>`,
-			'/app/src/lib/B.svelte': `<i class="b"></i><style>.b { color: red }</style>`
-		};
-		const reached = await collectFoucCssReachable('/app/src/lib/Page.svelte', {
-			root,
-			libDir,
-			readFile: (p) => files[path.normalize(p)] ?? null
-		});
-		expect(reached.map((e) => path.basename(e.abs)).sort()).toEqual(['A.svelte', 'B.svelte']);
-	});
-
-	test('raw-fallback CSS is valid: :global(...) is unwrapped, not left literal', () => {
-		// Stripping the <script> (the default) makes svelte.compile throw on a template that reads a
-		// script-declared name, so compileFoucScopedCss falls back to the raw <style> bodies. Those
-		// carry `:global(...)`, which is a Svelte construct — left literal the browser drops the whole
-		// rule (a header lake once lost its `:global(x-web-header.scrolled-top)` height reservation).
-		const css = compileFoucScopedCss(
-			'/app/src/lib/Header.svelte',
-			dedent`
-				<script>import { s } from './s.js';</script>
-				<p>{$s}</p>
-				<style>@media (min-width: 1025px) { :global(x-web-header.scrolled-top:not(.client-mounted)) { min-height: 161px } }</style>
-			`
-		);
-		expect(css).not.toContain(':global(');
-		expect(css).toContain('x-web-header.scrolled-top:not(.client-mounted)');
-		expect(css).toContain('161px');
-	});
-
-	test('compileFoucScopedCss keeps filename-scoped output', () => {
-		const abs = '/app/src/lib/Side.svelte';
-		const css = compileFoucScopedCss(
-			abs,
-			`${dedent`
-				<script lang="ts">let x: number = 1;</script>
-				<style>.side { display: block }</style>
-				<div class="side"></div>
-			`}\n`
-		);
-		expect(css).toMatch(/\.side/);
-		expect(css.length).toBeGreaterThan(0);
 	});
 
 	test('listStaticImports reads side-effect css imports and the names taken', () => {

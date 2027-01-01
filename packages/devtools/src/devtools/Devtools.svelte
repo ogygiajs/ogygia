@@ -422,7 +422,8 @@ shadow boundary keeps it from the dock — a built dock opened unstyled. -->
 	.og-root {
 		position: fixed;
 		inset: 0;
-		overflow: hidden;
+		/* @why a hidden overflow is still a scroll container: focusing the launcher below the fold scrolled it and moved the window (test: e2e/devtools.spec.ts › the dock window opens where it stays: pressing the launcher below the fold does not shift it) */
+		overflow: clip;
 		pointer-events: none;
 		/* Max int32 — the launcher + window must beat anything. (The shadow HOST also carries max
 		   z-index in the page context — see ui.ts; in here we only order against our own siblings:

@@ -70,25 +70,25 @@ ogygia budget missed (page):
 
 Every line, by report:
 
-| Report                                | Line               | Passes when                                                                      |
-| ------------------------------------- | ------------------ | -------------------------------------------------------------------------------- |
-| [`page()`](/docs/testing/page-load)   | `lcp`              | Largest Contentful Paint ≤ the limit, in ms.                                     |
-|                                       | `fcp`              | First Contentful Paint ≤ the limit, in ms.                                       |
-|                                       | `cls`              | Cumulative Layout Shift ≤ the limit.                                             |
-|                                       | `inp`              | Interaction to Next Paint ≤ the limit, in ms.                                    |
-|                                       | `ttfb`             | Time to first byte ≤ the limit, in ms.                                           |
-|                                       | `longTaskMs`       | The page load's long tasks add up to ≤ the limit, in ms.                         |
-|                                       | `islandWakeMs`     | The slowest island's wake-to-ready ≤ the limit, in ms.                           |
-| [`record()`](/docs/testing/sessions)  | `maxInteractionMs` | The slowest interaction ≤ the limit, in ms.                                      |
-|                                       | `slowInteractions` | Interactions of 100 ms or more ≤ the limit.                                      |
-|                                       | `errors`           | Errors, unhandled rejections and `console.error` calls ≤ the limit.              |
-|                                       | `cls`              | Shifts with no input add up to ≤ the limit.                                      |
-|                                       | `longTaskMs`       | The session's long tasks add up to ≤ the limit, in ms.                           |
-|                                       | `failedRequests`   | Failed requests among the session's `requests` (the twelve slowest) ≤ the limit. |
-|                                       | `serverBusyMs`     | With `server: true`, the server's busy CPU ≤ the limit, in ms.                   |
-| [`profile()`](/docs/testing/profiles) | `score`            | The page score is **at least** the limit.                                        |
-|                                       | `renderMs`         | The median render ≤ the limit, in ms.                                            |
-|                                       | `jsBytes`          | JavaScript at start ≤ the limit, in bytes (a build only).                        |
+| Report | Line | Passes when |
+| --- | --- | --- |
+| [`page()`](/docs/testing/page-load) | `lcp` | Largest Contentful Paint ≤ the limit, in ms. |
+|  | `fcp` | First Contentful Paint ≤ the limit, in ms. |
+|  | `cls` | Cumulative Layout Shift ≤ the limit. |
+|  | `inp` | Interaction to Next Paint ≤ the limit, in ms. |
+|  | `ttfb` | Time to first byte ≤ the limit, in ms. |
+|  | `longTaskMs` | The page load's long tasks add up to ≤ the limit, in ms. |
+|  | `islandWakeMs` | The slowest island's wake-to-ready ≤ the limit, in ms. |
+| [`record()`](/docs/testing/sessions) | `maxInteractionMs` | The slowest interaction ≤ the limit, in ms. |
+|  | `slowInteractions` | Interactions of 100 ms or more ≤ the limit. |
+|  | `errors` | Errors, unhandled rejections and `console.error` calls ≤ the limit. |
+|  | `cls` | Shifts with no input add up to ≤ the limit. |
+|  | `longTaskMs` | The session's long tasks add up to ≤ the limit, in ms. |
+|  | `failedRequests` | Failed requests among the session's `requests` (the twelve slowest) ≤ the limit. |
+|  | `serverBusyMs` | With `server: true`, the server's busy CPU ≤ the limit, in ms. |
+| [`profile()`](/docs/testing/profiles) | `score` | The page score is *at least* the limit. |
+|  | `renderMs` | The median render ≤ the limit, in ms. |
+|  | `jsBytes` | JavaScript at start ≤ the limit, in bytes (a build only). |
 
 The `Budget` type has every line, so one object can hold a page's whole budget and you pass it to each report.
 

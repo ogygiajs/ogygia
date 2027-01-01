@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { KIT_START_WAIT, kit_gate, kit_start_ungated } from '../src/server/kit-gate.ts';
-import { with_early_holes_csp, with_early_holes_meta_csp } from '../src/server/early-holes-csp.ts';
+import { with_inline_csp, with_inline_meta_csp } from '../src/server/early-holes-csp.ts';
 
 const START = 'import("./_app/immutable/entry/start.AAA.js")';
 const APP = 'import("./_app/immutable/entry/app.BBB.js")';
@@ -65,7 +65,7 @@ describe('the Kit start gate', () => {
 		const html = page();
 		const gate = kit_gate(html, body_end(html))!;
 		const digest = createHash('sha256').update(script_text(gate.html), 'utf8').digest('base64');
-		expect(gate.source).toBe(`'sha256-${digest}'`);
+		expect(gate.source).toEqual({ kind: 'script', hash: `'sha256-${digest}'` });
 	});
 
 	it('is nothing without Kit boot, without its import, or when the page is gated already', () => {
@@ -99,18 +99,21 @@ describe('the Kit start gate', () => {
 	});
 
 	it('a hash policy gets the new text hash beside the early start one; unsafe-inline is left', () => {
-		const sources = ["'sha256-AAA'", "'sha256-BBB'"];
-		expect(with_early_holes_csp("script-src 'self' 'sha256-kit'", sources)).toBe(
+		const sources = ["'sha256-AAA'", "'sha256-BBB'"].map((hash) => ({
+			kind: 'script' as const,
+			hash
+		}));
+		expect(with_inline_csp("script-src 'self' 'sha256-kit'", sources)).toBe(
 			"script-src 'self' 'sha256-kit' 'sha256-AAA' 'sha256-BBB'"
 		);
-		expect(with_early_holes_csp("script-src 'nonce-n' 'sha256-AAA'", sources)).toBe(
+		expect(with_inline_csp("script-src 'nonce-n' 'sha256-AAA'", sources)).toBe(
 			"script-src 'nonce-n' 'sha256-AAA' 'sha256-BBB'"
 		);
-		expect(with_early_holes_csp("script-src 'unsafe-inline'", sources)).toBe(
+		expect(with_inline_csp("script-src 'unsafe-inline'", sources)).toBe(
 			"script-src 'unsafe-inline'"
 		);
 		expect(
-			with_early_holes_meta_csp(
+			with_inline_meta_csp(
 				`<meta http-equiv="content-security-policy" content="script-src 'self'">`,
 				sources
 			)

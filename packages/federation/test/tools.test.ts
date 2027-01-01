@@ -122,6 +122,18 @@ describe('probePeer', () => {
 		await expect.poll(() => closed).toBe(2);
 	});
 
+	it('a probe whose GET fails with an error of its own ends the other GET it started (#2873)', async () => {
+		const signals: AbortSignal[] = [];
+		vi.stubGlobal('fetch', async (u: string, init: RequestInit) => {
+			signals.push(init.signal!);
+			if (u.endsWith('/__catalog')) return new Response(new ReadableStream());
+			await Promise.resolve();
+			throw new RangeError('a replaced fetch broke');
+		});
+		await expect(probePeer('http://peer.test')).rejects.toThrow('a replaced fetch broke');
+		expect(signals.map((s) => s.aborted)).toEqual([true, true]);
+	});
+
 	it('an origin nothing listens on is unreachable', async () => {
 		const origin = await peer_at(() => {});
 		await new Promise((r) => server!.close(r));
@@ -191,6 +203,21 @@ describe('probePeer', () => {
 	it('a request that fails for a reason other than the network rejects with it', async () => {
 		vi.stubGlobal('fetch', () => Promise.reject(new RangeError('bad header')));
 		await expect(probePeer('https://peer.example.com')).rejects.toThrow('bad header');
+	});
+
+	it('a catalog body cut off partway is no catalog, and the page endpoint still reads (#2872)', async () => {
+		const origin = await peer_at((_req, res, url) => {
+			if (url.pathname.endsWith('/__catalog')) {
+				res.writeHead(200, { 'content-type': 'application/json', 'content-length': '1000' });
+				res.write('{"names":["ca');
+				setTimeout(() => res.destroy(), 20);
+			} else {
+				res.writeHead(401);
+				res.end();
+			}
+		});
+		const probe = await probePeer(origin);
+		expect(probe).toEqual({ origin, pages: 'signed', catalog: null });
 	});
 
 	it('a catalog body that fails to read for a reason other than its JSON rejects with it', async () => {

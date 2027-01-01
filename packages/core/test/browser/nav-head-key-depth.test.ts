@@ -50,7 +50,7 @@ afterEach(() => {
 test('a navigation to a page at another depth keeps one head node for the same file', async () => {
 	const r = new SpaRouter();
 	vi.spyOn(r, 'hand_off').mockImplementation(() => {
-		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
+		if (r.nav.now.kind !== 'idle') r.nav.$go('idle');
 	});
 	await r.navigate(new URL('/shop/dashboard/orders', location.href));
 	await expect
@@ -69,7 +69,7 @@ test('a navigation to a page at another depth keeps one head node for the same f
 async function to_orders(): Promise<void> {
 	const r = new SpaRouter();
 	vi.spyOn(r, 'hand_off').mockImplementation(() => {
-		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
+		if (r.nav.now.kind !== 'idle') r.nav.$go('idle');
 	});
 	await r.navigate(new URL('/shop/dashboard/orders', location.href));
 	await expect
@@ -119,7 +119,7 @@ test('a kept, loaded sheet is not fetched again across depths, and still names i
 	next_extra = `<link rel="stylesheet" data-og-key-depth href="../${SHEET}">`;
 	const r = new SpaRouter();
 	vi.spyOn(r, 'hand_off').mockImplementation(() => {
-		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
+		if (r.nav.now.kind !== 'idle') r.nav.$go('idle');
 	});
 	await r.navigate(new URL('/test/browser/deep/orders', location.href));
 	await expect.poll(() => r.nav.now.kind, { timeout: 2_000 }).toBe('idle');

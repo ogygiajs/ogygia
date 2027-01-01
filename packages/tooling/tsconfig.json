@@ -10,5 +10,5 @@
 		"types": ["node"],
 		"lib": ["esnext", "dom", "dom.iterable"]
 	},
-	"include": ["src", "test"]
+	"include": ["src", "test", "../../internal/macros/macros.d.ts"]
 }

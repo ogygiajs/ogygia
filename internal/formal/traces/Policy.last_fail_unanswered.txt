@@ -1,0 +1,61 @@
+Policy, with the planted bug last_fail_unanswered: the last try failing ends the tries without throwing, so the caller waits for ever
+It breaks Answered.
+
+1. It starts.
+     phase = "trying"
+     aborted = FALSE
+     landed = FALSE
+     answer = "none"
+     now = 0
+     failed_at = 0
+     fired = FALSE
+     left = FALSE
+     due = 0
+     tries = 1
+2. Tick.
+     now: 0
+       -> 1
+3. Tick.
+     now: 1
+       -> 2
+4. Try fails.
+     failed_at: 0
+       -> 2
+     tries: 1
+       -> 2
+5. Try fails.
+     phase: "trying"
+       -> "waiting"
+     due: 0
+       -> 4
+6. Wait ends.
+     phase: "waiting"
+       -> "trying"
+     now: 2
+       -> 4
+     due: 4
+       -> 0
+     tries: 2
+       -> 3
+7. Try fails.
+     phase: "trying"
+       -> "waiting"
+     failed_at: 2
+       -> 4
+     due: 0
+       -> 6
+8. Wait ends.
+     phase: "waiting"
+       -> "trying"
+     now: 4
+       -> 6
+     due: 6
+       -> 0
+     tries: 3
+       -> 4
+9. Try fails.
+     phase: "trying"
+       -> "done"
+     aborted: FALSE
+       -> TRUE
+Then nothing more happens, for ever.

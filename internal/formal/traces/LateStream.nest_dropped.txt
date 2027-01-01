@@ -1,0 +1,37 @@
+LateStream, with the planted bug nest_dropped: a region registered inside a late region is never taken, so the stream closes with its slot unfilled
+It breaks Drained.
+
+1. It starts.
+     pcard = FALSE
+     wrote = FALSE
+     tail = FALSE
+     src = <<"lr", "lr">>
+     ys = 0
+     lag = "none"
+     counted = [taken |-> FALSE, names |-> {}]
+     pg = "running"
+     asked = FALSE
+     open = TRUE
+     reg = <<"pending", "none">>
+     rs = <<"none", "none">>
+     unheard = FALSE
+     sp = 0
+     st = "streaming"
+2. Owed by.
+     pg: "running"
+       -> "done"
+3. Owed by.
+     tail: FALSE
+       -> TRUE
+     src: <<"lr", "lr">>
+       -> <<"lr", "n">>
+     counted: [taken |-> FALSE, names |-> {}]
+       -> [taken |-> TRUE, names |-> {<<"region", 1>>}]
+     open: TRUE
+       -> FALSE
+     reg: <<"pending", "none">>
+       -> <<"resolved", "registered">>
+     rs: <<"none", "none">>
+       -> <<"html", "none">>
+     st: "streaming"
+       -> "closed"

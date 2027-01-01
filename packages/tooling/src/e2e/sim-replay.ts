@@ -18,11 +18,13 @@ import { check, moves, sleep, test } from './index.ts';
 import {
 	calm_actions,
 	ear,
+	island_throws_by_design,
 	snapshot,
 	type Observed,
 	type Seen,
 	type TabSeen
 } from './sim-observe.ts';
+import { MESSAGE_PAGES } from '@ogygia/machine';
 
 /** `SIM_OBSERVE=<dir>`: the differential's run (internal/sim/src/differ.ts). Calm: no wire fault,
  *  none of `NOT_CALM`'s actions; after each action the world is let come to rest and looked at,
@@ -109,6 +111,29 @@ async function until_rest(context: BrowserContext, tab: Page, ms: number): Promi
 		if (/^critical-gate#\d+ \S+ -> settled$/m.test(moves) && !waking) return;
 		await pass(context, 10);
 	}
+}
+
+/** An error a tab said: an uncaught one, or a coded console error, with the address it showed. */
+export interface Said {
+	readonly tab: number;
+	readonly url: string;
+	readonly line: string;
+}
+
+/** Which of `said` fail the run (`judged`), as the simulator's `page_errors` judges them: excused
+ *  are what a tab the network failed said (`faulted`) and the error of an island that throws on
+ *  purpose, on its own page (`ISLAND_THROWS_BY_DESIGN`, ./sim-observe.ts). */
+export function judge_errors(
+	said: readonly Said[],
+	faulted: (tab: number) => boolean
+): { judged: string[]; excused: string[] } {
+	const judged: string[] = [];
+	const excused: string[] = [];
+	for (const s of said) {
+		const by_design = island_throws_by_design(s.url)?.said.test(s.line) === true;
+		(faulted(s.tab) || by_design ? excused : judged).push(`tab ${s.tab}: ${s.line}`);
+	}
+	return { judged, excused };
 }
 
 /** What a page's performance observers reported (Chromium only): a layout shift that came right
@@ -386,7 +411,7 @@ async function play(
 	info: TestInfo,
 	file: string
 ): Promise<void> {
-	const errors: string[] = [];
+	const errors: Said[] = [];
 	const tabs: Page[] = [page];
 	// each tab's requests, counted by method and path, so a fault meets the request it met
 	const counts = new Map<string, number>();
@@ -403,12 +428,12 @@ async function play(
 	};
 	const watch = (tab: Page) => {
 		tab.on('pageerror', (e) => {
-			errors.push(`tab ${tabs.indexOf(tab)}: ${e.message}`);
+			errors.push({ tab: tabs.indexOf(tab), url: tab.url(), line: e.message });
 			listen(said, tab, `error: ${e.message.split('\n')[0]}`);
 		});
 		tab.on('console', (m) => {
-			if (m.type() === 'error' && m.text().includes('ogygiajs.dev/e/'))
-				errors.push(`tab ${tabs.indexOf(tab)}: ${m.text()}`);
+			if (m.type() === 'error' && m.text().includes(MESSAGE_PAGES))
+				errors.push({ tab: tabs.indexOf(tab), url: tab.url(), line: m.text() });
 			if (m.type() === 'error' || m.type() === 'warning')
 				listen(said, tab, `${m.type() === 'error' ? 'error' : 'warn'}: ${m.text().split('\n')[0]}`);
 		});
@@ -590,11 +615,11 @@ async function play(
 	// or the connection down, which here is every tab's)
 	const offline = p.plan.actions.some((a) => a.kind === 'offline' || a.kind === 'outage');
 	const faulted = (tab: number) => offline || (p.wire ?? []).some((f) => f.tab === tab);
-	const judged = errors.filter((e) => !faulted(Number(/^tab (\d+)/.exec(e)?.[1])));
-	if (judged.length < errors.length)
+	const { judged, excused } = judge_errors(errors, faulted);
+	if (excused.length > 0)
 		info.annotations.push({
-			type: 'said on a faulted tab',
-			description: errors.filter((e) => !judged.includes(e)).join('\n')
+			type: 'said on a faulted tab, or by an island that throws on purpose',
+			description: excused.join('\n')
 		});
 	check('no page error, no coded error', judged.length === 0, judged.join('\n'));
 	if (chromium) {
@@ -607,7 +632,7 @@ async function play(
 					.get(e.source)
 					.then((r) => r.text())
 					.catch(() => '');
-				owned.set(e.source, /\/og-runtime-/.test(e.source) || text.includes('ogygiajs.dev/e/'));
+				owned.set(e.source, /\/og-runtime-/.test(e.source) || text.includes(MESSAGE_PAGES));
 			}
 		const { noted, failing } = judge_perf(perf, (u) => owned.get(u) === true);
 		if (noted.length > 0)

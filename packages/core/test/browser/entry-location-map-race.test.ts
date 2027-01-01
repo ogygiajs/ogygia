@@ -1,12 +1,12 @@
-// TWO ISLANDS' RECOVERIES, ONE MAP (runtime/entry-locations.ts `current_location`). Both islands'
-// files went with the old build, and the edge still answers the old map, which names both. Each
-// recovery drops that map once its host says the file is gone, and reads it again. One drop lands
-// while the other recovery's read of the map is out: that read gives STALE. It is a map not read
-// yet: the recovery waits and reads again, and the island wakes on the current build's file.
+// TWO ISLANDS' RECOVERIES, ONE MAP (runtime/entry-locations.ts `current_location`, #3077). Both
+// islands' files went with the old build, and the edge still answers the old map, which names both.
+// Each recovery lets that map go once its host says the file is gone, and reads it again. One lets
+// it go while the other recovery's read of the map is out: it lets go of the map it saw, never that
+// read, which answers the other island, and both wake on the current build's file.
 //
 // The two recoveries start in whatever order their imports fail, and may share the first read or
 // not: the edge answers the old map until B's recovery asks whether its file is gone, then holds
-// the next read, whoever makes it, until B has dropped the map.
+// the next read, whoever makes it, until B has let the map go.
 //
 // Its own file: the maps read are module state shared by a file's tests.
 import { afterEach, expect, test, vi } from 'vitest';
@@ -20,11 +20,11 @@ const B = `${BASE}/ogygia/og-region.000000000aa2.js`;
 const A_GONE = './immutable/og-region.000000000aa1.Race11.js';
 const B_GONE = './immutable/og-region.000000000aa2.Race22.js';
 
-test('a read of the map that another recovery drops while it is out is read again, and both islands wake', async () => {
+test('a read of the map out while another recovery lets the old map go is not ended by it, and both islands wake on it', async () => {
 	note_entry_location(A, `${BASE}/${A_GONE.slice(2)}`);
 	note_entry_location(B, `${BASE}/${B_GONE.slice(2)}`);
 	const real = fetch;
-	let reads = 0;
+	let reads_after_held = 0;
 	let b_asked = false;
 	let read_out_at_drop = false;
 	let let_b_hear!: () => void;
@@ -34,7 +34,7 @@ test('a read of the map that another recovery drops while it is out is read agai
 	vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = String(input);
 		if (url.endsWith('/ogygia.json')) {
-			reads++;
+			if (read_out_at_drop) reads_after_held++;
 			if (!b_asked)
 				return Response.json({
 					'./ogygia/og-region.000000000aa1.js': A_GONE,
@@ -63,5 +63,5 @@ test('a read of the map that another recovery drops while it is out is read agai
 	expect(a.default).toBe('current');
 	expect(b.default).toBe('current');
 	expect(read_out_at_drop).toBe(true);
-	expect(reads).toBeGreaterThanOrEqual(3);
+	expect(reads_after_held, 'the read held across the drop answered both islands').toBe(0);
 });

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { record_hook } from '../src/devtools/hook-record.ts';
 import { hook_entries, on_hook } from '../src/devtools/hook-entries.ts';
 
@@ -13,6 +13,10 @@ const region = (attrs: Record<string, string>, connected = true) =>
 beforeEach(() => {
 	delete (globalThis as Record<symbol, unknown>)[RECORD];
 	vi.unstubAllGlobals();
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
 });
 
 describe('the hook record', () => {
@@ -89,9 +93,45 @@ describe('settled', () => {
 		record_hook('regionWoke', { el: answered, when: 'load' });
 		record_hook('holeFailed', { el: failed, id: 'f', reason: 'error', attempts: 3, t: 1 });
 		record_hook('holeAnswered', { el: answered, start: 1 });
-		const t0 = performance.now();
+		const timers = vi.spyOn(globalThis, 'setTimeout');
 		expect(await settled(0, 2000)).toBe(true);
-		expect(performance.now() - t0).toBeLessThan(1000);
+		expect(timers.mock.calls.filter((c) => c[1] === 50)).toEqual([]);
+	});
+
+	it('a region whose wake tells regionUnmount to try its download again holds it past the quiet time', async () => {
+		vi.stubGlobal('document', { readyState: 'complete' });
+		const { settled } = await import('../src/devtools/testing-engine.ts');
+		const el = region({ 'data-og-fp': 'retrying', entry: '/r.js' });
+		const now = performance.now();
+		vi.spyOn(performance, 'now')
+			.mockReturnValueOnce(now - 1000)
+			.mockReturnValueOnce(now - 1000)
+			.mockReturnValueOnce(now - 1000);
+		record_hook('regionWoke', { el, when: 'load' });
+		record_hook('regionMount', { el, entry: '/r.js', urls: [] });
+		record_hook('regionUnmount', { el, entry: '/r.js' });
+		vi.restoreAllMocks();
+		expect(await settled(300, 200)).toBe(false);
+	});
+
+	it('a region that mounted and then left the page is not in flight', async () => {
+		vi.stubGlobal('document', { readyState: 'complete' });
+		const { settled } = await import('../src/devtools/testing-engine.ts');
+		const attrs: Record<string, string> = { 'data-og-fp': 'left', entry: '/l.js' };
+		const el = {
+			isConnected: true,
+			getAttribute: (k: string) => attrs[k] ?? null,
+			hasAttribute: (k: string) => k in attrs
+		};
+		const now = performance.now();
+		vi.spyOn(performance, 'now')
+			.mockReturnValueOnce(now - 1000)
+			.mockReturnValueOnce(now - 1000);
+		record_hook('regionMount', { el: el as unknown as Element, entry: '/l.js', urls: [] });
+		el.isConnected = false;
+		record_hook('regionUnmount', { el: el as unknown as Element, entry: '/l.js' });
+		vi.restoreAllMocks();
+		expect(await settled(300, 2000)).toBe(true);
 	});
 
 	it('a region that woke and is still downloading (no regionMount yet) holds it past the quiet time', async () => {

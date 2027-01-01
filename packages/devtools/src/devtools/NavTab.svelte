@@ -3,7 +3,7 @@
 
 <script lang="ts">
 	/**
-	 * The Nav tab (nav lab, internal/notes/devtools.md, Rung 5 · 4): makes an SPA navigation
+	 * The Nav tab (nav lab): makes an SPA navigation
 	 * observable. ogygia navs DIFF the body in place — matched regions keep their live island, changed
 	 * ones re-mount, the shell morphs. This tab shows the LAST navigation's per-region decision by
 	 * COMPONENT NAME (keep / patch / mount / remove) + its timing (reconciled vs full-swap, View

@@ -8,8 +8,8 @@ import { STALE, type Stale } from './stale.ts';
 export interface Staging {
 	/** Aborts when the owner closes (or once the stage ended). */
 	readonly signal: AbortSignal;
-	/** Runs `step` unless the stage commits: when the owner closes first, the build fails, or the
-	 *  commit throws. At once when that has already happened. */
+	/** Runs `step` unless the stage commits: when the owner closes first, the build fails or gives
+	 *  `STALE`, or the commit throws. At once when that has already happened. */
 	readonly discard: (step: () => void) => void;
 }
 
@@ -24,8 +24,8 @@ export interface StageOptions<B> {
 }
 
 export interface Stage<B> {
-	/** What the build made, once it is made; `STALE` when the owner closed first. Rejects with the
-	 *  build's error. */
+	/** What the build made, once it is made; `STALE` when the owner closed first or the build gave
+	 *  `STALE` (the stage is then discarded). Rejects with the build's error. */
 	readonly ready: Promise<B | Stale>;
 	/** Switches the change in: true once done, false when refused (not built yet, the owner closed,
 	 *  or already committed or discarded). Throws what `commit` threw, after putting it back. */
@@ -85,13 +85,13 @@ class Staged<B> implements Stage<B> {
 		this._commit = o.commit;
 		const life = (this._life = (owner as Life).child());
 		life.defer(() => {
-			const kind = this._m.kind;
+			const kind = this._m.$kind;
 			if (kind === BUILDING || kind === BUILT) this._discard();
 		});
 		const staging: Staging = {
 			signal: life.signal,
 			discard: (step) => {
-				const kind = this._m.kind;
+				const kind = this._m.$kind;
 				if (kind === DISCARDED) run([step], this._name);
 				else if (kind !== COMMITTED) this._steps.push(step);
 			}
@@ -100,8 +100,8 @@ class Staged<B> implements Stage<B> {
 			.task(() => o.build(staging))
 			.then(
 				(built) => {
-					if (built !== STALE)
-						this._m.move((RULES ? 'building' : 0) as 'building', BUILT, { value: built });
+					if (built === STALE) this._discard();
+					else this._m.$move((RULES ? 'building' : 0) as 'building', BUILT, { value: built });
 					return built;
 				},
 				(error: unknown) => {
@@ -112,9 +112,9 @@ class Staged<B> implements Stage<B> {
 	}
 
 	_discard(): void {
-		const kind = this._m.kind;
+		const kind = this._m.$kind;
 		if (kind === COMMITTED || kind === DISCARDED) return;
-		this._m.go(DISCARDED);
+		this._m.$go(DISCARDED);
 		const steps = this._steps;
 		this._steps = [];
 		run(steps, this._name);
@@ -124,7 +124,7 @@ class Staged<B> implements Stage<B> {
 	commit(): boolean {
 		const s = this._m.now;
 		if (s.kind !== BUILT || this._life.closed) return false;
-		this._m.go(COMMITTING);
+		this._m.$go(COMMITTING);
 		const undo: (() => void)[] = [];
 		try {
 			this._commit(s.value as B, (step) => void undo.push(step));
@@ -133,7 +133,7 @@ class Staged<B> implements Stage<B> {
 			this._discard();
 			throw error;
 		}
-		this._m.go(COMMITTED);
+		this._m.$go(COMMITTED);
 		this._steps = [];
 		this._life.close();
 		return true;
@@ -182,7 +182,8 @@ function run(steps: (() => void)[], name: string): void {
  *   live.
  * - A `commit` that throws puts back what it already changed (its `undo` steps, newest first), then
  *   discards what the build made, and `commit()` throws its error. A build that throws discards
- *   too, and `ready` rejects with its error.
+ *   too, and `ready` rejects with its error. A build that gives `STALE` discards the same way, and
+ *   `ready` is `STALE`.
  * - A `discard` or `undo` step that throws does not stop the others; it is said once
  *   (`machine_stage_step_failed`).
  * - A stage that committed or was discarded leaves nothing on its owner: its life there is a child

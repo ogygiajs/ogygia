@@ -10,7 +10,6 @@ import { render_steps } from '../src/profiler/steps.ts';
 import { range_hot } from '../src/profiler/stacks.ts';
 import { html_diff } from '../src/profiler/dom-diff.ts';
 import { app_asset_rel } from '../src/profiler/client-files.ts';
-import { refresh_target } from '../src/profiler/refresh-stub.ts';
 import type { RequestEntry } from '../src/profiler/report.ts';
 import type { Segment, Timeline } from '../src/profiler/timeline.ts';
 import type { StackIndex } from '../src/profiler/analyze.ts';
@@ -56,17 +55,6 @@ describe('contention', () => {
 			windows
 		})!;
 		expect(c.requests.map((r) => r.kind)).toEqual(['hole', 'other']);
-	});
-
-	it('counts every request by kind, though the list stops at 40', () => {
-		const requests = Array.from({ length: 45 }, (_, i) => entry(`/self/${i}`, 0, 10, 0));
-		const c = contention({
-			requests,
-			windows,
-			self_paths: new Set(requests.map((r) => r.path))
-		})!;
-		expect(c.requests.length).toBe(40);
-		expect(c.counts!.self).toBe(45);
 	});
 });
 
@@ -126,21 +114,5 @@ describe('app_asset_rel', () => {
 		expect(app_asset_rel('/_app/immutable/../../../etc/passwd')).toBeUndefined();
 		expect(app_asset_rel('/_app//x.js')).toBeUndefined();
 		expect(app_asset_rel('/base/_app/immutable/chunks/x.js')).toBe('_app/immutable/chunks/x.js');
-	});
-});
-
-describe('refresh_target', () => {
-	const origin = 'https://example.com';
-
-	it('reads the content attribute on either side of http-equiv, quotes off', () => {
-		expect(refresh_target(`<meta content="0; URL='/to?q'" http-equiv="refresh">`, origin)).toBe(
-			'/to?q'
-		);
-	});
-
-	it('a body over 2 KB is a page, not a stub', () => {
-		const tag = '<meta http-equiv="refresh" content="0;url=/to">';
-		expect(refresh_target(tag, origin)).toBe('/to');
-		expect(refresh_target(tag + ' '.repeat(2048), origin)).toBeNull();
 	});
 });

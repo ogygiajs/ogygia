@@ -8,11 +8,8 @@ import {
 	registry_stub_id,
 	registry_stub_names,
 	registry_stub_source,
-	registry_client_id,
-	registry_client_path,
 	registry_client_source,
-	static_script_specs,
-	REGISTRY_CLIENT_QUERY
+	static_script_specs
 } from '../src/link/registry-stub.ts';
 import { dedent } from '@ogygia/core/contract';
 
@@ -32,9 +29,6 @@ describe('export_names', () => {
 		expect([...export_names(REGISTRY)].sort()).toEqual(
 			['Hero', 'Registry', 'blocks', 'default', 'exposed', 'factory'].sort()
 		);
-	});
-	test('a module with no exports yields nothing', () => {
-		expect(export_names(`const x = 1;`).size).toBe(0);
 	});
 });
 
@@ -71,9 +65,6 @@ describe('stub id + source', () => {
 				export const factory = undefined;
 			`}\n`
 		);
-	});
-	test('no names → an empty module', () => {
-		expect(registry_stub_source([])).toBe('export {};\n');
 	});
 });
 
@@ -148,13 +139,6 @@ describe('registry_client_source', () => {
 		const plain = `import A from './A.svelte';\nexport { A };`;
 		expect(registry_client_source(plain, FILE, KEYS)).toBe(plain);
 		expect(registry_client_source('import {', FILE, KEYS)).toBeNull();
-	});
-
-	test('variant id round-trips the real path', () => {
-		const id = registry_client_id(FILE);
-		expect(id).toBe(FILE + REGISTRY_CLIENT_QUERY);
-		expect(registry_client_path(id)).toBe(FILE);
-		expect(registry_client_path(FILE)).toBeNull();
 	});
 });
 

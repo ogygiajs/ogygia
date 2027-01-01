@@ -1,0 +1,20 @@
+BatchStream, with the planted bug sending_never_stalls: a request whose answer never comes is waited for past the stall deadline, so its holes stay on their fallback
+It breaks GivenUp.
+
+1. It starts.
+     wire = <<>>
+     cl = "sending"
+     w = <<"waiting", "waiting">>
+     why = "none"
+     shown = <<0, 0>>
+     quiet = FALSE
+     rd = <<"idle", "idle">>
+     rej = FALSE
+     sv = "none"
+     late = FALSE
+     part = <<"promised", "promised">>
+     got = <<0, 0>>
+     closed = FALSE
+2. Stall.
+     quiet: FALSE
+       -> TRUE

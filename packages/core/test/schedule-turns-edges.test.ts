@@ -213,27 +213,3 @@ describe('hydration turns, the edges', () => {
 		after.close();
 	});
 });
-
-describe('background starts, the budget', () => {
-	it('a drain that ran past its budget leaves the rest to a new background task', () => {
-		const posted: (() => void)[] = [];
-		const prev = g.scheduler;
-		g.scheduler = { postTask: (cb: () => void) => posted.push(cb) };
-		try {
-			const ran: number[] = [];
-			const slow = (i: number) => () => {
-				ran.push(i);
-				vi.advanceTimersByTime(20);
-			};
-			for (let i = 0; i < 4; i++) s.background_start(slow(i));
-			expect(posted).toHaveLength(1);
-			posted[0]();
-			expect(ran).toEqual([0, 1]);
-			expect(posted).toHaveLength(2);
-			posted[1]();
-			expect(ran).toEqual([0, 1, 2, 3]);
-		} finally {
-			g.scheduler = prev;
-		}
-	});
-});

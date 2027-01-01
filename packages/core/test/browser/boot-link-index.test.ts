@@ -4,6 +4,7 @@
 import { expect, test } from 'vitest';
 import { STALE } from '@ogygia/machine';
 import { link_boot } from '../../src/runtime/boot-link.ts';
+import type { NavLink } from '../../src/runtime/boot-link.ts';
 import * as index from '../../src/runtime/boot-link-index.ts';
 import { morph_children, sync_attributes } from '../../src/runtime/morph.ts';
 import { hold, release, settle_in } from '../../src/runtime/lakes.ts';
@@ -69,7 +70,7 @@ import {
 	page_text_ready
 } from '../../src/runtime/wire-classes.ts';
 
-const link = link_boot();
+const link = link_boot() as NavLink;
 
 test('each place in the boot link holds the helper its number names', () => {
 	const want: Record<string, unknown> = {
@@ -149,15 +150,12 @@ test('each place in the boot link holds the helper its number names', () => {
 	for (const [name, helper] of Object.entries(want)) expect(link[places[name]], name).toBe(helper);
 	// (the soft refresh is made by the boot: its place holds the one machine of this document)
 	expect(link[index.L_SOFT].now.kind).toBe('idle');
-	expect(Object.keys(places).sort()).toEqual([...Object.keys(want), 'L_SOFT'].sort());
-	expect(link).toHaveLength(Object.keys(places).length);
+	expect(Object.keys(places).sort()).toEqual([...Object.keys(want), 'L_SOFT', 'L_VIEW'].sort());
+	// (the view rides past the last place, only in a build with views: test/browser/views.test.ts)
+	expect(link).toHaveLength(Object.keys(places).length - 1);
+	expect(index.L_VIEW).toBe(link.length);
 });
 
 test('the boot makes its link once: every lazy chunk it hands one gets the same list', () => {
 	expect(link_boot()).toBe(link);
-});
-
-test('every place is a different number, from 0 up with no gap', () => {
-	const numbers = Object.values(index as unknown as Record<string, number>).sort((a, b) => a - b);
-	expect(numbers).toEqual(numbers.map((_, i) => i));
 });

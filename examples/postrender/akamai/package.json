@@ -1,0 +1,32 @@
+{
+	"name": "postrender-example-akamai",
+	"version": "0.0.0",
+	"private": true,
+	"description": "@ogygia/postrender behind an Akamai EdgeWorker keying the property cache on a variable, proved to origin by mTLS Edge Server to Origin, run on this machine with emulate().",
+	"type": "module",
+	"scripts": {
+		"dev": "vite dev --port 3162",
+		"build": "vite build",
+		"edge": "node scripts/edge-local.ts",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsrs -p e2e && vitest run",
+		"test": "vitest run",
+		"e2e": "playwright test"
+	},
+	"dependencies": {
+		"@ogygia/postrender": "workspace:*",
+		"ogygia": "workspace:*"
+	},
+	"devDependencies": {
+		"@ogygia/tooling": "workspace:*",
+		"@playwright/test": "catalog:",
+		"@sveltejs/adapter-node": "catalog:",
+		"@sveltejs/kit": "catalog:",
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"svelte": "catalog:",
+		"svelte-check": "catalog:",
+		"tsrs": "catalog:",
+		"typescript": "catalog:",
+		"vite": "catalog:",
+		"vitest": "catalog:"
+	}
+}

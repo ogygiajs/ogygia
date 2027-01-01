@@ -606,6 +606,7 @@ export function since_nav(page: BeaconPage, t: number): PageInput {
 					// (the document's fonts: a navigation's are the page before's too)
 					font_faces: [],
 					refetched: [],
+					refetched_total: undefined,
 					// (each script's main-thread time is the whole document's: no part of it is this page's alone)
 					scripts: [],
 					// Svelte's warnings while this page's islands hydrated, not the pages' before

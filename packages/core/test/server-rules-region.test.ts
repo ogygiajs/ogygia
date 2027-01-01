@@ -2,9 +2,9 @@
  * THE SERVER'S RULES for region answers (src/server/rules.ts, INVARIANTS CAPABILITY-URL and
  * HOLE-CACHE): every answer of the region endpoint keeps its capability out of a Referer and out
  * of every shared cache, and every minted capability is a same-origin path. Own file: a broken rule
- * here stays broken for the module.
+ * here stays broken for the module, so the answers that break one are server-rules-region-broken.test.ts.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
 	install_server_rules,
 	note_minted_capability,
@@ -49,24 +49,5 @@ describe('server rules: region answers and minted capabilities', () => {
 		note_minted_capability('/base/__ogygia__?id=abc');
 		await tick();
 		expect(server_rules.broken()).toEqual([]);
-	});
-
-	it('an answer without its headers, and a capability with a host, are said with their codes', async () => {
-		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		note_region_answer('/__ogygia__', answer({ 'cache-control': 'public, max-age=60' }));
-		note_minted_capability('https://cdn.example/__ogygia__?id=abc&sig=secret');
-		note_minted_capability('//cdn.example/__ogygia__?id=abc');
-		await tick();
-		const broken = server_rules.broken();
-		expect(broken.map((b) => b.code)).toEqual([
-			'rule_region_answer_shared',
-			'rule_capability_not_path'
-		]);
-		// (the address only: never the capability's query)
-		expect(broken[1]!.detail).not.toContain('sig=');
-		const said = warn.mock.calls.map((c) => String(c[0])).join('\n');
-		expect(said).toContain('rule_region_answer_shared');
-		expect(said).toContain('rule_capability_not_path');
-		warn.mockRestore();
 	});
 });

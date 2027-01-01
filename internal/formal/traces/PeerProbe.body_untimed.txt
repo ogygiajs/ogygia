@@ -1,0 +1,48 @@
+PeerProbe, with the planted bug body_untimed: the timeout does not reach the catalog's body: a body that never ends keeps the probe waiting for ever
+It breaks Settles.
+
+1. It starts.
+     aborted = FALSE
+     wire = [catalog |-> "none", page |-> "none"]
+     catalog = "none"
+     listening = FALSE
+     pages = "none"
+     asks = [catalog |-> 0, page |-> 0]
+     settled = "no"
+     first = FALSE
+     body = "none"
+     called = FALSE
+     get = [catalog |-> "none", page |-> "none"]
+     timer = "none"
+2. Probe.
+     wire: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     listening: FALSE
+       -> TRUE
+     asks: [catalog |-> 0, page |-> 0]
+       -> [catalog |-> 1, page |-> 1]
+     called: FALSE
+       -> TRUE
+     get: [catalog |-> "none", page |-> "none"]
+       -> [catalog |-> "out", page |-> "out"]
+     timer: "none"
+       -> "set"
+3. Owed by.
+     wire: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s200", page |-> "out"]
+     get: [catalog |-> "out", page |-> "out"]
+       -> [catalog |-> "s200", page |-> "out"]
+4. Owed by.
+     wire: [catalog |-> "s200", page |-> "out"]
+       -> [catalog |-> "s200", page |-> "s401"]
+     body: "none"
+       -> "out"
+     get: [catalog |-> "s200", page |-> "out"]
+       -> [catalog |-> "s200", page |-> "s401"]
+5. Owed by.
+     timer: "set"
+       -> "fired"
+6. Owed by.
+     body: "out"
+       -> "hung"
+Then nothing more happens, for ever.

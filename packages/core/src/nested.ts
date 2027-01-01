@@ -6,7 +6,7 @@ const NESTED_KEY = Symbol.for('ogygia.nested-island');
 /**
  * Mark the current subtree's hydration state. `true` = inside a hydrated island (nested islands
  * degrade). `false` = a LAKE resets its subtree to "dead", so an island inside the lake self-
- * hydrates again (the nearest-boundary rule — DESIGN.md).
+ * hydrates again (the nesting rule: the closest marked parent decides).
  */
 export function setNested(value = true, wake?: () => string): void {
 	setContext(NESTED_KEY, value);

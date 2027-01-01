@@ -2,7 +2,7 @@
 /kit/
 /svelte/
 
-node_modules/
+node_modules
 .pnpm-store/
 .turbo/
 .svelte-kit/
@@ -20,6 +20,7 @@ dist/
 !/packages/core/src/types.d.ts
 !/packages/devtools/src/ambient.d.ts
 !/packages/federation/src/ambient.d.ts
+!/packages/flags/src/virtual.d.ts
 !/packages/image/src/virtual.d.ts
 !/packages/postrender/src/ambient.d.ts
 # (a planted duplicate module: the devtools lab imports one package by its src and its dist path —
@@ -57,6 +58,8 @@ playwright-results/
 # Vitest coverage (.github/scripts/test-report.ts writes the tests report's own copy)
 coverage/
 **/__screenshots__/
+# anumana's traces of a failing model run
+.anumana/
 # one-off screenshots taken while checking the devtools / profiler UI
 /anchors.png
 **/hub.png
@@ -65,9 +68,11 @@ coverage/
 /examples/mfe/keys.env
 /examples/mfe/*/build/
 /examples/mfe/*/.svelte-kit/
+/examples/flags/*/build/
+/examples/postrender/*/build/
 
 # Slidev talk nested installs / builds
-/talks/*/node_modules/
+/talks/*/node_modules
 /talks/*/dist/
 /talks/*/.slidev/
 
@@ -95,3 +100,12 @@ internal/repro-ogygia-footer/
 /internal/sim/plans/
 # a shrink's regression test and hand probes: test/found holds only tests put there on purpose
 /internal/sim/.scratch/
+# temp folders tests make beside themselves (removed after each run; left behind when one is cut short)
+/internal/macros/test/.types-*/
+/internal/macros/test/.run-*/
+/packages/machine/test/.fold-*/
+/internal/compilerkit/test/.checker-*/
+
+# the old-against-new output check (internal/checks/old-new.ts): the base tree's worktree, both
+# trees' captured outputs and the stored baseline
+/.oldnew/

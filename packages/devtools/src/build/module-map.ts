@@ -26,20 +26,65 @@ function count_lines(s: string, from: number, to: number): number {
 	return n;
 }
 
-/** where a module's code starts in the chunk, found by its first line of real code (24+ characters,
- *  not an import / export-from / comment) and counted back to the module's first line: the chunk
- *  offset of that start, or -1. Lines before the anchor that the bundler dropped (the imports) make
- *  the start land a little early, never inside the previous module's own code by more than those */
-function by_solid_line(
-	chunk: string,
-	code: string,
-	cursor: number
-): { at: number; dropped: number } | undefined {
-	const lines = code.split('\n');
-	const dropped_line = (t: string) =>
-		t.startsWith('import ') || (t.startsWith('export ') && t.includes(' from '));
+const WINDOW_SLACK = 4096;
+const FALLBACK_SCANS = 32;
+
+class ChunkText {
+	readonly code: string;
+	readonly #newlines: number[] = [];
+	#budget: number;
+
+	constructor(code: string) {
+		this.code = code;
+		for (let i = 0; i < code.length; i++) if (code.charCodeAt(i) === 10) this.#newlines.push(i);
+		this.#budget = FALLBACK_SCANS * code.length;
+	}
+
+	newlines_before(offset: number): number {
+		let lo = 0;
+		let hi = this.#newlines.length;
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			if (this.#newlines[mid]! < offset) lo = mid + 1;
+			else hi = mid;
+		}
+		return lo;
+	}
+
+	search(needle: string, from: number): number | null {
+		const cost = this.code.length - from;
+		if (cost > this.#budget) return null;
+		this.#budget -= cost;
+		return this.code.indexOf(needle, from);
+	}
+}
+
+class Window {
+	readonly #from: number;
+	readonly #cursor: number;
+	readonly #text: string;
+
+	constructor(chunk: ChunkText, cursor: number, ahead: number) {
+		this.#from = Math.max(0, cursor - WINDOW_SLACK);
+		this.#cursor = cursor;
+		this.#text = chunk.code.slice(this.#from, Math.min(chunk.code.length, cursor + ahead));
+	}
+
+	find(needle: string): number {
+		const ahead = this.#text.indexOf(needle, this.#cursor - this.#from);
+		if (ahead !== -1) return this.#from + ahead;
+		const behind = this.#text.indexOf(needle);
+		return behind === -1 ? -1 : this.#from + behind;
+	}
+}
+
+const dropped_line = (t: string) =>
+	t.startsWith('import ') || (t.startsWith('export ') && t.includes(' from '));
+
+function solid_lines(lines: string[]): { i: number; text: string }[] {
+	const out: { i: number; text: string }[] = [];
 	for (let i = 0; i < lines.length && i < 80; i++) {
-		const l = lines[i].trim();
+		const l = lines[i]!.trim();
 		if (
 			l.length < 24 ||
 			dropped_line(l) ||
@@ -48,22 +93,56 @@ function by_solid_line(
 			l.startsWith('*')
 		)
 			continue;
-		let at = chunk.indexOf(l, cursor);
-		if (at === -1) at = chunk.indexOf(l);
-		if (at === -1) continue;
-		// the line's start in the chunk, then back over the module lines kept above it (the dropped
-		// imports are not in the chunk, so only the others count)
-		let start = chunk.lastIndexOf('\n', at - 1) + 1;
-		let kept = 0;
-		let dropped = 0;
-		for (let j = 0; j < i; j++) {
-			if (dropped_line(lines[j].trim())) dropped++;
-			else kept++;
-		}
-		for (let k = 0; k < kept && start > 0; k++) start = chunk.lastIndexOf('\n', start - 2) + 1;
-		// (the imports after the anchor are dropped too: the module's lines in the chunk are fewer)
-		for (let j = i + 1; j < lines.length; j++) if (dropped_line(lines[j].trim())) dropped++;
-		return { at: start, dropped };
+		out.push({ i, text: l });
+	}
+	return out;
+}
+
+function back_from_anchor(
+	chunk: string,
+	lines: string[],
+	i: number,
+	at: number
+): { at: number; dropped: number } {
+	let start = chunk.lastIndexOf('\n', at - 1) + 1;
+	let kept = 0;
+	let dropped = 0;
+	for (let j = 0; j < i; j++) {
+		if (dropped_line(lines[j]!.trim())) dropped++;
+		else kept++;
+	}
+	for (let k = 0; k < kept && start > 0; k++) start = chunk.lastIndexOf('\n', start - 2) + 1;
+	for (let j = i + 1; j < lines.length; j++) if (dropped_line(lines[j]!.trim())) dropped++;
+	return { at: start, dropped };
+}
+
+function locate(
+	chunk: ChunkText,
+	code: string,
+	cursor: number
+): { at: number; dropped: number } | undefined | 'budget' {
+	const head = code.slice(0, Math.min(code.length, 120));
+	const near = new Window(chunk, cursor, 2 * code.length + WINDOW_SLACK);
+	let at = near.find(head);
+	if (at !== -1) return { at, dropped: 0 };
+	const lines = code.split('\n');
+	const solid = solid_lines(lines);
+	for (const { i, text } of solid) {
+		at = near.find(text);
+		if (at !== -1) return back_from_anchor(chunk.code, lines, i, at);
+	}
+	const anywhere = (needle: string): number | null => {
+		const ahead = chunk.search(needle, cursor);
+		if (ahead === null || ahead !== -1) return ahead;
+		return chunk.search(needle, 0);
+	};
+	const by_head = anywhere(head);
+	if (by_head === null) return 'budget';
+	if (by_head !== -1) return { at: by_head, dropped: 0 };
+	for (const { i, text } of solid) {
+		const found = anywhere(text);
+		if (found === null) return 'budget';
+		if (found !== -1) return back_from_anchor(chunk.code, lines, i, found);
 	}
 	return undefined;
 }
@@ -110,8 +189,15 @@ function by_regions(code: string, root: string): [number, number, string][] | un
 	return out.length ? out : undefined;
 }
 
-export function build_module_map(bundle: Record<string, unknown>, root: string): ModuleMap {
+/** The module map of a bundle's chunks, and the modules it left out unplaced (by id). */
+export interface ModuleMapResult {
+	map: ModuleMap;
+	left_out: string[];
+}
+
+export function build_module_map(bundle: Record<string, unknown>, root: string): ModuleMapResult {
 	const chunks: ModuleMap['chunks'] = {};
+	const left_out: string[] = [];
 	for (const item of Object.values(bundle)) {
 		const c = item as ChunkLike;
 		if (c.type !== 'chunk' || !c.fileName || !c.code || !c.modules) continue;
@@ -121,50 +207,36 @@ export function build_module_map(bundle: Record<string, unknown>, root: string):
 			continue;
 		}
 		const out: [number, number, string][] = [];
+		const chunk = new ChunkText(c.code);
 		let cursor = 0;
 		let line = 1;
 		for (const [id, m] of Object.entries(c.modules)) {
 			if (!m.code) continue;
-			// modules are rendered in order: find each after the last (a copy earlier in the chunk would
-			// be another module's text). By its OPENING text: hooks that run after rendering (a
-			// renderChunk patch) may change the chunk, so the whole module rarely matches byte for byte;
-			// its length in lines comes from the module's own code
-			const head = m.code.slice(0, Math.min(m.code.length, 120));
-			let at = c.code.indexOf(head, cursor);
-			if (at === -1) at = c.code.indexOf(head);
-			// not by its opening (a bundler drops or rewrites a module's `import` lines, and those open
-			// most modules): by its first SOLID line — code, not an import — found in the chunk, and the
-			// module's start counted back from there
-			let dropped = 0;
-			if (at === -1) {
-				const found = by_solid_line(c.code, m.code, cursor);
-				if (!found) continue;
-				at = found.at;
-				dropped = found.dropped;
+			const found = locate(chunk, m.code, cursor);
+			if (found === 'budget') {
+				left_out.push(clean_id(id, root));
+				continue;
 			}
+			if (!found) continue;
+			const { at, dropped } = found;
 			const start =
-				at >= cursor ? line + count_lines(c.code, cursor, at) : 1 + count_lines(c.code, 0, at);
+				at >= cursor
+					? line + chunk.newlines_before(at) - chunk.newlines_before(cursor)
+					: 1 + chunk.newlines_before(at);
 			// its lines in the chunk: its own, less the imports the bundler dropped
 			const span = Math.max(1, count_lines(m.code, 0, m.code.length) - dropped);
 			// its last line (a module ending in a newline stops on the line before the next begins)
 			const end = start + span - (m.code.endsWith('\n') ? 1 : 0);
-			const q = id.indexOf('?');
-			const clean = (q === -1 ? id : id.slice(0, q)).replace(/^\0/, '');
-			const rel = path.isAbsolute(clean)
-				? path.relative(root, clean).split(path.sep).join('/')
-				: clean;
-			// a package by its own path (pnpm's store folders are long and say nothing more)
-			const nm = rel.lastIndexOf('node_modules/');
-			out.push([start, end, nm === -1 ? rel : rel.slice(nm)]);
+			out.push([start, end, clean_id(id, root)]);
 			if (at >= cursor) {
 				// the line the cursor lands on: just past the module's last newline
 				line = start + span;
-				// past this module: its line count on from where it starts
-				// from the module's first character on (a module starting with a newline counts it)
-				let p = at - 1;
-				for (let k = 0; k < span && p !== -1; k++) p = c.code.indexOf('\n', p + 1);
-				// just past its last newline: the next line is the first after it
-				cursor = p === -1 ? c.code.length : p + 1;
+				let p = at;
+				for (let k = 0; k < span && p !== -1; k++) {
+					const nl: number = c.code.indexOf('\n', p);
+					p = nl === -1 ? -1 : nl + 1;
+				}
+				cursor = p === -1 ? c.code.length : p;
 			}
 		}
 		// a module's own code can carry a line more than it takes in the chunk (a trailing newline the
@@ -174,11 +246,18 @@ export function build_module_map(bundle: Record<string, unknown>, root: string):
 			if (out[i][1] >= out[i + 1][0]) out[i][1] = out[i + 1][0] - 1;
 		if (out.length) chunks[c.fileName] = out;
 	}
-	return { v: 1, chunks };
+	return { map: { v: 1, chunks }, left_out };
 }
 
-export function write_module_map(dir: string, bundle: Record<string, unknown>, root: string): void {
-	const map = build_module_map(bundle, root);
-	if (Object.keys(map.chunks).length)
-		fs.writeFileSync(path.join(dir, MODULE_MAP_FILE), JSON.stringify(map));
+/** The bundle's module map, written beside its chunks (when it maps any), and returned with the
+ *  modules it left out. */
+export function write_module_map(
+	dir: string,
+	bundle: Record<string, unknown>,
+	root: string
+): ModuleMapResult {
+	const made = build_module_map(bundle, root);
+	if (Object.keys(made.map.chunks).length)
+		fs.writeFileSync(path.join(dir, MODULE_MAP_FILE), JSON.stringify(made.map));
+	return made;
 }

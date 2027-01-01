@@ -5,7 +5,7 @@
  * output. (The wire half of this suite lives in core's og-transform-stress.test.ts.)
  */
 import { describe, expect, it } from 'vitest';
-import { rewrite_loaders, find_loader_calls } from '../src/macros/loaders.ts';
+import { rewrite_loaders } from '../src/macros/loaders.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 /** A rewrite must never leave a live marker behind, and never unbalance braces/parens. */
@@ -65,15 +65,6 @@ describe('loaders — demented shapes', () => {
 		expect(specs[0]).toMatchObject({ owner: 'o', repo: 'r', ref: 'v1.2.3', sub: 'docs/api' });
 		expect(code).toContain('{ page: /\\d+-[^/]+\\.md$/ }');
 		expect(balanced(code)).toBe(true);
-	});
-
-	it('the marker inside a comment and a string is not a call (AST)', () => {
-		const src = dedent`
-			// import.meta.og.loader.git('fake/repo')
-			const doc = "import.meta.og.loader.markdown('x')";
-			export const real = import.meta.og.loader.json('./d/*.json');
-		`;
-		expect(find_loader_calls(src, '/x.ts')).toHaveLength(1);
 	});
 
 	it('a non-literal first arg (template literal) is rejected loudly', () => {

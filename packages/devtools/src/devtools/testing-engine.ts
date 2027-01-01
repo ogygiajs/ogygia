@@ -308,7 +308,6 @@ async function settle_poll(steps: Scope, quiet: number, until: number): Promise<
 			else if (
 				e.hook === 'regionHydrated' ||
 				e.hook === 'regionFailed' ||
-				e.hook === 'regionUnmount' ||
 				e.hook === 'holeAnswered' ||
 				e.hook === 'holeFailed'
 			)

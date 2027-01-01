@@ -1,0 +1,19 @@
+HydrateDrain, with the planted bug leave_keeps_turn: a region that leaves keeps its turn waiting, and gets it off the page
+It breaks LeftHoldsNoTurn.
+
+1. It starts.
+     loading = <<FALSE, FALSE>>
+     on = <<TRUE, TRUE>>
+     waited = <<FALSE, FALSE>>
+     vis = <<"unknown", "unknown">>
+     drainer = "idle"
+     timer = FALSE
+     turn = <<"none", "none">>
+2. Asks.
+     drainer: "idle"
+       -> "queued"
+     turn: <<"none", "none">>
+       -> <<"queued", "none">>
+3. Leaves.
+     on: <<TRUE, TRUE>>
+       -> <<FALSE, TRUE>>

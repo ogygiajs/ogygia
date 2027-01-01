@@ -17,7 +17,9 @@ import {
 	MarkdownPage,
 	og_js_regions,
 	type JsRegion,
-	type OgCall
+	type MarkdownFormat,
+	type OgCall,
+	type TextRanges
 } from '../parse/scan.ts';
 import { line_of, walk_ast } from '../parse/ast.ts';
 import type { AstNode } from '../parse/oxc.ts';
@@ -119,27 +121,30 @@ function in_regions(regions: readonly JsRegion[], place: Place): PlacedCall[] {
 
 class ModuleCode {
 	readonly #id: string;
-	readonly #markdown: boolean;
+	readonly #text: TextRanges | null;
 	#page: MarkdownPage | null = null;
 
-	constructor(id: string, markdown_exts: readonly string[]) {
+	constructor(id: string, markdown: readonly MarkdownFormat[]) {
 		this.#id = id;
-		this.#markdown = !is_js_module(id) && is_markup_module(id, markdown_exts);
+		this.#text = is_js_module(id)
+			? null
+			: (markdown.find((f) => is_markup_module(id, f.extensions))?.text ?? null);
 	}
 
-	#page_of(code: string): MarkdownPage {
-		if (this.#page === null || this.#page.src !== code) this.#page = new MarkdownPage(code);
+	#page_of(code: string, text: TextRanges): MarkdownPage {
+		if (this.#page === null || this.#page.src !== code)
+			this.#page = new MarkdownPage(code, text, this.#id);
 		return this.#page;
 	}
 
 	regions(code: string): JsRegion[] | null {
-		if (this.#markdown) return this.#page_of(code).scripts();
+		if (this.#text) return this.#page_of(code, this.#text).scripts();
 		return og_js_regions(code, this.#id, CONSTRUCT_MARKUP_EXTS);
 	}
 
 	calls(code: string): PlacedCall[] {
-		if (this.#markdown) {
-			const page = this.#page_of(code);
+		if (this.#text) {
+			const page = this.#page_of(code, this.#text);
 			return [
 				...in_regions(page.scripts(), 'markdown script'),
 				...in_regions(page.expressions(), 'markup')
@@ -180,9 +185,10 @@ export interface MacroPipelineCtx {
 	/** Is `id` the app's own source, or a file a package declares in `ogygia.files`? Only those may
 	 *  use a macro: anywhere else one fails the build (`macro_outside_app`), and no handler runs. */
 	ownSource: (id: string) => boolean;
-	/** The markdown formats' extensions (`.svx`, `.md`, from `b.markup()`): their `<script>` blocks
-	 *  are code a macro call in fails the build without its plugin. Optional (default none). */
-	markdownExts?: readonly string[];
+	/** The markdown formats (`.svx`, `.md`, from `b.markup()`): their `<script>` blocks and prose
+	 *  expressions are code a macro call in fails the build without its plugin. Optional (default
+	 *  none). */
+	markdown?: readonly MarkdownFormat[];
 	/** The bundler's watch for the module being rewritten (Vite's `addWatchFile`); none outside one. */
 	watch?: (file: string) => void;
 }
@@ -211,7 +217,7 @@ export async function run_module_macros(
 		return true;
 	};
 	const own = ctx.ownSource(id.split('?')[0]!);
-	const reading = new ModuleCode(id, ctx.markdownExts ?? []);
+	const reading = new ModuleCode(id, ctx.markdown ?? []);
 	const refuse = (macro: string): never => {
 		throw new OgygiaError('macro_outside_app', {
 			file: id.split('?')[0]!,

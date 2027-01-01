@@ -6,7 +6,6 @@ import { bench } from '@bench/heisenbench/bench';
 import {
 	flights,
 	lock,
-	machine,
 	mailbox,
 	observe,
 	outbox,
@@ -24,7 +23,7 @@ import {
 	compiledRunDef,
 	createRun,
 	type RunDef,
-	heldBy,
+	type RunOf,
 	lifeOf,
 	passQueue,
 	plainFlights,
@@ -36,13 +35,15 @@ import {
 	trustedPlainQueue
 } from '../src/index.ts';
 import { KEYS_KEPT } from '../src/world.ts';
+import { held as heldBy } from '../src/scope.ts';
+import { runDefinition } from '../src/testing.ts';
 import { MACHINE_ERRORS, machine_error, report } from '../src/messages.ts';
 import { backoffAfter, under_policy } from '../src/policy.ts';
 
 /** A lazy chunk's one more try, at once (core's `download` policy). */
 const ONE_MORE_TRY = policy({ attempts: 2, backoff: 0, jitter: 0, deadline: Infinity });
 
-const hole = machine<{
+const hole = runDefinition<{
 	idle: {};
 	fetching: { attempt: number };
 	applying: {};
@@ -62,10 +63,10 @@ const hole = machine<{
 	}
 });
 
-type Hole = ReturnType<typeof hole.create>;
+type Hole = RunOf<typeof hole>;
 
 function crowd(n: number): Hole[] {
-	return Array.from({ length: n }, () => hole.create());
+	return Array.from({ length: n }, () => createRun(hole));
 }
 
 bench(
@@ -73,12 +74,12 @@ bench(
 	({ machines }) => {
 		let moved = 0;
 		for (const m of machines) {
-			if (m.move('idle', 'fetching', { attempt: 1 })) moved++;
-			if (m.move('fetching', 'applying')) moved++;
-			if (m.move('applying', 'answered')) moved++;
+			if (m.$move('idle', 'fetching', { attempt: 1 })) moved++;
+			if (m.$move('fetching', 'applying')) moved++;
+			if (m.$move('applying', 'answered')) moved++;
 			const s = m.now;
-			if (s.kind === 'answered' && m.go('fetching', { attempt: 2 })) moved++;
-			if (m.go('idle')) moved++;
+			if (s.kind === 'answered' && m.$go('fetching', { attempt: 2 })) moved++;
+			if (m.$go('idle')) moved++;
 		}
 		return moved;
 	},
@@ -93,8 +94,8 @@ bench(
 	({ machines }) => {
 		let refused = 0;
 		for (const m of machines) {
-			if (!m.move('fetching', 'applying')) refused++;
-			if (!m.move('answered', 'fetching', { attempt: 1 })) refused++;
+			if (!m.$move('fetching', 'applying')) refused++;
+			if (!m.$move('answered', 'fetching', { attempt: 1 })) refused++;
 		}
 		return refused;
 	},
@@ -119,12 +120,14 @@ function chain_steps(n: number): Record<string, string[]> {
 bench(
 	'machine: define a machine of n states (checked, linked)',
 	({ steps }) => {
-		const def = machine<Record<string, {}>>()({ name: 'chain', initial: 's0', steps } as never) as {
-			create(): { go(to: string): boolean };
-		};
-		const m = def.create();
+		const def = runDefinition<Record<string, {}>>()({
+			name: 'chain',
+			initial: 's0',
+			steps
+		} as never);
+		const m = createRun(def) as unknown as { $go(to: string): boolean };
 		let moved = 0;
-		for (const kind of Object.keys(steps).slice(1)) if (m.go(kind)) moved++;
+		for (const kind of Object.keys(steps).slice(1)) if (m.$go(kind)) moved++;
 		return moved;
 	},
 	{
@@ -139,15 +142,15 @@ bench(
 		const out: Promise<unknown>[] = [];
 		for (let i = 0; i < machines.length; i++) {
 			const m = machines[i];
-			m.go('fetching', { attempt: 1 });
-			if (i % 3 === 0) out.push(m.scope.task(async () => 'html'));
+			m.$go('fetching', { attempt: 1 });
+			if (i % 3 === 0) out.push(m.visit().task(async () => 'html'));
 			else if (i % 3 === 1) {
-				out.push(m.scope.task(() => new Promise<string>(() => {})));
-				m.go('idle'); // the visit ends: settles STALE at once
+				out.push(m.visit().task(() => new Promise<string>(() => {})));
+				m.$go('idle'); // the visit ends: settles STALE at once
 			} else {
 				let fail!: (e: unknown) => void;
-				out.push(m.scope.task(() => new Promise((_, reject) => (fail = reject))));
-				m.go('idle');
+				out.push(m.visit().task(() => new Promise((_, reject) => (fail = reject))));
+				m.$go('idle');
 				fail(new Error('after it left'));
 			}
 		}
@@ -167,18 +170,18 @@ bench(
 		let thrown = 0;
 		for (let i = 0; i < machines.length; i++) {
 			const m = machines[i];
-			m.scope.defer(() => ran++);
-			m.scope.defer(() => ran++);
+			m.visit().defer(() => ran++);
+			m.visit().defer(() => ran++);
 			if (i % 10 === 0)
-				m.scope.defer(() => {
+				m.visit().defer(() => {
 					throw new Error('cleanup');
 				});
 			try {
-				m.go('fetching', { attempt: 1 });
+				m.$go('fetching', { attempt: 1 });
 			} catch {
 				thrown++;
 			}
-			m.go('idle');
+			m.$go('idle');
 		}
 		return ran + thrown;
 	},
@@ -194,12 +197,12 @@ bench(
 		const out: Promise<unknown>[] = [];
 		for (let i = 0; i < machines.length; i++) {
 			const m = machines[i];
-			out.push(m.wait('answered'), m.wait('idle'));
+			out.push(m.$wait('answered'), m.$wait('idle'));
 			if (i % 3 === 0) {
-				m.go('fetching', { attempt: 1 });
-				m.go('applying');
-				m.go('answered');
-			} else if (i % 3 === 1) m.go('gone');
+				m.$go('fetching', { attempt: 1 });
+				m.$go('applying');
+				m.$go('answered');
+			} else if (i % 3 === 1) m.$go('gone');
 			else m.stop();
 		}
 		const settled = await Promise.all(out);
@@ -216,12 +219,12 @@ bench(
 	({ machines }) => {
 		let ran = 0;
 		for (const m of machines) {
-			m.go('fetching', { attempt: 1 });
-			void m.scope.task(() => new Promise(() => {}));
-			m.scope.defer(() => ran++);
+			m.$go('fetching', { attempt: 1 });
+			void m.visit().task(() => new Promise(() => {}));
+			m.visit().defer(() => ran++);
 			m.stop();
 			m.stop();
-			m.scope.defer(() => ran++); // a stopped machine runs it at once
+			m.visit().defer(() => ran++); // a stopped machine runs it at once
 		}
 		return ran;
 	},
@@ -238,12 +241,12 @@ bench(
 		const off = observe(() => heard++);
 		const off2 = observe(() => heard++);
 		for (const m of machines) {
-			m.go('fetching', { attempt: 1 });
-			m.go('idle');
+			m.$go('fetching', { attempt: 1 });
+			m.$go('idle');
 		}
 		off();
 		off2();
-		for (const m of machines) m.go('fetching', { attempt: 2 });
+		for (const m of machines) m.$go('fetching', { attempt: 2 });
 		return heard;
 	},
 	{
@@ -260,9 +263,9 @@ bench(
 		let refused = 0;
 		try {
 			for (const m of machines) {
-				const untyped = m as unknown as { go(to: string): boolean };
+				const untyped = m as unknown as { $go(to: string): boolean };
 				try {
-					if (!untyped.go('answered')) refused++;
+					if (!untyped.$go('answered')) refused++;
 				} catch {
 					refused++; // dev throws
 				}
@@ -300,7 +303,9 @@ bench('machine: every message, worded', () => {
 	};
 	for (const code in table) length += table[code].text(args).length + table[code].details().length;
 	const error = console.error;
-	console.error = () => void length++;
+	console.error = () => {
+		length++;
+	};
 	try {
 		report('machine_observer_failed', { name: 'hole' }, new Error('observer'));
 		report('machine_timeout_not_a_time', { name: 'hole', state: 'fetching', ms: 'NaN' });
@@ -390,15 +395,16 @@ bench(
 		const q = queue<number>({
 			max: 4,
 			now: () => clock,
-			start: (job, place) => {
+			start: (_job, place) => {
 				started++;
 				void Promise.resolve().then(() => {
 					clock++;
 					place.release(); // the render ends
 				});
-				void job;
 			},
-			stale: () => void stale++
+			stale: () => {
+				stale++;
+			}
 		});
 		for (let i = 0; i < n; i++) {
 			q.push(i, i % 7 === 0 ? clock + 20 : undefined);
@@ -429,7 +435,7 @@ bench(
 				{ max: 3, holds: (d) => d.rank < 2 },
 				{ max: 3, holds: (d) => d.hole }
 			],
-			budget: { ms: 16, yield: (resume) => void setTimeout(resume, 0), settle: true },
+			budget: { ms: 16, yield: (resume) => void setTimeout(resume, 0) },
 			start: (_d, place) => {
 				started++;
 				clock += 2;
@@ -608,7 +614,11 @@ bench(
 					if (i % 3 === 0) cancel();
 				}
 				await using later = scope();
-				later.adopt({ [Symbol.asyncDispose]: async () => void done++ });
+				later.adopt({
+					[Symbol.asyncDispose]: async () => {
+						done++;
+					}
+				});
 				if (i % 5 === 0) {
 					const plain = scope();
 					plain.adopt({
@@ -703,7 +713,9 @@ bench(
 			const life = scope();
 			const box = mailbox(life);
 			// idle box: runs at once
-			box.post(() => void ran++);
+			box.post(() => {
+				ran++;
+			});
 			// a handler that waits twice, letting queued events in each time
 			asks.push(
 				box.ask(async (turn) => {
@@ -714,7 +726,10 @@ bench(
 			);
 			// queued behind the wait, plus a run of re-entrant posts from one turn
 			box.post(() => {
-				for (let k = 0; k < 8; k++) box.post(() => void ran++);
+				for (let k = 0; k < 8; k++)
+					box.post(() => {
+						ran++;
+					});
 			});
 			// a wait from outside any turn, and one more ask
 			asks.push(
@@ -736,7 +751,9 @@ bench(
 		const kept = page.reportError;
 		const said = console.error;
 		let heard = 0;
-		page.reportError = () => void heard++;
+		page.reportError = () => {
+			heard++;
+		};
 		console.error = () => {};
 		try {
 			const box = mailbox(scope());
@@ -755,7 +772,11 @@ bench(
 	{ setup: () => ({ n: 200 }), scale: (_ctx, k) => ({ n: 200 * k }) }
 );
 
-const timed = machine<{ idle: {}; fetching: { attempt: number }; failed: { attempt: number } }>()({
+const timed = runDefinition<{
+	idle: {};
+	fetching: { attempt: number };
+	failed: { attempt: number };
+}>()({
 	name: 'timed',
 	initial: 'idle',
 	steps: { idle: ['fetching'], fetching: ['idle', 'failed'], failed: ['fetching'] },
@@ -768,9 +789,9 @@ const timed = machine<{ idle: {}; fetching: { attempt: number }; failed: { attem
 bench(
 	'machine: states that end on their own (some left first, some timed out and retried)',
 	async ({ n }) => {
-		const machines = Array.from({ length: n }, () => timed.create());
-		for (let i = 0; i < n; i++) machines[i].go('fetching', { attempt: 1 });
-		for (let i = 0; i < n; i += 2) machines[i].go('idle'); // half leave before their time
+		const machines = Array.from({ length: n }, () => createRun(timed));
+		for (let i = 0; i < n; i++) machines[i].$go('fetching', { attempt: 1 });
+		for (let i = 0; i < n; i += 2) machines[i].$go('idle'); // half leave before their time
 		await new Promise((r) => setTimeout(r, 30)); // the rest time out, then retry
 		let retried = 0;
 		for (const m of machines) {
@@ -956,8 +977,8 @@ bench(
 		const def = compiledRunDef('chain', n, 0, masks, [[1, 60_000, 0]]);
 		let moved = 0;
 		for (let i = 0; i < 20; i++) {
-			const m = (createRun as (def: RunDef) => { go(to: number): boolean; stop(): void })(def);
-			for (let k = 1; k < n; k++) if (m.go(k)) moved++;
+			const m = (createRun as (def: RunDef) => { $go(to: number): boolean; stop(): void })(def);
+			for (let k = 1; k < n; k++) if (m.$go(k)) moved++;
 			m.stop();
 		}
 		return moved;

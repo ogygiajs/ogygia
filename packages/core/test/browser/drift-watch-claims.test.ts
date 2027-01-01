@@ -21,15 +21,6 @@ function region(html: string): HTMLElement {
 	return el;
 }
 
-it('a change inside a part Svelte never walks does not mark the island', () => {
-	const r = region(`<div ${OG_OPAQUE}><p>widget</p></div><p>walked</p>`);
-	const sleep = scope();
-	watch_region(lifeOf(sleep), r);
-	r.querySelector(`[${OG_OPAQUE}] p`)!.firstChild!.nodeValue = 'reworked';
-	expect(region_changed(r)).toBe(false);
-	sleep.close();
-});
-
 it('a change inside a nested region marks its host, but not past a part Svelte never walks', () => {
 	const r = region(`<div ${OG_OPAQUE}><ogygia-region><p>a</p></ogygia-region></div>`);
 	const inner = r.querySelector('ogygia-region')!;

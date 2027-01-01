@@ -259,8 +259,8 @@ describe('render_page: one model, three venues', () => {
 		const data = render_page(undefined, event)!.data as Record<string, unknown>;
 		expect(data.signedIn).toBe(true);
 		expect(data.headerLocale).toBeUndefined();
-		void data.headerLocale;
-		void (data as { then?: unknown }).then;
+		const _locale = data.headerLocale;
+		const _then = (data as { then?: unknown }).then;
 		expect('headerLocale' in data).toBe(false);
 		expect(said).toHaveLength(1);
 		expect(said[0]).toContain('page.data.headerLocale');

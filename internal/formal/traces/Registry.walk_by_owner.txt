@@ -1,0 +1,27 @@
+Registry, with the planted bug walk_by_owner: a walk gives each owner's entries together, the owners in turn, so an older entry of the next owner comes after a newer one
+It breaks InAddOrder.
+
+1. It starts.
+     adds = <<>>
+     open = <<TRUE, TRUE>>
+     walk = [kind |-> "none", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+     cached = <<>>
+     changed = TRUE
+2. Add.
+     adds: <<>>
+       -> <<[o |-> 2, held |-> TRUE, removed |-> FALSE]>>
+3. Add.
+     adds: <<[o |-> 2, held |-> TRUE, removed |-> FALSE]>>
+       -> <<[o |-> 2, held |-> TRUE, removed |-> FALSE], [o |-> 1, held |-> TRUE, removed |-> FALSE]>>
+4. Add.
+     adds: <<[o |-> 2, held |-> TRUE, removed |-> FALSE], [o |-> 1, held |-> TRUE, removed |-> FALSE]>>
+       -> <<[o |-> 2, held |-> TRUE, removed |-> FALSE], [o |-> 1, held |-> TRUE, removed |-> FALSE], [o |-> 2, held |-> TRUE, removed |-> FALSE]>>
+5. Walk starts.
+     walk: [kind |-> "none", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+       -> [kind |-> "live", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+6. Walk next.
+     walk: [kind |-> "live", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+       -> [kind |-> "live", list |-> <<>>, pos |-> 0, last |-> 2, same |-> FALSE]
+7. Walk next.
+     walk: [kind |-> "live", list |-> <<>>, pos |-> 0, last |-> 2, same |-> FALSE]
+       -> [kind |-> "live", list |-> <<>>, pos |-> 0, last |-> 1, same |-> FALSE]

@@ -1,6 +1,6 @@
 // A production build folds out what only dev and rules builds use: observe() hears nothing there and
 // says so once with its code (a watch that silently heard nothing would be a silent failure), and a
-// definition's graph() and paths() throw theirs.
+// definition's graph() throws its own.
 import { afterEach, expect, it, vi } from 'vitest';
 
 afterEach(() => {
@@ -13,16 +13,19 @@ it('in a production build observe() hears no move, and says machine_observe_off 
 	vi.stubEnv('DEV', false);
 	vi.resetModules();
 	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-	const { flights, machine, observe } = await import('../src/index.ts');
+	const { createRun, flights, observe } = await import('../src/index.ts');
+	const { runDefinition } = await import('../src/testing.ts');
 	const heard: string[] = [];
 	const off = observe((name) => heard.push(name));
 	const again = observe((name) => heard.push(name));
-	const light = machine<{ red: {}; green: {} }>()({
-		name: 'light',
-		initial: 'red',
-		steps: { red: ['green'], green: ['red'] }
-	}).create();
-	light.go('green');
+	const light = createRun(
+		runDefinition<{ red: {}; green: {} }>()({
+			name: 'light',
+			initial: 'red',
+			steps: { red: ['green'], green: ['red'] }
+		})
+	);
+	light.$go('green');
 	await flights({ name: 'pages', run: async () => 1 }).get();
 	off();
 	again();
@@ -31,17 +34,18 @@ it('in a production build observe() hears no move, and says machine_observe_off 
 	expect(String(warn.mock.calls[0]![0])).toContain('machine_observe_off');
 });
 
-it('in a production build a definition draws no graph or paths: machine_graph_off, thrown', async () => {
+it('in a production build a definition draws no graph: machine_graph_off, thrown', async () => {
 	vi.stubEnv('DEV', false);
 	vi.resetModules();
-	const { machine, MachineError } = await import('../src/index.ts');
-	const light = machine<{ red: {}; green: {} }>()({
+	const { graph, MachineError } = await import('../src/index.ts');
+	const { runDefinition } = await import('../src/testing.ts');
+	const light = runDefinition<{ red: {}; green: {} }>()({
 		name: 'light',
 		initial: 'red',
 		steps: { red: ['green'], green: ['red'] }
 	});
-	expect(() => light.graph()).toThrow(MachineError);
-	expect(() => light.paths()).toThrow(/machine_graph_off/);
+	expect(() => graph(light)).toThrow(MachineError);
+	expect(() => graph(light)).toThrow(/machine_graph_off/);
 });
 
 it.runIf(typeof document === 'undefined')(
@@ -59,7 +63,7 @@ it.runIf(typeof document === 'undefined')(
 			writeFileSync(
 				entry,
 				// oxlint-disable-next-line ogygia/prefer-dedent -- the machine package has no dedent (core's is out of its reach)
-				`import { machine } from ${index};\nconst m = machine()({ name: 'light', initial: 'red', steps: { red: ['green'], green: ['red'] } }).create();\nm.go('green');\nexport default m;\n`
+				`import { compiledRunDef, createRun } from ${index};\nconst m = createRun(compiledRunDef('light', 2, 0, [2, 1]));\nm.$go(1);\nexport default m;\n`
 			);
 			const build = await rolldown({
 				input: entry,

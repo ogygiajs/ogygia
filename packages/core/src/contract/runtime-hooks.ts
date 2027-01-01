@@ -1,4 +1,5 @@
-/** A region's component started in the browser (hydrated, or mounted live). */
+/** A region's component started in the browser (as its wake starts, or as it mounts live). Each
+ *  one gets exactly one {@link RegionUnmountEvent}. */
 export interface RegionMountEvent {
 	readonly el: Element;
 	/** the region's entry (its component's stable module URL) */
@@ -7,7 +8,10 @@ export interface RegionMountEvent {
 	readonly urls: readonly string[];
 }
 
-/** A region's component left the page. */
+/** A region's component left the page: told once for each {@link RegionMountEvent}, naming the
+ *  same entry. As its lifetime ends (it is taken off the page), or, right after `regionFailed`, as
+ *  its wake fails or a later render takes it down; and as a wake ends with no island (tried again
+ *  after a failed download, or with nothing to mount). */
 export interface RegionUnmountEvent {
 	readonly el: Element;
 	readonly entry: string;

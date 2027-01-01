@@ -112,6 +112,7 @@ You rarely need the raw components. Two `:::` blocks cover most cases, and the t
 `::: code-group` puts the label in each fence, VitePress-style:
 
 ::: code-group
+
 ```bash [npm]
 npm create ogygia@latest
 ```
@@ -123,17 +124,20 @@ pnpm create ogygia
 ```bash [bun]
 bun create ogygia
 ```
+
 :::
 
 `::: tabs` takes any Markdown, one tab per `== Label`:
 
 ::: tabs os
+
 == macOS
 Install with Homebrew: `brew install node`.
 == Linux
 Use your distro's package manager, or `nvm`.
 == Windows
 Grab the installer from nodejs.org, or use `winget`.
+
 :::
 
 ## Copy buttons
@@ -142,7 +146,7 @@ Every fenced block gets a copy button in its top corner. It copies the raw sourc
 
 ## Code in every language
 
-Highlighting is powered by Shiki at build time, so any language VS Code knows, ogygia renders. Here is a tour.
+Highlighting runs at build time, across the common web languages (Svelte, TypeScript, HTML, CSS, JSON, shell and more). Here is a tour.
 
 ### Shell
 
@@ -269,6 +273,6 @@ Real routes are longer than a snippet. Highlighting scales fine — here is a fu
 </div>
 ```
 
-> **Tip.** Keep samples runnable. A reader who copies a block should get something that works, not a fragment that needs three imports you did not show.
+> *Tip.* Keep samples runnable. A reader who copies a block should get something that works, not a fragment that needs three imports you did not show.
 
 For the full stress test with tabs, tables, and live demos all at once, see the [kitchen sink](../showcase/kitchen-sink).

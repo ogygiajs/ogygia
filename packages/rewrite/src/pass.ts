@@ -1,7 +1,13 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { HtmlPass } from '@ogygia/core/plugin';
 import { closeSafe, escapeAttr, isScriptUrl } from '@ogygia/core/plugin/utils';
-import { MarkupCursor, OG_HEAD, OG_RESTORE, OG_STAND_INS } from '@ogygia/core/internal/instruments';
+import {
+	MarkupCursor,
+	OG_HEAD,
+	OG_OWNER,
+	OG_RESTORE,
+	OG_STAND_INS
+} from '@ogygia/core/internal/instruments';
 import { DEV } from 'esm-env';
 import { buggify, random } from '@ogygia/machine';
 import {
@@ -117,6 +123,7 @@ interface Unit {
 	changed: boolean;
 	context: Context;
 	form: boolean;
+	owner: string;
 }
 
 interface Target {
@@ -129,6 +136,7 @@ interface Target {
 	outer: string | null;
 	context: Context;
 	form: boolean;
+	owner: string;
 }
 
 interface Rendered {
@@ -147,8 +155,9 @@ function css_text(css: string): string {
 	return css.replace(/<\/(style)/gi, '<\\/$1');
 }
 
-function sheet_tag(s: RewriteSheet): string {
+function sheet_tag(s: RewriteSheet, owners: ReadonlySet<string> | null | undefined): string {
 	const parts = [`${OG_HEAD}="${escapeAttr(s.key)}"`];
+	if (owners) parts.push(`${OG_OWNER}="${escapeAttr([...owners].join(' '))}"`);
 	if (s.attrs)
 		for (const name of Object.keys(s.attrs)) parts.push(`${name}="${escapeAttr(s.attrs[name])}"`);
 	const attrs = parts.join(' ');
@@ -268,14 +277,25 @@ class Response {
 	readonly signal: AbortSignal;
 	readonly names = new Ids();
 	readonly used: UsedSheet[] = [];
+	readonly owners = new Map<string, Set<string> | null>();
 	ids = 0;
 	restorer = false;
+	cut: string | null = null;
 	head_open = true;
+	body_seen = false;
 	stand_ins = false;
 	first_load = false;
 	buffer: string[] | null = null;
 	waiting: Restore | null = null;
 	outside = '';
+
+	owned_by(key: string, owner: string): void {
+		const known = this.owners.get(key);
+		if (known === null) return;
+		if (owner === '') this.owners.set(key, null);
+		else if (known) known.add(owner);
+		else this.owners.set(key, new Set([owner]));
+	}
 
 	constructor(steps: readonly Step[], event: RequestEvent, opts: PassOptions) {
 		this.steps = steps;
@@ -290,12 +310,11 @@ class Response {
 			? AbortSignal.any([event.request.signal, this.cancel.signal])
 			: event.request.signal;
 		const failed = opts.failed ?? ((f: Failure) => this.say(f));
-		this.failed = RULES
-			? (f) => {
-					after_cancel(this.signal, `<${f.name}> said ${f.code}`);
-					failed(f);
-				}
-			: failed;
+		this.failed = (f) => {
+			this.cut ??= `<${f.name}> ${f.code}`;
+			if (RULES) after_cancel(this.signal, `<${f.name}> said ${f.code}`);
+			failed(f);
+		};
 	}
 
 	say(f: Failure): void {
@@ -598,6 +617,7 @@ async function run_steps(
 					outer: outer ? outer.attr : null,
 					context: span.context,
 					form: span.form,
+					owner: unit.owner || span.owner,
 					element: { name: span.name, html: local.html, restored: starts_restored(local.html) }
 				});
 			}
@@ -605,6 +625,7 @@ async function run_steps(
 		if (!targets.length) continue;
 		const out = await render_targets(step.render, targets, ctx, res);
 		const declared = new Map<Unit, RewriteSheet[]>();
+		const asked: number[] = [];
 		for (let t = targets.length - 1; t >= 0; t--) {
 			const r = out[t];
 			if (!r || (r.html === targets[t].element.html && !r.sheets?.length)) continue;
@@ -628,11 +649,14 @@ async function run_steps(
 			unit.cur = unit.cur.slice(0, start) + html + unit.cur.slice(end);
 			unit.changed = true;
 			if (r.sheets?.length) {
+				asked.push(t);
 				const step_sheets = declared.get(unit);
 				if (step_sheets) step_sheets.unshift(...r.sheets);
 				else declared.set(unit, [...r.sheets]);
 			}
 		}
+		for (let a = asked.length - 1; a >= 0; a--)
+			for (const sheet of out[asked[a]]!.sheets!) res.owned_by(sheet.key, targets[asked[a]].owner);
 		for (const unit of units) {
 			const sheets = declared.get(unit);
 			if (sheets) order.push(...sheets);
@@ -664,6 +688,7 @@ async function run_page(
 }
 
 function page_failed(res: Response, ctx: RewriteContext, error: string, thrown: unknown): void {
+	res.cut ??= `the page rewrite failed: ${error}`;
 	const e = new OgygiaError('rewrite_page_failed', { kind: ctx.kind, error });
 	if (res.dev) throw e;
 	console.error(e, thrown ?? '');
@@ -695,11 +720,11 @@ function named_sheets(html: string, res: Response): string {
 	return res.used.length ? with_used_sheets(html, res.used) : html;
 }
 
-function sheet_tags(chosen: readonly RewriteSheet[], head: string[] | null): string {
+function sheet_tags(chosen: readonly RewriteSheet[], head: string[] | null, res: Response): string {
 	let inline = '';
 	for (const s of chosen)
-		if (head) head.push(sheet_tag(s));
-		else inline += sheet_tag(s);
+		if (head) head.push(sheet_tag(s, res.owners.get(s.key)));
+		else inline += sheet_tag(s, null);
 	return inline;
 }
 
@@ -765,20 +790,20 @@ async function rewrite_chunk(
 		page.csr,
 		res.waiting !== null || res.outside !== ''
 	);
-	if (scanned.split)
+	for (const split of scanned.splits)
 		res.failed(
-			scanned.split.failed === null
+			split.failed === null
 				? {
 						ok: false,
 						code: 'rewrite_element_split',
-						name: scanned.split.name,
+						name: split.name,
 						error: 'it did not close before its chunk ended'
 					}
 				: {
 						ok: false,
 						code: 'rewrite_element_failed',
-						name: scanned.split.name,
-						error: scanned.split.failed
+						name: split.name,
+						error: split.failed
 					}
 		);
 	for (const r of scanned.refused)
@@ -809,7 +834,8 @@ async function rewrite_chunk(
 			record: marked ? marked.record : null,
 			changed: false,
 			context: span.context,
-			form: span.form
+			form: span.form,
+			owner: span.owner
 		};
 	});
 	const chosen = choose_sheets(
@@ -823,7 +849,10 @@ async function rewrite_chunk(
 	let full = false;
 	let check: Record<string, string> | null = null;
 	let first_load = false;
-	for (const s of settled) {
+	let late = false;
+	for (let i = 0; i < settled.length; i++) {
+		const s = settled[i];
+		late ||= scanned.spans[i].late && (s.restored > 0 || s.stand_ins > 0);
 		restored += s.restored;
 		stand_ins += s.stand_ins;
 		shown += s.shown;
@@ -832,7 +861,7 @@ async function rewrite_chunk(
 		if (s.check) Object.assign((check ??= {}), s.check);
 	}
 	const head: string[] = [];
-	const sheets = sheet_tags(chosen, res.head_open ? head : null);
+	const sheets = sheet_tags(chosen, res.head_open ? head : null, res);
 	const outside = new Outside(res, scanned);
 	const style = stand_ins && !res.stand_ins ? `<style ${OG_STAND_INS}>${STAND_IN_CSS}</style>` : '';
 	const meta = first_load && !res.first_load ? FIRST_LOAD : '';
@@ -864,7 +893,7 @@ async function rewrite_chunk(
 	outside.write(html, pos, html.length, out);
 	const script =
 		restored || stand_ins ? restore_of(res, check ? check_script(check) : '', full, shown) : null;
-	const body = place(res, script, scanned.safe, page.body, out);
+	const body = place(res, script, scanned.safe, page.body && !late, out);
 	return { html: out.join(''), head: head.join(''), body };
 }
 
@@ -1010,7 +1039,8 @@ async function rewrite_whole(
 		record: marked ? marked.record : null,
 		changed: false,
 		context: Context.NONE,
-		form: false
+		form: false,
+		owner: ''
 	};
 	const order = await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });
 	if (!unit.changed) return { html, head: '', body: '' };
@@ -1018,7 +1048,7 @@ async function rewrite_whole(
 	const chosen = choose_sheets(order, res);
 	const region = kind === 'region';
 	const head: string[] = [];
-	const lead = sheet_tags(chosen, region || !res.head_open ? null : head);
+	const lead = sheet_tags(chosen, region || !res.head_open ? null : head, res);
 	if (!marked) return { html: lead + unit.cur, head: head.join(''), body: '' };
 	const s = settle(named_sheets(unit.cur, res), marked.record, { dev: res.dev });
 	if (region)
@@ -1033,6 +1063,8 @@ async function rewrite_whole(
 			}
 	const body =
 		s.planned || s.stand_ins ? (s.check ? check_script(s.check) : '') + RESTORER_SCRIPT : '';
+	if (!res.body_seen || marked.record.late)
+		return { html: s.html + body, head: head.join(''), body: '' };
 	return { html: s.html, head: head.join(''), body };
 }
 
@@ -1052,6 +1084,7 @@ export function rewrite_pass(
 	return {
 		async document(html, page) {
 			if (res.paged) {
+				res.body_seen ||= page.body;
 				(res.buffer ??= []).push(html);
 				if (!page.done) return { html: '', head: '', body: '' };
 				const doc = res.buffer.join('');
@@ -1060,13 +1093,10 @@ export function rewrite_pass(
 			}
 			if (RULES && html.length > 1 && res.any && buggify.fires('rewrite.chunk-split')) {
 				let mid = html.length >> 1;
-				for (const n of res.any.needles ?? []) {
-					const at = html.indexOf(n);
-					const gt = at === -1 ? -1 : html.indexOf('>', at);
-					if (gt !== -1 && gt + 1 < html.length) {
-						mid = gt + 1;
-						break;
-					}
+				const found = res.any.find?.exec(html);
+				if (found) {
+					const gt = html.indexOf('>', found.index);
+					if (gt !== -1 && gt + 1 < html.length) mid = gt + 1;
 				}
 				const a = html.slice(0, mid);
 				const first = (await rewrite_chunk(a, res, { ...page, body: false })) ?? {
@@ -1096,6 +1126,9 @@ export function rewrite_pass(
 		},
 		async region(html) {
 			return (await rewrite_whole(html, res, 'region', false, true)).html;
+		},
+		cut() {
+			return res.signal.aborted ? 'the request was cancelled' : res.cut;
 		}
 	};
 }

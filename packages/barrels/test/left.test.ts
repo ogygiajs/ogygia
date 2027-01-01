@@ -14,7 +14,7 @@ import type {
 	StayedAnswer
 } from '@ogygia/compiler/vite';
 import { fixture, type Fixture } from './_fixture.ts';
-import { barrels, type BarrelsOptions } from '../src/index.ts';
+import { barrels, type BarrelsOptions } from '../src/vite.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 let f: Fixture;

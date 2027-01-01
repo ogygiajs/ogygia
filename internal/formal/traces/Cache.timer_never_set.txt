@@ -1,0 +1,22 @@
+Cache, with the planted bug timer_never_set: no timer is set for the values past their age, so they are held for ever
+It leaves the design stuck.
+
+1. It starts.
+     made = <<>>
+     ans = "none"
+     last = <<>>
+     uses = <<>>
+     held = <<>>
+     ended = FALSE
+2. Set.
+     made: <<>>
+       -> <<[k |-> 1, st |-> 0, pin |-> TRUE]>>
+     ans: "none"
+       -> "true"
+     uses: <<>>
+       -> <<1>>
+     held: <<>>
+       -> <<[v |-> 1, aged |-> FALSE]>>
+3. Ages.
+     held: <<[v |-> 1, aged |-> FALSE]>>
+       -> <<[v |-> 1, aged |-> TRUE]>>

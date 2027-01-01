@@ -53,12 +53,6 @@ const compiled = (synth: string) =>
 	});
 
 describe('portable snippet — the host <style> travels into the synth (scope threading)', () => {
-	it('copies the host <style> into the synth entry', () => {
-		const synth = synth_of(WITH_STYLE);
-		expect(synth).toContain('<style>');
-		expect(synth).toContain('.width-100');
-	});
-
 	it('scopes the snippet markup to the rule that styles it (one shared hash)', () => {
 		const out = compiled(synth_of(WITH_STYLE));
 		// The emitted rule carries a scope class …

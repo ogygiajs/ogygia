@@ -1,6 +1,7 @@
 /**
- * The plugin API v2 (internal/notes/packages.md): config-time checks, realms named by the plugin, the
- * generated `ogygia:server/server-plugins`, shared hooks, facts, route config, and the test starter.
+ * The plugin API (its performance rules: internal/notes/packages.md): config-time checks, realms named by the plugin, the
+ * generated `ogygia:server/server-plugins`, shared hooks, facts and route config. The test starter
+ * has its own file (plugins-start.test.ts): the hooks it registers stay for the rest of the file.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
@@ -42,10 +43,17 @@ const APP = path.resolve(
 	fileURLToPath(new URL('.', import.meta.url)),
 	'../../../examples/mfe/dash'
 );
-/** a real server realm module */
-const FLAGS_SERVER = path.resolve(
-	fileURLToPath(new URL('.', import.meta.url)),
-	'../../flags/src/server.ts'
+/** a realm module on disk: a server realm, and a client realm whose hooks the build reads */
+const FLAGS_SERVER = path.join(
+	fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-realm-'))),
+	'realm.ts'
+);
+fs.writeFileSync(
+	FLAGS_SERVER,
+	`${dedent`
+		import { defineClient } from 'ogygia/plugin/client';
+		export default defineClient({ boot() {} });
+	`}\n`
 );
 
 /** a definition as `resolve_plugins` takes it */
@@ -253,7 +261,14 @@ describe('realms, named by the plugin', () => {
 	it("without ogygia() a plugin reading the routes folder is told so, never handed src/routes (an app's files.routes may name another)", () => {
 		expect(() =>
 			resolve_plugins(
-				[def({ name: '@ogygia/flags', build: (b) => void b.routesDir.length })],
+				[
+					def({
+						name: '@ogygia/flags',
+						build: (b) => {
+							const _length = b.routesDir.length;
+						}
+					})
+				],
 				APP,
 				true
 			)
@@ -277,6 +292,22 @@ describe('realms, named by the plugin', () => {
 					true
 				)
 			).toThrow(/plugin_macro_name_invalid/);
+	});
+	it('a markup format with no text reader fails at registration, naming the plugin', () => {
+		const register = (markup: (b: BuildContext) => void) =>
+			resolve_plugins([def({ name: '@ogygia/content', build: markup })], APP, true);
+		expect(() =>
+			// @ts-expect-error a markup format with no text reader is what this test hands in
+			register((b) => void b.markup({ extensions: ['.svx'] }))
+		).toThrow(
+			expect.objectContaining({
+				code: 'plugin_markup_text_missing',
+				message: expect.stringContaining('@ogygia/content')
+			})
+		);
+		expect(() =>
+			register((b) => void b.markup({ extensions: ['.svx'], text: () => [] }))
+		).not.toThrow();
 	});
 	it('events: one plugin measuring from boot outranks another asking only from the launcher', () => {
 		const events = (...lazy: boolean[]) =>
@@ -582,6 +613,25 @@ describe('route config', () => {
 		set_page_route_config({ '/bare': { postrender: true } });
 		expect(route_config('postrender', '/bare', '/bare')).toBeUndefined();
 	});
+	it('a key nobody claimed, read on a Kit page, is said once by its code and answers undefined', () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			set_page_route_config({ '/docs': { stamp: 1 } }, ['stamp']);
+			expect(route_config('stamp', '/docs', '/docs')).toBe(1);
+			expect(said).not.toHaveBeenCalled();
+			expect(route_config('postrender', '/docs', '/docs')).toBeUndefined();
+			expect(route_config('postrender', '/other', '/other')).toBeUndefined();
+			expect(said).toHaveBeenCalledTimes(1);
+			expect(String(said.mock.calls[0][0])).toMatch(/route_config_key_unclaimed/);
+			// (a router table answers its own paths with any key; an endpoint has no route)
+			register_route_config('t', (pathname) => (pathname === '/app' ? { other: 2 } : undefined));
+			expect(route_config('other', null, '/app')).toBe(2);
+			expect(route_config('other', null, '/endpoint')).toBeUndefined();
+			expect(said).toHaveBeenCalledTimes(1);
+		} finally {
+			said.mockRestore();
+		}
+	});
 	it('the virtual module is server-only and empty without claimed keys', () => {
 		expect(route_config_module(false, R, '/r', ['postrender'])).toBe(
 			'export const route_config = {};'
@@ -606,28 +656,5 @@ describe("a plugin's warnings", () => {
 		} finally {
 			warn.mockRestore();
 		}
-	});
-});
-
-describe('startPlugin — a server realm without a server', () => {
-	it('runs setup, registers shared hooks, and hands out request contexts', async () => {
-		const calls: string[] = [];
-		const server = defineServer<{ greeting: string }, { n: number }>({
-			setup(app) {
-				calls.push(`setup:${app.name}:${app.options.greeting}`);
-			},
-			state: () => ({ n: 1 }),
-			request(ctx) {
-				calls.push(`request:${ctx.path}:${ctx.state.n}`);
-				ctx.perVisitor('test');
-			},
-			lastBuild: () => 'from-test'
-		});
-		const { app, ctx } = startPlugin(server, { name: 'test', options: { greeting: 'hi' } });
-		const request = new Request('http://x/page');
-		await server.request?.(ctx(request));
-		expect(calls).toEqual(['setup:test:hi', 'request:/page:1']);
-		expect(app.facts(request).reads.perVisitor).toBe('test');
-		expect(await ask.lastBuild('v')).toBe('from-test');
 	});
 });

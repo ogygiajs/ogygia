@@ -1,0 +1,38 @@
+PageFresh, with the planted bug grant_full_ttl_on_hit: an edge that ages from its own put is granted the whole ttl on a hit, not what remains, so it serves the page fresh past its read plus ttl (#68)
+It breaks TtlBoundAcrossTiers.
+
+1. It starts.
+     leaf = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     purge2 = 0
+     mode = "ok"
+     now = 0
+     gone = FALSE
+     fill = [on |-> FALSE, t0 |-> 0, copy |-> [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0], del |-> FALSE]
+     copy = [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+     swr = 1
+     lease = "free"
+     ver = 0
+     ans = [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+     refresh = [p1 |-> [r |-> 0, ver |-> 0, n |-> 0], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+     aging = "put"
+2. Req.
+     leaf: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 2, eu |-> 3]
+     copy: [on |-> FALSE, r |-> 0, ver |-> 0, fu |-> 0, su |-> 0, eu |-> 0]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 1, eu |-> 3]
+     ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+3. Tick.
+     now: 0
+       -> 1
+     ans: [ver |-> 0, how |-> "render", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+4. Req.
+     copy: [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 1, su |-> 1, eu |-> 3]
+       -> [on |-> TRUE, r |-> 0, ver |-> 0, fu |-> 2, su |-> 2, eu |-> 3]
+     lease: "free"
+       -> "p1"
+     ans: [ver |-> 0, how |-> "none", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+       -> [ver |-> 0, how |-> "stale", failed |-> FALSE, oerr |-> FALSE, within |-> FALSE]
+     refresh: [p1 |-> [r |-> 0, ver |-> 0, n |-> 0], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]
+       -> [p1 |-> [r |-> 1, ver |-> 0, n |-> 1], p2 |-> [r |-> 0, ver |-> 0, n |-> 0]]

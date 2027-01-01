@@ -1,5 +1,5 @@
 import { kit_boot_script } from './html-scan.ts';
-import { inline_source } from './early-holes-csp.ts';
+import { type CspSource, inline_source } from './early-holes-csp.ts';
 
 /** What Kit's start waits on: `DOMContentLoaded`, which comes after every deferred module script
  *  ran or failed, the runtime included. A runtime that fails to load never holds Kit back. */
@@ -10,7 +10,7 @@ const KIT_IMPORT_RE = /\bimport\(\s*"(?:[^"\\\n]|\\.)*"\s*\)/;
 
 /** A page with Kit's start gated: its HTML, the CSP hash source of Kit's new script text, and how
  *  much longer the HTML got. */
-export type KitGate = { html: string; source: string; delta: number };
+export type KitGate = { html: string; source: CspSource; delta: number };
 
 /**
  * THE BOOT ORDER ON A KIT PAGE (#1561): on a csr=true page that carries the runtime, Kit's start runs

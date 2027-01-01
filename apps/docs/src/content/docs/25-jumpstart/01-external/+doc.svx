@@ -30,9 +30,9 @@ export default defineConfig({
 
 List a package that:
 
-- **has a native addon**, a compiled `.node` file, such as sharp, `@resvg/resvg-js` (which [social cards](/docs/image/cards) use) or a database driver;
-- **reads files next to its own module**, through `new URL('./data.wasm', import.meta.url)`, `__dirname` or a path it builds from them. Bundled, its code moves into `chunks/server.js` and the file isn't there any more;
-- **must be one instance across the process**, because two copies would each keep their own state.
+- *has a native addon*, a compiled `.node` file, such as sharp, `@resvg/resvg-js` (which [social cards](/docs/image/cards) use) or a database driver;
+- *reads files next to its own module*, through `new URL('./data.wasm', import.meta.url)`, `__dirname` or a path it builds from them. Bundled, its code moves into `chunks/server.js` and the file isn't there any more;
+- *must be one instance across the process*, because two copies would each keep their own state.
 
 A package that reads a file beside itself fails with an `ENOENT` naming the file when its code first runs. Since each module runs when it would without `jumpstart()` ([Run order](/docs/jumpstart/overview#run-order)), that may be the first request to a page that imports it, not the build. The build names each such package for you ([Files beside a module](#files-beside-a-module)). Listing it in `external` fixes it.
 
@@ -42,9 +42,9 @@ A package in `external` is imported from `node_modules` at run time, so the depl
 
 At the end of each server build, `jumpstart()` prints one line that names every package the server still imports from `node_modules`, and why ([`jumpstart_external`](/e/jumpstart_external)):
 
-- **`jumpstart({ external })`**: you listed it;
-- **external in the Vite config**: your config's `resolve.external` or `ssr.external` keeps it out;
-- **kept out by Vite or another plugin**: something else made it external.
+- *`jumpstart({ external })`*: you listed it;
+- *external in the Vite config*: your config's `resolve.external` or `ssr.external` keeps it out;
+- *kept out by Vite or another plugin*: something else made it external.
 
 Node's own modules and your app's files aren't counted. When nothing stayed outside, the line says so ([`jumpstart_external_none`](/e/jumpstart_external_none)), so you can tell the plugin ran.
 

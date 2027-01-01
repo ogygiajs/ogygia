@@ -19,7 +19,7 @@ export function needs_csr_false_full_reload(file: string): boolean {
 }
 
 /**
- * Island entry `.svelte` files (the `import X from '…' with { hydrate }`) sit behind a virtual
+ * Island entry `.svelte` files (the `import X from '…' with { wake: '…' }`) sit behind a virtual
  * wrapper; Svelte soft HMR through that edge is unreliable. Shared `.ts` deps still soft-update.
  *
  * @internal HMR policy helper (also covered by unit tests).

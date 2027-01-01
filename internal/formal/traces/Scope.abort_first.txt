@@ -1,0 +1,26 @@
+Scope, with the planted bug abort_first: a close aborts its scope's signal as it starts, before its children are closed
+It breaks ChildrenBeforeSignal.
+
+1. It starts.
+     aborted = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     thrown = {}
+     ran = <<0, 0, 0>>
+     snap = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     threw = {}
+     shut = "none"
+     closed = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     saved = [top |-> {}, mid |-> {}, side |-> {}, leaf |-> {}]
+     owed = [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "none"]
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App closes.
+     aborted: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> TRUE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     shut: "none"
+       -> "top"
+     closed: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> TRUE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     stack: <<>>
+       -> <<[scope |-> "top", phase |-> "children", list |-> <<>>, errs |-> {}]>>

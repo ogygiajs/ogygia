@@ -14,7 +14,6 @@ import { compile } from 'svelte/compiler';
 import { Compiler, Program, CompileCtx, normalize_import_keys } from '../src/index.ts';
 import { partial_ctx_init } from './_compile-ctx.ts';
 import { stamp_opaque } from '../src/ownership-stamps.ts';
-import { strip_bom } from '../src/bom.ts';
 import { dedent } from '@ogygia/core/contract';
 
 const BOM = '﻿';
@@ -97,12 +96,6 @@ const compiles = (code: string, name: string, generate: 'server' | 'client') =>
 	expect(() => compile(code, { filename: name, generate })).not.toThrow();
 
 describe('a byte-order-marked component', () => {
-	test('strip_bom takes off exactly one leading mark', () => {
-		expect(strip_bom(`${BOM}a`)).toBe('a');
-		expect(strip_bom(`a${BOM}`)).toBe(`a${BOM}`);
-		expect(strip_bom('a')).toBe('a');
-	});
-
 	test('the ownership stamps land on the tag name, not one character early', () => {
 		const out = stamp_opaque(COMPONENT, '/app/src/lib/Widget.svelte')!;
 		expect(out).toContain('<x-el data-og-opaque>static</x-el>');

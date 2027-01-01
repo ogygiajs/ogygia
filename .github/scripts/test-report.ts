@@ -19,7 +19,8 @@
  *
  * `--raw` defaults to a fresh directory under the system's temp dir, never the repo.
  *
- * The summary's `robustness` (robustness.ts) is counted from the repository as it is checked out.
+ * The summary's `robustness` (robustness.ts) and `formal` (formal-count.ts, the formal models; left
+ * out when the commit has none) are counted from the repository as it is checked out.
  * `--mutation` is a mutation run's output (the dst workflow's `dst-mutation` artifact) and
  * `--unmeasured` the measurement-source gate's gate.json (the heisenbench workflow's artifact);
  * without them, the kills and the measured functions are null.
@@ -46,6 +47,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { collect_formal } from './formal-count.ts';
 import { collect, type CoverageSummary, type Gate } from './robustness.ts';
 import type { CaseLine } from './vitest-results.ts';
 
@@ -528,6 +530,8 @@ for (const k of ['lines', 'branches', 'functions', 'statements'] as const)
 // (the version's test lines are the whole repo's: an app's e2e suite tests the packages too; its
 // source lines every package's, tested by Vitest here or not)
 Object.assign(totals, repo_lines());
+console.log("formal: drawing every rig's plan");
+const formal = await collect_formal(ROOT);
 
 writeFileSync(
 	join(OUT, 'summary.json'),
@@ -540,7 +544,8 @@ writeFileSync(
 			e2e: values.e2e ? true : false,
 			totals,
 			packages: summary_packages,
-			robustness: robustness()
+			robustness: robustness(),
+			...(formal ? { formal } : {})
 		},
 		null,
 		'\t'

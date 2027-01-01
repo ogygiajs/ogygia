@@ -13,7 +13,7 @@ describe('a compiled server component is marked as a component (#2522)', () => {
 		expect(marked).not.toBeNull();
 		expect(marked!.code.startsWith(code)).toBe(true);
 		expect(marked!.code.slice(code.length)).toBe(
-			"\nIcon[Symbol.for('ogygia.component')] = true;\n"
+			"\nIcon[globalThis.Symbol.for('ogygia.component')] = true;\n"
 		);
 	});
 
@@ -31,7 +31,7 @@ describe('a compiled server component is marked as a component (#2522)', () => {
 			const source = '<script>const s = `a\nexport default foo`;</script><p>{s}</p>';
 			const { code } = compile(source, { generate: 'server', dev, filename: 'Card.svelte' }).js;
 			expect(component_mark(code)!.code.slice(code.length)).toBe(
-				"\nCard[Symbol.for('ogygia.component')] = true;\n"
+				"\nCard[globalThis.Symbol.for('ogygia.component')] = true;\n"
 			);
 		}
 	);
@@ -50,7 +50,7 @@ describe('a compiled server component is marked as a component (#2522)', () => {
 	it('marks a component exported as `export { Name as default }`', () => {
 		const code = 'function Card($$renderer) {}\nexport { Card as default };';
 		expect(component_mark(code)!.code.slice(code.length)).toBe(
-			"\nCard[Symbol.for('ogygia.component')] = true;\n"
+			"\nCard[globalThis.Symbol.for('ogygia.component')] = true;\n"
 		);
 	});
 

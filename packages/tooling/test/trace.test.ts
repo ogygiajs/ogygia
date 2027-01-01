@@ -2,11 +2,12 @@
 // the e2e `moves(page)` reads them off the page.
 import { describe, expect, it } from 'vitest';
 import type { Page } from '@playwright/test';
-import { machine } from '@ogygia/machine';
+import { createRun } from '@ogygia/machine';
+import { runDefinition } from '@ogygia/machine/testing';
 import { trace_on_failure } from '../src/vitest/trace.ts';
 import { moves } from '../src/e2e/index.ts';
 
-const visit = machine<{ idle: {}; loading: {} }>()({
+const visit = runDefinition<{ idle: {}; loading: {} }>()({
 	name: 'visit',
 	initial: 'idle',
 	steps: { idle: ['loading'], loading: ['idle'] }
@@ -25,9 +26,9 @@ describe('trace_on_failure', () => {
 		const printed: string[] = [];
 		const { context, fail } = test_context('loads');
 		const stop = trace_on_failure(context, (t) => printed.push(t));
-		visit.create().go('loading');
+		createRun(visit).$go('loading');
 		stop();
-		visit.create().go('loading');
+		createRun(visit).$go('loading');
 		fail();
 		expect(printed).toEqual(['machine moves in "loads":\nvisit#1 idle -> loading']);
 	});

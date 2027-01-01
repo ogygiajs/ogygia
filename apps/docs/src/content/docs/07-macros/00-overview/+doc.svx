@@ -9,7 +9,7 @@ related:
 
 Some of what an app does never changes between requests: which markdown files exist, how a class crosses an island boundary, what a code sample looks like once highlighted, the nav tree built from a corpus. That work belongs in the build, and `import.meta.og.*` is where ogygia puts it.
 
-Everything under `import.meta.og` is a **compile-time construct**. It reads like a normal call, but the Vite plugin rewrites it while it builds the module, and there's no `import.meta.og` object at runtime. If a call ever reached the browser unrewritten, it would throw on its first line rather than half work.
+Everything under `import.meta.og` is a *compile-time construct*. It reads like a normal call, but the Vite plugin rewrites it while it builds the module, and there's no `import.meta.og` object at runtime. If a call ever reached the browser unrewritten, it would throw on its first line rather than half work.
 
 In the example, `bake` runs `buildNav()` at build time and the module ships only its result. `bake` comes with its own package; [Bake](/docs/bake/overview) covers it.
 
@@ -23,25 +23,25 @@ export const nav = import.meta.og.bake(() => buildNav());
 
 `ogygia` compiles these in every app:
 
-| Macro                                                               | What it does                                                                                          |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| [`wire({ encode, decode })`](/docs/macros/wire)                     | Lets a class's instances cross into islands as one live object.                                       |
-| [`$(fn)`](/docs/data-state/boundary#functions)                      | Lets a function cross into an island, with what it captured. Given a value, checks that it can cross. |
-| [`store(factory)`](/docs/data-state/boundary#stores-factory-stores) | Registers a store factory, so a store's own methods survive the crossing.                             |
-| [`source(fn)`](/docs/postrender/invalidate#sources)                 | Declares a data source, so stored pages can be invalidated by the function and its arguments.         |
+| Macro | What it does |
+| --- | --- |
+| [`wire({ encode, decode })`](/docs/macros/wire) | Lets a class's instances cross into islands as one live object. |
+| [`$(fn)`](/docs/data-state/boundary#functions) | Lets a function cross into an island, with what it captured. Given a value, checks that it can cross. |
+| [`store(factory)`](/docs/data-state/boundary#stores-factory-stores) | Registers a store factory, so a store's own methods survive the crossing. |
+| [`source(fn)`](/docs/postrender/invalidate#sources) | Declares a data source, so stored pages can be invalidated by the function and its arguments. |
 
 The others come with a package, and work when its plugin is listed beside `ogygia()`:
 
-| Macro                                                             | Package           | What it does                                     |
-| ----------------------------------------------------------------- | ----------------- | ------------------------------------------------ |
-| [`bake(fn)`](/docs/bake/overview)                                 | `@ogygia/bake`    | Runs `fn` at build time and inlines its result.  |
-| [`loader.markdown/folder/json/git`](/docs/content/macros/loaders) | `@ogygia/content` | A content source for `content({ loader })`.      |
-| [`code(source, lang, meta?)`](/docs/content/macros/code)          | `@ogygia/content` | A highlighted snippet, baked to a static region. |
-| [`md(text)`](/docs/content/macros/md)                             | `@ogygia/content` | A markdown string, rendered to a static region.  |
-| [`regions(glob)`](/docs/content/macros/regions)                   | `@ogygia/content` | A block registry built from a folder.            |
-| [`image(path, options?)`](/docs/image/show#macro)                 | `@ogygia/image`   | An image descriptor for `<Img>`, made at build.  |
-| [`image.glob(pattern, options?)`](/docs/image/show#glob)          | `@ogygia/image`   | Descriptors for every image a glob matches.      |
-| [`image.card(component, options)`](/docs/image/cards)             | `@ogygia/image`   | A social card rendered from a component.         |
+| Macro | Package | What it does |
+| --- | --- | --- |
+| [`bake(fn)`](/docs/bake/overview) | `@ogygia/bake` | Runs `fn` at build time and inlines its result. |
+| [`loader.markdown/folder/json/git`](/docs/content/macros/loaders) | `@ogygia/content` | A content source for `content({ loader })`. |
+| [`code(source, lang, meta?)`](/docs/content/macros/code) | `@ogygia/content` | A highlighted snippet, baked to a static region. |
+| [`md(text)`](/docs/content/macros/md) | `@ogygia/content` | A markdown string, rendered to a static region. |
+| [`regions(glob)`](/docs/content/macros/regions) | `@ogygia/content` | A block registry built from a folder. |
+| [`image(path, options?)`](/docs/image/show#macro) | `@ogygia/image` | An image descriptor for `<Img>`, made at build. |
+| [`image.glob(pattern, options?)`](/docs/image/show#glob) | `@ogygia/image` | Descriptors for every image a glob matches. |
+| [`image.card(component, options)`](/docs/image/cards) | `@ogygia/image` | A social card rendered from a component. |
 
 A region isn't a macro: you mark it on its import (`import { Header } from '$lib/ui' with { wake: 'load' }`). See [Client islands](/docs/regions/client-islands#named-and-barrel-imports).
 
@@ -66,10 +66,10 @@ A runtime wrapper around `import.meta.glob` is the pattern these macros replace.
 
 ## Rules
 
-- **What the build reads is literal.** A glob, a language or a repo spec is a plain string. A template literal with `${…}` is a runtime value, so it fails the build and names the expression. `$` and `bake` take their function written inline, since the build reads its source.
-- **Found by parsing.** A call is found by parsing the code, not by searching its text, so the same words in a comment, a string or a code block are never taken for a call.
-- **Errors at build time.** Misuse fails the build with an `[ogygia]` message that names the file, the line and the fix.
-- **No runtime cost.** The rewrite happens once, and what ships is only the result: a source, a region, a registry, a codec key or a constant.
+- *What the build reads is literal.* A glob, a language or a repo spec is a plain string. A template literal with `${…}` is a runtime value, so it fails the build and names the expression. `$` and `bake` take their function written inline, since the build reads its source.
+- *Found by parsing.* A call is found by parsing the code, not by searching its text, so the same words in a comment, a string or a code block are never taken for a call.
+- *Errors at build time.* Misuse fails the build with an `[ogygia]` message that names the file, the line and the fix.
+- *No runtime cost.* The rewrite happens once, and what ships is only the result: a source, a region, a registry, a codec key or a constant.
 
 Three errors apply to every package's macros:
 

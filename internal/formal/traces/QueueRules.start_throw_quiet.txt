@@ -1,0 +1,42 @@
+QueueRules, with the planted bug start_throw_quiet: a start that throws is not reported
+It breaks ThrowReported.
+
+1. It starts.
+     holding = 0
+     said = <<0, 0, 0>>
+     ysaid = 0
+     kind = <<"plain", "plain", "plain">>
+     left = 0
+     pushed = <<>>
+     st = <<"new", "new", "new">>
+     drain = "idle"
+     sync = FALSE
+     closed = FALSE
+     ythrown = 0
+     wc = 0
+     ended = FALSE
+2. Pushes.
+     left: 0
+       -> 1
+     pushed: <<>>
+       -> <<1>>
+     st: <<"new", "new", "new">>
+       -> <<"waiting", "new", "new">>
+     drain: "idle"
+       -> "yielding"
+3. Owed by.
+     holding: 0
+       -> 1
+     left: 1
+       -> 0
+     st: <<"waiting", "new", "new">>
+       -> <<"starting", "new", "new">>
+     drain: "yielding"
+       -> "running"
+4. Owed by.
+     holding: 1
+       -> 0
+     st: <<"starting", "new", "new">>
+       -> <<"threw", "new", "new">>
+     drain: "running"
+       -> "idle"

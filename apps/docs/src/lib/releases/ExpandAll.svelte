@@ -1,24 +1,16 @@
 <script lang="ts">
 	import { Button } from 'bits-ui';
-	// The Releases page's one island: expand all and collapse all over the version cards. On its first
-	// run it folds all but the newest few (the server sends every card open, which is what a page
-	// without JavaScript keeps). A short list stays open.
-	const OPEN = 3;
-
-	function cards(): HTMLDetailsElement[] {
-		return [...document.querySelectorAll<HTMLDetailsElement>('details[data-release-version]')];
-	}
+	// The Releases page's one island: expand all and collapse all over the version cards.
 	function set(open: boolean) {
-		for (const d of cards()) d.open = open;
+		for (const d of document.querySelectorAll<HTMLDetailsElement>('details[data-release-version]'))
+			d.open = open;
 	}
-	function fold_older(node: HTMLElement) {
-		node.hidden = false; // (hidden in the server's HTML: without JavaScript there is nothing to fold)
-		const all = cards();
-		if (all.length > OPEN * 2) all.forEach((d, i) => (d.open = i < OPEN));
+	function shown(node: HTMLElement) {
+		node.hidden = false;
 	}
 </script>
 
-<span class="expand" hidden {@attach fold_older}>
+<span class="expand" hidden {@attach shown}>
 	<Button.Root class="btn btn--ghost btn--sm" onclick={() => set(true)}>Expand all</Button.Root>
 	<Button.Root class="btn btn--ghost btn--sm" onclick={() => set(false)}>Collapse all</Button.Root>
 </span>

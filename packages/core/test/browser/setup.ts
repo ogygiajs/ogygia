@@ -14,10 +14,17 @@ import type { Component } from 'svelte';
 import { stringify } from 'devalue';
 import { TEST_MARK_ATTR } from './_response-mark.ts';
 import Counter from './fixtures/Counter.svelte';
+import MountsEmpty from './fixtures/MountsEmpty.svelte';
+import MountsSpan from './fixtures/MountsSpan.svelte';
+import LakeKitEmptyHost from './fixtures/LakeKitEmptyHost.svelte';
 import ThrowsOnClick from './fixtures/ThrowsOnClick.svelte';
 import ThrowsOnMount from './fixtures/ThrowsOnMount.svelte';
 import Heavy from './fixtures/Heavy.svelte';
 import Label from './fixtures/Label.svelte';
+import RigProbe from './fixtures/RigProbe.svelte';
+import DeadClick from './fixtures/DeadClick.svelte';
+import ChangesThenThrows from './fixtures/ChangesThenThrows.svelte';
+import FieldsThenThrows from './fixtures/FieldsThenThrows.svelte';
 import BlockThenRead from './fixtures/BlockThenRead.svelte';
 import ReadThenBlock from './fixtures/ReadThenBlock.svelte';
 import LakeThenReadPage from './fixtures/LakeThenReadPage.svelte';
@@ -38,6 +45,7 @@ import LakePageReaderHost from './fixtures/LakePageReaderHost.svelte';
 import HeldHoleCard from './fixtures/HeldHoleCard.svelte';
 import NestPage from './fixtures/NestPage.svelte';
 import LakeIslandPage from './fixtures/LakeIslandPage.svelte';
+import LakeThrowsPage from './fixtures/LakeThrowsPage.svelte';
 import { render_region_html } from '../../src/server/render-region-html.ts';
 import { region } from '../../src/region.ts';
 import { set_page, reset_page } from '../../src/shims/page-store.svelte.ts';
@@ -52,6 +60,8 @@ import HtmlBesideServer from './fixtures/HtmlBesideServer.svelte';
 
 const COUNTER = '/test/browser/fixtures/Counter.svelte';
 const THROWS_ON_CLICK = '/test/browser/fixtures/ThrowsOnClick.svelte';
+const MOUNTS_EMPTY = '/test/browser/fixtures/MountsEmpty.svelte';
+const MOUNTS_SPAN = '/test/browser/fixtures/MountsSpan.svelte';
 const HEAVY = '/test/browser/fixtures/Heavy.svelte';
 const HELD_HOLE_CARD = '/test/browser/fixtures/HeldHoleCard.svelte';
 const HEAD_STYLE = '/test/browser/fixtures/HeadStyle.svelte';
@@ -138,10 +148,25 @@ declare module 'vitest' {
 		counter_ssr_b64: string;
 		/** A `wake: 'load'` island whose render throws once its button was clicked — base64. */
 		throws_on_click_ssr_b64: string;
+		/** `wake: 'load'` islands that render no element and one `<span hidden>`, each counting its
+		 *  mounts on `window.__og_mounts` — base64. */
+		mounts_empty_ssr_b64: string;
+		mounts_span_ssr_b64: string;
 		/** `render(Counter, { start: 5 })` and `render(Label, { text: 'one' })` bodies as they are
 		 *  (a deferred answer's and a live region's shape) — base64. */
 		counter_render_b64: string;
 		label_render_b64: string;
+		/** `render(RigProbe)`, the formal rigs' island (fixtures/rig-entry.ts) — base64. */
+		rig_render_b64: string;
+		/** `render(DeadClick)`: a button with a click handler, then a child that throws as it
+		 *  hydrates — base64. */
+		dead_click_render_b64: string;
+		/** `render(ChangesThenThrows)`: a text and an attribute the client hydrate changes, then a
+		 *  child that throws as it hydrates — base64. */
+		changes_then_throws_render_b64: string;
+		/** `render(FieldsThenThrows)`: fields whose value, tick and chosen option the client hydrate
+		 *  sets as properties, then a child that throws as it hydrates — base64. */
+		fields_then_throws_render_b64: string;
 		/** `render(BlockThenRead)`: a finished `{#if}` block, then a read of a value — base64. */
 		block_then_read_render_b64: string;
 		/** `render(ReadThenBlock)`: a read of a value, then a finished `{#if}` block — base64. */
@@ -183,6 +208,8 @@ declare module 'vitest' {
 		counter_json_lane_ssr_b64: string;
 		/** LakeKitHost SSR'd on a csr=true document (a lake wrapping a Counter island) — base64. */
 		lake_kit_ssr_b64: string;
+		/** LakeKitEmptyHost SSR'd on a csr=true document: a lake with an island that renders no element — base64. */
+		lake_kit_empty_ssr_b64: string;
 		/** HoleKitHost SSR'd on a csr=true document (a deferred hole with its fallback) — base64. */
 		hole_kit_ssr_b64: string;
 		/** LakePageReaderHost SSR'd on a csr=true document with `page.data.searchBarMarkup` set: a lake
@@ -205,6 +232,9 @@ declare module 'vitest' {
 		/** LakeIslandPage: an interaction island (LakeIslandHost) holding a lake with a custom
 		 *  element in it — base64. */
 		lake_island_page_ssr_b64: string;
+		/** LakeThrowsPage: an interaction island (LakeThrowsHost) holding a lake and a shadow host,
+		 *  whose last child throws as it hydrates — base64. */
+		lake_throws_page_ssr_b64: string;
 		/** Each of `HYDRATE_CASES` rendered in its own request: `{ [name]: { head, body } }` as JSON —
 		 *  base64. */
 		region_hydrate_cases_b64: string;
@@ -274,12 +304,18 @@ export default async function setup(project: TestProject) {
 	// Root-relative: the browser project's Vite server serves the package root, and the svelte plugin
 	// compiles the `.svelte` on import — a real `import(entry)` through `island_module_url`.
 	project.provide('counter_ssr_b64', b64(island(COUNTER, body, props)));
+	project.provide('mounts_empty_ssr_b64', b64(island(MOUNTS_EMPTY, render(MountsEmpty).body, {})));
+	project.provide('mounts_span_ssr_b64', b64(island(MOUNTS_SPAN, render(MountsSpan).body, {})));
 	project.provide(
 		'throws_on_click_ssr_b64',
 		b64(island(THROWS_ON_CLICK, render(ThrowsOnClick).body, {}))
 	);
 	project.provide('counter_render_b64', b64(render(Counter, { props: { start: 5 } }).body));
 	project.provide('label_render_b64', b64(render(Label, { props: { text: 'one' } }).body));
+	project.provide('rig_render_b64', b64(render(RigProbe).body));
+	project.provide('dead_click_render_b64', b64(render(DeadClick).body));
+	project.provide('changes_then_throws_render_b64', b64(render(ChangesThenThrows).body));
+	project.provide('fields_then_throws_render_b64', b64(render(FieldsThenThrows).body));
 	project.provide(
 		'block_then_read_render_b64',
 		b64(render(BlockThenRead, { props: { read: () => '3' } }).body)
@@ -384,6 +420,10 @@ export default async function setup(project: TestProject) {
 	// The real wrapper (Region.svelte) renders the lake + the island's shell here — the browser test
 	// hydrates the same component over it, so both legs are the library's own code.
 	project.provide('lake_kit_ssr_b64', b64(render_on_kit_page(LakeKitHost as unknown as Component)));
+	project.provide(
+		'lake_kit_empty_ssr_b64',
+		b64(render_on_kit_page(LakeKitEmptyHost as unknown as Component))
+	);
 	project.provide('hole_kit_ssr_b64', b64(render_on_kit_page(HoleKitHost as unknown as Component)));
 	// The page-reading island inside a lake: the server saw a full `page.data` (Kit's load ran), so
 	// its SSR took the `{:else if markup}` branch. The island's shim is seeded here the way the SSR
@@ -427,6 +467,10 @@ export default async function setup(project: TestProject) {
 	project.provide(
 		'lake_island_page_ssr_b64',
 		b64(render(LakeIslandPage as unknown as Component).body)
+	);
+	project.provide(
+		'lake_throws_page_ssr_b64',
+		b64(render(LakeThrowsPage as unknown as Component).body)
 	);
 	project.provide('region_hydrate_cases_b64', b64(JSON.stringify(render_hydrate_cases())));
 	project.provide(

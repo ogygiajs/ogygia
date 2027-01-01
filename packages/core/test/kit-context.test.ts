@@ -57,11 +57,6 @@ describe('kit_render_context', () => {
 		expect(out.body).toContain('200|/cms/|/cms|{"site":"ACME CMS"}');
 	});
 
-	it('without the context the same root has nothing — the crash this seam prevents', () => {
-		const out = render(probe, { props: {} });
-		expect(out.body).toContain('NO CONTEXT');
-	});
-
 	it('the empty page never throws on any getter Kit’s $app/state exposes', () => {
 		const out = render(probe, { props: {}, context: kit_render_context() });
 		expect(out.body).toContain('200|-|-|{}');

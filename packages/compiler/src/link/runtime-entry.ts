@@ -46,6 +46,11 @@ export type RuntimeMarks = {
 	 *  cannot follow (a package, an unresolvable import), or federation, which hands the runtime
 	 *  islands the walk never saw. Gates the page seed and the MPA navigation handle. */
 	page?: boolean;
+	/** Island code may render `<svelte:head>`: some module in an island's closure names `svelte:head`
+	 *  or Svelte's compiled internals, or the island-closure walk cannot follow it (as for `page`).
+	 *  Gates the hydrate core's head record, which the router also reads (what an island wrote in
+	 *  the head stays across a navigation), so the router keeps it. Unset counts as set. */
+	head?: boolean;
 	/** The page can carry regions this build never compiled (federation: a peer's fragment brings its
 	 *  own islands, holes and lakes, at run time). Their kinds are unknown here, so every feature a
 	 *  region in the HTML can need is in: test/page-mark.test.ts › "foreign regions" (#909, #1931).
@@ -179,6 +184,12 @@ export const FEATURES: Record<FeatureId, FeatureDef> = {
 		phase: 'hydrate',
 		detect: (m) => m.foreign === true || m.context === true
 	},
+	head: {
+		module: 'head-copies.js',
+		deps: [],
+		phase: 'hydrate',
+		detect: (m) => m.foreign === true || m.router === true || m.head !== false
+	},
 	idle: {
 		deps: [],
 		phase: 'element',
@@ -216,6 +227,7 @@ export const FEATURE_ORDER: FeatureId[] = [
 	'mpa-nav',
 	'router',
 	'context',
+	'head',
 	'idle',
 	'visible',
 	'media',
@@ -324,7 +336,11 @@ export function generateHydrateFeaturesSource(
 	all = false,
 	ext = '.js'
 ): { code: string; features: FeatureId[] } {
-	return feature_modules(HYDRATE_CODE, marks, runtimeDir, all, ext, true);
+	const out = feature_modules(HYDRATE_CODE, marks, runtimeDir, all, ext, true);
+	return {
+		code: `${out.code}export const foreign_on = ${all || !marks.complete || marks.foreign === true};\n`,
+		features: out.features
+	};
 }
 
 /**

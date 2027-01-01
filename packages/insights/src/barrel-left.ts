@@ -41,6 +41,6 @@ export function barrel_left_words(why: readonly BarrelLeftReason[] | undefined):
 export function barrel_left_fix(why: readonly BarrelLeftReason[] | undefined): string {
 	const first = 'Import what the island uses from its own file';
 	if (!why?.length)
-		return `${first}, or add barrels() from @ogygia/barrels to the Vite plugins, beside ogygia().`;
+		return `${first}, or add barrels() from @ogygia/barrels/vite to the Vite plugins, beside ogygia().`;
 	return `${first}; or ${why.map((r) => FIXES[r]).join('; or ')}.`;
 }

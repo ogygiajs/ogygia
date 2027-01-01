@@ -41,7 +41,7 @@ export function compile_machine_sites(
 }
 
 const AWAIT_RE = /\bawait\b/;
-const STALE_CALL_RE = /\.(?:task|wait|ask)\(/;
+const STALE_CALL_RE = /\.(?:task|\$?wait|ask)\(/;
 
 /** Whether `code` may await a wait that settles STALE (so the build checks it is an `$await`). */
 function awaits_stale(code: string): boolean {

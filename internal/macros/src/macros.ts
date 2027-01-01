@@ -44,7 +44,7 @@ const AWAIT = defineMacro<Compiler, Scope>({
 	pass: (c: Compiler) => new AwaitPass(c)
 });
 
-/** `$hot(…)`, `$hot.allow(…)` and `$layout(…)` (./hot-pass.ts): checks; the definitions compile to
+/** `$hot(…)`, `$hot.$allow(…)` and `$layout(…)` (./hot-pass.ts): checks; the definitions compile to
  *  their functions (./gate-pass.ts reads every marked definition). */
 const HOT = defineMacro<Compiler, Scope>({
 	names: ['$hot', '$layout'],
@@ -54,7 +54,7 @@ const HOT = defineMacro<Compiler, Scope>({
 		const $hot: (<F extends (...args: never[]) => unknown>(fn: F) => F) & {
 			/** An allocation made on purpose in a $hot function, by its name from the closed list
 			 *  (internal/macros/src/hot.ts). Compiles to \`value\`. */
-			allow<T>(exception: string, value: T): T;
+			$allow<T>(exception: string, value: T): T;
 		};
 		/** Marks a function, where it is defined, as one that forces a layout: a $hot function that
 		 *  calls it fails. Compiles to the function. */
@@ -63,19 +63,26 @@ const HOT = defineMacro<Compiler, Scope>({
 	pass: (c: Compiler) => new HotPass(c)
 });
 
-/** `$machine<S>()({ … })` (./machine-pass.ts). */
+/** `$machine<S>()({ … })` and `$machine.$run(def)` (./machine-pass.ts). */
 export const MACHINE: Macro<Compiler, Scope> = defineMacro<Compiler, Scope>({
 	names: ['$machine'],
 	helpers: dedent`
-		import type { Config, Kind, RunDef, Shape, Steps } from '@ogygia/machine';
+		import type { Config, DataArgs, Kind, Run, RunDef, Shape, Steps } from '@ogygia/machine';
 	`,
 	types: dedent`
-		/** A machine definition, read and checked at build: as \`machine<S>()({ … })\` takes it,
-		 *  for \`@ogygia/machine\`'s runtime (\`createRun(def)\`). A production build carries it
-		 *  as data (\`compiledRunDef\`); dev and rules builds run \`runDef\` on it, with its checks. */
-		function $machine<S extends Shape<S>>(): <const T extends Steps<S>, const I extends Kind<S>>(
+		/** A machine definition, read and checked at build, for \`@ogygia/machine\`'s runtime. A
+		 *  production build carries it as data (\`compiledRunDef\`); dev and rules builds run
+		 *  \`runDef\` on it, with its checks. Its machines are made by \`$machine.$run(def)\`. */
+		const $machine: (<S extends Shape<S>>() => <const T extends Steps<S>, const I extends Kind<S>>(
 			config: Config<S, T, I>
-		) => RunDef<S, T, I>;
+		) => RunDef<S, T, I>) & {
+			/** A new machine of \`def\`, in its initial state (with its data, when that state has
+			 *  data). Compiles to the runtime's \`createRun(def, data?)\`. */
+			$run<S extends Shape<S>, T extends Steps<S>, I extends Kind<S>>(
+				def: RunDef<S, T, I>,
+				...data: DataArgs<S[I]>
+			): Run<S, T>;
+		};
 	`,
 	pass: (c: Compiler) => new MachinePass(c)
 });

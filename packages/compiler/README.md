@@ -54,11 +54,10 @@ The plugin API is internal and can change between releases.
 ```bash
 pnpm --filter @ogygia/compiler build   # writes the virtual-module types, then tsdown
 pnpm --filter @ogygia/compiler test    # vitest
-pnpm --filter @ogygia/compiler check   # tsc on src and test, then vitest
+pnpm --filter @ogygia/compiler check   # tsrs on src and test, then vitest
 ```
 
 Some tests import the built `dist/` (the plugin runs from it), so build before you test. Bench files
 are in `bench/`.
 
-More: [Writing a plugin](https://ogygiajs.dev/docs/core/plugins),
-[`internal/notes/compiler-refactor.md`](../../internal/notes/compiler-refactor.md).
+More: [Writing a plugin](https://ogygiajs.dev/docs/core/plugins).

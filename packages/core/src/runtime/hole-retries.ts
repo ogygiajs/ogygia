@@ -1,4 +1,4 @@
-import { backoffAfter, createRun, graph, random, retryBudget } from '@ogygia/machine';
+import { backoffAfter, graph, random, retryBudget } from '@ogygia/machine';
 import type { Life, MachineGraph, Policy, RetryBudget, Spent } from '@ogygia/machine';
 import { stream } from '../policies.ts';
 
@@ -45,9 +45,9 @@ export interface PageRetries {
  *
  * `calm`: no try is due. `waiting`: the page's next try is due after its backoff (spread at random,
  * and at least what a 429 asked for). `trying`: the try is out, with every waiting hole that rides a
- * batch (one request), else the hole that failed first; the rest wait for its answer, however long
- * it takes, up to the time the server may take for one region (`stream`), after which it counts as
- * failed. Its answer lets every waiting hole ask, each after a short random delay; its failure sets
+ * batch (one request), else the hole that began to wait first; the rest wait for its answer,
+ * however long it takes, up to the time the server may take for one region (`stream`), after which
+ * it counts as failed. Its answer lets every waiting hole ask, each after a short random delay; its failure sets
  * the next wait. A try whose holes send nothing for it (they wait to be seen or clicked, they left
  * the page) is handed back, not spent, and the next waiting hole is tried at once. A try the policy's tries or the page's budget (the policy's `budget`) refuse gives
  * every waiting hole up. So ten holes in a blip all fill, however slow the server is to come back,
@@ -57,7 +57,7 @@ export class HoleRetries implements PageRetries {
 	readonly #rule: Policy;
 	readonly #life: Life;
 	readonly #budget: RetryBudget;
-	readonly #phase = createRun(page_retry);
+	readonly #phase = $machine.$run(page_retry);
 	#waiting: Waiter[] = [];
 
 	constructor(rule: Policy, life: Life) {
@@ -118,7 +118,7 @@ export class HoleRetries implements PageRetries {
 		const s = this.#phase.now;
 		if (s.kind !== 'trying' || !s.going.has(hole)) return;
 		this.#budget.answered(s.spent);
-		this.#phase.go('calm');
+		this.#phase.$go('calm');
 		const waiting = this.#waiting;
 		this.#waiting = [];
 		const spread = backoffAfter(this.#rule, 1, 0) * this.#rule.jitter;
@@ -159,7 +159,7 @@ export class HoleRetries implements PageRetries {
 		let asked = 0;
 		for (const w of this.#waiting) if (w.at_least > asked) asked = w.at_least;
 		const spread = Math.round(asked * (1 + this.#rule.jitter * random.float()));
-		this.#phase.go('waiting', { tries, asked });
+		this.#phase.$go('waiting', { tries, asked });
 		this.#phase.visit().later(() => this.#try(tries), Math.max(backoff, spread));
 	}
 
@@ -170,7 +170,7 @@ export class HoleRetries implements PageRetries {
 		const batch = waiting.filter((w) => w.together);
 		const going = batch.length > 0 ? batch : waiting.slice(0, 1);
 		this.#waiting = waiting.filter((w) => !going.includes(w));
-		this.#phase.go('trying', {
+		this.#phase.$go('trying', {
 			tries: tries + 1,
 			going: new Set(going.map((w) => w.hole)),
 			failed: new Set<object>(),
@@ -181,7 +181,7 @@ export class HoleRetries implements PageRetries {
 	}
 
 	#give_up(): void {
-		this.#phase.go('calm');
+		this.#phase.$go('calm');
 		const waiting = this.#waiting;
 		this.#waiting = [];
 		for (const w of waiting) w.go(false);

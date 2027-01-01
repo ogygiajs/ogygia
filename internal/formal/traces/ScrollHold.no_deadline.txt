@@ -1,0 +1,21 @@
+ScrollHold, with the planted bug no_deadline: no timer bounds the hold: an island above whose code failed to load holds the page for ever
+It leaves the design stuck.
+
+1. It starts.
+     room = 1
+     at = "clamp"
+     y = "clamp"
+     why = ""
+     open = TRUE
+     zero = FALSE
+     frame = FALSE
+     scrolled = TRUE
+     left = FALSE
+     visitor = FALSE
+     resized = FALSE
+     anchor = "off"
+     asleep = {"r1"}
+     rounds = 0
+2. Scroll.
+     scrolled: TRUE
+       -> FALSE

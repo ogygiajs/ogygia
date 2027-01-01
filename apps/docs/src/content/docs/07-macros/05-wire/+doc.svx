@@ -7,9 +7,9 @@ related:
   - macros/overview
 ---
 
-What crosses into an island is a **serialized copy** of a prop, not a reference. A plain object survives that copy. A class instance doesn't: its prototype and methods are lost. A class opts in by declaring how it travels, with a codec in a static member named `wire`.
+What crosses into an island is a *serialized copy* of a prop, not a reference. A plain object survives that copy. A class instance doesn't: its prototype and methods are lost. A class opts in by declaring how it travels, with a codec in a static member named `wire`.
 
-`encode` turns an instance into data that can be serialized, and `decode` builds an instance back from that data. You write both, so nothing is guessed from the class's shape. Once a class has a codec, its instances can be island props and context values, and every island that holds one shares **one live object**, whose `$state` is reactive across all of them. [Share one live object](/docs/data-state/state-context#sharing-state) shows it in a page.
+`encode` turns an instance into data that can be serialized, and `decode` builds an instance back from that data. You write both, so nothing is guessed from the class's shape. Once a class has a codec, its instances can be island props and context values, and every island that holds one shares *one live object*, whose `$state` is reactive across all of them. [Share one live object](/docs/data-state/state-context#sharing-state) shows it in a page.
 
 ```ts title=src/lib/cart.svelte.ts
 export class Cart {
@@ -30,25 +30,25 @@ export class Cart {
 
 The codec has two required fields and two optional ones:
 
-| Field                | What it does                                                                                                                      |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `encode(instance)`   | Returns the data that crosses. It's serialized like any prop, so return plain data: use `$state.snapshot()` on `$state` fields.   |
-| `decode(data)`       | Builds an instance from that data. It runs in the browser once per instance, and on the server when a server island receives one. |
-| `id`                 | A name that keeps the instance alive across navigations in the tab. See [Keep it across navigations](#continuity).                |
-| `merge(live, fresh)` | With `id`: folds the next page's server copy (`fresh`) into the instance the visitor already has (`live`).                        |
+| Field | What it does |
+| --- | --- |
+| `encode(instance)` | Returns the data that crosses. It's serialized like any prop, so return plain data: use `$state.snapshot()` on `$state` fields. |
+| `decode(data)` | Builds an instance from that data. It runs in the browser once per instance, and on the server when a server island receives one. |
+| `id` | A name that keeps the instance alive across navigations in the tab. See [Keep it across navigations](#continuity). |
+| `merge(live, fresh)` | With `id`: folds the next page's server copy (`fresh`) into the instance the visitor already has (`live`). |
 
 `encode` and `decode` are typed from each other, and `merge` from them, so a mistake shows in your editor.
 
 ## Allowed places {#contract}
 
-`wire` is valid in exactly one place: a **static class member named `wire`**, set to the call, with exactly one argument. Everything else fails the build with [`macro_wire_misuse`](/e/macro_wire_misuse), which names the file, the line and what was written:
+`wire` is valid in exactly one place: a *static class member named `wire`*, set to the call, with exactly one argument. Everything else fails the build with [`macro_wire_misuse`](/e/macro_wire_misuse), which names the file, the line and what was written:
 
 - a bare value (`const k = import.meta.og.wire`);
 - a call anywhere but a static member: an object property, a spread, an argument, an instance member;
 - a static member with another name;
 - a call with no argument, or more than one.
 
-The class also has to be **exported** from a module your app compiles: `export class Cart`, `export { Cart }`, or `export default class Cart`. That's how the build finds it and registers it under its file and export name. An anonymous `export default class` with a codec fails the build ([`wire_class_anonymous`](/e/wire_class_anonymous)): give it a name. A `<script module>` in a `.svelte` file works too. A class declared somewhere the plugin doesn't compile, such as an installed package that doesn't list the file in `"ogygia.files"`, can't be sent ([`transportable_unregistered`](/e/transportable_unregistered)).
+The class also has to be *exported* from a module your app compiles: `export class Cart`, `export { Cart }`, or `export default class Cart`. That's how the build finds it and registers it under its file and export name. An anonymous `export default class` with a codec fails the build ([`wire_class_anonymous`](/e/wire_class_anonymous)): give it a name. A `<script module>` in a `.svelte` file works too. A class declared somewhere the plugin doesn't compile, such as an installed package that doesn't list the file in `"ogygia.files"`, can't be sent ([`transportable_unregistered`](/e/transportable_unregistered)).
 
 An island that only receives an instance doesn't need to import the class: the build makes sure it loads. If it can't, the island fails with [`transportable_class_missing`](/e/transportable_class_missing); import the class as a value there.
 
@@ -91,6 +91,6 @@ export class Cart {
 
 ## Limits
 
-- **The server never remembers an instance.** Each request decodes fresh, so one visitor's object can't reach another's page. Create instances per request, in the page or in `load`.
-- **It doesn't cross into another app.** A wired instance can't pass into a [federated](/docs/federation/overview) fragment from another build ([`wired_class_foreign`](/e/wired_class_foreign)): pass its data instead.
-- **It's for classes.** A function crosses with [`import.meta.og.$`](/docs/data-state/boundary#functions), a store crosses on its own, and a component is a [held region](/docs/regions/held-regions).
+- *The server never remembers an instance.* Each request decodes fresh, so one visitor's object can't reach another's page. Create instances per request, in the page or in `load`.
+- *It doesn't cross into another app.* A wired instance can't pass into a [federated](/docs/federation/overview) fragment from another build ([`wired_class_foreign`](/e/wired_class_foreign)): pass its data instead.
+- *It's for classes.* A function crosses with [`import.meta.og.$`](/docs/data-state/boundary#functions), a store crosses on its own, and a component is a [held region](/docs/regions/held-regions).

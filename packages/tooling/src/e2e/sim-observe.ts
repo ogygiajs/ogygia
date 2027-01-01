@@ -51,6 +51,25 @@ export function calm_actions<A extends { kind: string }>(actions: readonly A[]):
 	return actions.filter((a) => !NOT_CALM.includes(a.kind));
 }
 
+/** Pages of the test app with an island that throws as it hydrates, on purpose, each with what it
+ *  says and its reason: that island stays asleep and says its error, which is what the page tests.
+ *  The simulator's oracles and the real-browser player both excuse it. Never add one for an island
+ *  ogygia itself broke. */
+export const ISLAND_THROWS_BY_DESIGN: ReadonlyArray<{ path: RegExp; said: RegExp; why: string }> = [
+	{
+		path: /^\/slot-markup\/failed\/?$/,
+		said: /this island never hydrates/,
+		why: 'its Breaks island throws as it hydrates, so the slot around it is rebuilt from the server markup (apps/palaestra/e2e/slot-markup.spec.ts)'
+	}
+];
+
+/** The page at `url`'s island that throws on purpose ({@link ISLAND_THROWS_BY_DESIGN}), if any. */
+export function island_throws_by_design(url: string) {
+	if (!URL.canParse(url)) return undefined;
+	const path = new URL(url).pathname;
+	return ISLAND_THROWS_BY_DESIGN.find((d) => d.path.test(path));
+}
+
 /**
  * Listens, from before the document's first script, for the events that tell its lifecycle and
  * ogygia's: each heard one goes to `globalThis.__sim_heard(line)` as it happens (so a document left

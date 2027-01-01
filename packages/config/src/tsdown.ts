@@ -178,7 +178,7 @@ export function inline_markup_names() {
 	};
 }
 
-export interface LibraryOptions extends Omit<UserConfig, 'entry' | 'deps'> {
+export interface LibraryOptions extends Omit<UserConfig, 'entry' | 'deps' | 'external'> {
 	/** Source entries. Default: every `.ts` under `src`. */
 	entry?: string[];
 	/** More imports to leave as imports, beyond core, Svelte, Kit and node builtins. */

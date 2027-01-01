@@ -86,7 +86,9 @@ type EndpointVerbs<V> = {
 	[M in keyof V & string as V[M] extends undefined ? never : Lowercase<M>]: SlotEntry<V[M]>;
 };
 type EndpointEntries<T> = {
-	[K in keyof T & string as T[K] extends AnyPageDef ? never : K]: T[K] extends AnyPageDef
+	[
+		K in keyof T & string as string extends K ? never : T[K] extends AnyPageDef ? never : K
+	]: T[K] extends AnyPageDef
 		? never
 		: Simplify<EndpointVerbs<T[K]> & { params: Simplify<Params<K>> }>;
 };

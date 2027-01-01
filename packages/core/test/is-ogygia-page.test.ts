@@ -24,14 +24,6 @@ function on_route(route_id: string, csr_true: boolean): boolean {
 afterEach(() => set_request_event_stub(null));
 
 describe('isOgygiaPage — server leg', () => {
-	it('is true on a csr=false route (an ogygia page)', () => {
-		expect(on_route('/about', false)).toBe(true);
-	});
-
-	it('is false on a csr=true route (Kit hydrates the whole document)', () => {
-		expect(on_route('/dashboard', true)).toBe(false);
-	});
-
 	it('is the exact inverse of the csr fact for the same route', () => {
 		// one route, flipped: the two answers must never agree
 		expect(on_route('/feed', false)).toBe(true);

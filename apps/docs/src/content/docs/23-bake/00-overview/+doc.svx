@@ -74,11 +74,11 @@ Reach for it when the value is the same for every visitor until the next deploy:
 
 ## Package contents {#map}
 
-| Page                                    | What it covers                                                                          |
-| --------------------------------------- | --------------------------------------------------------------------------------------- |
+| Page | What it covers |
+| --- | --- |
 | [Baked functions](/docs/bake/functions) | What a baked function can use, where calls work, dropped imports, and the build errors. |
-| [Serialization](/docs/bake/values)      | Which values a result can hold, and what fails the build.                               |
-| [`@ogygia/bake`](/docs/bake/api/bake)   | The generated API reference for the plugin.                                             |
+| [Serialization](/docs/bake/values) | Which values a result can hold, and what fails the build. |
+| [`@ogygia/bake`](/docs/bake/api/bake) | The generated API reference for the plugin. |
 
 ## Moved sections {#moved}
 

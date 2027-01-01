@@ -36,7 +36,7 @@ import { register_kind, mint } from './ref.ts';
 import { kit_render_context, kit_request_event } from './server/kit-context.ts';
 import { document_counts, type SlotSeq } from './server/document-counts.ts';
 import { PORTABLE_FORM, map_functions, type Fn } from './portable-form.ts';
-import { analyze } from './seed-refs.ts';
+import { analysis, analyze, json_node } from './seed-refs.ts';
 import { fnv1a, fnv1a32 } from './contract/hash.ts';
 import { import_entry, unmark_html_ranges } from '#browser-half';
 import { OgygiaError } from './messages/island.ts';
@@ -383,17 +383,28 @@ export function prepare_region_props(
 function prepare(input: Record<string, unknown>, island: string): Record<string, unknown> {
 	// JSON-exact props hold no function at any depth, so no snippet to freeze or swap: skip both walks.
 	// (The measure is cached per props object, and the props wire asks for the same one right after.)
-	if (analyze(input).json) return input;
+	const a = analysis(input);
+	if (a.root.json) return input;
+	const json = (o: object) => json_node(a.memo, o);
 	// A branded snippet (at any depth) crosses in its PORTABLE form, so this island's server body
 	// renders the same shape its client revives (portable-form.ts).
 	let out: Record<string, unknown> | null = null;
 	for (const k in input) {
 		const v = input[k];
 		const where = island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``;
-		const next = map_functions(v, (fn) => {
-			const f = (fn as { [PORTABLE_FORM]?: Fn })[PORTABLE_FORM] ?? fn;
-			return cross_fn(f, where, k);
-		});
+		let next: unknown;
+		try {
+			next = map_functions(
+				v,
+				(fn) => {
+					const f = (fn as { [PORTABLE_FORM]?: Fn })[PORTABLE_FORM] ?? fn;
+					return cross_fn(f, where, k);
+				},
+				json
+			);
+		} catch (e) {
+			throw BROWSER || is_refusal(e) ? e : not_serializable(e, k, island);
+		}
 		if (next !== v) (out ??= { ...input })[k] = next;
 	}
 	return out ?? input;
@@ -404,12 +415,16 @@ function read_failed(e: unknown, input: Record<string, unknown>, island: string)
 		try {
 			analyze(input[k]);
 		} catch {
-			return new OgygiaError('prop_not_serializable', {
-				entry: island,
-				detail: `prop \`${k}\`: reading it threw: ${e instanceof Error ? e.message : String(e)}`
-			});
+			return not_serializable(e, k, island);
 		}
 	return e;
+}
+
+function not_serializable(e: unknown, k: string, island: string): Error {
+	return new OgygiaError('prop_not_serializable', {
+		entry: island,
+		detail: `prop \`${k}\`: reading it threw: ${e instanceof Error ? e.message : String(e)}`
+	});
 }
 
 function cross_fn(fn: Fn, where: string, label?: string): unknown {

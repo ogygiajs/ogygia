@@ -279,10 +279,6 @@ export const loadCard = region(Card, {});`;
 		expect(r!.islands[0].id).toBe(svelteId);
 	});
 
-	test('returns null when no held import is present', () => {
-		expect(transformTsRegions(`export const x = 1;`, id, makeCtx())).toBeNull();
-	});
-
 	test('render: deferred → a .ts server island; import rewritten to the WRAPPER', () => {
 		const src = `import D from './D.svelte' with { render: 'deferred' };
 export const page = D;`;
@@ -331,11 +327,6 @@ export const page = D;`;
 	test('a lone fetch is refused (it is a deferred hole’s timing)', () => {
 		const lone = `import D from './D.svelte' with { fetch: 'visible' };`;
 		expect(() => transformTsRegions(lone, id, makeCtx())).toThrow(/without `render: 'deferred'`/);
-	});
-
-	test('render: live is rejected on a .ts import (svelte-only)', () => {
-		const bad = `import D from './D.svelte' with { render: 'live' };`;
-		expect(() => transformTsRegions(bad, id, makeCtx())).toThrow(/live|\.svelte/i);
 	});
 });
 
@@ -397,14 +388,6 @@ export const registry = [CardRegion];`;
 		expect(String(isl0(r).source)).toMatch(
 			/import __OgygiaComp_[0-9a-f]+ from ["'][^"']*Card\.svelte["']/
 		);
-	});
-
-	test('two named exports of one barrel → two distinct islands', () => {
-		const src = `import { Header as H, Footer as F } from '@design/system' with { wake: 'load' };
-export const registry = [H, F];`;
-		const r = transformTsRegions(src, id, makeCtx());
-		expect(r!.islands).toHaveLength(2);
-		expect(new Set(r!.islands.map((i) => i.id)).size).toBe(2);
 	});
 });
 

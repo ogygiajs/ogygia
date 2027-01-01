@@ -13,6 +13,7 @@
 
 import { clock, scope } from '@ogygia/machine';
 import {
+	encode_parts,
 	find_unscoped,
 	next_any_tag,
 	next_tag,
@@ -592,7 +593,7 @@ export interface WeighedLike {
 export function assets_diff(a: WeighedLike, b: WeighedLike): AssetsDiff {
 	type W = WeighedLike['assets'][number];
 	const key = (x: W) =>
-		x.contains?.length ? `c:${[...x.contains].sort().join('|')}` : `u:${x.url}`;
+		x.contains?.length ? `c:${encode_parts([...x.contains].sort())}` : `u:${x.url}`;
 	const scripts = (p: WeighedLike) => {
 		const m = new Map<string, W>();
 		for (const x of p.assets) if (x.kind === 'script') m.set(key(x), x);

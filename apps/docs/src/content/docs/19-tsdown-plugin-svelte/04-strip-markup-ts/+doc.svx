@@ -34,15 +34,15 @@ writeFileSync(
 
 `strip_markup_ts(source, filename?)` parses the file with Svelte's own parser, as TypeScript, and cuts out every type-only part of the template:
 
-| Written                               | Shipped                |
-| ------------------------------------- | ---------------------- |
-| `{name as string}`                    | `{name}`               |
-| `{config satisfies Config}`           | `{config}`             |
-| `{user!.name}`                        | `{user.name}`          |
-| `{<string>value}`                     | `{value}`              |
-| `{#snippet row(item: Row)}`           | `{#snippet row(item)}` |
-| `{((x: number): number => x + 1)(n)}` | `{((x) => x + 1)(n)}`  |
-| `{pick<Row>(rows)}`                   | `{pick(rows)}`         |
+| Written | Shipped |
+| --- | --- |
+| `{name as string}` | `{name}` |
+| `{config satisfies Config}` | `{config}` |
+| `{user!.name}` | `{user.name}` |
+| `{<string>value}` | `{value}` |
+| `{#snippet row(item: Row)}` | `{#snippet row(item)}` |
+| `{((x: number): number => x + 1)(n)}` | `{((x) => x + 1)(n)}` |
+| `{pick<Row>(rows)}` | `{pick(rows)}` |
 
 It also removes `lang="ts"` from the instance and the module script, with the space before it, and keeps their other attributes. Everything else stays byte for byte as it was. Strings and comments that only look like types are left alone, because nothing is matched by pattern. `filename` is passed to the parser, for its error messages, and a template that doesn't parse throws Svelte's own error.
 

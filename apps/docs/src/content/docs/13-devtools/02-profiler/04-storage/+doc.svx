@@ -29,11 +29,11 @@ Each instance keeps its last `maxReports` reports (6 by default) in memory, olde
 
 ## Browser copies {#ephemeral-hosts-the-browser-keeps-the-report}
 
-A serverless instance lives for seconds and forgets everything it measured. So the server captures inside one request and hands the result over, and **the browser keeps it**, in IndexedDB on the app's origin (database `ogygia-profiler`, up to 40 reports):
+A serverless instance lives for seconds and forgets everything it measured. So the server captures inside one request and hands the result over, and *the browser keeps it*, in IndexedDB on the app's origin (database `ogygia-profiler`, up to 40 reports):
 
-- **Profile a page** answers the run page with the report's dump (`format=keep`), and the browser stores it before opening the report. A report page the server no longer holds renders from the browser's copy.
-- **Every report page** stores itself when the browser is idle, if you opened it some other way (a header profile's link, a trap catch). Restarting a long-lived server loses nothing you've looked at.
-- **Visits** your browser reports go into the same store, with each island's markup before and after hydration, so the one-clock timeline and [DOM time travel](/docs/devtools/profiler/browser#dom-time-travel) work whether or not the instance that rendered the report still exists.
+- *Profile a page* answers the run page with the report's dump (`format=keep`), and the browser stores it before opening the report. A report page the server no longer holds renders from the browser's copy.
+- *Every report page* stores itself when the browser is idle, if you opened it some other way (a header profile's link, a trap catch). Restarting a long-lived server loses nothing you've looked at.
+- *Visits* your browser reports go into the same store, with each island's markup before and after hydration, so the one-clock timeline and [DOM time travel](/docs/devtools/profiler/browser#dom-time-travel) work whether or not the instance that rendered the report still exists.
 
 The dashboard lists the reports this browser kept, and two kept reports of the same page can be compared in the browser. Nothing is shared between browsers. In a private window, or with storage blocked, the browser keeps nothing and the profiler works as before.
 
@@ -51,12 +51,12 @@ After each write the profiler trims the store to its newest `maxReports × 8` re
 
 Each store is a class in its own entry point, so the database client you don't use is never loaded:
 
-| Entry point                                  | Class                                                     | What it is                                                                                                                                                                                                      |
-| -------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ogygia/devtools/profiler/storage`          | `new MemoryStore(cap = 50)`                               | An in-process map of the newest `cap` reports. It adds nothing to the default; it's for tests and a model for your own store.                                                                                   |
-| `@ogygia/devtools/profiler/storage/sqlite`   | `new SqliteStore(filename = '.ogygia/profiles.db')`       | One SQLite file (relative to the working directory, its folder created for you), or `':memory:'`. Needs Node 22.5 or later (`node:sqlite`) or the `better-sqlite3` package. Survives a restart, on one machine. |
-| `@ogygia/devtools/profiler/storage/redis`    | `new RedisStore(client, { ttlSeconds, prefix = 'og:' })`  | A Redis URL (it imports `redis`, else `ioredis`) or a client you already connected. `ttlSeconds` expires reports on their own. Keeps at most 1,000 reports.                                                     |
-| `@ogygia/devtools/profiler/storage/postgres` | `new PostgresStore(client, { schema, table = 'ogygia' })` | A connection string (it imports `pg`) or a `pg` pool. Creates `<table>_reports` and `<table>_visits` on first use, inside `schema` when you name one. Reports are `jsonb`, so you can query inside them.        |
+| Entry point | Class | What it is |
+| --- | --- | --- |
+| `@ogygia/devtools/profiler/storage` | `new MemoryStore(cap = 50)` | An in-process map of the newest `cap` reports. It adds nothing to the default; it's for tests and a model for your own store. |
+| `@ogygia/devtools/profiler/storage/sqlite` | `new SqliteStore(filename = '.ogygia/profiles.db')` | One SQLite file (relative to the working directory, its folder created for you), or `':memory:'`. Needs Node 22.5 or later (`node:sqlite`) or the `better-sqlite3` package. Survives a restart, on one machine. |
+| `@ogygia/devtools/profiler/storage/redis` | `new RedisStore(client, { ttlSeconds, prefix = 'og:' })` | A Redis URL (it imports `redis`, else `ioredis`) or a client you already connected. `ttlSeconds` expires reports on their own. Keeps at most 1,000 reports. |
+| `@ogygia/devtools/profiler/storage/postgres` | `new PostgresStore(client, { schema, table = 'ogygia' })` | A connection string (it imports `pg`) or a `pg` pool. Creates `<table>_reports` and `<table>_visits` on first use, inside `schema` when you name one. Reports are `jsonb`, so you can query inside them. |
 
 The database clients (`better-sqlite3`, `redis` or `ioredis`, `pg`) aren't dependencies of `@ogygia/devtools`, so install the one your store needs. On a serverless host pick Redis or Postgres, since every instance has to reach the same store. SQLite suits one long-lived server. SQLite, Redis and Postgres each keep the newest 2,000 visit rows per window.
 
@@ -81,17 +81,17 @@ Nothing in a store is encrypted. A store is infrastructure you run, so treat its
 
 A store is any object that satisfies `ProfilerStore` from `@ogygia/devtools/profiler/storage`. Every method may return a value or a promise, so a network backend fits as well as a local one:
 
-| Member                                         | Required | What it does                                                                                      |
-| ---------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------- |
-| `kind`                                         | yes      | A name for the store, such as `'kv'`.                                                             |
-| `putReport(record)`                            | yes      | Writes a report, or overwrites the one with the same `id`.                                        |
-| `getReport(id)`                                | yes      | Returns the report's `dump` string, or `null` when there is none.                                 |
-| `listReports(limit?)`                          | yes      | Returns the newest reports first, as records without their `dump`.                                |
-| `deleteReport(id)`                             | yes      | Removes a report.                                                                                 |
-| `init()`                                       | no       | Runs once before first use: connect, create tables.                                               |
-| `prune(keep)`                                  | no       | Keeps the newest `keep` reports and drops the rest. Called after each write.                      |
-| `putVisit(visit)` · `listVisits(page, limit?)` | no       | Write and read a window's requests. Without them, a window sees only its own instance's requests. |
-| `close()`                                      | no       | Releases connections.                                                                             |
+| Member | Required | What it does |
+| --- | --- | --- |
+| `kind` | yes | A name for the store, such as `'kv'`. |
+| `putReport(record)` | yes | Writes a report, or overwrites the one with the same `id`. |
+| `getReport(id)` | yes | Returns the report's `dump` string, or `null` when there is none. |
+| `listReports(limit?)` | yes | Returns the newest reports first, as records without their `dump`. |
+| `deleteReport(id)` | yes | Removes a report. |
+| `init()` | no | Runs once before first use: connect, create tables. |
+| `prune(keep)` | no | Keeps the newest `keep` reports and drops the rest. Called after each write. |
+| `putVisit(visit)` · `listVisits(page, limit?)` | no | Write and read a window's requests. Without them, a window sees only its own instance's requests. |
+| `close()` | no | Releases connections. |
 
 A record (`ProfilerRecord`) has summary fields for the list (`id`, `created` in epoch ms, `page`, `trigger`, `label` and `median`) plus `dump`: the report's portable JSON as a string, the same data the `.ogp` export carries. `recordColumns(record)` from the same entry point returns the summary fields alone, which is what `listReports` answers. A visit row (`ProfilerVisitRecord`) is `{ key, page, at, visit }`, where `page` groups the rows `listVisits` returns together and `visit` is a JSON string. A window asks for up to 2,000 rows under one `page`, so keep at least that many.
 
@@ -137,17 +137,17 @@ export class KvStore implements ProfilerStore {
 
 The row of actions at the top of a report page, and the links under it:
 
-| Action                      | What you get                                                                                                                                                                                                                |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Profile again & compare** | On a page report: the same page profiled again, opened as a [comparison](/docs/devtools/profiler/compare#compare-two-reports-line-by-line) with this one.                                                                   |
-| **Export .ogp**             | The report as one file, Brotli-compressed and encrypted (AES-256-GCM, its key derived from the profiler's secret with scrypt). On the dev server, with no secret, a fixed dev key, so dev exports open in any dev profiler. |
-| **Share link**              | A password-protected link that carries the report itself ([Share links](#share-links)).                                                                                                                                     |
-| **Download .html**          | One self-contained file that opens from disk ([Standalone HTML](#take-the-report-with-you-the-standalone-html)).                                                                                                            |
-| **Import .ogp**             | [Open a file](#import) on this profiler.                                                                                                                                                                                    |
-| **JSON** (link)             | The [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) an agent reads.                                                                                                                                   |
-| **.cpuprofile** (link)      | The raw V8 CPU profile, for Chrome DevTools' Performance panel or speedscope.app.                                                                                                                                           |
+| Action | What you get |
+| --- | --- |
+| *Profile again & compare* | On a page report: the same page profiled again, opened as a [comparison](/docs/devtools/profiler/compare#compare-two-reports-line-by-line) with this one. |
+| *Export .ogp* | The report as one file, Brotli-compressed and encrypted (AES-256-GCM, its key derived from the profiler's secret with scrypt). On the dev server, with no secret, a fixed dev key, so dev exports open in any dev profiler. |
+| *Share link* | A password-protected link that carries the report itself ([Share links](#share-links)). |
+| *Download .html* | One self-contained file that opens from disk ([Standalone HTML](#take-the-report-with-you-the-standalone-html)). |
+| *Import .ogp* | [Open a file](#import) on this profiler. |
+| *JSON* (link) | The [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) an agent reads. |
+| *.cpuprofile* (link) | The raw V8 CPU profile, for Chrome DevTools' Performance panel or speedscope.app. |
 
-**Export .ogp** and **Share link** show only when the page carries its own `.ogp` copy or your browser kept one. Beside them, a status says whether this browser has kept the report; it [keeps it on its own](#ephemeral-hosts-the-browser-keeps-the-report).
+*Export .ogp* and *Share link* show only when the page carries its own `.ogp` copy or your browser kept one. Beside them, a status says whether this browser has kept the report; it [keeps it on its own](#ephemeral-hosts-the-browser-keeps-the-report).
 
 From a script, `POST /__profiler/page?…&format=ogp` answers the `.ogp` at once, and `GET /__profiler/report/<id>.dump` answers the plain dump: the report's portable JSON, which [`@ogygia/devtools/report`](/docs/devtools/profiler/scripts#report-in-code) reads.
 
@@ -155,19 +155,19 @@ These actions work on a serverless host too, where the instance that made the re
 
 ## Opening a file {#import}
 
-**Import .ogp** (`/__profiler/view`) opens an `.ogp` on any instance of any app with the profiler on. Give it the file and its export key; leave the key blank and it tries this profiler's own secret. A file moved through a text channel (a prepended BOM, or the whole file base64-encoded by a chat) is recovered before it's read. A wrong key, or a file that isn't a report, is refused, and so is one over 32 MB or one that unpacks past 256 MB ([`devtools_profiler_upload_too_large`](/e/devtools_profiler_upload_too_large)).
+*Import .ogp* (`/__profiler/view`) opens an `.ogp` on any instance of any app with the profiler on. Give it the file and its export key; leave the key blank and it tries this profiler's own secret. A file moved through a text channel (a prepended BOM, or the whole file base64-encoded by a chat) is recovered before it's read. A wrong key, or a file that isn't a report, is refused, and so is one over 32 MB or one that unpacks past 256 MB ([`devtools_profiler_upload_too_large`](/e/devtools_profiler_upload_too_large)).
 
 To read an `.ogp` with no server at all, use [`ogp_decode()`](/docs/devtools/profiler/scripts#report-in-code) from `@ogygia/devtools/report`.
 
 ## Share links
 
-**Share link** turns the report into a URL with the report itself in its `#fragment`, encrypted with a password you choose (AES-GCM, its key from PBKDF2 with 210,000 rounds). The fragment never reaches a server, so nothing is stored anywhere: the recipient opens the link, types the password, and the report renders in their browser without a login.
+*Share link* turns the report into a URL with the report itself in its `#fragment`, encrypted with a password you choose (AES-GCM, its key from PBKDF2 with 210,000 rounds). The fragment never reaches a server, so nothing is stored anywhere: the recipient opens the link, types the password, and the report renders in their browser without a login.
 
 Links are up to about 1.5 MB. Safari and iOS cap URLs much lower, so the button is off there, and a link past about 56,000 characters opens only in Chromium and Firefox. Send the password separately from the link.
 
 ## Standalone HTML {#take-the-report-with-you-the-standalone-html}
 
-**Download .html** writes a single file with everything inlined: the styles, the runtime and every island chunk the page reaches, as an import map of `data:` URLs. It opens from disk or an email attachment with the tables sortable and the flame graph and timeline interactive.
+*Download .html* writes a single file with everything inlined: the styles, the runtime and every island chunk the page reaches, as an import map of `data:` URLs. It opens from disk or an email attachment with the tables sortable and the flame graph and timeline interactive.
 
 It needs a built app (`vite build` with `preview`, or a deploy). On the dev server the page's code is hundreds of unbundled modules, so it answers `400`; export the `.ogp` there instead and build the file on a built server.
 
@@ -202,4 +202,4 @@ Each instance posts NDJSON (`content-type: application/x-ndjson`): one small row
 
 Posts go one at a time, in order, each with an `idempotency-key` header so the sink can drop a copy it already stored. A failed post is tried four times over about 30 seconds; after that its rows are dropped and the server prints [`devtools_profiler_sink_undelivered`](/e/devtools_profiler_sink_undelivered). The site page shows the sink's last answer.
 
-Serve the collected rows (the same NDJSON, concatenated) from any URL the browser can read, and paste it into **Whole site**, or open `/__profiler/site?from=<url>`.
+Serve the collected rows (the same NDJSON, concatenated) from any URL the browser can read, and paste it into *Whole site*, or open `/__profiler/site?from=<url>`.

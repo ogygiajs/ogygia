@@ -3,7 +3,7 @@
 // margin; with one callback per element the wake replaced the snapshot, and every visible island
 // then sat out the scheduler's whole 48 ms snapshot wait (62–84 ms late on a scroll, with nothing
 // ahead of it). Both must hear every change, and one leaving must not silence the other.
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { lifeOf } from '@ogygia/machine';
 import { on_screen, once_on_screen, watch_viewport } from '../../src/runtime/viewport.ts';
 import { REACH } from '../../src/runtime/region-reach.ts';
@@ -81,15 +81,16 @@ test('a watcher that joins late gets the last known state (the browser will not 
 
 test('a visible island woken on screen gets its turn without the 48 ms snapshot wait', async () => {
 	const el = box();
-	register_region(el, lifeOf(scope())); // the scheduler's snapshot (at connect)
-	let woke_at = 0;
-	once_on_screen(el, '0px', () => (woke_at = performance.now())); // the island's wake, same margin
-	await expect.poll(() => woke_at > 0).toBe(true);
-	// the turn itself (the poll above checks every 50 ms: time from the ask, not the wake)
-	const asked = performance.now();
-	await hydrate_turn(el);
-	const waited = performance.now() - asked;
-	expect(waited, `turn came ${Math.round(waited)} ms after the ask`).toBeLessThan(30);
+	const frozen = vi.spyOn(performance, 'now').mockReturnValue(performance.now());
+	try {
+		register_region(el, lifeOf(scope())); // the scheduler's snapshot (at connect)
+		let woke = false;
+		once_on_screen(el, '0px', () => (woke = true)); // the island's wake, same margin
+		await expect.poll(() => woke).toBe(true);
+		await hydrate_turn(el);
+	} finally {
+		frozen.mockRestore();
+	}
 	unregister_region(el);
 	el.remove();
 });

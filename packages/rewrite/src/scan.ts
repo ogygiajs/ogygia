@@ -2,13 +2,14 @@ import {
 	MarkupCursor,
 	OpenElements,
 	SCRIPT_RUN,
-	ScriptCut
+	ScriptCut,
+	tag_cut
 } from '@ogygia/core/internal/instruments';
 import {
 	ascii_lower,
 	custom_name,
 	near,
-	region_at,
+	region_of,
 	TEMPLATE_ROOT,
 	template_kind
 } from './reversible.ts';
@@ -16,24 +17,35 @@ import {
 /** Which element names a rewrite takes: a tag prefix, a list of tags, or a test on the name. */
 export type MatchSpec = string | readonly string[] | ((name: string) => boolean);
 
-/** A compiled {@link MatchSpec}: the test on a lower-case name, and the strings a chunk must hold
- *  for any element to match (`null`: no such strings, every chunk is read). */
+/** A compiled {@link MatchSpec}: the test on a lower-case name, the strings a chunk must hold for
+ *  any element to match (`null`: no such strings, every chunk is read), and the search for them in
+ *  any letter case, as the browser reads a tag's name. */
 export interface Matcher {
 	test: (name: string) => boolean;
 	needles: readonly string[] | null;
+	find: RegExp | null;
 }
 
 const MAX_NEEDLES = 8;
 
+function find_of(needles: readonly string[] | null): RegExp | null {
+	if (needles === null) return null;
+	if (needles.length === 0) return /(?!)/;
+	const alts: string[] = [];
+	for (const n of needles) alts.push(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+	return new RegExp(alts.join('|'), 'i');
+}
+
 export function matcher(spec: MatchSpec): Matcher {
-	if (typeof spec === 'function') return { test: spec, needles: null };
+	if (typeof spec === 'function') return { test: spec, needles: null, find: null };
 	if (typeof spec === 'string') {
 		const prefix = ascii_lower(spec);
-		return { test: (name) => name.startsWith(prefix), needles: [`<${prefix}`] };
+		const needles = [`<${prefix}`];
+		return { test: (name) => name.startsWith(prefix), needles, find: find_of(needles) };
 	}
 	const names = new Set(spec.map(ascii_lower));
 	const needles = names.size <= MAX_NEEDLES ? [...names].map((n) => `<${n}`) : null;
-	return { test: (name) => names.has(name), needles };
+	return { test: (name) => names.has(name), needles, find: find_of(needles) };
 }
 
 export function union(matchers: readonly Matcher[]): Matcher {
@@ -44,7 +56,7 @@ export function union(matchers: readonly Matcher[]): Matcher {
 		else needles.push(...m.needles);
 	}
 	if (needles !== null && needles.length > MAX_NEEDLES) needles = null;
-	return { test: (name) => matchers.some((m) => m.test(name)), needles };
+	return { test: (name) => matchers.some((m) => m.test(name)), needles, find: find_of(needles) };
 }
 
 function test_name(m: Matcher, name: string): boolean | string {
@@ -75,6 +87,8 @@ export interface ScanState {
 	linked: number;
 	/** per open region, outermost first, whether it is an island */
 	islands: boolean[];
+	/** per open region, outermost first, its fingerprint ('' when it has none) */
+	fps: string[];
 	/** how many open elements are templates, declarative shadow roots, plain templates */
 	templates: number;
 	shadows: number;
@@ -94,7 +108,7 @@ export interface ScanState {
 }
 
 const OWN_ROOT =
-	'it has a declarative shadow root of its own (a <template shadowrootmode> the browser attaches to it), which a render would empty';
+	' a declarative shadow root of its own (a <template shadowrootmode> the browser attaches to it), which a render would empty';
 
 const K_REGION = 1;
 const K_ISLAND = 2;
@@ -118,6 +132,7 @@ export function scan_state(
 		contexts: context.chain(),
 		linked: context.depth,
 		islands: [],
+		fps: [],
 		templates: 0,
 		shadows: 0,
 		inert: 0,
@@ -133,16 +148,22 @@ function keep(state: ScanState, k: number): void {
 	while (kinds.length > k) {
 		const kind = kinds.pop()!;
 		if (kind === 0) continue;
-		if ((kind & K_REGION) !== 0) state.islands.pop();
+		if ((kind & K_REGION) !== 0) {
+			state.islands.pop();
+			state.fps.pop();
+		}
 		if ((kind & K_TEMPLATE) !== 0) state.templates--;
 		if ((kind & K_SHADOW) !== 0) state.shadows--;
 		if ((kind & K_PLAIN) !== 0) state.inert--;
 	}
 }
 
-function opened(state: ScanState, kind: number): void {
+function opened(state: ScanState, kind: number, fp: string): void {
 	state.kinds.push(kind);
-	if ((kind & K_REGION) !== 0) state.islands.push((kind & K_ISLAND) !== 0);
+	if ((kind & K_REGION) !== 0) {
+		state.islands.push((kind & K_ISLAND) !== 0);
+		state.fps.push(fp);
+	}
 	if ((kind & K_TEMPLATE) !== 0) state.templates++;
 	if ((kind & K_SHADOW) !== 0) state.shadows++;
 	if ((kind & K_PLAIN) !== 0) state.inert++;
@@ -205,7 +226,7 @@ function island_around(state: ScanState, csr: boolean): boolean {
 	return islands.length === 0 ? csr && !state.elements.body_ended : islands[islands.length - 1];
 }
 
-const NONE: Matcher = { test: () => false, needles: [] };
+const NONE: Matcher = { test: () => false, needles: [], find: find_of([]) };
 
 /** Elements whose children are text to the parser: a mark inside one is never a tag. */
 export const RAW_TEXT: ReadonlySet<string> = new Set([
@@ -238,6 +259,12 @@ export interface Span {
 	template: boolean;
 	/** it sits in a plain template's content, which the browser keeps inert: no restore reaches it */
 	inert: boolean;
+	/** the fingerprint of the outermost region around it that has one ('' outside every region):
+	 *  the owner of the head sheets it asks for */
+	owner: string;
+	/** it opened after the page's body ended: a restore for what it restores cannot wait in front of
+	 *  `</body>` */
+	late: boolean;
 	/** why the match test threw on its name: it is not rendered, and fails with this reason */
 	failed: string | null;
 }
@@ -250,8 +277,9 @@ export interface Split {
 
 export interface Scanned {
 	spans: Span[];
-	/** a matched element the chunk ends inside, if it started in this chunk */
-	split: Split | null;
+	/** the matched elements a chunk boundary cuts that this chunk says: one whose start tag the last
+	 *  chunk cut, and one the chunk ends inside that started in it */
+	splits: Split[];
 	/** the chunk ends where a script may go: outside every region, matched element, template,
 	 *  svg or math, and outside any tag, comment or raw text (`false` when it was not read) */
 	safe: boolean;
@@ -269,24 +297,23 @@ export interface Refused {
 	failed: string;
 }
 
-const NOTHING: Scanned = { spans: [], split: null, safe: false, frees: [], refused: [] };
+const NOTHING: Scanned = { spans: [], splits: [], safe: false, frees: [], refused: [] };
 
 /** May this chunk hold a match? A few native searches: a chunk that answers no is not read until a
  *  later chunk has one (what it opened or closed then decides that chunk's reading). */
 export function may_match(html: string, m: Matcher, state: ScanState): boolean {
 	if (state.open !== null) return true;
-	if (m.needles === null) return html.indexOf('-') !== -1;
-	for (const n of m.needles) if (html.indexOf(n) !== -1) return true;
+	if (m.find === null) return html.indexOf('-') !== -1;
+	if (m.find.test(html)) return true;
 	const pending = state.pending;
 	if (pending.length === 0) return false;
 	let reach = 0;
-	for (const n of m.needles) if (n.length - 1 > reach) reach = n.length - 1;
+	for (const n of m.needles ?? []) if (n.length - 1 > reach) reach = n.length - 1;
 	let before = '';
 	for (let i = pending.length - 1; i >= 0 && before.length < reach; i--)
 		before = pending[i] + before;
 	const edge = `${before.slice(-reach)}${html.slice(0, reach)}`;
-	for (const n of m.needles) if (edge.indexOf(n) !== -1) return true;
-	return false;
+	return m.find.test(edge);
 }
 
 /**
@@ -332,10 +359,12 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let shadow = false;
 	let template = false;
 	let inert = false;
+	let owner = '';
+	let late = false;
 	const frees: number[] = [];
 	const refused: Refused[] = [];
 	const elements = state.elements;
-	for (const at = new MarkupCursor(html, elements); at.next();) {
+	for (const at = new MarkupCursor(html, elements, null, true); at.next();) {
 		if (elements.doubts !== state.doubts && at.kind !== 0) {
 			state.doubts = elements.doubts;
 			state.doubt_at = near(html, at.end);
@@ -343,7 +372,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (elements.contested !== '' && state.contested_at === '')
 			state.contested_at = near(html, at.end);
 		carry_from = -1;
-		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
+		if (at.kind === 0 && at.raw) carry_from = raw_from;
+		else if (at.kind === 0 && at.end === html.length) carry_from = tag_cut(html, at.start, at.end);
 		else if (at.kind === 2) raw_from = -1;
 		else if (at.unclosed) carry_from = at.start;
 		comment = at.kind === 3;
@@ -351,7 +381,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		const templates = state.templates;
 		keep(state, elements.cut);
 		if (templates > 0 && state.templates === 0) frees.push(at.end - offset);
-		if (at.kind === 2 && elements.taken_out !== -1 && state.linked > elements.taken_out)
+		if (elements.taken_out !== -1 && state.linked > elements.taken_out)
 			state.linked = elements.taken_out;
 		if (open !== null && elements.cut < open.height) {
 			const own = at.kind === 2 && at.name === open.name && elements.cut === open.height - 1;
@@ -376,6 +406,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					shadow,
 					template,
 					inert,
+					owner,
+					late,
 					failed: own
 						? open.failed
 						: (open.failed ?? `the <${open.name}> has no end tag of its own`)
@@ -386,6 +418,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (at.kind === 2) continue;
 		const name = at.name;
 		let kind = 0;
+		let fp = '';
 		if (
 			at.space !== false &&
 			open === null &&
@@ -404,23 +437,22 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				raw_body = at.end;
 				raw_name = name;
 			}
-			if (
-				open !== null &&
-				name === 'template' &&
-				elements.pushed &&
-				elements.cut === open.height &&
-				template_kind(
-					name,
-					false,
-					html,
-					at.ne,
-					open.name,
-					(state.kinds[open.height - 1] & K_ROOTED) !== 0
-				) === TEMPLATE_ROOT
-			) {
-				if (start !== -1) refused.push({ name: open.name, failed: OWN_ROOT });
-				open = null;
-				start = -1;
+			if (open !== null && name === 'template' && elements.pushed) {
+				const up = elements.cut - 1;
+				const host = elements.name_at(up);
+				const own = up === open.height - 1;
+				if (
+					(own || (custom_name(host) && test_name(m, host) === true)) &&
+					template_kind(name, false, html, at.ne, host, false) === TEMPLATE_ROOT
+				) {
+					if (start !== -1)
+						refused.push({
+							name: open.name,
+							failed: `${own ? 'it has' : `a <${host}> inside it has`}${OWN_ROOT}`
+						});
+					open = null;
+					start = -1;
+				}
 			}
 			if (open === null) {
 				if (name === 'template') {
@@ -433,8 +465,11 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 						kind = K_TEMPLATE | K_SHADOW;
 					} else kind = K_TEMPLATE | K_PLAIN;
 				} else if (name === 'body') state.in_body = true;
-				else if (name === 'ogygia-region')
-					kind = K_REGION | (region_at(html, at.ne) === 'island' ? K_ISLAND : 0);
+				else if (name === 'ogygia-region') {
+					const region = region_of(html, at.ne);
+					kind = K_REGION | (region.island ? K_ISLAND : 0);
+					fp = region.fp;
+				}
 				const taken = state.in_body && custom_name(name) ? test_name(m, name) : false;
 				if (taken !== false && elements.pushed) {
 					open = {
@@ -450,10 +485,12 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					shadow = state.shadows > 0;
 					template = state.templates > 0;
 					inert = state.inert > 0;
+					owner = state.fps.find((f) => f !== '') ?? '';
+					late = elements.body_ended;
 				}
 			}
 		}
-		if (elements.pushed) opened(state, kind);
+		if (elements.pushed) opened(state, kind, fp);
 	}
 	state.open = open;
 	if (carry_from === -1) state.carry = '';
@@ -466,13 +503,13 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		state.islands.length === 0 &&
 		!elements.foreign_open &&
 		state.templates === 0;
-	let split: Split | null =
-		open !== null && start !== -1 ? { name: open.name, failed: open.failed } : null;
+	const splits: Split[] = [];
 	const own: Span[] = [];
 	for (const s of spans)
 		if (s.start >= offset) own.push({ ...s, start: s.start - offset, end: s.end - offset });
-		else split ??= { name: s.name, failed: s.failed };
-	return { spans: own, split, safe, frees, refused };
+		else splits.push({ name: s.name, failed: s.failed });
+	if (open !== null && start !== -1) splits.push({ name: open.name, failed: open.failed });
+	return { spans: own, splits, safe, frees, refused };
 }
 
 function contested_why(state: ScanState): string {
@@ -498,14 +535,4 @@ function raw_carry(html: string, from: number, body: number, name: string): stri
 	if (name !== 'script') return `${html.slice(from, body)}${html.slice(want)}`;
 	const cut = new ScriptCut(html, body, want);
 	return `${html.slice(from, body)}${SCRIPT_STATES[cut.state]}${html.slice(cut.at)}`;
-}
-
-function opens_at(html: string, from: number, to: number): number {
-	if (to !== html.length) return -1;
-	for (let lt = html.indexOf('<', from); lt !== -1 && lt < to; lt = html.indexOf('<', lt + 1)) {
-		if (lt + 1 === to) return lt;
-		const c = html.charCodeAt(lt + 1) | 32;
-		if ((c >= 97 && c <= 122) || c === 33 || c === 47) return lt;
-	}
-	return -1;
 }

@@ -77,15 +77,6 @@ describe('Switcher', () => {
 		await p.done();
 	});
 
-	it("says a missing option goes to that value's first page, not a fallback", async () => {
-		const p = picker();
-		const items = await open(p.triggers()[1]);
-		const titles = items.map((i) => i.title);
-		await userEvent.keyboard('{Escape}');
-		await p.done();
-		expect(titles).toEqual(['en', 'fr: this page is not in fr; goes to its first page']);
-	});
-
 	it('navigates to the chosen option', async () => {
 		const p = picker();
 		const items = await open(p.triggers()[0]);

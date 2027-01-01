@@ -43,7 +43,7 @@ on:
       - '.github/workflows/pkg-pr-new.yml'
   workflow_dispatch:
 
-# turbo's remote cache (Vercel, the purus-projects team), shared with the e2e workflow
+# turbo's remote cache (the self-hosted turbo-cache worker on Cloudflare), shared with the e2e workflow
 env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ vars.TURBO_TEAM }}

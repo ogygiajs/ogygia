@@ -35,11 +35,11 @@ The readers are found in the code: the route's page and layouts, every component
 
 The verdicts:
 
-- **read by an island**: it must ship.
-- **server only, not shipped**: the good case.
-- **server only, but shipped**: rendered into the HTML and also in the seed for no island, because the shaping couldn't see who reads it. `seed-server-only` notes 2 KB or more of these.
-- **nobody reads it**: fetched for no one, so the load's wait behind it is pure waste. `key-unread` warns, with exactly which rows of the render build only those keys and what they cost ([Unused data](/docs/devtools/profiler/slow-patterns#work-for-data-nothing-reads)).
-- **unknown**: a reader couldn't be scanned, or an island takes the whole page. No key is called unread while any of its readers is unknown.
+- *read by an island*: it must ship.
+- *server only, not shipped*: the good case.
+- *server only, but shipped*: rendered into the HTML and also in the seed for no island, because the shaping couldn't see who reads it. `seed-server-only` notes 2 KB or more of these.
+- *nobody reads it*: fetched for no one, so the load's wait behind it is pure waste. `key-unread` warns, with exactly which rows of the render build only those keys and what they cost ([Unused data](/docs/devtools/profiler/slow-patterns#work-for-data-nothing-reads)).
+- *unknown*: a reader couldn't be scanned, or an island takes the whole page. No key is called unread while any of its readers is unknown.
 
 In the JSON it's `lineage`.
 
@@ -51,11 +51,11 @@ A key in red is fetched and shipped for no one. A load whose source the profiler
 
 ## Page seed {#the-seed-explained}
 
-Every top-level `page.data` key in the seed, with its size and **why it ships**:
+Every top-level `page.data` key in the seed, with its size and *why it ships*:
 
 - an island's client code reads it (the build's answer, from seed shaping);
 - an island's props reference it (a seed reference, so the data isn't written twice);
-- **whole**, because some island reads `page.data` without naming keys. Everything ships, and the report names that island (`seed-whole`).
+- *whole*, because some island reads `page.data` without naming keys. Everything ships, and the report names that island (`seed-whole`).
 
 Keys that seed shaping left out are greyed, so you can see what was trimmed, and clicking a key shows who asks for it. When the seed left the fast JSON lane for devalue, the value that forced it appears in the heading (`seed-devalue`).
 
@@ -65,7 +65,7 @@ Findings: `seed-whole`; `seed-explainer` when no island takes it whole but one k
 
 ## Oversized island data {#an-island-that-ships-all-the-page-data}
 
-An island that takes `page.data` whole (through `Object.keys(page.data)`, a spread, or by handing the object on) makes every key ship to the browser on every page view. The **ships all page data** card (`seed-whole-read`) points at the line in the island that does it and the bytes the seed ships. Read the keys by name instead, as above.
+An island that takes `page.data` whole (through `Object.keys(page.data)`, a spread, or by handing the object on) makes every key ship to the browser on every page view. The *ships all page data* card (`seed-whole-read`) points at the line in the island that does it and the bytes the seed ships. Read the keys by name instead, as above.
 
 ## Document bytes {#the-document-byte-by-byte}
 
@@ -87,7 +87,7 @@ Each deferred hole the page rendered, named by its component and its props as wr
 - `hole-cache` notes the hits of one that did.
 - `hole-uncached` notes holes with no `maxAge` that take 20 ms or more a render, which could take one if their content is the same for every visitor for a while.
 
-The dashboard's **Holes on this server** adds up every hole the server answered ([Hole statistics](/docs/devtools/profiler/compare#holes-on-this-server)).
+The dashboard's *Holes on this server* adds up every hole the server answered ([Hole statistics](/docs/devtools/profiler/compare#holes-on-this-server)).
 
 ## Framework overhead {#ogygias-own-cost}
 
@@ -95,7 +95,7 @@ A page profile shows what ogygia's handle added: its transform's wall time, the 
 
 Kit's own costs that grow with the document are named too:
 
-- **ETag**: Kit hashes the whole HTML for its ETag on a page that doesn't stream. `kit-etag` notes it at 3 ms and 3% of busy time or more. A streamed page skips the hash.
-- **`devalue.uneval`** of the server load data, which Kit runs on every page as each load returns: `kit-uneval` notes it at 3 ms and 3% of busy time. A `csr = true` page puts that copy in the HTML for Kit's client router. A `csr = false` page never reads it, but Kit still builds it on every request and drops it, so the fix either way is returning less from server loads. Islands take what they read from ogygia's own seed, shaped apart from it.
+- *ETag*: Kit hashes the whole HTML for its ETag on a page that doesn't stream. `kit-etag` notes it at 3 ms and 3% of busy time or more. A streamed page skips the hash.
+- *`devalue.uneval`* of the server load data, which Kit runs on every page as each load returns: `kit-uneval` notes it at 3 ms and 3% of busy time. A `csr = true` page puts that copy in the HTML for Kit's client router. A `csr = false` page never reads it, but Kit still builds it on every request and drops it, so the fix either way is returning less from server loads. Islands take what they read from ogygia's own seed, shaped apart from it.
 
 In the JSON it's `kit`.

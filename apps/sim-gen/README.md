@@ -34,5 +34,5 @@ SIM_PLANS=<plan.json>,... pnpm --filter sim-gen sim:browser --project chromium
 
 That script is not called `e2e` on purpose: CI has no generated app to build.
 
-More: [`internal/notes/dst.md`](../../internal/notes/dst.md), "The random app" and "The real-browser
-tier".
+More: the random app is [`internal/sim/src/gen.ts`](../../internal/sim/src/gen.ts), the real-browser
+tier [`internal/sim/src/differ.ts`](../../internal/sim/src/differ.ts).

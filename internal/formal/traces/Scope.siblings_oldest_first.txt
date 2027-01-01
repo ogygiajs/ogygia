@@ -1,0 +1,31 @@
+Scope, with the planted bug siblings_oldest_first: a close closes its children oldest first
+It breaks SiblingsNewestFirst.
+
+1. It starts.
+     aborted = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     thrown = {}
+     ran = <<0, 0, 0>>
+     snap = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     threw = {}
+     shut = "none"
+     closed = [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, side |-> <<>>, leaf |-> <<>>]
+     saved = [top |-> {}, mid |-> {}, side |-> {}, leaf |-> {}]
+     owed = [top |-> "none", mid |-> "none", side |-> "none", leaf |-> "none"]
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App closes.
+     shut: "none"
+       -> "top"
+     closed: [top |-> FALSE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> TRUE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+     stack: <<>>
+       -> <<[scope |-> "top", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+3. Closes children.
+     shut: "top"
+       -> "mid"
+     closed: [top |-> TRUE, mid |-> FALSE, side |-> FALSE, leaf |-> FALSE]
+       -> [top |-> TRUE, mid |-> TRUE, side |-> FALSE, leaf |-> FALSE]
+     stack: <<[scope |-> "top", phase |-> "children", list |-> <<>>, errs |-> {}]>>
+       -> <<[scope |-> "top", phase |-> "child_returned", list |-> <<>>, errs |-> {}], [scope |-> "mid", phase |-> "children", list |-> <<>>, errs |-> {}]>>

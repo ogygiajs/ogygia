@@ -4,22 +4,42 @@ Tiny typed state machines for [ogygia](https://ogygiajs.dev). The server, the br
 
 A machine is in one state at a time, and each state lists where it can go next. Every move goes through one place, which gives you three things a pile of flags cannot:
 
-- **Work that cannot land late.** Each visit to a state is a scope (`m.scope`). `m.scope.task()` runs async work for that visit. Leaving the state aborts the work and turns its answer into `STALE`, even if the machine comes back to the same state later.
-- **Cleanups that run exactly once.** A listener, a timer, an observer or a cleanup given to `m.scope` belongs to the visit. Leaving lets go of it.
-- **Waits that never hang.** `wait()` settles with `STALE` as soon as the state it waits for can no longer be reached.
+- **Work that cannot land late.** Each visit to a state is a life (`m.visit()`). `m.visit().task()` runs async work for that visit. Leaving the state aborts the work and turns its answer into `STALE`, even if the machine comes back to the same state later.
+- **Cleanups that run exactly once.** A listener, a timer, an observer or a cleanup given to `m.visit()` belongs to the visit. Leaving lets go of it.
+- **Waits that never hang.** `$wait()` settles with `STALE` as soon as the state it waits for can no longer be reached.
 
-## Install
+The package is internal to ogygia: its machines are written with the `$machine` macro, which only ogygia's own builds compile (`internal/macros/`), and its API changes with them.
 
-```bash
-pnpm add @ogygia/machine
-```
+## Which one, and what it rules out
+
+Each primitive exists so that a family of bugs cannot be written. Pick by the need:
+
+| Need                                                           | Use                                    | What it rules out                                                                                                                                  |
+| -------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A thing that moves between named states                        | `$machine`                             | illegal moves (a type error, and a coded refusal at runtime)                                                                                       |
+| Async work that must not land late                             | `m.visit().task()` / `scope().task()`  | a stale answer applied after the state moved on: it returns `STALE`                                                                                |
+| Cleanups, listeners, timers, observers                         | `scope()` (or the visit's `m.visit()`) | leaks and double cleanups: each runs exactly once, when the owner ends                                                                             |
+| One in-flight job per key, shared by every caller              | `flights()`                            | duplicate fetches, failed results cached forever (a failure is never kept)                                                                         |
+| Retries and backoff                                            | `policy()`                             | ad hoc retry loops with different rules in different places                                                                                        |
+| Work that must be sent, in order, and survive failures         | `outbox()`                             | silently dropped or reordered sends                                                                                                                |
+| Several changes that land together or not at all               | `stage()`                              | half-applied updates                                                                                                                               |
+| Freshness ("is this answer still about the current thing?")    | `world()` stamps                       | comparing stale ids by hand. A `world` is about freshness; a `scope` is about lifetime                                                             |
+| Events on one owner handled one at a time                      | `mailbox()`                            | two handlers seeing each other's half-done work                                                                                                    |
+| Exclusive access                                               | `lock()`                               | two owners writing at once                                                                                                                         |
+| A cap on work in flight, first come first served               | `queue()`                              | hand-written semaphores; a freed place taken out of turn; a waiter that waits forever                                                              |
+| A choice made from several finite inputs (flags, small unions) | `decisions()`                          | unhandled or contradictory combinations, dead flags, and choices scattered over nested ternaries: every row can be listed, snapshotted and checked |
+
+- A wait never hangs. If what it waits for can no longer happen, it settles with `STALE`.
+- Machines are functions and plain data, never classes to extend. The definition is data, so
+  `graph()` can read it.
+
+The model-checked promises in `internal/formal/promises/` quote this page; `internal/checks/doc-refs.ts`
+fails when a quoted line is no longer here.
 
 ## Use
 
 ```ts
-import { machine, STALE } from '@ogygia/machine';
-
-const hole = machine<{
+const hole = $machine<{
 	idle: {};
 	fetching: { attempt: number };
 	answered: { html: string };
@@ -35,27 +55,27 @@ const hole = machine<{
 	}
 });
 
-const h = hole.create();
+const h = $machine.$run(hole);
 
-h.go('fetching', { attempt: 1 });
-const html = await h.scope.task((signal) => fetch(url, { signal }).then((r) => r.text()));
-if (html === STALE) return; // it moved on meanwhile
-h.move('fetching', 'answered', { html }); // only if it is still fetching
+h.$go('fetching', { attempt: 1 });
+// (STALE when it moved on meanwhile: `$await` returns then)
+const html = $await(h.visit().task((signal) => fetch(url, { signal }).then((r) => r.text())));
+h.$move('fetching', 'answered', { html }); // only if it is still fetching
 
 const s = h.now; // narrows on `kind`
 if (s.kind === 'answered') s.html;
 ```
 
-The first call (`machine<{ ... }>()`) takes each state's data. The second reads the exact steps, so a move they do not allow is a type error: `h.move('idle', 'answered')` does not compile.
+The first call (`$machine<{ ... }>()`) takes each state's data. The second reads the exact steps, so a move they do not allow is a type error: `h.$move('idle', 'answered')` does not compile. The build reads the definition and checks it; a production build writes it as ints (`compiledRunDef`), and each `$go`, `$move`, `$wait` and `$kind` as the state's int.
 
-|                         |                                                                                                                                                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `now`                   | The state it is in: `kind` plus that state's data. A new value on every visit (`m.now === saved`).                                                                                                                   |
-| `go(to, data?)`         | Moves along a step from wherever it is. `true` when it moved.                                                                                                                                                        |
-| `move(from, to, data?)` | Moves only if it is still in `from` (`false`, quietly, when something else moved it first).                                                                                                                          |
-| `scope`                 | This visit's [scope](#scopes): `scope.task(work)` is `STALE` once the machine leaves, `scope.defer(cleanup)` runs as it leaves, `scope.on` / `.timeout` / `.watch` hold a listener, timer or observer for the visit. |
-| `wait(kind)`            | The next time it is in `kind`, or `STALE` once `kind` cannot be reached.                                                                                                                                             |
-| `stop()`                | Ends the machine: aborts its tasks, runs its cleanups, settles its waits, refuses every move after.                                                                                                                  |
+|                          |                                                                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `now`                    | The state it is in: `kind` plus that state's data. A new value on every visit (`m.now === saved`).                                                                                                                   |
+| `$go(to, data?)`         | Moves along a step from wherever it is. `true` when it moved.                                                                                                                                                        |
+| `$move(from, to, data?)` | Moves only if it is still in `from` (`false`, quietly, when something else moved it first).                                                                                                                          |
+| `visit()`                | This visit's life (a [scope](#scopes)'s record): `task(work)` is `STALE` once the machine leaves, `defer(cleanup)` runs as it leaves, `listen` / `later` / `watch` hold a listener, timer or observer for the visit. |
+| `$wait(kind)`            | The next time it is in `kind`, or `STALE` once `kind` cannot be reached.                                                                                                                                             |
+| `stop()`                 | Ends the machine: aborts its tasks, runs its cleanups, settles its waits, refuses every move after.                                                                                                                  |
 
 A move the steps do not allow throws in dev and in tests. In production it is refused (`false`), the machine stays where it is, and the move is printed once with its code: [machine_illegal_move](https://ogygiajs.dev/e/machine_illegal_move).
 
@@ -64,7 +84,7 @@ A move the steps do not allow throws in dev and in tests. In production it is re
 A state in `after` lasts at most `ms`. Still in it when the time is up, the machine takes the step `to` (one of that state's own steps, checked as you write it), with that state's data made from the one it leaves.
 
 ```ts
-const hole = machine<{ idle: {}; fetching: { attempt: number }; failed: { attempt: number } }>()({
+const hole = $machine<{ idle: {}; fetching: { attempt: number }; failed: { attempt: number } }>()({
 	name: 'hole',
 	initial: 'idle',
 	steps: { idle: ['fetching'], fetching: ['idle', 'failed'], failed: ['fetching'] },
@@ -75,11 +95,11 @@ const hole = machine<{ idle: {}; fetching: { attempt: number }; failed: { attemp
 });
 ```
 
-Leaving the state first, or `stop()`, cancels the time; coming back starts it again. The timed step is a move like any other: the visit's scope closes, waits and observers hear it. Only a state with a timeout pays for a timer.
+Leaving the state first, or `stop()`, cancels the time; coming back starts it again. The timed step is a move like any other: the visit's life closes, waits and observers hear it. Only a state with a timeout pays for a timer.
 
 ## The definition as data
 
-`hole.graph()` gives every state, its steps, whether it is final and its timeout, as plain data (devtools draw it, docs show it). `hole.paths()` gives paths from `initial` that between them take every step: drive a machine down each in a test and every move the definition allows has run.
+`graph(hole)` gives every state, its steps, whether it is final and its timeout, as plain data (devtools draw it, the formal models are made from it). It draws in dev and rules builds: a production definition carries no names.
 
 ## Scopes
 
@@ -134,10 +154,11 @@ A parent closed from inside one of its children's cleanups waits for that child'
 Keyed async work that callers share: one flight per key at a time, its answer kept as long as you say, and never a failure.
 
 ```ts
-import { flights, STALE } from '@ogygia/machine';
+import { flights, policy, STALE } from '@ogygia/machine';
 
 // one key: a lazy chunk, loaded once and kept; a failed load is tried again by the next get
-const core = flights({ run: () => import('./hydrate-core.ts'), retries: 1 });
+const download = policy({ attempts: 2, backoff: 0, jitter: 0, deadline: Infinity });
+const core = flights({ run: () => import('./hydrate-core.ts'), retry: download });
 const mod = await core.get();
 
 // keyed: pages, shared while they load, kept 8 s when cacheable, 4 MB at most
@@ -164,7 +185,7 @@ const checkouts = flights.keyed<Spec>()({
 | `flights.keyed<I>()({ key })`             | The keyed form: inputs with the same `key` fields are the same flight. Default (`flights()`): the input itself. |
 | `keep`                                    | How long an answer stays, ms (or made from the answer). `0` keeps nothing. Default: until `max` lets it go.     |
 | `max` / `weigh(answer)`                   | The most total weight kept (default 1000, weight 1: a count); the least recently used go first.                 |
-| `retries`                                 | Tries again at once, inside one flight, before it fails.                                                        |
+| `retry`                                   | A `policy()`: tries again inside one flight, with its waits, before it fails.                                   |
 | `get(input, { signal, fresh, priority })` | Joins, gives the kept answer, or starts a flight. `STALE` when it was dropped or this caller left.              |
 | `peek(key)`                               | What the key holds now (`flying`, or `kept` with its answer and when it landed), without starting anything.     |
 | `drop(key \| (key, entry) => …)`          | Takes kept answers out and ends flights in progress: their callers get `STALE`, nothing they answer is kept.    |
@@ -259,7 +280,7 @@ shapes.get('circle');
 
 ### Definer calls
 
-A plugin's definer (`content()`, `flag()`) owns what it defines by the run of the module that called it. In dev, ogygia's transform marks each such call: `defineRun(id)` runs at the top of the module, once per evaluation, and its calls go through the wrapper it returns. The definer reads that run with `defining()`.
+A plugin's definer (`content()`, `defineFlags()`) owns what it defines by the run of the module that called it. In dev, ogygia's transform marks each such call: `defineRun(id)` runs at the top of the module, once per evaluation, and its calls go through the wrapper it returns. The definer reads that run with `defining()`.
 
 ```ts
 import { defining, registry, scope } from '@ogygia/machine';
@@ -325,26 +346,26 @@ const downloads = queue<Download>({
 		{ max: 3, holds: (d) => d.is_guess }, // at most 3 guesses at once
 		{ max: 3, holds: (d) => d.is_fragment }
 	],
-	budget: { ms: 16, yield: (resume) => void yield_task().then(resume), settle: true },
+	budget: { ms: 16, yield: (resume) => void yield_task().then(resume) },
 	start: (d, place) => d.begin(place)
 });
 gate.on('open', () => downloads.recheck());
 ```
 
-|                             |                                                                                                                                                                                                                                                                                              |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `max`                       | Optional: no cap when left out. A queue with no `max` and no window counts no places: `holding` stays 0 and a release does nothing.                                                                                                                                                          |
-| `priority(job)`             | The higher starts first; ties keep the order pushed. Read for every waiting job at the start of each pass.                                                                                                                                                                                   |
-| `ready(job)`                | A job that is not ready is passed over, and the jobs behind it still start.                                                                                                                                                                                                                  |
-| `windows: [{ max, holds }]` | Caps beside `max`, each over the jobs it `holds`. A job is counted in its windows from its start until its place is released (once). A job may be in several.                                                                                                                                |
-| `budget: { ms, yield }`     | A drain that has started jobs for `ms` (by `now`) while jobs still wait calls `yield(resume)` and goes on with a new pass when resumed. The first start of a drain goes out at once.                                                                                                         |
-| `budget.defer`              | A drain begins with a yield: no job starts in the step that pushed it, and one yield starts every job queued before it.                                                                                                                                                                      |
-| `budget.settle`             | After each start the drain waits a microtask: work the start hands on by a promise takes its first step (and counts against the budget) before the next job is chosen. The drain ends a microtask after its last pass, so what those first steps ask for is one more pass, not a drain each. |
-| `recheck()`                 | What a pass reads (a priority, a job's readiness, its windows) changed: the queue drains again.                                                                                                                                                                                              |
+|                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `max`                       | Optional: no cap when left out. A queue with no `max` and no window counts no places: `holding` stays 0 and a release does nothing.                                                                                                                                                                                                                                                                                                               |
+| `priority(job)`             | The higher starts first; ties keep the order pushed. Read for every waiting job at the start of each pass.                                                                                                                                                                                                                                                                                                                                        |
+| `ready(job)`                | A job that is not ready is passed over, and the jobs behind it still start.                                                                                                                                                                                                                                                                                                                                                                       |
+| `windows: [{ max, holds }]` | Caps beside `max`, each over the jobs it `holds`. A job is counted in its windows from its start until its place is released (once). A job may be in several.                                                                                                                                                                                                                                                                                     |
+| `budget: { ms, yield }`     | A drain that has started jobs for `ms` (by `now`) while jobs still wait calls `yield(resume)` and goes on with a new pass when resumed. The first start of a drain goes out at once. The limit is per drain: without `defer`, a push after a drain ended, in the same task, begins a new drain with a fresh limit.                                                                                                                                |
+| `budget: { ms: 0 }`         | A step per start. A step posts the steps for the other free places (up to the jobs waiting) together, then starts its job, so work that start asks for queues behind them. Each step takes the head of the line when it runs, as one step does: priorities, `cancel` and deadlines are read then, and a step that finds no job or no free place does nothing. A first start that goes out at once (no `defer`) runs before the others are posted. |
+| `budget.defer`              | A drain begins with a yield: no job starts in the step that pushed it, and one yield starts every job queued before it.                                                                                                                                                                                                                                                                                                                           |
+| `recheck()`                 | What a pass reads (a priority, a job's readiness, its windows) changed: the queue drains again.                                                                                                                                                                                                                                                                                                                                                   |
 
 - **A pass reads the line once.** It orders the waiting jobs by priority (whole priorities close together are counted into order, not sorted), then reaches the jobs pushed while it runs, in the order pushed. A push, a release or a `recheck()` while it runs asks for one more pass after it.
 - **Plain queues pay nothing.** With a `max` and without `priority`, `ready`, `windows` and `budget`, the queue starts strictly from the front, a step per job, as above: the same steps as before these options.
-- **A drain never stalls.** A `yield` that throws is reported ([machine_queue_yield_failed](https://ogygiajs.dev/e/machine_queue_yield_failed)) and the drain goes on at once. A rule that throws (`priority`, `ready`, `holds`) ends the drain and throws to whoever woke it; the next push, release or `recheck()` drains again.
+- **A drain never stalls.** A `yield` that throws is reported ([machine_queue_yield_failed](https://ogygiajs.dev/e/machine_queue_yield_failed)) and the drain goes on at once, or, if it called `resume` before it threw, goes on as that resume left it. A rule that throws (`priority`, `ready`, `holds`) ends the drain and throws to whoever woke it; the next push, release or `recheck()` drains again.
 
 ## Outbox
 
@@ -401,7 +422,7 @@ else retries.answered(spent); // that retry got its answer: it is not spent
 
 ## Messages
 
-Every error and warning the package prints has a code and a page at `https://ogygiajs.dev/e/<code>`. `MACHINE_ERRORS` and `MACHINE_WARNINGS` are the tables they come from, by code: each entry's text and page.
+Every error and warning the package prints has a code and a page at `https://ogygiajs.dev/e/<code>`. The tables they come from, `MACHINE_ERRORS` and `MACHINE_WARNINGS` (each entry's text and page, by code), are on the `@ogygia/machine/messages` subpath.
 
 ## Staged changes
 
@@ -628,35 +649,38 @@ expect(table(wake)).toMatchSnapshot();
 
 ## The runtime under the makers
 
-`machine()`, `scope()`, `flights()`, `queue()`, `cache()` and `say()` are thin over a leaner runtime. ogygia's own packages call it directly, because its records carry their moves as methods and make no handle or closure per call. An app rarely needs it: the makers above behave the same.
+`$machine`, `scope()`, `flights()`, `queue()`, `cache()` and `say()` are thin over a leaner runtime. ogygia's own packages call it directly, because its records carry their moves as methods and make no handle or closure per call.
 
 ```ts
-import { createRun, lifeOf, rootLife, runDefinition, scope } from '@ogygia/machine';
+import { createRun, lifeOf, rootLife, scope } from '@ogygia/machine';
+import { runDefinition } from '@ogygia/machine/testing';
 
+// a test's machine: source writes `$machine`
 const door = runDefinition<{ shut: {}; open: {} }>()({
 	name: 'door',
 	initial: 'shut',
 	steps: { shut: ['open'], open: ['shut'] }
 });
-const m = createRun(door); // a `Run`: m.kind, m.now, m.go('open'), m.visit() (the visit's life)
+const m = createRun(door); // a `Run`: m.$kind, m.now, m.$go('open'), m.visit() (the visit's life)
 const page = rootLife('page'); // a `Life`: the record a `Scope` is a view of
 lifeOf(scope()); // a public scope is its own life
 ```
 
-|                                                                                                                                              |                                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `runDefinition<S>()(config)`                                                                                                                 | A definition, as `machine<S>()` takes it (the same `Config`, the same refusals), as plain data (`RunDef`).                                       |
-| `runDef(config)`                                                                                                                             | The same, untyped: what ogygia's `$machine` keeps in dev and rules builds.                                                                       |
-| `compiledRunDef(name, names, init, ...)`                                                                                                     | A definition the build already read and checked: what `$machine` writes in production (no step names, so `graph()` and `paths()` are off there). |
-| `createRun(def, data?)`                                                                                                                      | A running machine (`Run`, typed by `RunOf<typeof def>`), in its initial state.                                                                   |
-| `graph(def)` / `paths(def)`                                                                                                                  | A definition's graph and covering paths, as `Definition.graph()` / `.paths()` (dev and rules builds).                                            |
-| `Life`, `rootLife(label?)`                                                                                                                   | The record a `Scope` is a view of, and a new root one.                                                                                           |
-| `lifeOf(scope)`                                                                                                                              | The life of a scope (the same object).                                                                                                           |
-| `heldBy(life)`                                                                                                                               | How many listeners, timers, cleanups and open children it still holds (0 once closed): what a leak test reads.                                   |
-| `ENDED_LIFE`                                                                                                                                 | A life closed for good: what late work is given.                                                                                                 |
-| `DISPOSE`                                                                                                                                    | `Symbol.dispose`, or the registered symbol where the runtime has none.                                                                           |
-| `plainFlights`                                                                                                                               | `flights()` without `world`, `weigh`, `touches` or a key of two fields: a page that needs none carries none of their code.                       |
-| `plainQueue` / `passQueue`                                                                                                                   | `queue()` split by kind: a bounded first-come-first-served line, and a line that ranks, gates, windows or budgets.                               |
-| `lru({ max, name?, owner? })`                                                                                                                | `cache()` with only `max`: each value weighs 1 and stays until it is the least recently used.                                                    |
-| `checkFlights`, `checkPlainFlights`, `checkQueue`, `checkPlainQueue`, `checkCache`, `checkSay`                                               | The makers' option checks alone: they throw [machine_bad_option](https://ogygiajs.dev/e/machine_bad_option) for an option the maker refuses.     |
-| `trustedFlights`, `trustedPlainFlights`, `trustedQueue`, `trustedPassQueue`, `trustedPlainQueue`, `trustedCache`, `trustedLru`, `trustedSay` | Each maker without its checks, for options a build already checked. ogygia's build rewrites its own literal calls to these.                      |
+A `Run`'s `$go`, `$move`, `$wait` and `$kind` start with `$` because ogygia's build rewrites them for a `$machine` definition: a production build moves and reads by the state's int. Written without the `$`, the build refuses them.
+
+|                                                                                                                                              |                                                                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `runDef(config)`                                                                                                                             | A definition, untyped, as plain data (`RunDef`): what `$machine` keeps in dev and rules builds.                                              |
+| `runDefinition<S>()(config)`                                                                                                                 | `@ogygia/machine/testing`: the same, typed as `$machine<S>()` types it, for a test.                                                          |
+| `compiledRunDef(name, size, initial, masks, timed?)`                                                                                         | A definition the build already read and checked: what `$machine` writes in production (no step names, so `graph()` is off there).            |
+| `createRun(def, data?)`                                                                                                                      | A running machine (`Run`, typed by `RunOf<typeof def>`), in its initial state: what `$machine.$run(def, data?)` compiles to.                 |
+| `graph(def)`                                                                                                                                 | A definition's graph (dev and rules builds).                                                                                                 |
+| `Life`, `rootLife(label?)`                                                                                                                   | The record a `Scope` is a view of, and a new root one.                                                                                       |
+| `lifeOf(scope)`                                                                                                                              | The life of a scope (the same object).                                                                                                       |
+| `ENDED_LIFE`                                                                                                                                 | A life closed for good: what late work is given.                                                                                             |
+| `DISPOSE`                                                                                                                                    | `Symbol.dispose`, or the registered symbol where the runtime has none.                                                                       |
+| `plainFlights`                                                                                                                               | `flights()` without `world`, `weigh`, `touches` or a key of two fields: a page that needs none carries none of their code.                   |
+| `plainQueue` / `passQueue`                                                                                                                   | `queue()` split by kind: a bounded first-come-first-served line, and a line that ranks, gates, windows or budgets.                           |
+| `lru({ max, name?, owner? })`                                                                                                                | `cache()` with only `max`: each value weighs 1 and stays until it is the least recently used.                                                |
+| `checkFlights`, `checkPlainFlights`, `checkQueue`, `checkPlainQueue`, `checkCache`, `checkSay`                                               | The makers' option checks alone: they throw [machine_bad_option](https://ogygiajs.dev/e/machine_bad_option) for an option the maker refuses. |
+| `trustedFlights`, `trustedPlainFlights`, `trustedQueue`, `trustedPassQueue`, `trustedPlainQueue`, `trustedCache`, `trustedLru`, `trustedSay` | Each maker without its checks, for options a build already checked. ogygia's build rewrites its own literal calls to these.                  |

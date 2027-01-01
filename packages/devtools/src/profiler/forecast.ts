@@ -11,6 +11,7 @@ import type { Pattern, PatternKind } from './patterns.ts';
 import type { CallStack } from './analyze.ts';
 import { tokens } from './source-scan.ts';
 import { saving_of } from './saving.ts';
+import { median } from './stats.ts';
 
 export { saving_of };
 
@@ -90,9 +91,7 @@ export function forecast_of(
 ): Forecast | undefined {
 	const { wait_cap, cpu_cap, stacks } = inputs;
 	if (!runs?.length) return undefined;
-	const sorted = [...runs].sort((a, b) => a - b);
-	const mid = sorted.length >> 1;
-	const now = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+	const now = median(runs);
 	const n = runs.length;
 	/** one saving: a pattern's fix, or deleting work for data nothing reads, with the lines it
 	 *  stands on (what it shares with another saving) */
@@ -308,14 +307,12 @@ export function forecast_of(
 	let measured: { after: number; ms: number; renders: number } | undefined;
 	const ar = inputs.answers_runs;
 	if (cached && ar?.length) {
-		const s = [...ar].sort((a, b) => a - b);
-		const h = s.length >> 1;
-		const ms = s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+		const ms = median(ar);
 		const rest = cached.tops.filter((t) => !caching(t.top)).map((t) => t.top);
 		measured = {
 			after: saving_of(rest, { wait: wait_cap, cpu: cpu_cap }, ms).after,
 			ms,
-			renders: s.length
+			renders: ar.length
 		};
 	}
 	const answers_after = measured?.after ?? cached?.after;

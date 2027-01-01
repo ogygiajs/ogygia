@@ -203,14 +203,23 @@ export const CONTENT_ERRORS = {
 			the next change. Fix the content, or the outline.
 		`
 	},
-	content_search_section_starts: {
-		text: (a: { detail: string }): string =>
-			`a page's search sections are out of order: ${a.detail}`,
+	content_search_page_refused: {
+		text: (a: { page: string | null; line: number | null; message: string }): string =>
+			`the search index cannot read ${a.page === null ? 'a page' : `the page ${a.page}`}${a.line === null ? '' : `, line ${a.line}`}, mdsvex refuses it: ${a.message}`,
 		details: (): string => prose`
-			The search index splits each page into sections at its headings, in the order the page
-			lists them. Two headings found on one line, or a later one found above an earlier one,
-			would hand one section's text to another. This is a bug in ogygia: please report it with
-			the page's source.
+			The search index reads a page that markdown() did not compile (a source's own text) with
+			mdsvex, the parser markdown() compiles with. A page mdsvex refuses (a footnote with no
+			definition, say) has no sections to index. Fix the page where the message says.
+		`
+	},
+	content_search_sections_invalid: {
+		text: (a: { id: string }): string =>
+			`the search index cannot read the sections of ${a.id}: its module's \`__ogygia_sections\` did not give a list of sections`,
+		details: (): string => prose`
+			A page module markdown() compiles exports \`__ogygia_sections\`, which loads the page's
+			search sections. This one loaded something else, so the page has no sections to index.
+			The module was not compiled by this version of markdown(), or something rewrote it:
+			build again, and check what else transforms the page.
 		`
 	},
 	content_search_index_fetch_failed: {
@@ -236,6 +245,16 @@ export const CONTENT_ERRORS = {
 			\`Search\`) for a term, and the engine failed (the error follows the message): a worker
 			that crashed, a backend that is down. The palette shows the error in place of results.
 			The next term typed asks again.
+		`
+	},
+	content_search_sections_load_failed: {
+		text: (a: { reason: string }): string =>
+			`the search index could not load its section reader: ${a.reason}`,
+		details: (): string => prose`
+			The search index reads each page's sections with a part of \`@ogygia/content\` it loads
+			on first use, so importing the package does not load the markdown compiler. That part did
+			not load, for the reason the message gives: an install that is broken, or a bundle that
+			left it out. Install \`@ogygia/content\` again, and check what bundles the server.
 		`
 	},
 	content_search_engine_missing: {

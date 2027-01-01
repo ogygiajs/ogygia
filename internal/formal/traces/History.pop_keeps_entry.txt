@@ -1,0 +1,22 @@
+History, with the planted bug pop_keeps_entry: a Back or Forward that keeps the page on screen leaves the router on the entry it left, so the address bar's entry and the router's differ, and its next step reads the wrong one
+It breaks OnItsEntry.
+
+1. It starts.
+     url = <<"p1">>
+     steps = 0
+     at = 1
+     cur = 1
+     screen = "p1"
+     hist = <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"]>>
+     last = [kind |-> "start", fetched |-> "", landed |-> ""]
+2. Fragment.
+     url: <<"p1">>
+       -> <<"p1", "p1">>
+     steps: 0
+       -> 1
+     at: 1
+       -> 2
+     hist: <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"]>>
+       -> <<[addr |-> "p1", frag |-> "", e |-> 1, mark |-> TRUE, app |-> "none", shows |-> "p1"], [addr |-> "p1", frag |-> "there", e |-> 2, mark |-> TRUE, app |-> "none", shows |-> "p1"]>>
+     last: [kind |-> "start", fetched |-> "", landed |-> ""]
+       -> [kind |-> "there", fetched |-> "", landed |-> "kept"]

@@ -178,10 +178,9 @@ In dev this throws, so the mismatch is fixed where it starts: give the app one v
 			`\`observe()\` (and \`trace()\`, which is made on it) watches machine moves for tests, ogygia's rules and the simulator. A production build folds the telling out, with the check every move made for an observer, so a watch started there hears nothing. Watch in dev, or in a rules build (\`OGYGIA_RULES=1\`).`
 	},
 	machine_graph_off: {
-		text: (): string =>
-			"a machine definition's graph() and paths() are drawn only in dev and rules builds.",
+		text: (): string => "a machine definition's graph() is drawn only in dev and rules builds.",
 		details: (): string =>
-			`\`graph()\` and \`paths()\` read a definition for tests, devtools' diagrams and the simulator's coverage. A production build leaves the drawing out of every boot. Ask for them in dev, or in a rules build (\`OGYGIA_RULES=1\`).`
+			`\`graph()\` reads a definition for tests, devtools' diagrams and the formal models. A production build leaves the drawing out of every boot. Ask for it in dev, or in a rules build (\`OGYGIA_RULES=1\`).`
 	},
 	machine_flight_raise_failed: {
 		text: (a: { name: string }): string =>
@@ -211,7 +210,7 @@ Catch inside \`stale\` to handle it there.`
 		text: (a: { name: string }): string =>
 			`queue ${a.name}: its budget's \`yield\` threw as the drain handed the thread back.`,
 		details: (): string =>
-			`A \`queue()\` with a \`budget\` had started jobs for its \`ms\` and called the budget's \`yield\` to hand the thread back, and it threw. A drain that waits for a \`resume\` that never comes would leave every waiting job waiting forever, so the queue goes on at once instead: the error goes to the page's error handler (\`reportError\`: the console and \`window.onerror\`), and the drain resumes in this step, without the yield.
+			`A \`queue()\` with a \`budget\` had started jobs for its \`ms\` and called the budget's \`yield\` to hand the thread back, and it threw. A drain that waits for a \`resume\` that never comes would leave every waiting job waiting forever, so the queue goes on at once instead: the error goes to the page's error handler (\`reportError\`: the console and \`window.onerror\`), and the drain resumes in this step, without the yield, or, if the yield called \`resume\` before it threw, goes on as that resume left it.
 
 Make \`yield\` call \`resume\` from a later task, and catch inside it what can fail.`
 	},
@@ -251,11 +250,31 @@ export const MACHINE_WARNINGS: Record<string, Entry<never>> = {};
 type Errors = MachineErrors;
 type ArgsOf<C extends keyof Errors> = Parameters<Errors[C]['text']>[0];
 
+/** The page each ogygia message code has, `https://ogygiajs.dev/e/<code>`: what a reader matches on
+ *  to recognize an ogygia message in console output. */
+export const MESSAGE_PAGES = 'https://ogygiajs.dev/e/';
+
+/**
+ * A code's link with its arguments, `https://ogygiajs.dev/e/<code>?<args>`: the machine's own copy of
+ * core's `code_link` (core's contract/message-link.ts), which it cannot import (core depends on the
+ * machine). An argument with no value is left out; each value is cut to 300 characters. Core's
+ * test/message-links.test.ts pins it to core's byte for byte.
+ */
+export function code_link(code: string, a?: unknown): string {
+	let query = '';
+	if (a && typeof a === 'object') {
+		const params = new URLSearchParams();
+		for (const name in a) {
+			const value = (a as Record<string, unknown>)[name];
+			if (value != null && value !== '') params.set(name, String(value).slice(0, 300));
+		}
+		query = params.toString();
+	}
+	return `${MESSAGE_PAGES}${code}${query ? `?${query}` : ''}`;
+}
+
 function line(code: string, a: Record<string, string>): string {
-	const params = new URLSearchParams();
-	for (const name in a) if (a[name] !== '') params.set(name, a[name].slice(0, 300));
-	const query = params.toString();
-	const link = `https://ogygiajs.dev/e/${code}${query ? `?${query}` : ''}`;
+	const link = code_link(code, a);
 	// dev and the server word it; a production browser bundle prints the link alone. The test sits
 	// here, where it is used, so a bundler folds it and drops the tables with it.
 	const entry =

@@ -60,11 +60,6 @@ describe('fouc-scoped CSS: a lake/island keeps Svelte scoping and never leaks gl
 		expect(css).toMatch(SCOPE_HASH);
 	});
 
-	it('BUG REPRO — bare compile of a <style lang="scss"> component ships UNSCOPED', () => {
-		const css = compileFoucScopedCss(abs, SCSS); // svelte can't parse scss → throws → raw bodies
-		expect(css).not.toMatch(SCOPE_HASH);
-	});
-
 	it('FIX — preprocess (scss→css) + keepScript compiles to scoped selectors', async () => {
 		const pre = await preprocess_component_for_css(SCSS, abs, pkg_root);
 		const css = compileFoucScopedCss(abs, pre, { keepScript: true });

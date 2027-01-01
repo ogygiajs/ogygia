@@ -1,5 +1,5 @@
 /**
- * `ogygia/events` — the PUBLIC surface of the event layer (internal/notes/devtools.md, Rung 0).
+ * `ogygia/events` — the PUBLIC surface of the event layer (internal/notes/devtools.md).
  * Deliberately minimal: types + the bus + sink helpers. Everything downstream (the devtools UI, the
  * REPL, the Boundary lens, the Vite devtools plugin) is a consumer of what's here; ogygia itself
  * carries no UI opinion.

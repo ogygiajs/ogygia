@@ -15,6 +15,10 @@ packages:
   - '!internal/repro-kit3'
   # Runnable demos (the MFE federation trio + contracts) — consume the live packages/ogygia (over packages/core).
   - 'examples/mfe/*'
+  # The flags examples: each a SvelteKit app with its own browser suite.
+  - 'examples/flags/*'
+  # The postrender examples: one app per CDN, run behind its emulated edge, each with a browser suite.
+  - 'examples/postrender/*'
 allowBuilds:
   # A transitive dep of sass-embedded (a devDependency, for compiling `<style lang="scss">` in tests).
   # Its native watcher build is not needed — sass compileString works without it — and CI's
@@ -33,7 +37,7 @@ allowBuilds:
 catalog:
   # svelte + kit
   svelte: 5.57.3
-  '@sveltejs/kit': ^2.70.2
+  '@sveltejs/kit': ^2.70.4
   '@sveltejs/vite-plugin-svelte': ^7.2.0
   '@sveltejs/adapter-cloudflare': ^7.2.10
   '@sveltejs/adapter-node': ^5.5.7
@@ -45,14 +49,21 @@ catalog:
   # build
   # the 8.3 line: the `jumpstart` catalog below is ahead (8.4). The root lists vite too, so a
   # package that has vite only as a peer (vitest's) gets this one, not the newest in the tree.
-  vite: ~8.3.5
-  rolldown: ^1.2.2
+  vite: ~8.3.8
+  # the rolldown that vite 8.3.8 pins exactly: the kit and `@ogygia/compiler` parse with its oxc, and
+  # `internal/compilerkit/test/parser.test.ts` fails if this drifts from vite's, so move them together
+  rolldown: ~1.2.19
   tsdown: ^0.23.4
   typescript: ^6.0.3
-  # oxlint's type-aware rules (`oxlint --type-aware`: typescript/no-deprecated), on typescript-go
-  oxlint-tsgolint: 7.0.2005
+  # TypeScript 7's checker in Rust: its `tsrs` bin is every package's and app's type check
+  # (`tsrs -p …`), and its `tsrs-lint` runs oxlint's type-aware rules (oxlint finds it in the root's
+  # install). svelte-check and the libraries' d.ts emit load the `typescript` module, 6, above
+  # (svelte-check's peer range stops at 6). Exact: a new version can report differently.
+  tsrs: 7.1.0
   '@types/node': ^26.1.2
   magic-string: ^1.4.5
+  estree-walker: ^3.0.3
+  sass-embedded: ^1.104.1
   # the macro compiler's kit (internal/compilerkit): scopes of a parse, and its one walk
   periscopic: ^4.0.3
   zimmerframe: ^1.1.4
@@ -72,25 +83,37 @@ catalog:
   playwright: ^1.62.1
   axe-core: ^4.13.0
   fast-check: ^4.10.2
+  # Heisenbench, the function-level bench engine (internal/heisenbench): it counts the bench files
+  # and runs the measurement-source gate. Needs Node 26.4+.
+  heisenbench: ^0.6.1
   # internal/formal's TLA+ model checker (TLC's language, in WebAssembly: no Java). Exact: a new
   # version can count states differently, and the planted-bug runs read its verdicts
   everystate: 0.4.6
+  # the models' checker (packages/*/test/anumana): every order of events, on @ogygia/machine's real
+  # code. Its repository is private; its pkg.pr.new builds are public, so CI needs no token. A
+  # build by commit: to move the pin, change this line.
+  anumana: https://pkg.pr.new/PuruVJ/anumana@dce70c1
   # the DOM an app's own unit tests run in (`environment: 'jsdom'`): ogygia loads and restores there
   # too. 30, not 31: 27 to 30 throw matching `:defined` in a document with no window (31 does not),
   # and apps still run them
   jsdom: 30.1.3
   # the spec HTML parser the differential tests compare ogygia's own HTML readers against
   parse5: ~8.0.1
+  # the YAML reader the workspace checks use (internal/checks/workspace-shape.ts)
+  yaml: ^2.9.0
   # runtime
   devalue: ^5.9.3
   esm-env: ^1.2.2
   valibot: ^1.4.2
   # content
-  mdsvex: ^0.12.8
-  shiki: ^4.4.1
-  mdast-util-from-markdown: ^2.0.2
-  # compiler: a markdown page's code regions (fences, code spans), read by a CommonMark parser
-  micromark: ^4.0.2
+  # content reads mdsvex's highlight internals (HighlightConfig.block/inline, HighlightContext,
+  # marked @internal), so a minor release may change them: patch releases only
+  mdsvex: ~1.2.0
+  # twoslash hovers through mdsvex's highlighter, optional peers of content
+  '@twinkleplop/twoslash': ^0.3.1
+  '@twinkleplop/twoslash-svelte': ^0.3.1
+  # svelte-dev reads its upstream CommonMark pages, and docs its API reference's JSDoc, as mdsvex's dialect through this
+  '@mdsvex/migrate': ^0.2.1
   # ui
   bits-ui: ^2.18.1
   # image (@ogygia/image): the encoder
@@ -119,16 +142,11 @@ catalogs:
     satori: '>=0.33.0 <1'
     satori-html: ^0.3.0
     '@resvg/resvg-js': ^2.6.0
-    shiki: ^3.0.0 || ^4.0.0
+    '@twinkleplop/twoslash': ^0.3.1
+    '@twinkleplop/twoslash-svelte': ^0.3.1
     svelte: ^5.56.8
     vite: ^8.2.4
-  # TypeScript 7 (the native compiler): the root's, and `@typescript/native` beside TypeScript 6 in
-  # every package and app that runs `tsc` (its `tsc` bin wins the name, so `tsc -p …` is 7), while
-  # svelte-check and the libraries' d.ts emit load the `typescript` module, 6 (svelte-check's peer
-  # range stops at 6).
-  tsgo:
-    typescript: ^7.0.2
-    '@typescript/native': npm:typescript@^7.0.2
+    vitest: ^4.1.12
   # Kit 3, read by core's kit-shim-surface test (internal/kit-sources), and the svelte its peers ask
   # for: its own importer, so they never move the versions ogygia and the apps resolve.
   # (and jumpstart's Kit 3 fixture app, packages/jumpstart/e2e/app-kit3)
@@ -176,3 +194,6 @@ minimumReleaseAgeExclude:
   - '@rolldown/binding-android-arm64@1.2.2'
   - '@rolldown/binding-linux-arm-gnueabihf@1.2.2'
   - '@rolldown/binding-linux-arm64-musl@1.2.2'
+  # ogygia's own bench engine, taken the day it was released (internal/heisenbench); remove after
+  # 2026-12-24 16:16Z
+  - heisenbench@0.6.1

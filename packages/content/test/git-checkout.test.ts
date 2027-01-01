@@ -191,12 +191,6 @@ describe('git loaders on one repo', () => {
 		expect(fs.existsSync(dir)).toBe(false);
 	});
 
-	it('a ref the repository does not have is named as no branch or tag of it', () => {
-		expect(() => materialize(parse_git_spec('a/b@no-such-branch:api'), { root, base_url })).toThrow(
-			/content_git_ref_not_found/
-		);
-	});
-
 	it('a checkout of +doc.svx pages (00-a, 01-b) yields the entries a and b, as folder() reads them', async () => {
 		materialize(parse_git_spec('a/b:site'), { root, base_url });
 		const { code } = rewrite_loaders(`import.meta.og.loader.git('a/b:site')`);

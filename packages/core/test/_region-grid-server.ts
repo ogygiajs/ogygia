@@ -186,7 +186,12 @@ function render_once(
 	const t = (tail = new DocumentTail());
 	set_tail_reader(() => t);
 	if (req.page_version)
-		set_render_page_port({ ready: () => {}, tail: () => '', version: (id) => `&pv=${id}` });
+		set_render_page_port({
+			ready: () => {},
+			answer: (work) => work(),
+			tail: () => '',
+			version: (id) => `&pv=${id}`
+		});
 	const events: unknown[] = [];
 	const records: Array<{ seed: unknown }> = [];
 	set_server_devtools_recorder((e) => events.push(e));

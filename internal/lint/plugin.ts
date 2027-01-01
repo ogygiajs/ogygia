@@ -5,6 +5,7 @@
 
 import { compiler_boundary } from './rules/compiler-boundary.ts';
 import { dispose_by_close } from './rules/dispose-by-close.ts';
+import { dollar_members } from './rules/dollar-members.ts';
 import { downloads_heard } from './rules/downloads-heard.ts';
 import { fake_timers_whole } from './rules/fake-timers-whole.ts';
 import { html_sink } from './rules/html-sink.ts';
@@ -13,7 +14,9 @@ import { no_macro_in_svelte } from './rules/no-macro-in-svelte.ts';
 import { no_promise_cache } from './rules/no-promise-cache.ts';
 import { no_silent_failures } from './rules/no-silent-failures.ts';
 import { no_string_concat } from './rules/no-string-concat.ts';
+import { no_wall_clock_budget } from './rules/no-wall-clock-budget.ts';
 import { one_hash } from './rules/one-hash.ts';
+import { one_message_link } from './rules/one-message-link.ts';
 import { one_markup_walk } from './rules/one-markup-walk.ts';
 import { one_signed_hop } from './rules/one-signed-hop.ts';
 import { owned_effects } from './rules/owned-effects.ts';
@@ -32,6 +35,7 @@ export default {
 		'one-markup-walk': one_markup_walk,
 		'markup-from-vocabulary': markup_from_vocabulary,
 		'one-hash': one_hash,
+		'one-message-link': one_message_link,
 		'no-macro-in-svelte': no_macro_in_svelte,
 		'no-promise-cache': no_promise_cache,
 		'owned-effects': owned_effects,
@@ -44,7 +48,9 @@ export default {
 		'dispose-by-close': dispose_by_close,
 		'tests-read-source': tests_read_source,
 		'fake-timers-whole': fake_timers_whole,
+		'no-wall-clock-budget': no_wall_clock_budget,
 		'downloads-heard': downloads_heard,
+		'dollar-members': dollar_members,
 		'one-signed-hop': one_signed_hop,
 		'prefer-class-for-state': prefer_class_for_state,
 		'runes-as-fields': runes_as_fields,

@@ -7,9 +7,9 @@ related:
   - regions/client-islands
 ---
 
-The [site](/docs/content/sites/site) hands your pages plain data: a sidebar tree, a page view, search hits. The components on this page turn that data into a layout. **`DocsShell`** is a complete docs layout, with a header, the sidebar, search, a theme toggle and a bottom bar on phones. **`BlogShell`** is the same for a blog. Both are built from the public components (`Sidebar`, `Doc`, `Search` and the rest), with nothing private, so anything they do you can rebuild your own way.
+The [site](/docs/content/sites/site) hands your pages plain data: a sidebar tree, a page view, search hits. The components on this page turn that data into a layout. *`DocsShell`* is a complete docs layout, with a header, the sidebar, search, a theme toggle and a bottom bar on phones. *`BlogShell`* is the same for a blog. Both are built from the public components (`Sidebar`, `Doc`, `Search` and the rest), with nothing private, so anything they do you can rebuild your own way.
 
-The shells ship markup and `.og-*` class names, and no CSS. You choose the look with one or two stylesheet imports: the stock theme, one of eight other themes, or your own CSS. This site uses `DocsShell` with its own header and its own skin; the **[Playground ↗](/playground)** uses it with the stock parts and a theme picker in the corner.
+The shells ship markup and `.og-*` class names, and no CSS. You choose the look with one or two stylesheet imports: the stock theme, one of eight other themes, or your own CSS. This site uses `DocsShell` with its own header and its own skin; the *[Playground ↗](/playground)* uses it with the stock parts and a theme picker in the corner.
 
 The plain layout is on [the site page](/docs/content/sites/site#render). Here it is with links in the header, the site name pointing at a separate home page, and a GitHub link added to the tools:
 
@@ -42,16 +42,16 @@ The plain layout is on [the site page](/docs/content/sites/site#render). Here it
 
 `DocsShell` is the default export of `@ogygia/content/docs-shell`. On a wide screen it draws a header (the site name, your links, search, the theme toggle), the sidebar on the left and the page beside it. At 900 pixels wide or less the header and sidebar hide, and a bottom bar takes over: search, the theme toggle and a menu button that opens the sidebar in a sheet.
 
-It needs the site's data one of two ways. **`meta`** is the result of the [`meta` remote](/docs/content/sites/remotes), which keeps the corpus on the server; that's the usual way. **`site`** is the site itself, for a layout that renders in the same pass as the site (see [Start from the scaffold](/docs/content/sites/site#from-zero)). Give it exactly one.
+It needs the site's data one of two ways. *`meta`* is the result of the [`meta` remote](/docs/content/sites/remotes), which keeps the corpus on the server; that's the usual way. *`site`* is the site itself, for a layout that renders in the same pass as the site (see [Start from the scaffold](/docs/content/sites/site#from-zero)). Give it exactly one.
 
-| Prop    | Default                                | What it does                                                                                                                 |
-| ------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `meta`  | none                                   | `{ nav, switcher, data }` from `meta()`. On a [site with dimensions](/docs/content/sites/dimensions), call it with the slug. |
-| `site`  | none                                   | The site, in place of `meta`.                                                                                                |
-| `title` | the site's `data.title`, else `'Docs'` | The site name in the header and the bottom bar, and the end of every page's `<title>`.                                       |
-| `links` | `[]`                                   | `{ text, href }` links in the header's nav row. On phones they show in the sheet, above the nav tree.                        |
-| `base`  | taken from the page                    | The mount prefix. By default it's the URL's path minus the current slug.                                                     |
-| `home`  | `base`                                 | Where the site name links. Set `home="/"` when the docs sit under a separate home page.                                      |
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `meta` | none | `{ nav, switcher, data }` from `meta()`. On a [site with dimensions](/docs/content/sites/dimensions), call it with the slug. |
+| `site` | none | The site, in place of `meta`. |
+| `title` | the site's `data.title`, else `'Docs'` | The site name in the header and the bottom bar, and the end of every page's `<title>`. |
+| `links` | `[]` | `{ text, href }` links in the header's nav row. On phones they show in the sheet, above the nav tree. |
+| `base` | taken from the page | The mount prefix. By default it's the URL's path minus the current slug. |
+| `home` | `base` | Where the site name links. Set `home="/"` when the docs sit under a separate home page. |
 
 `DocsShell` brings its interactive parts as [islands](/docs/regions/client-islands): the sidebar and the bottom bar wake on load and are [kept](/docs/regions/client-islands#keep) across navigations, so the sidebar's highlight glides from page to page; the theme toggle and the version switcher wake on load; search wakes when the browser is idle. It also adds a small script to the `<head>` that applies the saved light or dark choice before the first paint.
 
@@ -61,21 +61,21 @@ The search box needs the index at `{base}/search.json` and the no-JavaScript pag
 
 Every region of `DocsShell` is a snippet prop. Leave it out and the built-in one renders. Pass a snippet and yours renders in its place. Pass `null` (or a value that turns out `undefined`) and the region is gone.
 
-| Snippet   | Arguments      | The built-in                                                                                                                                                       |
-| --------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `skip`    | none           | A "Skip to content" link to `#og-main`, the first thing a keyboard reaches.                                                                                        |
-| `header`  | none           | The whole top header. Replacing or removing it switches the shell to the panel form below.                                                                         |
-| `brand`   | none           | The site name, linking to `home`. It defaults to the site's `data.title` (from `meta` or `site`), and to `'Docs'` when the site has none.                          |
-| `nav`     | none           | The row of `links`.                                                                                                                                                |
-| `tools`   | none           | Search, the language switcher, the theme toggle and `actions`.                                                                                                     |
-| `side`    | none           | Nothing. Content placed at the top of the sidebar, and at the top of the phone menu sheet.                                                                         |
-| `sidebar` | `(tree, base)` | The `Sidebar` island with the nav tree. Your snippet gets the same [tree](/docs/content/sites/site#nav-tree) and base.                                             |
-| `bar`     | `(tree, base)` | The phone bottom bar and its sheet.                                                                                                                                |
-| `actions` | none           | Nothing. Extra buttons (a GitHub link, say) at the end of the built-in `tools`, and in the phone menu sheet. Pass your own `tools` and render them there yourself. |
+| Snippet | Arguments | The built-in |
+| --- | --- | --- |
+| `skip` | none | A "Skip to content" link to `#og-main`, the first thing a keyboard reaches. |
+| `header` | none | The whole top header. Replacing or removing it switches the shell to the panel form below. |
+| `brand` | none | The site name, linking to `home`. It defaults to the site's `data.title` (from `meta` or `site`), and to `'Docs'` when the site has none. |
+| `nav` | none | The row of `links`. |
+| `tools` | none | Search, the language switcher, the theme toggle and `actions`. |
+| `side` | none | Nothing. Content placed at the top of the sidebar, and at the top of the phone menu sheet. |
+| `sidebar` | `(tree, base)` | The `Sidebar` island with the nav tree. Your snippet gets the same [tree](/docs/content/sites/site#nav-tree) and base. |
+| `bar` | `(tree, base)` | The phone bottom bar and its sheet. |
+| `actions` | none | Nothing. Extra buttons (a GitHub link, say) at the end of the built-in `tools`, and in the phone menu sheet. Pass your own `tools` and render them there yourself. |
 
 The regions nest: replace the whole `header`, or keep it and replace only its `brand`, `nav` or `tools`. A `version` axis sits beside the brand, and every other axis, whatever its name, sits in `tools`. On phones the sheet's nav view shows every axis and the `links`; [Let readers switch](/docs/content/sites/dimensions#switcher) explains which axes they show.
 
-When you pass `header`, as a snippet or `null`, the shell takes its **panel form**: the sidebar becomes the whole chrome on a wide screen. Its top row holds `side` and, unless you passed `tools`, the theme toggle; below it come the tools (the version switcher, search, the language switcher, `actions`); then the nav. Phones keep the bottom bar either way. This site passes its own header, removes the panel's tools with `tools={null}`, and puts its section switcher in `side`:
+When you pass `header`, as a snippet or `null`, the shell takes its *panel form*: the sidebar becomes the whole chrome on a wide screen. Its top row holds `side` and, unless you passed `tools`, the theme toggle; below it come the tools (the version switcher, search, the language switcher, `actions`); then the nav. Phones keep the bottom bar either way. This site passes its own header, removes the panel's tools with `tools={null}`, and puts its section switcher in `side`:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -116,8 +116,8 @@ Snippets render on the server. `actions` and `side` also render in the phone she
 
 Inside it go two components:
 
-- **`<BlogList posts={…} />`** is the index: posts newest first, under a heading per year (`group={false}` for one flat list). Each post is a card with its date, title, summary, author and tags, or whatever your `item` snippet draws. `title` and `intro` head the page. `posts` is a list of `BlogPostRef` (`{ href, title, date, summary?, author?, tags? }`).
-- **`<BlogPost view={…} />`** is one post from a page view: a dateline (date and author), the title, summary and tags, the body, a `footer` snippet, and links to the previous and next post. `back` adds a link to the index above the title (`backLabel` changes its text). It writes the title, summary, author and date into the `<head>`.
+- *`<BlogList posts={…} />`* is the index: posts newest first, under a heading per year (`group={false}` for one flat list). Each post is a card with its date, title, summary, author and tags, or whatever your `item` snippet draws. `title` and `intro` head the page. `posts` is a list of `BlogPostRef` (`{ href, title, date, summary?, author?, tags? }`).
+- *`<BlogPost view={…} />`* is one post from a page view: a dateline (date and author), the title, summary and tags, the body, a `footer` snippet, and links to the previous and next post. `back` adds a link to the index above the title (`backLabel` changes its text). It writes the title, summary, author and date into the `<head>`.
 
 A blog is a [dated collection](/docs/content/sites/outline#dated) with its own small site. Its remotes give `BlogPost` a page and `BlogList` the list, mapped down to what a card shows:
 
@@ -196,16 +196,16 @@ The layout wraps the blog in the shell, the index renders the list, and the post
 
 `<Doc {view} />` lays out one page from a [page view](/docs/content/sites/site#page-view): the section label above the title, the title and summary, the body, the "keep reading" cards, the previous and next links, and the on-this-page rail on the right. On a phone the rail becomes a list under the title. It also writes the `<title>` (the page's title, then the shell's `title`) and the description into the `<head>`, and adds copy and permalink buttons to each code block. It needs no shell.
 
-| Prop          | Default                | What it does                                                                                        |
-| ------------- | ---------------------- | --------------------------------------------------------------------------------------------------- |
-| `view`        | required               | The page view.                                                                                      |
-| `crumbs`      | `false`                | Shows the group path above the title, for deep trees.                                               |
-| `toc`         | `true`                 | The on-this-page rail and the phone list. The rail lists the title even on a page with no headings. |
-| `pager`       | `true`                 | The previous and next links.                                                                        |
-| `suggested`   | `true`                 | The "keep reading" cards.                                                                           |
-| `keepReading` | `view.trail.suggested` | The pages the cards show. Pass `view.trail.related` to show only the pages the page names.          |
-| `eyebrow`     | `view.section`         | The text above the title.                                                                           |
-| `footer`      | none                   | A snippet between the body and the cards: an edit link, a feedback form.                            |
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `view` | required | The page view. |
+| `crumbs` | `false` | Shows the group path above the title, for deep trees. |
+| `toc` | `true` | The on-this-page rail and the phone list. The rail lists the title even on a page with no headings. |
+| `pager` | `true` | The previous and next links. |
+| `suggested` | `true` | The "keep reading" cards. |
+| `keepReading` | `view.trail.suggested` | The pages the cards show. Pass `view.trail.related` to show only the pages the page names. |
+| `eyebrow` | `view.section` | The text above the title. |
+| `footer` | none | A snippet between the body and the cards: an edit link, a feedback form. |
 
 ```svelte title=src/routes/docs/[...slug]/+page.svelte
 <script lang="ts">
@@ -231,24 +231,24 @@ The body is rendered on the server, so every island the `.svx` file imports wake
 
 Every component is exported from `@ogygia/content` (`DocsShell` from `@ogygia/content/docs-shell`) and works without a shell. The ones marked as islands run code in the browser: the shells import them as islands already, and when you place one yourself, import it with a `wake` mark, such as `import { Sidebar } from '@ogygia/content' with { wake: 'load' }` ([named imports](/docs/regions/client-islands#named-and-barrel-imports)).
 
-| Component                | Island  | What it does                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DocsShell`, `BlogShell` |         | The two layouts above.                                                                                                                                                                                                                                                                                                                                                                                    |
-| `Frame`                  |         | A bare sidebar-and-main layout for [your own shell](#frame).                                                                                                                                                                                                                                                                                                                                              |
-| `Doc`                    |         | [One docs page](#doc).                                                                                                                                                                                                                                                                                                                                                                                    |
-| `BlogList`, `BlogPost`   |         | [The blog index and one post](#blog-shell).                                                                                                                                                                                                                                                                                                                                                               |
-| `Sidebar`                | yes     | The nav tree: `nav` (a tree) and `base`, or a `site` to read it from. Marks the current page, centers it when it's out of view, keeps its scroll position per tab, and is one tab stop with arrow keys inside. `item` draws a page row yourself (`(leaf, active)`). A group with `collapsed` folds: `collapsed: true` starts closed unless it holds the current page, and `collapsed: false` starts open. |
-| `OnThisPage`             | yes     | The on-this-page rail from `headings`, with the `title` first. Highlights the section being read (`scrollspy`, default `true`); `label` and an `item` snippet change it.                                                                                                                                                                                                                                  |
-| `Pager`                  |         | Previous and next links from `trail`, with `previousLabel` and `nextLabel`.                                                                                                                                                                                                                                                                                                                               |
-| `Search`                 | yes     | The search box and ⌘K palette. See [Search](/docs/content/sites/search#palette).                                                                                                                                                                                                                                                                                                                          |
-| `SearchPage`             |         | Search with no JavaScript. See [Search](/docs/content/sites/search#no-js).                                                                                                                                                                                                                                                                                                                                |
-| `Switcher`               | yes     | The version and language menus from a `switcher`; `for` limits it to some axes. See [Let readers switch](/docs/content/sites/dimensions#switcher).                                                                                                                                                                                                                                                        |
-| `ThemeToggle`            | yes     | Flips the page between light and dark. See [Light and dark](#dark-mode).                                                                                                                                                                                                                                                                                                                                  |
-| `CodeChrome`             | yes     | Copy and permalink buttons on every code block matching `selector` (default `.og-body pre`). `Doc` and `BlogPost` include it.                                                                                                                                                                                                                                                                             |
-| `TabGroup`, `Tab`        |         | Tabbed panels: a `TabGroup` (`group`, default `'tabs'`) holds `Tab`s, each named by its `label`. The chosen tab is shared by every group with the same `group` name and remembered across pages. Markdown's `::: code-group` makes them for you ([tabs](/docs/content/markdown#tabs)).                                                                                                                    |
-| `Sheet`, `BottomBar`     | `Sheet` | The phone sheet (a dialog with `open` bindable, a `label` and a `footer` snippet) and the bar it opens from (`lead` and `actions` snippets and a `label`), for building your own phone chrome.                                                                                                                                                                                                            |
-| `Link`                   |         | A link whose bare `href` resolves against the site's addresses. See [Swap how markdown elements render](#overrides).                                                                                                                                                                                                                                                                                      |
-| `SiteSlot`               |         | What markdown elements render through when `overrides` is on. You don't use it directly.                                                                                                                                                                                                                                                                                                                  |
+| Component | Island | What it does |
+| --- | --- | --- |
+| `DocsShell`, `BlogShell` |  | The two layouts above. |
+| `Frame` |  | A bare sidebar-and-main layout for [your own shell](#frame). |
+| `Doc` |  | [One docs page](#doc). |
+| `BlogList`, `BlogPost` |  | [The blog index and one post](#blog-shell). |
+| `Sidebar` | yes | The nav tree: `nav` (a tree) and `base`, or a `site` to read it from. Marks the current page, centers it when it's out of view, keeps its scroll position per tab, and is one tab stop with arrow keys inside. `item` draws a page row yourself (`(leaf, active)`). A group with `collapsed` folds: `collapsed: true` starts closed unless it holds the current page, and `collapsed: false` starts open. |
+| `OnThisPage` | yes | The on-this-page rail from `headings`, with the `title` first. Highlights the section being read (`scrollspy`, default `true`); `label` and an `item` snippet change it. |
+| `Pager` |  | Previous and next links from `trail`, with `previousLabel` and `nextLabel`. |
+| `Search` | yes | The search box and ⌘K palette. See [Search](/docs/content/sites/search#palette). |
+| `SearchPage` |  | Search with no JavaScript. See [Search](/docs/content/sites/search#no-js). |
+| `Switcher` | yes | The version and language menus from a `switcher`; `for` limits it to some axes. See [Let readers switch](/docs/content/sites/dimensions#switcher). |
+| `ThemeToggle` | yes | Flips the page between light and dark. See [Light and dark](#dark-mode). |
+| `CodeChrome` | yes | Copy and permalink buttons on every code block matching `selector` (default `.og-body pre`). `Doc` and `BlogPost` include it. |
+| `TabGroup`, `Tab` |  | Tabbed panels: a `TabGroup` (`group`, default `'tabs'`) holds `Tab`s, each named by its `label`. The chosen tab is shared by every group with the same `group` name and remembered across pages. Markdown's `::: code-group` makes them for you ([tabs](/docs/content/markdown#tabs)). |
+| `Sheet`, `BottomBar` | `Sheet` | The phone sheet (a dialog with `open` bindable, a `label` and a `footer` snippet) and the bar it opens from (`lead` and `actions` snippets and a `label`), for building your own phone chrome. |
+| `Link` |  | A link whose bare `href` resolves against the site's addresses. See [Swap how markdown elements render](#overrides). |
+| `SiteSlot` |  | What markdown elements render through when `overrides` is on. You don't use it directly. |
 
 Two helpers go with them. `getShellContext()` returns what a shell or `Frame` shares with the components inside it: `base` always; `title` under `DocsShell` and `BlogShell`, and under `Frame` when the site has a `data.title`; `site` and `components` under `Frame` and `DocsShell site={…}`. `roving({ selector, orientation?, loop? })` is the arrow-key behavior of the sidebar as an attachment (`{@attach roving({ selector: 'a' })}`), for a nav of your own.
 
@@ -256,8 +256,8 @@ Two helpers go with them. `getShellContext()` returns what a shell or `Frame` sh
 
 The components import no CSS, and `DocsShell`, `Frame` and the rest of the docs components carry no look of their own. The exceptions carry a few scoped rules, all in `@layer ogygia`: `Doc` has one that shows its phone heading list at 900 pixels wide or less, `ThemeToggle` styles its own button (size, border, radius, background, the icon swap), and the blog components are described above. Each element carries an `.og-*` class, and two stylesheets paint them:
 
-- **`@ogygia/content/theme.css`** is the look: the `--og-*` tokens (colors, fonts, sizes, motion) and the styles of every component, `Doc`'s prose and code blocks included.
-- **`@ogygia/content/shell.css`** is `DocsShell`'s layout: the header, the sidebar column, the grid and the phone chrome. It holds no colors; it reads them from the tokens.
+- *`@ogygia/content/theme.css`* is the look: the `--og-*` tokens (colors, fonts, sizes, motion) and the styles of every component, `Doc`'s prose and code blocks included.
+- *`@ogygia/content/shell.css`* is `DocsShell`'s layout: the header, the sidebar column, the grid and the phone chrome. It holds no colors; it reads them from the tokens.
 
 Import them once, in the layout that mounts the shell. Every rule in both, and in the themes, sits in `@layer ogygia`, so any rule of yours outside a layer beats it, whatever its specificity, with no `!important`. The components' own scoped rules are in the layer too. Three levels follow, from a ready theme to your own CSS, and then light and dark.
 
@@ -421,9 +421,9 @@ To keep the corpus on the server and still lay the page out yourself, skip `Fram
 
 A site can render chosen markdown elements with your own components: every image as a figure with a caption, every code span with a tooltip. It takes three things:
 
-1. **Turn on `overrides`** in the content plugin's markdown settings. `true` covers `a`, `img` and `code`; `{ tags: ['a', 'img', 'table'] }` picks the elements. Each chosen element then compiles to a slot that looks up its component when the page renders. (With `overrides` on, [`markdown.region`](/docs/content/api/config#markdown) is skipped for every file.)
-2. **Map tags to components** with `site({ components })`, using the components themselves, not import paths. A component gets the element's attributes as props and its content as `children`.
-3. **Render the body inside a shell given the site.** The map reaches the slot through the shell's context, so it applies where `DocsShell site={…}` or `Frame` wraps the page in the same pass.
+1. *Turn on `overrides`* in the content plugin's markdown settings. `true` covers `a`, `img` and `code`; `{ tags: ['a', 'img', 'table'] }` picks the elements. Each chosen element then compiles to a slot that looks up its component when the page renders. (With `overrides` on, [`markdown.region`](/docs/content/api/config#markdown) is skipped for every file.)
+2. *Map tags to components* with `site({ components })`, using the components themselves, not import paths. A component gets the element's attributes as props and its content as `children`.
+3. *Render the body inside a shell given the site.* The map reaches the slot through the shell's context, so it applies where `DocsShell site={…}` or `Frame` wraps the page in the same pass.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -503,8 +503,8 @@ On the remotes path, a page's body is rendered by the `page` remote, and it rend
 
 ## Do and don't
 
-- **Do** start from `DocsShell` and replace regions with snippets before you reach for `Frame`.
-- **Do** import the stylesheets once, in the layout that mounts the shell. The components import none themselves.
-- **Do** import a component with a `wake` mark when you place an interactive one yourself.
-- **Don't** fight specificity over the stylesheets. A plain unlayered rule already beats every rule in `theme.css`, `shell.css` and the themes.
-- **Don't** rebuild the on-this-page list or the pager by hand. `view.headings` and `view.trail` carry the data, and `<Doc>` draws both.
+- *Do* start from `DocsShell` and replace regions with snippets before you reach for `Frame`.
+- *Do* import the stylesheets once, in the layout that mounts the shell. The components import none themselves.
+- *Do* import a component with a `wake` mark when you place an interactive one yourself.
+- *Don't* fight specificity over the stylesheets. A plain unlayered rule already beats every rule in `theme.css`, `shell.css` and the themes.
+- *Don't* rebuild the on-this-page list or the pager by hand. `view.headings` and `view.trail` carry the data, and `<Doc>` draws both.

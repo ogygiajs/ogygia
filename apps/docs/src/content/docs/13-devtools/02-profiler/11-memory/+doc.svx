@@ -37,7 +37,7 @@ export function menu_for(locale: string): Menu {
 
 The top allocators (who creates the objects, and so the garbage), RSS over the window, and every GC pause from the runtime. A long pause freezes every request in flight at once, so when GC is a large slice of busy time, this table says who's responsible.
 
-It's grouped by **component** where the profiler can tell: each allocation is charged to the nearest component on its stack, so `ProductCard: 4.2 MB` is what rendering that component allocated across the window, not some inner helper. A component that allocates far more than it renders is building something it throws away: a big intermediate array, a string concatenated in a loop, or an object per item.
+It's grouped by *component* where the profiler can tell: each allocation is charged to the nearest component on its stack, so `ProductCard: 4.2 MB` is what rendering that component allocated across the window, not some inner helper. A component that allocates far more than it renders is building something it throws away: a big intermediate array, a string concatenated in a loop, or an object per item.
 
 Findings: `gc-heavy` when GC is over 15% of busy time and 5 ms per render, `gc-pause` when one pause is over 20 ms, `loop-stall` when the event loop's p99 delay is over 50 ms, and `mem-growth` when RSS grew over 50 MB during the recording (with nothing kept per render to explain it; record again, and if it grows as much again, something is kept).
 
@@ -59,13 +59,13 @@ The stretches where the heap grew fastest are listed with what the CPU ran durin
 
 After the runs, the recorder renders the page once more under a live-objects sampler and then forces a full collection. Whatever survives was made by that render and is still held after the warm runs filled any caches: growth on every request. The card names the lines, charges a library's kept memory to the line of yours that calls it, and counts down: "the heap (4.1 GB, 1.1 GB used) is full after about 43 more requests". `retained-per-render` warns at 5 MB or more per render, and the [first fixes](/docs/devtools/profiler/reading-reports#start-here) list it first at 8 MB or more.
 
-**Leak or cache.** When it finds something and there's time, it renders up to six more times with a collection after each. A leak climbs every time ("confirmed … about 71 MB a render, and kept climbing"), while a cache with a size limit stops. It tells them apart by reading the same sampler halfway through and at the end: a leaking line doubles between the two reads, a full cache stays put. A line in between gets no verdict rather than a wrong one, and so does a check of fewer than five renders. Calling a line a leak takes six renders, because over five a cache of four entries looks the same as a leak.
+*Leak or cache.* When it finds something and there's time, it renders up to six more times with a collection after each. A leak climbs every time ("confirmed … about 71 MB a render, and kept climbing"), while a cache with a size limit stops. It tells them apart by reading the same sampler halfway through and at the end: a leaking line doubles between the two reads, a full cache stays put. A line in between gets no verdict rather than a wrong one, and so does a check of fewer than five renders. Calling a line a leak takes six renders, because over five a cache of four entries looks the same as a leak.
 
 The sampler records where a kept object was made, not what holds it. So when something keeps a whole render's data alive, a line that merely built part of it (a menu tree, a formatted string) shows as kept too. The card lists only lines that hold at least 2% of the total and counts the rest in one sentence. ogygia's own code is never listed as your line.
 
 When most of the kept memory was made inside a library your line calls, the card says so ("… inside some-lib"), names the library function that allocated it, and suggests library fixes: create its instance once and reuse it, call its cleanup method, turn off its internal cache, upgrade it, or, as a last resort, run it in a worker you replace from time to time.
 
-**On AWS Lambda** (where Amplify runs SSR), the countdown uses the function's memory size (`AWS_LAMBDA_FUNCTION_MEMORY_SIZE`) instead of the heap's limit, because the platform kills the instance at that size: "the function's memory (1 GB, 384 MB in use now) runs out after about 10 more requests on one instance". That request fails, and the next pays for a cold start.
+*On AWS Lambda* (where Amplify runs SSR), the countdown uses the function's memory size (`AWS_LAMBDA_FUNCTION_MEMORY_SIZE`) instead of the heap's limit, because the platform kills the instance at that size: "the function's memory (1 GB, 384 MB in use now) runs out after about 10 more requests on one instance". That request fails, and the next pays for a cold start.
 
 ## Leftover allocations {#what-a-render-leaves-behind}
 

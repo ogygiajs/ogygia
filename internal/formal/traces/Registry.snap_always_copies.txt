@@ -1,0 +1,20 @@
+Registry, with the planted bug snap_always_copies: snapshot() copies the entries again though nothing changed since the last
+It breaks CopiesNothing.
+
+1. It starts.
+     adds = <<>>
+     open = <<TRUE, TRUE>>
+     walk = [kind |-> "none", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+     cached = <<>>
+     changed = TRUE
+2. Snap starts.
+     walk: [kind |-> "none", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+       -> [kind |-> "snap", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+     changed: TRUE
+       -> FALSE
+3. Snap ends.
+     walk: [kind |-> "snap", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+       -> [kind |-> "none", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+4. Snap starts.
+     walk: [kind |-> "none", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]
+       -> [kind |-> "snap", list |-> <<>>, pos |-> 0, last |-> 0, same |-> FALSE]

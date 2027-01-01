@@ -30,9 +30,9 @@ The handler's return type is kept, so the [typed client](#client) knows what eac
 
 ## Return values {#returns}
 
-- **A plain value** is sent as JSON, with `content-type: application/json` and `cache-control: no-store`. Its type is what the typed client reads.
-- **`null` or `undefined`** answers `204 No Content`.
-- **A `Response`** is sent as it is. Its payload is sealed inside, so the typed client reads `unknown`.
+- *A plain value* is sent as JSON, with `content-type: application/json` and `cache-control: no-store`. Its type is what the typed client reads.
+- *`null` or `undefined`* answers `204 No Content`.
+- *A `Response`* is sent as it is. Its payload is sealed inside, so the typed client reads `unknown`.
 
 For a response with your own status or headers, `c.json(data, init)` and `c.text(body, init)` build one with the right content type; `c.json` also sets `no-store` unless you give a `cache-control`. Headers you pass win over these defaults. `c.redirect(location, status)` builds a redirect, `303` when you give no status. Prefer returning plain values where the client should see the type.
 

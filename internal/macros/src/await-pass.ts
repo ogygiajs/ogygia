@@ -1,6 +1,7 @@
 /**
- * `$await(wait)`: an await of something that may settle `STALE` (a scope's `task`, a machine's or a
- * turn's `wait`, a mailbox's `ask`), and the check right after it, written by the build:
+ * `$await(wait)`: an await of something that may settle `STALE` (a scope's `task`, a
+ * machine's `$wait`, a turn's `wait`, a mailbox's `ask`), and the check right after it, written by
+ * the build:
  *
  *   $await(turn.wait(ready));               → if ((await turn.wait(ready)) === STALE) return;
  *   const v = $await(scope.task(f));        → const v = await scope.task(f);
@@ -11,8 +12,8 @@
  *                                           → await turn.wait(ready);   (ending is giving up)
  *
  * Refused at build: `$await` anywhere but those three places, or outside an async function; and a
- * plain `await` of a `.task(…)`, `.wait(…)` or `.ask(…)` call (or a `.catch`/`.then` of one) in any
- * file the macros compile, so a missing STALE check cannot be written.
+ * plain `await` of a `.task(…)`, `.wait(…)`, `.$wait(…)` or `.ask(…)` call (or a `.catch`/`.then` of
+ * one) in any file the macros compile, so a missing STALE check cannot be written.
  *
  * @packageDocumentation
  */
@@ -25,11 +26,11 @@ import { ends_its_function } from './tail.ts';
 /** Where `STALE` comes from. */
 export const SENTINEL = { from: '@ogygia/machine', name: 'STALE' } as const;
 
-const STALE_METHODS: ReadonlySet<string> = new Set(['task', 'wait', 'ask']);
+const STALE_METHODS: ReadonlySet<string> = new Set(['task', 'wait', '$wait', 'ask']);
 const CHAINED: ReadonlySet<string> = new Set(['catch', 'then', 'finally']);
 
-/** Whether `node` is a call that may settle `STALE`: `x.task(…)`, `x.wait(…)`, `x.ask(…)`, or a
- *  `.catch`/`.then`/`.finally` of one. */
+/** Whether `node` is a call that may settle `STALE`: `x.task(…)`, `x.wait(…)`, `x.$wait(…)`,
+ *  `x.ask(…)`, or a `.catch`/`.then`/`.finally` of one. */
 export function may_be_stale(node: N): boolean {
 	while (node?.type === 'TSAsExpression' || node?.type === 'ParenthesizedExpression')
 		node = node.expression;

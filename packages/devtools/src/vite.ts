@@ -21,6 +21,7 @@ import type { DevtoolsServerOptions } from './server.ts';
 import { warn } from './messages/build.ts';
 import { profiler_maps_plugins } from './build/maps-plugin.ts';
 import { dev_meta_plugin } from './build/dev-meta.ts';
+import { DEVTOOLS_SHIPS, type DevtoolsShips } from './ships.ts';
 
 export type { ProfilerOptions };
 
@@ -42,20 +43,22 @@ const PROFILER_IMPORT_RE = /import\((['"])\.\/profiler\/index\.(ts|js)\1\)/;
 export function devtools(
 	options: DevtoolsOptions = {}
 ): [OgygiaPlugin<DevtoolsServerOptions>, ...VitePlugin[]] {
-	const dock = options.dock !== false;
 	let profiler: ProfilerOptions | null = null;
 	if (options.profiler === true) profiler = {};
 	else if (options.profiler) profiler = { ...options.profiler };
+	const ships = DEVTOOLS_SHIPS.decide({
+		dock: options.dock !== false,
+		profiler: profiler !== null
+	});
 	let regions: RegionsSeam | null = null;
 	const plugin = definePlugin<DevtoolsServerOptions>({
 		name: '@ogygia/devtools',
-		server: import.meta.resolve('./server.ts'),
-		client: dock ? import.meta.resolve('./client.ts') : import.meta.resolve('./client-amondin.ts'),
+		...realms(ships),
 		options: { profiler },
 		build(b) {
-			if (dock) b.events({ lazy: !b.dev });
-			if (dock && b.dev) regions = b.regions;
-			if (profiler) {
+			if (ships.events) b.events({ lazy: !b.dev });
+			if (ships.events && b.dev) regions = b.regions;
+			if (ships.measure) {
 				b.measure();
 				// the profiler UI: real islands, rendered only from its handle (no app file marks them), and
 				// its server router — a page module, whose page components' scoped styles ride router-css
@@ -74,15 +77,23 @@ export function devtools(
 	});
 	return [
 		plugin,
-		devtools_vite(dock, profiler),
+		devtools_vite(ships, profiler),
 		dev_meta_plugin(() => regions),
-		...(profiler ? profiler_maps_plugins() : [])
+		...(ships.measure ? profiler_maps_plugins() : [])
 	];
+}
+
+function realms(ships: DevtoolsShips): { server?: string; client?: string } {
+	return {
+		...(ships.server ? { server: import.meta.resolve('./server.ts') } : {}),
+		...(ships.client === 'dock' ? { client: import.meta.resolve('./client.ts') } : {}),
+		...(ships.client === 'beacon' ? { client: import.meta.resolve('./client-amondin.ts') } : {})
+	};
 }
 
 /** The plugin's own Vite side: its client dependencies for the dev optimizer, the build warnings, and
  *  the dev CSS-crawl guard on its server half. */
-function devtools_vite(dock: boolean, profiler: ProfilerOptions | null): VitePlugin {
+function devtools_vite(ships: DevtoolsShips, profiler: ProfilerOptions | null): VitePlugin {
 	// the server half, as the ids Vite hands the transform hook (either copy)
 	const server_ids = new Set([
 		posix(path.join(PKG_ROOT, 'src/server.ts')),
@@ -96,7 +107,7 @@ function devtools_vite(dock: boolean, profiler: ProfilerOptions | null): VitePlu
 			dev = env.command === 'serve';
 			if (env.command === 'build' && isMainThread) {
 				// said once, loudly, so a dock left on by accident is seen before it ships
-				if (dock) warn('devtools_on_in_build');
+				if (ships.events) warn('devtools_on_in_build');
 				// an explicit `secret` that is EMPTY at build time: the author meant to bake it, the build env
 				// lacked the variable, and the UI ends up disabled in production (Amplify, Lambda)
 				if (profiler && 'secret' in profiler && !profiler.secret)
@@ -105,7 +116,7 @@ function devtools_vite(dock: boolean, profiler: ProfilerOptions | null): VitePlu
 			// the dock's drag and resize, named through this package (under a strict install the app cannot
 			// resolve them bare): found late in dev, each re-optimized and reloaded the page
 			const out: UserConfig = {};
-			if (dock && env.command === 'serve')
+			if (ships.client === 'dock' && env.command === 'serve')
 				out.optimizeDeps = {
 					include: [
 						'@ogygia/devtools > @neodrag/svelte',
@@ -114,7 +125,7 @@ function devtools_vite(dock: boolean, profiler: ProfilerOptions | null): VitePlu
 				};
 			// the profiler is built on the server router, which ships `.svelte`: server-inlined like a listed
 			// plugin even when the app does not list `router()` itself
-			if (profiler) out.ssr = { noExternal: ['@ogygia/router'] };
+			if (ships.measure) out.ssr = { noExternal: ['@ogygia/router'] };
 			return out;
 		},
 		transform(code, id, opts) {
