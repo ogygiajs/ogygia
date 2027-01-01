@@ -1,13 +1,17 @@
 // The version / locale switcher: one menu per axis (or only the axes asked for), its options a
 // single radio choice with the current one checked, and choosing one navigates to its href.
 import { flushSync, mount, unmount } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import Switcher from '../../src/site/components/Switcher.svelte';
 import type { Switcher as SwitcherData } from '../../src/site/dimensions.ts';
 
 const goto = vi.hoisted(() => vi.fn());
-vi.mock('$app/navigation', () => ({ goto }));
+// the module loads as slowly as a busy runner's dev server serves it the first time (#2829)
+vi.mock('$app/navigation', async () => {
+	await new Promise((loaded) => setTimeout(loaded, 1_500));
+	return { goto };
+});
 
 const switcher = [
 	{
@@ -41,9 +45,14 @@ function picker(props: { for?: string | string[] } = {}) {
 
 async function open(trigger: HTMLButtonElement) {
 	await userEvent.click(trigger);
-	await vi.waitFor(() => expect(document.querySelector('.og-sw-menu')).not.toBe(null));
+	await vi.waitFor(() =>
+		expect(document.querySelector('.og-sw-menu')?.getAttribute('data-state')).toBe('open')
+	);
 	return [...document.querySelectorAll<HTMLElement>('.og-sw-menu [role="menuitemradio"]')];
 }
+
+// the module a choice imports is loaded before any test, so a test's waits time only the Switcher
+beforeAll(() => import('$app/navigation'));
 
 afterEach(() => {
 	goto.mockClear();
