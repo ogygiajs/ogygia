@@ -154,6 +154,10 @@
 	}
 	const cold = $derived(islands.filter((r) => woke[r.id] === undefined).length);
 	const end = $derived(Math.max(1200, ...Object.values(woke)) + 100);
+	// when an awake island finished hydrating, in ms after the run started
+	const done_at = (r: Region) =>
+		woke[r.id] === undefined ? undefined : woke[r.id] + r.hydrate * jitter;
+	const pct_of = (ms: number) => (ms / end) * 100;
 
 	function run() {
 		run_scope?.close();
@@ -355,8 +359,7 @@
 					{/each}
 				</div>
 				<div class="grid">
-					{#each by_rank as r (r.id)}
-						{@const s = hydration_of(r)}
+					{#each by_rank.map((r) => [r, hydration_of(r)] as const) as [r, s] (r.id)}
 						<button
 							class="tr hy"
 							class:lit={hovered === r.id}
@@ -436,19 +439,18 @@
 							{/if}
 						</span>
 					</div>
-					{#each islands as r (r.id)}
+					{#each islands.map((r) => [r, done_at(r)] as const) as [r, done] (r.id)}
 						<div class="t-row">
 							<span>{r.name}</span>
 							<span class="t-track">
-								{#if woke[r.id] !== undefined}
-									{@const done = woke[r.id] + r.hydrate * jitter}
-									<i style:left="0%" style:width="{(done / end) * 100}%"></i>
-									{@const pct = (done / end) * 100}
+								{#if done !== undefined}
+									<i style:left="0%" style:width="{pct_of(done)}%"></i>
 									<span
 										class="dur"
-										class:inside={pct > 60}
-										style:left={pct > 60 ? null : `${pct}%`}
-										style:right={pct > 60 ? `${100 - pct}%` : null}>{Math.round(done)} ms</span
+										class:inside={pct_of(done) > 60}
+										style:left={pct_of(done) > 60 ? null : `${pct_of(done)}%`}
+										style:right={pct_of(done) > 60 ? `${100 - pct_of(done)}%` : null}
+										>{Math.round(done)} ms</span
 									>
 								{:else}
 									<i class="open" style:left="0%" style:width="100%"></i>

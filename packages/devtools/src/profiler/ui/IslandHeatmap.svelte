@@ -140,8 +140,7 @@
 					><b>{r.name}</b>
 					<span class="hint">{r.wake}{r.copies > 1 ? ` ×${r.copies}` : ''}</span></td
 				>
-				{#each cols as c, i (c.key)}
-					{@const v = c.get(r)}
+				{#each cols.map((c) => [c, c.get(r)] as const) as [c, v], i (c.key)}
 					<td class="num cell" style="background:{shade(v, i)}">{v === null ? '—' : c.fmt(v)}</td>
 				{/each}
 				<td class="num"><b>{score.toFixed(1)}</b></td>
