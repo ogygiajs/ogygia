@@ -39,6 +39,7 @@ import type { RuntimeMarks } from '../../../packages/compiler/dist/link/runtime-
 import type { ClientRealmFile } from '../../../packages/compiler/dist/link/caps.js';
 import { PROGRAMS } from './_programs.ts';
 import {
+	GREW_OVER_BASE,
 	page_apps,
 	twin_faults,
 	page_faults,
@@ -803,6 +804,7 @@ if (failures.length) {
 		console.error(
 			'  If the growth is meant, the PR body says why on a line of its own: `Size baseline: <why>`.'
 		);
+		process.exit(GREW_OVER_BASE);
 	} else {
 		console.error(`✗ bundle-size regression (over snapshot + 2 %):\n  ${failures.join('\n  ')}`);
 		console.error('  If the growth is intended, refresh the baseline: pnpm bundle-size --update');
