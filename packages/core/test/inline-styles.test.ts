@@ -2,9 +2,12 @@ import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { set_request_event_stub } from './_stubs/server.request-event.ts';
 import {
+	claim_inline_style,
+	INLINE_STYLE_HASH_BUDGET,
 	inline_styles_of,
 	join_inline_styles,
-	note_inline_style
+	note_inline_style,
+	seal_inline_styles
 } from '../src/server/inline-styles.ts';
 import { EMPTY_REGION_SOURCE, type CspSource } from '../src/server/early-holes-csp.ts';
 
@@ -70,5 +73,53 @@ describe('an inlined region sheet joins the page policy (#2731)', () => {
 		note_inline_style(null, ':root{--theme:1}');
 		note_inline_style(null, ':root{--theme:1}');
 		expect(inline_styles_of(request)).toEqual([{ kind: 'style', hash: hash(':root{--theme:1}') }]);
+	});
+});
+
+describe('a region sheet is inlined only while the page policy can still carry its hash (#2738)', () => {
+	it('before the policy is written, it is inlined and its hash is noted', () => {
+		const request = new Request('https://app.test/h');
+		serving(request);
+		expect(claim_inline_style('/_app/h.css', 'h{}')).toBe(true);
+		expect(inline_styles_of(request)).toEqual([{ kind: 'style', hash: hash('h{}') }]);
+	});
+
+	it('once the page policy is written, a late sheet is not inlined and adds no hash', () => {
+		const request = new Request('https://app.test/i');
+		serving(request);
+		join_inline_styles([EMPTY_REGION_SOURCE], request);
+		expect(claim_inline_style('/_app/i.css', 'i{}')).toBe(false);
+		expect(inline_styles_of(request)).toEqual([]);
+	});
+
+	it('a request that answers into a page already served (sealed) inlines nothing', () => {
+		const request = new Request('https://app.test/j');
+		serving(request);
+		seal_inline_styles(request);
+		expect(claim_inline_style('/_app/j.css', 'j{}')).toBe(false);
+	});
+
+	it('the hashes stop at the byte budget, and the sheets past it are not inlined', () => {
+		const request = new Request('https://app.test/k');
+		serving(request);
+		const claimed: boolean[] = [];
+		for (let i = 0; i < 400; i++) claimed.push(claim_inline_style(`/_app/k${i}.css`, `k${i}{}`));
+		const bytes = inline_styles_of(request).reduce((n, s) => n + s.hash.length + 1, 0);
+		expect([claimed.includes(false), bytes <= INLINE_STYLE_HASH_BUDGET]).toEqual([true, true]);
+		expect(claimed.indexOf(false)).toBe(inline_styles_of(request).length);
+	});
+
+	it('the same sheet claimed again on the request is inlined again at no cost', () => {
+		const request = new Request('https://app.test/l');
+		serving(request);
+		for (let i = 0; claim_inline_style(`/_app/l${i}.css`, `l${i}{}`); i++);
+		expect(claim_inline_style('/_app/l0.css', 'l0{}')).toBe(true);
+	});
+
+	it('off any request a sheet is still inlined (no policy to carry)', () => {
+		set_request_event_stub(() => {
+			throw new Error('no request');
+		});
+		expect(claim_inline_style('/_app/m.css', 'm{}')).toBe(true);
 	});
 });

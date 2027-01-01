@@ -12,7 +12,7 @@
 import { region_css_inline } from 'ogygia:server';
 import { escape_attr as attr } from '../escape.ts';
 import { OG_OWNER, OGYGIA_REGION_CSS } from '../wire-markup.ts';
-import { note_inline_style } from './inline-styles.ts';
+import { claim_inline_style } from './inline-styles.ts';
 
 /**
  * @param href the handoff's public href (the `islandCss()` value — the inline lookup key)
@@ -22,8 +22,8 @@ import { note_inline_style } from './inline-styles.ts';
 export function region_css_tag(href: string, resolved: string, owner = ''): string {
 	const own = head_owner_attr(owner);
 	const text = region_css_inline(href);
-	if (text !== null) {
-		note_inline_style(href, text);
+	// @why a sheet inlined once the page's policy went out (a deferred or router answer, a late streamed region, a fragment) is blocked under a strict style-src; its built file is linked instead (test: packages/core/test/region-css-inline.test.ts › a kept sheet written once the request is sealed links to its built file)
+	if (text !== null && claim_inline_style(href, text)) {
 		return `<style ${OGYGIA_REGION_CSS}="${attr(resolved)}"${own}>${text}</style>`;
 	}
 	// DEV: the href is the island's module (Vite serves component CSS only inside it; the runtime
