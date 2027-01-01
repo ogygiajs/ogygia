@@ -11661,23 +11661,23 @@
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > delete",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > delete",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > get",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > get",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > getAll",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > getAll",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > serialize",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > serialize",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > set",
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > set",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
