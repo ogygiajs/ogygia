@@ -202,20 +202,19 @@ export async function apply_live(
 	const pending: { props: Record<string, unknown> | null } = { props: null };
 	link.sleep(el);
 	live.$go('hydrating', { module: desc.module, props: desc.props, pending });
-	const mine = live.epoch;
+	const hydrating = live.visit();
 	const paint = link.paint(el);
 	paint.$go('painting');
-	const painting = paint.epoch;
+	const painting = paint.visit();
 	st.ready = true;
 	const html = link.vouch_remote_answer(desc.html);
 	const scan = link.noscript_ready(html);
 	if (scan) {
-		$await(turn.wait(scan));
+		$await(hydrating.task(() => turn.wait(scan)));
 	}
 	const answer = link.region_fragment(html, el, link.life(el));
-	$await(turn.wait(answer.ready));
-	if (live.epoch !== mine) return;
-	if (paint.epoch === painting) paint.$go('idle');
+	$await(hydrating.task(() => turn.wait(answer.ready)));
+	if (!painting.closed) paint.$go('idle');
 	link.take_answer(el, answer);
 	const frag = answer.frag;
 	link.settle_in(frag);
@@ -293,14 +292,14 @@ async function morph_live(
 	const st = state_of(el);
 	const paint = link.paint(el);
 	paint.$go('painting');
-	const painting = paint.epoch;
+	const painting = paint.visit();
 	const scan = link.noscript_ready(html);
 	if (scan) {
-		$await(turn.wait(scan));
+		$await(painting.task(() => turn.wait(scan)));
 	}
 	const answer = link.region_fragment(html, el, link.life(el));
-	$await(turn.wait(answer.ready));
-	if (paint.epoch !== painting) return;
+	// @why a wait is judged when its turn resumes, not when what it waited on settles: another tick's turn can run in between and take the paint over (test: test/browser/live-tick-superseded-before-core.test.ts › of two ticks sent before the live program loads, only the later one paints, though the earlier one has no stylesheet to wait for)
+	$await(painting.task(() => turn.wait(answer.ready)));
 	paint.$go('idle');
 	link.take_answer(el, answer);
 	const frag = answer.frag;
@@ -341,21 +340,22 @@ export async function wake_live(
 	const now = live.now;
 	if (now.kind !== 'hydrating' || now.pending !== tick) return;
 	const { module, props, pending } = now;
-	const mine = live.epoch;
-	const ours = () => el.isConnected && live.epoch === mine;
-	$await(turn.wait(boot_link()[L_PAGE_VALUES_READY]?.(el)));
-	if (!ours()) return;
+	const hydrating = live.visit();
+	$await(hydrating.task(() => turn.wait(boot_link()[L_PAGE_VALUES_READY]?.(el))));
+	if (!el.isConnected) return;
 	link.use_code_sheets(el, mod);
-	const core = $await(turn.wait(link.hydrate_core()));
-	if (!ours()) return;
+	const core = $await(hydrating.task(() => turn.wait(link.hydrate_core())));
+	if (!el.isConnected) return;
 	// (Kit cannot start: the region keeps its swapped HTML, and the wait said why)
 	$await(
-		turn.wait(core.kit_page_wait(el, live.visit())).catch((err) => {
-			if (link.kit_boot_failed(err)) return STALE;
-			throw err;
-		})
+		hydrating.task(() =>
+			turn.wait(core.kit_page_wait(el, hydrating)).catch((err) => {
+				if (link.kit_boot_failed(err)) return STALE;
+				throw err;
+			})
+		)
 	);
-	if (!ours()) return;
+	if (!el.isConnected) return;
 	const app = core.hydrate_live(el, entry, mod, props, (error) => {
 		const now = live.now;
 		if (now.kind !== 'live' || now.app !== app) return;

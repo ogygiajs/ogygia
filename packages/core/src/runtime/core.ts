@@ -1485,27 +1485,21 @@ class OgygiaRegion extends HTMLElement {
 			// (gone while it queued: the slot, when it comes, goes straight back)
 			// oxlint-disable-next-line ogygia/no-silent-failures -- a slot's turn never fails
 			const release = $await(turn.wait(slot.ready), void slot.ready.then(hand_back));
-			let mod: IslandModule, core: HydrateCore;
-			try {
-				hydrate_started(this); // a viewport island in flight holds ready islands below the fold
-				const code = load_island(entry, cls());
-				// The island's module first: its graph links go in before the lazy runtime chunks' own preloads.
-				const loaded = $await(
-					turn.wait(
-						Promise.all([
-							code,
-							hydrate_core.get(),
-							HAS & F_WIRE_CLASSES ? wire_classes.wire_classes_for(this) : null,
-							wire_for_wake(this),
-							devalue_for_wake()
-						])
-					),
-					say_stale_load(entry, code)
-				);
-				[mod, core] = loaded;
-			} finally {
-				release();
-			}
+			hydrate_started(this); // a viewport island in flight holds ready islands below the fold
+			const code = load_island(entry, cls());
+			// The island's module first: its graph links go in before the lazy runtime chunks' own preloads.
+			const download = Promise.all([
+				code,
+				hydrate_core.get(),
+				HAS & F_WIRE_CLASSES ? wire_classes.wire_classes_for(this) : null,
+				wire_for_wake(this),
+				devalue_for_wake()
+			]);
+			// @why the place in the downloads line is the download's, so it goes back when the download is done, not when the region stops waiting for it (test: test/browser/live-left-mid-load-slot.test.ts › a live region that leaves while its island downloads keeps its download place until the download is done)
+			// oxlint-disable-next-line ogygia/no-silent-failures -- the place goes back either way; the wait below says a failure
+			void download.then(release, release);
+			const loaded = $await(turn.wait(download), say_stale_load(entry, code));
+			const [mod, core] = loaded;
 			if (HAS & F_WIRE_CLASSES) $await(turn.wait(wire_classes.page_values_ready(this)));
 			times.loaded = now_ms();
 			if (tick !== null) {
