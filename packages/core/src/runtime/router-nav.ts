@@ -417,6 +417,8 @@ export function apply_late_templates(root: ParentNode): void {
 				install_head_style(sheet);
 			}
 			slot.replaceChildren(content);
+		} else if (import.meta.env.DEV) {
+			warn('late_slot_missing', { slot: id });
 		}
 		tpl.remove();
 	}
