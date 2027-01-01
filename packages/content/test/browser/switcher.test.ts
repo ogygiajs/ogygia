@@ -7,7 +7,11 @@ import Switcher from '../../src/site/components/Switcher.svelte';
 import type { Switcher as SwitcherData } from '../../src/site/dimensions.ts';
 
 const goto = vi.hoisted(() => vi.fn());
-vi.mock('$app/navigation', () => ({ goto }));
+// the module loads as slowly as a busy runner's dev server serves it the first time (#2829)
+vi.mock('$app/navigation', async () => {
+	await new Promise((loaded) => setTimeout(loaded, 1_500));
+	return { goto };
+});
 
 const switcher = [
 	{
