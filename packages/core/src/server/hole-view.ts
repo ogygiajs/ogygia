@@ -141,13 +141,20 @@ function stranger_event(event: RequestEvent): RequestEvent {
 		return has(name);
 	};
 
-	const cookies: RequestEvent['cookies'] = {
+	const visitor_cookies: Omit<RequestEvent['cookies'], 'parse'> = {
 		get: (name) => (asked(`cookie:${name}`), undefined),
 		getAll: () => (asked('cookies.getAll'), []),
 		set: (name) => asked(`cookies.set:${name}`),
 		delete: (name) => asked(`cookies.delete:${name}`),
 		serialize: (name) => (asked(`cookies.serialize:${name}`), '')
 	};
+	// @why Kit 3's `cookies.parse` reads only the `Set-Cookie` string it is handed, nothing of the visitor's, and Kit 2 has none (test: test/hole-view-cookie-parse.test.ts › a public hole's render can parse a Set-Cookie line, and parsing alone does not make it one visitor's)
+	const parse: unknown = Reflect.get(event.cookies, 'parse');
+	const cookies = (
+		typeof parse === 'function'
+			? { ...visitor_cookies, parse: parse.bind(event.cookies) }
+			: visitor_cookies
+	) as RequestEvent['cookies'];
 
 	const locals = new Proxy({} as Record<string, unknown>, {
 		get(target, prop) {
