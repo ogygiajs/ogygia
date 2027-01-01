@@ -34,7 +34,7 @@ When the profiler is enabled (`devtools({ profiler: true })`), *and the server* 
 
 Any slow request also includes a *profile it on the server* button that runs a targeted three-render profile of that exact path. Click *full server report ↗* to inspect the full profiler report for the recorded window.
 
-Uncheck *and the server* if you only want to record browser activity. Without the profiler enabled, the checkbox is hidden. Note that the tab only looks for the profiler at `/__profiler`, so it won't detect a profiler moved to a custom `path` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In a build, log in to `/__profiler` in the same browser before recording.
+Uncheck *and the server* if you only want to record browser activity. Without the profiler enabled, the checkbox is hidden. The tab looks for the profiler at its `path` option (`/__profiler` by default). In a build, log in to the profiler in the same browser before recording.
 
 ## Report
 

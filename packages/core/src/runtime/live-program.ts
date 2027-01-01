@@ -59,6 +59,8 @@ export type LiveLink = {
 	live: (el: Element) => import('./region-machines.ts').Live;
 	paint: (el: Element) => import('./region-machines.ts').Paint;
 	box: (el: Element) => import('@ogygia/machine').Mailbox;
+	/** The region element's lifetime: what it waits for before it paints is its own. */
+	life: (el: Element) => import('@ogygia/machine').Life;
 	/** A nested region refreshes against the HTML that came in around it. */
 	renew: (el: Element) => void;
 	region_fragment: typeof import('./core.ts').region_fragment;
@@ -210,9 +212,7 @@ export async function apply_live(
 	if (scan) {
 		$await(turn.wait(scan));
 	}
-	const answer = link.region_fragment(html);
-	// stylesheet before paint — an interactive held region has CSS too (no FOUC). (STALE: the
-	// region left the page meanwhile; another tick took over: it paints)
+	const answer = link.region_fragment(html, el, link.life(el));
 	$await(turn.wait(answer.ready));
 	if (live.epoch !== mine) return;
 	if (paint.epoch === painting) paint.$go('idle');
@@ -298,7 +298,7 @@ async function morph_live(
 	if (scan) {
 		$await(turn.wait(scan));
 	}
-	const answer = link.region_fragment(html);
+	const answer = link.region_fragment(html, el, link.life(el));
 	$await(turn.wait(answer.ready));
 	if (paint.epoch !== painting) return;
 	paint.$go('idle');
