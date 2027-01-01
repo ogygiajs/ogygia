@@ -43,15 +43,24 @@ test('every push to main runs the full gate, whatever it changes', () => {
 });
 
 test('the trigger reader sees a paths list written on one line, and a push filtered by paths-ignore (#2668)', () => {
-	const workflow = (pr: string, push: string) =>
-		`name: x\non:\n  pull_request:\n${pr}\n  push:\n    branches: [main]\n${push}\njobs: {}\n`;
-	assert.deepEqual(paths_of('pull_request', workflow("    paths: ['a/**', 'b/**']", '')), [
+	const workflow = (pr: string[], push: string[]) =>
+		[
+			'name: x',
+			'on:',
+			'  pull_request:',
+			...pr,
+			'  push:',
+			'    branches: [main]',
+			...push,
+			'jobs: {}'
+		].join('\n');
+	assert.deepEqual(paths_of('pull_request', workflow(["    paths: ['a/**', 'b/**']"], [])), [
 		'a/**',
 		'b/**'
 	]);
-	assert.ok(!every_push(workflow('', "    paths: ['a/**']")));
-	assert.ok(!every_push(workflow('', "    paths-ignore:\n      - 'docs/**'")));
-	assert.ok(every_push(workflow('', '')));
+	assert.ok(!every_push(workflow([], ["    paths: ['a/**']"])));
+	assert.ok(!every_push(workflow([], ['    paths-ignore:', "      - 'docs/**'"])));
+	assert.ok(every_push(workflow([], [])));
 });
 
 test("the gate's own tests stay out of what its run loads, so a change to a test alone is judged as a test (#2668)", () => {
