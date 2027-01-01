@@ -1,42 +1,42 @@
 ---
 title: Writing a backend
-summary: 'Write a backend for a store ogygia doesn''t cover with defineBackend(), and check it with backendConformance().'
+summary: 'Implement a custom backend for any storage system with defineBackend(), and verify it against the full contract using backendConformance().'
 related:
   - postrender/stores
   - core/vary-store
 ---
 
-If your pages belong in a store ogygia has no backend for, such as a database table your platform already runs, you can write the backend yourself. A backend is an object with a `name`, `caps`, `get`, `put`, `evict` and a `meta` side. Wrap it in `defineBackend()`:
+If you want to store cached pages in a database or key-value store that ogygia does not ship a built-in backend for, you can write your own. A backend is an object providing `name`, `caps`, `get`, `put`, `evict`, and a `meta` store, wrapped with `defineBackend()`:
 
 ```ts
 import { defineBackend, type Backend } from '@ogygia/postrender';
 ```
 
-`defineBackend()` checks the caps when the store is made and watches every call. A failed read counts as a miss, a failed write keeps its rejection, and failures in a row are logged once.
+`defineBackend()` validates your declared capabilities at startup and wraps every operation: failed reads are treated as cache misses, failed writes propagate their rejection cleanly, and consecutive failures are deduplicated in logs.
 
-## The contract {#contract}
+## The contract
 
 | Member | What it must do |
 | --- | --- |
-| `get(key)` | Return the entry under `key`, or `null`. The store checks `expires` itself on every read. |
-| `put(key, entry, { ttl, id, tags, ifOlderThan? })` | Write, and index the key under its resource `id` and every tag. With `ifOlderThan`, write only if no entry is there, or the entry there is of another build or host, or its `written` is below the number. |
-| `evict({ ids } \| { idPrefix } \| { tags })` | Delete every entry under those ids, id prefix or tags, and return the ids it evicted. |
-| `meta` | Small records kept beside the entries, such as the build marker, leases and evict marks: `get`, `put(key, value, { ttl, ifAbsent? })`, `delete(key, ifValue?)`. Never indexed. |
-| `caps` | What the store may rely on ([Caps](/docs/postrender/stores#caps)). Tell the truth here. A backend that claims an atomic compare it doesn't have breaks the store's rule of one writer per key. |
-| `keys(id)`, `size()` | Optional. List one resource's keys, and count entries and bytes. |
+| `get(key)` | Return the entry stored under `key`, or `null` if missing. The store checks `expires` itself on every read. |
+| `put(key, entry, { ttl, id, tags, ifOlderThan? })` | Write the entry and index `key` under its resource `id` and each of its `tags`. When `ifOlderThan` is provided, write only if no entry exists, or the existing entry belongs to a different build or host, or its `written` timestamp is below `ifOlderThan`. |
+| `evict({ ids } \| { idPrefix } \| { tags })` | Delete every entry matching the given IDs, ID prefix, or tags, and return the list of evicted resource IDs. |
+| `meta` | Stores small auxiliary records alongside entries (build markers, refresh leases, eviction marks) via `get`, `put(key, value, { ttl, ifAbsent? })`, and `delete(key, ifValue?)`. Meta records are never indexed. |
+| `caps` | Declares what guarantees the store can rely on ([Caps](/docs/postrender/stores#caps)). Be accurate here: claiming `atomicCompare: true` without true conditional writes breaks single-writer guarantees. |
+| `keys(id)`, `size()` | Optional. List all keys for a resource ID, and report total entry count and byte size. |
 
-## Put outcomes {#put}
+## Put outcomes
 
-Every backend reports a `put` the same way:
+All backends report `put` outcomes using the same convention:
 
-- `true` means written.
-- `false` means not written because the key holds another writer's write. Either `ifOlderThan` failed or the key's write rate was just used up. That's an expected race, and nothing is logged.
-- A rejection with `written: false` means not written because of a fault, such as being throttled or refused as invalid. It's logged, and there's nothing to undo.
-- Any other rejection means the outcome is unknown, such as a timeout or a lost connection. It's logged, and the store evicts the key again, since the write may have landed.
+- Returning `true` means the write succeeded.
+- Returning `false` means another writer won (either `ifOlderThan` did not match or the per-key write rate limit was hit). This is a normal race and logs nothing.
+- Rejecting with an error carrying `written: false` means the write definitively failed (for example, due to throttling or validation). The error is logged and no cleanup is needed.
+- Any other rejection means the outcome is ambiguous (such as a timeout or dropped connection). The store logs the error and evicts the key afterward in case the write actually landed.
 
-## An example {#example}
+## An example
 
-This backend sits on a table keyed by entry key. The table has an index on the resource id and one on each tag, a conditional write for `ifOlderThan`, and its own expiry on an `expires` attribute. The table's calls are your code, so the backend calls no API itself.
+Here is a backend backed by a generic table keyed by entry key, with secondary indexes on resource ID and tags, conditional writes for `ifOlderThan`, and native TTL expiry via an `expires` attribute. Because the table abstraction is your own code, the backend itself depends on no external SDK.
 
 ```ts title=src/lib/server/table-backend.ts
 import {
@@ -89,11 +89,11 @@ export function tableBackend(table: Table): Backend {
 }
 ```
 
-If your table has no conditional write, set `atomicCompare: false` and read before you write. If it replicates with a lag, set `consistency: 'eventual'` and its `lagMs`.
+If your underlying store lacks conditional writes, set `atomicCompare: false` and perform a read before writing. If it replicates asynchronously, set `consistency: 'eventual'` and provide its `lagMs`.
 
-## Conformance tests {#conformance}
+## Conformance tests
 
-To check your backend keeps the contract, call `backendConformance(make)` in your own Vitest suite. It registers the tests every backend passes. `make` returns a fresh, empty backend.
+Verify your backend against the full contract by calling `backendConformance(make)` inside a Vitest test file, where `make` returns a fresh, empty backend instance:
 
 ```ts title=test/table-backend.test.ts
 import { backendConformance } from '@ogygia/postrender/testing';
@@ -103,11 +103,11 @@ import { testTable } from './test-table';
 backendConformance(() => tableBackend(testTable()));
 ```
 
-The tests check that:
+The conformance suite verifies that:
 
-- a put reads back;
-- `ifOlderThan` writes only over an older write of the same build and host;
-- an entry past its `expires` reads as none;
-- evicts by id, id prefix and tag reach exactly their entries;
-- a `meta` put with `ifAbsent` and a delete with `ifValue` keep one holder;
-- with `caps.atomicCompare`, two racing compares write once.
+- a written entry can be read back;
+- `ifOlderThan` overwrites only an older entry from the same build and host;
+- expired entries read as `null`;
+- evictions by ID, ID prefix, and tag delete the exact matching entries;
+- `meta.put` with `ifAbsent` and `meta.delete` with `ifValue` enforce single ownership;
+- when `caps.atomicCompare` is `true`, concurrent conditional writes succeed at most once.

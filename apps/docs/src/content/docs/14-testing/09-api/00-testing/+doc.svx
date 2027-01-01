@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/testing'
-summary: The reference for withOgygia(), the Ogygia class and its driver, the matchers, checkBudget(), compare(), toMarkdown() and every report type.
+summary: API reference for withOgygia(), the Ogygia class and driver contract, custom matchers, checkBudget(), compare(), toMarkdown(), and all report types.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Testing](/docs/testing/overview) explains how the pieces fit.
+This reference is generated directly from the package's `.d.ts` files on every build, so signatures, descriptions, and examples always stay in sync with the source. See [Testing](/docs/testing/overview) for how the pieces fit together.
 
 > MODULE: @ogygia/testing

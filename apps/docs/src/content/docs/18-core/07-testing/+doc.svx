@@ -1,15 +1,15 @@
 ---
 title: Plugin tests
-summary: '@ogygia/core/plugin/testing runs a plugin''s server half in a unit test, with no server and no build: startPlugin makes its app and runs setup, and gives request contexts to call its hooks with.'
+summary: '@ogygia/core/plugin/testing lets you unit-test a plugin''s server half without running a server or build: startPlugin initializes its app and setup hook, and creates request contexts for calling hooks directly.'
 related:
   - core/server
   - core/context
   - testing/overview
 ---
 
-A server half is plain functions over a context, so most of it can be tested without starting an app. `startPlugin` from `@ogygia/core/plugin/testing` does what `ogygia.handle()` does at boot: it makes the plugin's `app`, registers its shared hooks and runs `setup`. Then it hands you request contexts to call the hooks with.
+Because a server half is just a collection of plain functions operating on a context, most of its logic can be tested without booting a full SvelteKit app. `startPlugin` from `@ogygia/core/plugin/testing` mirrors what `ogygia.handle()` does at startup: it creates the plugin's `app` context, registers its shared hooks, runs `setup`, and gives you a `ctx` factory for invoking request hooks directly.
 
-`@ogygia/core/plugin`, which your server half imports for `defineServer`, also loads Svelte components when it's imported, for its region values. So the runner has to compile `.svelte` files: run the tests in Vitest with `svelte()` from `@sveltejs/vite-plugin-svelte` in its config. Plain Node, or a runner without it, fails on the import with an unknown `.svelte` extension or a parse error ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 11).
+Note that `@ogygia/core/plugin` (which your server half imports for `defineServer`) imports Svelte components for its region value helpers. As a result, your test runner needs to compile `.svelte` files: run tests with Vitest and include `svelte()` from `@sveltejs/vite-plugin-svelte` in your Vitest config. Plain Node or runners without Svelte compilation will fail on import with an unknown `.svelte` extension or parse error ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 11).
 
 ```ts title=vitest.config.ts
 import { svelte } from '@sveltejs/vite-plugin-svelte';
@@ -42,20 +42,20 @@ test('the response carries the header', async () => {
 
 ## `startPlugin`
 
-`startPlugin(server, { name, options })` takes the server half and returns `{ app, ctx }`. `name` defaults to `test-plugin`, and `options` is what `app.options` and `ctx.options` hold.
+`startPlugin(server, { name, options })` initializes your server half and returns `{ app, ctx }`. `name` defaults to `'test-plugin'`, and `options` populates `app.options` and `ctx.options`.
 
-`ctx(request, event?)` makes a request context for a `Request`: `path` from its URL, its own facts, and a fresh `ctx.state` from your `state()`. The event is a bare one, with `request`, `url`, `route.id` set to `null`, cookies that read nothing and empty `locals`. Pass `event` to set any of those, such as cookies that answer or a `platform`. `ctx.renderHole()` answers `null`.
+Calling `ctx(request, event?)` builds a request context for a `Request`, populating `path` from its URL, initializing its request facts, and creating a fresh `ctx.state` via your `state()` hook. The underlying `event` is minimal: it provides `request`, `url`, `route.id` set to `null`, empty cookies, and empty `locals`. Pass a partial `event` object to override any of those fields, such as mock cookies or a `platform` object. `ctx.renderHole()` returns `null`.
 
-The app is real where it matters for a test:
+The test `app` uses real implementations wherever behavior matters:
 
-- `sign` and `verify` use a real HMAC, with a key made once per test process.
-- `capability.mint` gives the default server island lifetime, `ttl` an hour, and `capability.open` renews an expired one up to the default `maxPageAge` of eight days. Opening charges no budget.
-- `deny` and a refused capability answer the handle's own `403`, with `x-ogygia-deny`.
-- `notify` and `ask` reach the started plugin's shared hooks, and any other plugin started in the same process.
+- `sign` and `verify` compute real HMACs using a key generated once per test process.
+- `capability.mint` uses the default one-hour server island TTL, and `capability.open` allows renewing expired capabilities up to the default `maxPageAge` of eight days without charging rate budgets.
+- `deny` and refused capabilities return the real `403` response with `x-ogygia-deny`.
+- `notify` and `ask` invoke shared hooks on the started plugin as well as any other plugins started in the same test process.
 
 ## `inRequest`
 
-`inRequest(event, fn)` runs `fn` inside a request, the way Kit runs a hook or an endpoint, so code that finds its request through Kit's request store finds `event` through every `await`. Use it for `app.keepAlive` and `app.current()`:
+`inRequest(event, fn)` executes `fn` inside a simulated request scope, matching how SvelteKit populates its request store across `await` boundaries. Use it when testing code that relies on `app.keepAlive` or `app.current()`:
 
 ```ts title=test/keep-alive.test.ts
 import { expect, test } from 'vitest';
@@ -83,10 +83,10 @@ test('the send outlives the response', async () => {
 
 ## Route config
 
-Three helpers stand in for what the build and a router would register, for a hook that reads `ctx.routeConfig(key)`:
+Three helpers let you simulate build-time and router-registered route config when testing hooks that call `ctx.routeConfig(key)`:
 
-- `setPageRouteConfig({ '/account': { stamp: false } })` sets the Kit pages' merged config, by route id with groups removed, as the build would.
-- `routeConfig(key, routeId, pathname)` reads a value the way `ctx.routeConfig` does.
-- `clearRouteConfig()` forgets every registered router and page, between tests.
+- `setPageRouteConfig({ '/account': { stamp: false } })` sets merged SvelteKit page configs keyed by route ID (with route groups stripped), matching build output.
+- `routeConfig(key, routeId, pathname)` resolves a key using the same lookup rules as `ctx.routeConfig`.
+- `clearRouteConfig()` resets all registered page and router configs between tests.
 
-A context made with `ctx()` has `route.id` set to `null`, which matches no page, so pass `{ route: { id: '/account' } }` as its event to read a page's config.
+Because contexts created with `ctx()` default to `route.id = null` (which matches no page), pass `{ route: { id: '/account' } }` as the second argument when testing page-level route config.

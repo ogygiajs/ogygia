@@ -145,7 +145,7 @@ import {
 	with_inline_meta_csp
 } from './server/early-holes-csp.ts';
 import { EMPTY_REGION_STYLE_TAG } from './empty-region-style.ts';
-import { join_inline_styles } from './server/inline-styles.ts';
+import { join_inline_styles, seal_inline_styles } from './server/inline-styles.ts';
 import { kit_gate, kit_start_ungated } from './server/kit-gate.ts';
 import { PageAsk } from './server/seed-shape.ts';
 import { module_seed_ask } from './region-parts/module-seed-ask.ts';
@@ -706,9 +706,12 @@ class OgygiaHandle {
 		ctxs: readonly RequestContext<unknown, unknown>[],
 		facts: RequestFacts
 	): Promise<Response> {
+		const endpoint = is_islands_endpoint(path);
+		// @why an answer lands in a page whose style policy went out with that page, so a sheet it inlined would be blocked (test: apps/palaestra/e2e/region-css-csp.spec.ts › a router answer's kept sheet applies under the first page's strict style policy: it comes as a link to its built file (#2738))
+		if (endpoint || router_fetched(event)) seal_inline_styles(event.request);
 		// The endpoint's one path under the app's base, the path minted: a page whose path only ends
 		// the same is a page (test/islands-endpoint.test.ts)
-		if (!is_islands_endpoint(path)) {
+		if (!endpoint) {
 			// PAGE FACTS (server/page-facts.ts): a render outside its page looks the page up through
 			// Kit's own data request. Nothing renders here: no bag, no store. The answer names the
 			// route and params Kit matched, which the data alone does not carry.

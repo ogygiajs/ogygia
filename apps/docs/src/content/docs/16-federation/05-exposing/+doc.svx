@@ -1,13 +1,13 @@
 ---
 title: Exposing routes
-summary: federate({ expose }) serves a server-router table to other apps as fragment documents. The same table keeps serving the app's own visitors, and each page reads the shell's visitor from the signed call.
+summary: federate({ expose }) serves a server-router table to other apps as fragment documents. The same table continues serving your own visitors directly, and each page reads the shell's visitor from the signed call.
 related:
   - router/serve
   - federation/mounts
   - federation/other-hosts
 ---
 
-An app that other teams [mount](/docs/federation/mounts) or place as [remote pages](/docs/federation/remote-regions) exposes a [server router](/docs/router/overview) table. Pass it to `federate({ expose })`, with the `base` the table renders under:
+To let other teams [mount](/docs/federation/mounts) your app or embed its routes as [remote pages](/docs/federation/remote-regions), expose a [server router](/docs/router/overview) table by passing it to `federate({ expose })` alongside the `base` path it renders under:
 
 ```ts title=src/lib/server/router.ts
 import { routes, page } from '@ogygia/router';
@@ -51,15 +51,15 @@ export const { shell } = federate({
 });
 ```
 
-`posts` stands for your own data module. Through a shell, `c.visitor` is the visitor the shell signed into the call ([Visitor identity](/docs/federation/identity)).
+Here `posts` represents your own data module. When a request arrives through a shell, `c.visitor` holds the visitor identity that the shell signed into the call ([Visitor identity](/docs/federation/identity)).
 
 ## Base
 
-`base` in `federate()` must be the same as the table's `routes(table, { base })`. A call for `path=/posts/1` runs the table at `/cms/posts/1`, the address the page has on your own app. Your links, form actions and redirects are written in that address space, and a shell that [mounts](/docs/federation/mounts#paths) you under the same prefix keeps them working. Without `base`, the table is asked at the path as given.
+The `base` passed to `federate()` must match the table's `routes(table, { base })`. When a shell requests `path=/posts/1`, your app runs the table at `/cms/posts/1`, matching the URL the page has on your own site. Links, form actions, and redirects are all written in that address space, so a shell that [mounts](/docs/federation/mounts#paths) you under the same prefix keeps navigation working naturally. If you omit `base`, the table is invoked with the path as received.
 
 ## Your own site
 
-Exposing a table doesn't take it off your own site. Serve it to your own visitors as usual, from the hook or a catch-all ([Serving](/docs/router/serve)), and the same routes answer your visitors and your callers:
+Exposing a route table does not remove it from your own site. Keep serving it to direct visitors as usual from your server hook or a catch-all route ([Serving](/docs/router/serve)), and the exact same routes will answer both direct traffic and federated callers:
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
@@ -74,43 +74,43 @@ const cms: Handle = ({ event, resolve }) =>
 export const handle = sequence(ogygia.handle(), cms);
 ```
 
-On your own door there's no signed call, so `c.visitor` is whatever your `ogygia.handle({ visitor })` works out. Through a shell, it's the signed claims. A header can't make one door look like the other ([Threat model](/docs/federation/security)).
+On direct requests there is no signed federation call, so `c.visitor` comes from whatever your own `ogygia.handle({ visitor })` computes. Through a shell, it comes from the verified signed claims. An incoming HTTP header can never impersonate one path as the other ([Threat model](/docs/federation/security)).
 
 ## Call handling
 
-A shell's call arrives at `/og/fragment/page?path=<route>&search=<query>`. Your app reads the body (up to `maxBodyBytes`), checks the signature, and then runs your table on a new request:
+A shell's request arrives at `/og/fragment/page?path=<route>&search=<query>`. Your app reads the request body (up to `maxBodyBytes`), verifies the signature, and dispatches your route table against a synthetic request constructed with:
 
-- at your own origin, with `base` and the path, so a `path` that would leave the origin (`//host`, `/\host`) gets a 400;
-- with the caller's method, headers and body, minus the raw `x-og-user` header;
-- with a `traceparent` that continues the shell's trace;
-- linked in process to the call as a forward, so the verified claims are its visitor: `c.visitor` and `visitor(event)` read them.
+- your own origin combined with `base` and the requested `path`, rejecting any path that would escape the origin (`//host`, `/\host`) with a 400;
+- the caller's HTTP method, headers, and body, with the raw `x-og-user` header stripped;
+- a `traceparent` header continuing the shell's distributed trace;
+- an in-process link to the verified call so that `c.visitor` and `visitor(event)` read the verified claims directly.
 
-Your loads, actions, layouts and error boundaries run as for any request. When the shell carried a value, such as a flag you listed in `federate({ vary })`, your own flags instance works it out from the claims, so the flag gets the same variant it got on the shell ([Carried varies](/docs/federation/identity#carried-varies)).
+Your loads, actions, layouts, and error boundaries run just as they do for any normal request. If the shell carried values for flags or other varies you declared in `federate({ vary })`, your own flags instance reads those values from the claims so visitors see the same variant across apps ([Carried varies](/docs/federation/identity#carried-varies)).
 
 ## Fragment document
 
-Your app lifts the page's HTML into a JSON document and answers it with a 200, whatever the page's own status:
+Your app packages the rendered page into a JSON fragment document and returns it with HTTP status 200, regardless of the page's own status code:
 
 | Field | What it holds |
 | --- | --- |
-| `status` | The page's status: 200, the status of your own error page, or 404 when no route matched. |
-| `location` | For a redirect (301, 302, 303, 307, 308), its target, in your own address space. |
+| `status` | The page's HTTP status: 200, the status of your error page, or 404 if no route matched. |
+| `location` | For redirects (301, 302, 303, 307, 308), the target URL in your own address space. |
 | `title` | The page's `<title>` as plain text. |
-| `css` | The `<link rel="stylesheet">` and `<style>` tags of its head, asset URLs made absolute to your origin. |
-| `head` | Its SEO and social `<meta>` tags and canonical link. Not `charset`, `viewport`, `http-equiv` or ogygia's own `ogygia-*` metas. |
-| `body` | The body's HTML. Island code, chunks, images and region URLs point at your origin; links between your pages stay as you wrote them. |
-| `runtime` | The absolute URL of your ogygia runtime, which wakes the islands in the body on another app's page. |
-| `path` | Your own path for the page, `base` plus the route, which shells file their stored copies under ([Cross-app thaw](/docs/federation/thaw)). |
-| `sources` | The data-source receipts the render read, with any it took from its own peers. |
-| `reads` | The varies the render read, by name, with the value it saw, or `null` for a per-visitor read. The shell adds them to what its own page read ([Carried varies](/docs/federation/identity#carried-varies)). |
-| `build` | Your build id, Kit's `version.name`. |
-| `trace` | The trace and span id of this render. `server_ms` is how long it took, also sent as `Server-Timing: og-fragment;dur=`. |
+| `css` | The `<link rel="stylesheet">` and `<style>` tags from the page's head, with asset URLs resolved to absolute URLs on your origin. |
+| `head` | SEO and social `<meta>` tags and canonical links, excluding `charset`, `viewport`, `http-equiv`, and ogygia's own `ogygia-*` meta tags. |
+| `body` | The rendered body HTML. Island code, chunks, images, and region URLs point at your origin, while links between your pages remain as written. |
+| `runtime` | The absolute URL of your ogygia client runtime, which hydrates the islands in the body on another app's page. |
+| `path` | Your full path for the page (`base` plus the route), which shells use to tag their stored copies ([Cross-app thaw](/docs/federation/thaw)). |
+| `sources` | The data-source receipts recorded during the render, including any inherited from your own peers. |
+| `reads` | The varies read during the render, keyed by name, with the observed value or `null` for a per-visitor read. The shell merges these into its own page reads ([Carried varies](/docs/federation/identity#carried-varies)). |
+| `build` | Your build ID, taken from SvelteKit's `version.name`. |
+| `trace` | The trace and span ID of this render. `server_ms` records how long the render took and is also sent as `Server-Timing: og-fragment;dur=`. |
 
 ## Limits
 
-- *Only the document crosses.* Your response's headers stay on your side, `set-cookie` and `cache-control` included. A cookie a load sets never reaches the visitor through a shell, so set cookies in the shell's app.
-- *Only the table is exposed.* Kit's file routes, `+server.ts` endpoints and other handles of your app aren't reachable through `/og/fragment/page`.
-- *The page context stays yours.* A page's [context](/docs/data-state/state-context#context) reaches its own body only, never the shell's chrome.
-- *`page` is the shell's in the browser.* Your islands render on the server with your page store, and read the shell's once they hydrate there ([Foreign islands](/docs/federation/islands#page-store)).
+- *Only the document crosses the wire.* Response headers stay on your side, including `set-cookie` and `cache-control`. A cookie set in a producer's load never reaches the visitor through a shell, so set cookies in the shell app instead.
+- *Only the exposed table is reachable.* Standard SvelteKit file routes, `+server.ts` endpoints, and other handles in your app are not exposed through `/og/fragment/page`.
+- *Page context stays scoped to your app.* A page's [context](/docs/data-state/state-context#context) reaches its own body only, never the shell's chrome.
+- *`page` reflects the shell in the browser.* Your islands render on the server with your own `page` store, then read the shell's `page` store once hydrated in the browser ([Foreign islands](/docs/federation/islands#page-store)).
 
-[Non-ogygia hosts](/docs/federation/other-hosts#endpoints) lists every status `/og/fragment/page` answers with.
+See [Non-ogygia hosts](/docs/federation/other-hosts#endpoints) for the complete list of HTTP statuses `/og/fragment/page` can return.

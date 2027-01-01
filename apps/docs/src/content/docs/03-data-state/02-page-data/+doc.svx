@@ -1,17 +1,17 @@
 ---
 title: Page data
-summary: An island reads page from $app/state, or $page from $app/stores, as a Kit component does, on csr = false pages too. Your load's data, url, params, route, status, form and error arrive with the page, a promise in the data streams into the island, and with datashake() only the keys islands read are shipped.
+summary: Read page from $app/state (or $page from $app/stores) inside islands just like in any SvelteKit component, even on csr = false pages. Load data, url, params, route, status, form, and error arrive with the page, promises stream directly into islands, and datashake() trims the payload to only the keys islands actually read.
 related:
   - data-state/remote-functions
   - data-state/state-context
   - regions/client-islands
 ---
 
-An island often needs the page's own data: the signed-in user from your layout's `load`, the route's params, the result of a form action. Without Kit's client, `$app/state` would be empty on a `csr = false` page. ogygia fills it: an island imports `page` from `$app/state` (or `$page` from `$app/stores`) and reads it exactly as a Kit component does. Your `load` runs on the server as always.
+Islands often need access to page-level data from SvelteKit: the signed-in user from a layout `load`, route parameters, or the response from a form action. Without Kit's client runtime, `$app/state` would be empty on a `csr = false` page. ogygia bridges this automatically so an island can import `page` from `$app/state` (or `$page` from `$app/stores`) and read it just like a standard SvelteKit component, while your `load` functions continue running on the server.
 
-For data an island fetches itself, on demand or after a click, use a [remote function](/docs/data-state/remote-functions) instead.
+For data an island fetches on demand after user interaction, use a [remote function](/docs/data-state/remote-functions) instead.
 
-In the example, the layout's `load` returns the user, and an island reads it with the current path. The `App.PageData` declaration types `page.data.user` in a strict TypeScript app.
+In the example below, the layout's server `load` returns the current user, and an island reads both `page.data.user` and the current pathname. Adding `App.PageData` in `src/app.d.ts` types `page.data.user` in strict TypeScript projects.
 
 ```ts title=src/routes/+layout.server.ts
 export const load = ({ locals }) => ({
@@ -45,45 +45,45 @@ declare global {
 export {};
 ```
 
-## Available fields {#fields}
+## Available fields
 
 | Field | What it holds |
 | --- | --- |
-| `page.data` | The merged data of every `load` for this page. |
-| `page.url` | The page's URL. |
-| `page.params`, `page.route` | The route's params and its id. |
-| `page.status` | The response status. |
-| `page.form` | The result of a form action, after a `<form method="POST">`. |
-| `page.error` | The error, on an error page. |
-| `page.state` | Always `{}`: there's no shallow routing without Kit's client. |
+| `page.data` | The merged return values of every `load` function for the current route. |
+| `page.url` | The current page's `URL`. |
+| `page.params`, `page.route` | Route parameters and the matched route ID. |
+| `page.status` | The HTTP response status code. |
+| `page.form` | The form action result after a `<form method="POST">` submission. |
+| `page.error` | The error payload on error pages. |
+| `page.state` | Always `{}`, since shallow routing is unavailable without Kit's client. |
 
-`navigating.current` is always `null` and `updated.current` is always `false` on these pages.
+On `csr = false` pages, `navigating.current` is always `null` and `updated.current` is always `false`.
 
-After a client navigation with the [SPA router](/docs/app/spa-router), and after a soft refresh (`invalidateAll()`, or a successful remote `form`), `page` holds the new page's values, and islands that read it update. A form submit that calls `.updates(…)`, or whose handler refreshes queries on the server, skips the soft refresh, so `page` keeps its old values ([Submit forms](/docs/data-state/remote-functions#forms)).
+After a client-side navigation via the [SPA router](/docs/app/spa-router) or a soft refresh (`invalidateAll()` or a successful remote `form`), `page` updates to the new values and any island reading it reacts automatically. If a remote form submission calls `.updates(…)` or its server handler refreshes queries explicitly, the soft refresh is skipped and `page` keeps its previous values (see [Submit forms](/docs/data-state/remote-functions#forms)).
 
-`page.form` makes it easy to show a form action's result in an island: the island reads it with no prop. Since a plain `<form method="POST">` is a full page load, the page arrives with `page.form` already set.
+`page.form` is especially convenient for displaying form action results inside an island without passing extra props. Because a standard `<form method="POST">` triggers a full page load, the response arrives with `page.form` already populated.
 
-## Page seed {#seed}
+## Page seed
 
-The page carries `page` to the browser in a small script, the page seed, only when an island on it reads `page`. A page whose islands don't read it ships none.
+ogygia delivers `page` to the browser via a small inline script (the page seed), emitted only when at least one island on the page reads `page`. Pages whose islands never read `page` ship no seed at all.
 
-By default the seed carries all of `page.data`. With [`datashake()`](/docs/datashake/overview) from `@ogygia/datashake` listed beside `ogygia()`, the build reads each island's code for the top-level `page.data` keys it reaches, and a page ships only the keys its islands read. A read it can't pin to a key ships all of `page.data`, and the build names the line. [Reads](/docs/datashake/reads) lists what it can pin.
+By default, the seed serializes all of `page.data`. Adding [`datashake()`](/docs/datashake/overview) from `@ogygia/datashake` alongside `ogygia()` enables static analysis of every island's `page.data` reads, trimming the seed so each page only ships the top-level keys its islands actually access. If an island performs a dynamic read that cannot be pinned to a specific key, the build falls back to shipping all of `page.data` and reports the exact line. See [Reads](/docs/datashake/reads) for supported access patterns.
 
-So on a page whose load returns a big tree for the server render, list `datashake()` and read keys by name in islands to keep the seed small.
+When your `load` function returns a large data tree primarily for SSR, pairing `datashake()` with explicit key reads in your islands keeps the HTML payload lean.
 
-An island prop that is a piece of `page.data` (the same object, or a copy) isn't written twice: the props point into the seed.
+If an island receives a prop that references part of `page.data` (either the same object or a copy), ogygia deduplicates it so the prop points into the seed rather than serializing the data twice.
 
-Treat load data as visible to the browser, as on a `csr = true` page. Whatever the seed carries is in the HTML. Don't return anything from `load` you wouldn't send to the browser.
+As on `csr = true` pages, treat everything returned from `load` as public to the browser. Anything included in the seed appears directly in the HTML, so never return secrets or private fields from `load`.
 
 ## Streaming
 
-Kit lets `load` return a *promise* anywhere in its data, so the page goes out right away and the value follows. On a `csr = false` page, Kit's own stream has nothing to feed, since there's no page-level client. An island does have one, and ogygia streams the promise into it.
+SvelteKit allows `load` functions to return nested *promises*, letting the initial HTML flush immediately while slower data streams in afterward. On a `csr = false` page, Kit's built-in stream has no page-level client to receive it, so ogygia takes over and streams those promises directly into islands.
 
-The page and the island's pending branch paint at once, so the first paint never waits for the slowest promise. Each promise resolves on its own as it settles, fast ones first, and the island's `{#await}` switches to its result with no extra request. A promise that rejects shows the `{:catch}` branch. A promise that resolves to data with more promises inside streams those too, as in Kit.
+The page and each island's pending branch paint immediately without blocking on the slowest promise. As each promise settles, fast responses resolve first and the island's `{#await}` block transitions to `{:then}` with no extra network request. Rejected promises render their `{:catch}` branch, and promises resolving to objects with further nested promises continue streaming just like in SvelteKit.
 
-On a client navigation, the router can't run streamed scripts in the middle of a swap, so the server awaits each promise before it sends the page. `page.data.recs` is still a promise you `{#await}`, already settled, so the island's code is the same either way.
+During client-side SPA navigation, the router cannot execute streamed `<script>` tags mid-swap, so the server awaits all promises before sending the response. `page.data.recs` still arrives as an already-settled promise for `{#await}`, keeping your island component identical in both paths.
 
-A promise that's still pending after 10 seconds keeps the response open, and dev says so ([`page_promise_pending`](/e/page_promise_pending)). There's no deadline, so give the work behind it a timeout of its own. If the response ends before the value arrives, the promise rejects with [`page_promise_unresolved`](/e/page_promise_unresolved), and `{:catch}` shows instead of a wait that never ends.
+If a promise remains pending for more than 10 seconds, it holds the HTTP response open and dev logs [`page_promise_pending`](/e/page_promise_pending). Because ogygia enforces no hard timeout, attach your own timeout to the underlying async work. If the response closes before a promise settles, it rejects with [`page_promise_unresolved`](/e/page_promise_unresolved) so the `{:catch}` block renders rather than hanging indefinitely.
 
 ```ts title=src/routes/+page.server.ts
 import { recommendationsFor } from '$lib/server/recs';
@@ -112,9 +112,9 @@ export const load = ({ locals }) => ({
 
 ## Custom types
 
-Types you teach Kit with the [`transport`](https://svelte.dev/docs/kit/hooks#Universal-hooks-transport) hook arrive in islands as real instances, in plain data and inside a streamed promise. Keep ogygia's entries in the same object.
+Custom classes registered via SvelteKit's [`transport`](https://svelte.dev/docs/kit/hooks#Universal-hooks-transport) hook arrive inside islands as real class instances, both in synchronous load data and inside streamed promises. Be sure to spread `ogygia.transport` into the same export.
 
-In the example, `page.data.price.pretty` works inside an island, because `decode` rebuilt the class rather than a plain copy.
+In the example below, `page.data.price.pretty` works inside an island because `decode` reconstructs a real `Money` instance rather than a plain object.
 
 ```ts title=src/lib/money.ts
 export class Money {
@@ -140,18 +140,18 @@ export const transport = {
 
 ## Kit pages
 
-A component used both in an island and on a `csr = true` page reads the right `page` on both. On an ogygia page the seed feeds it; on a page Kit hydrates, ogygia hands it Kit's own live `page`. So reading `page.data` in a shared header or footer is safe everywhere, with no guard.
+Components shared between islands and `csr = true` pages read the right `page` state in both environments. On ogygia pages, `page` is hydrated from the seed; on full-CSR pages, ogygia delegates to SvelteKit's native `page` store. Shared headers and footers can safely read `page.data` everywhere without conditional guards.
 
-## Regions outside the page {#outside}
+## Regions outside the page
 
-A [server island](/docs/regions/server-islands), or a region a remote function renders, renders in its own request, not the page's. It still reads the page it belongs to: ogygia looks the page up through Kit's data request, with the visitor's cookies, and fills `page.url`, `route`, `params` and `page.data` from it, once per request. Without `datashake()`, every server island looks the page up. With it, only one whose code reads `page.data` does.
+A [server island](/docs/regions/server-islands) or a region rendered by a remote function executes in its own HTTP request rather than the host page's request. Even so, it can still read the host page's data: ogygia fetches the host page through SvelteKit's data endpoint using the visitor's cookies and populates `page.url`, `route`, `params`, and `page.data` once per request. Without `datashake()`, every server island performs this lookup; with `datashake()` enabled, only server islands whose code reads `page.data` trigger it.
 
-Only server loads run in that lookup. A key a universal load (`+page.ts`, `+layout.ts`) returns isn't there, and dev names it ([`outside_page_data_key`](/e/outside_page_data_key)); return it from a server load, or pass it as a prop. If the lookup fails, the region renders with an empty `page.data` ([`outside_page_data_unavailable`](/e/outside_page_data_unavailable)). [Refresh a site header](/docs/regions/live-regions#refresh-a-header) shows this at work.
+Only server `load` functions participate in this lookup. Keys returned by universal loads (`+page.ts`, `+layout.ts`) are absent, and dev logs the missing key with [`outside_page_data_key`](/e/outside_page_data_key); move those values to a server load or pass them explicitly as props. If the lookup fails, the region renders with an empty `page.data` and logs [`outside_page_data_unavailable`](/e/outside_page_data_unavailable). See [Refresh a site header](/docs/regions/live-regions#header-refresh) for an example.
 
 ## Do and don't
 
-- *Do* read literal keys (`page.data.user`) in islands, so `datashake()` can trim the seed.
-- *Do* return a promise from `load` for slow data below the fold, and `{#await}` it in an island.
-- *Do* give a streamed promise's work its own timeout.
-- *Don't* put anything in `load` data that the browser mustn't see.
-- *Don't* read universal-load keys in a server island: return them from a server load.
+- *Do* read literal keys (`page.data.user`) inside islands so `datashake()` can trim the page seed.
+- *Do* return promises from `load` for slow below-the-fold data and `{#await}` them inside an island.
+- *Do* add your own timeout to the async work behind streamed promises.
+- *Don't* return private or sensitive data from `load` that should not appear in client HTML.
+- *Don't* read universal-load keys inside a server island; return them from a server load instead.

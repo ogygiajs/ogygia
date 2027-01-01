@@ -1,19 +1,19 @@
 ---
 title: Seed report
-summary: Each build prints a page seed line, how many islands read page.data and how many were pinned to keys, and names each module that made an island ship all of it, with the line and the reason. The profiler shows the same answer in dev.
+summary: Every build logs a page seed summary showing how many islands read page.data, how many were pinned to keys, and which modules caused an island to ship all of it. The profiler surfaces the same diagnostics in dev.
 related:
   - datashake/reads
   - devtools/profiler/page-data
   - datashake/overview
 ---
 
-A read that can't be pinned costs nothing visible: the page works, it just ships more. So the build says what it did, every time.
+An unpinnable `page.data` read does not break your page; it quietly increases the HTML payload. To keep those regressions visible, `datashake()` summarizes its results on every build.
 
 ## Build line
 
-When the client build finishes, and some island reads `page.data`, the build prints one line ([`page_seed_report`](/e/page_seed_report)): how many islands read `page.data`, how many were pinned and to how many keys in all, and how many ship all of it.
+At the end of the client build, if at least one island reads `page.data`, the plugin prints a single summary line ([`page_seed_report`](/e/page_seed_report)) reporting how many islands read `page.data`, how many were pinned (and to how many distinct keys in total), and how many still ship the entire object.
 
-Under it, one line per module that made an island ship everything, with its path, its line and the reason, up to eight, then a count of the rest. Fix those lines and the count of islands that ship all of it drops.
+Directly underneath, it lists up to eight modules that forced an island to ship all of `page.data`, showing each file path, line number, and reason, followed by a count of any remaining entries. Fixing those lines brings down the count of unpinned islands.
 
 ```text
 page seed: 12 islands read page.data — 10 pinned to 7 keys, 2 ship all of it
@@ -21,14 +21,14 @@ page seed: 12 islands read page.data — 10 pinned to 7 keys, 2 ship all of it
   src/lib/Meta.svelte:6 — `page.data` is handed whole to describe(…)
 ```
 
-A module that hands the page to a helper names the helper in its reason (`` the whole page is passed to `trackPage(…)`  ``), with why the helper couldn't be followed: it couldn't be resolved, it hands the page on, or it sits behind four or more re-exports. That last reason says "more than 4 re-exports" today, though four is already too many ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)).
+When a module passes `page` to a helper that cannot be analyzed, the reason names the helper (`` the whole page is passed to `trackPage(…)`  ``) and explains why it stopped: the import could not be resolved, the helper forwarded `page` further, or it sat behind four or more re-exports. Note that the current diagnostic text says "more than 4 re-exports", even though four re-exports already triggers the fallback ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)).
 
-When an island reads the page only through code the build never saw, such as a dependency's module or a federated fragment, there's no line to name, and the report says so.
+If an island only accesses `page` inside code outside the build's source visibility (such as a pre-bundled dependency or a federated fragment), no specific source line can be shown and the report notes that explicitly.
 
 ## Without the plugin
 
-The report needs `datashake()`. Without it, nothing is pinned, every island that reads `page` ships all of `page.data`, and the build prints no seed line.
+This report is produced by `datashake()`. Without the plugin installed, no keys are pinned, every island that accesses `page` ships all of `page.data`, and no `page seed:` line is printed.
 
 ## Profiler
 
-In dev, the seed ships whole, but the analysis still runs for the [SSR profiler](/docs/devtools/profiler/page-data). Its page seed view lists every key with its size and why it ships, greys out the keys shaping would leave out, and its `seed-whole` and `seed-whole-read` findings point at the island and the line that make everything ship.
+In development, the seed always carries the full `page.data` object, while the same static analysis feeds the [SSR profiler](/docs/devtools/profiler/page-data). Its page seed view breaks down every key by size and origin, dims keys that production shaking would strip out, and surfaces `seed-whole` and `seed-whole-read` findings pointing straight to the island and line forcing a full-object seed.

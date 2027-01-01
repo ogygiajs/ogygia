@@ -1,13 +1,13 @@
 ---
 title: Loading data
-summary: A load is a function of the request that returns a page's data. The loads of a page and its layouts run at the same time and merge outermost first, a shared load() runs once per request however often it's awaited, and a table-wide load guards every route.
+summary: A load function fetches a page's data from the request context. Loads across a page and its layouts run in parallel and merge outermost first, a shared load() runs once per request no matter how many times it is awaited, and a table-wide load guards every route.
 related:
   - router/pages
   - router/context
   - router/errors
 ---
 
-A page needs data from somewhere before it renders: a database row, the signed-in user, a list from an API. A load fetches it. It's a function of `c`, the [request context](/docs/router/context), and it can be async. You give one to a page, to a layout, or to the whole table. Each request runs every load on the page's branch, and the page gets their merged `data`.
+Before a page renders, it typically needs data from a database, a session, or an upstream API. A load function fetches that data: it receives `c`, the [request context](/docs/router/context), and can be synchronous or async. You can attach a load to a page, to a layout, or to the entire table. On each request, every load along the matched branch runs and their results merge into the page's `data`.
 
 ```ts title=src/lib/router.ts
 import { routes, page, error } from '@ogygia/router';
@@ -27,13 +27,13 @@ export const router = routes({
 export type App = typeof router.$infer;
 ```
 
-Written in the table, a load needs no type annotation: the route's key types `c.params`, and what it returns becomes the page's `data` type in [`App`](/docs/router/types#app). A load runs on the server only, so it can read a database or a secret.
+When written inline in the table, a load needs no manual type annotations: the route key types `c.params`, and the return value flows into the page's `data` type in [`App`](/docs/router/types#app-types). Because loads run exclusively on the server, they can safely query databases and read secrets.
 
-## Loads outside the table {#outside}
+## Loads outside the table
 
-To keep a long load in its own file, check it with `satisfies Load<'/pattern'>`. That types `c.params` from the pattern and keeps the load's own return type, which `App` reads.
+If a load grows long and you want to move it into its own file, check it with `satisfies Load<'/pattern'>`. This infers `c.params` from the pattern while preserving the function's exact return type for `App`.
 
-Use `satisfies`, not a `: Load<…>` annotation; [Type code written outside the table](/docs/router/types#helpers) says why.
+Use `satisfies` rather than a `: Load<…>` annotation; [Type code written outside the table](/docs/router/types#helpers-outside-the-table) explains why.
 
 ```ts title=src/lib/server/post-load.ts
 import { error, type Load } from '@ogygia/router';
@@ -56,13 +56,13 @@ export const router = routes({
 });
 ```
 
-A load checked against one pattern doesn't fit a key with other params: `postLoad` on `/docs/[id]` is a type error. A load built outside a table without a pattern gets loose params (`Record<string, string | undefined>`) and fits any key.
+A load checked against a specific pattern cannot be assigned to a route with incompatible parameters: placing `postLoad` on `/docs/[id]` is a type error. A load written outside a table without a pattern gets loose parameters (`Record<string, string | undefined>`) and can be attached to any route.
 
-## Data merging {#cascade}
+## Data merging
 
-A page's `data` is the merge of every load on its branch: the [table-wide load](#table-load), then each layout's load from the outermost in, then the page's own. Later loads win on a key they share. A load that returns nothing, or something that isn't an object, adds nothing.
+A page's `data` object merges the output of every load on its branch in order: the [table-wide load](#table-wide-loads) first, then each layout load from outermost to innermost, and finally the page's own load. When two loads return the same key, the inner load wins. A load that returns `undefined` or a non-object value contributes nothing.
 
-The page component and every layout read that merged object. `page.data` from `$app/state` is the same object, so a component anywhere on the page can read `page.data.user`, where a Kit user would look for it.
+Both the page component and all of its layouts receive that merged object, and `page.data` from `$app/state` exposes the same object, so any component on the page can read `page.data.user` just as in SvelteKit.
 
 ```ts title=src/lib/router.ts
 import { routes, page, layout } from '@ogygia/router';
@@ -92,9 +92,9 @@ export const router = routes(
 // App['/dashboard']['data'] is { user, team, stats }
 ```
 
-## Shared loads {#share}
+## Shared loads
 
-The loads on a branch all start at once, as in Kit, so a page with three loads waits for the slowest, not the sum. When one load needs another's result, wrap the shared one in `load()` and await it. A `load()` value runs *once per request*: the layout's own run and every `await` of it share one result. That's Kit's `await parent()`, without waiting on the whole parent.
+All loads on a branch start in parallel, just like in SvelteKit, so a page with three loads waits for the slowest one rather than the sum of all three. When one load depends on another's result, wrap the shared function in `load()` and await it. A `load()` function executes *once per request*: the layout's own invocation and every `await` of it share the same promise and result. This gives you SvelteKit's `await parent()` without forcing you to wait on the entire parent layout.
 
 ```ts title=src/lib/router.ts
 import {
@@ -127,28 +127,28 @@ export const router = routes(
 );
 ```
 
-A layout's guard like `admin`'s runs beside the page's load, not before it: all the loads on a branch start together. A page load with side effects, or one that must not run for a refused visitor, should await the shared load itself and check, or the check belongs in the [table-wide load](#table-load), which does run first. A layout's guard never protects an action: on a form post, the action runs after the table-wide load and before any layout or page load. Check the visitor in the action itself, or in the table-wide load.
+Keep in mind that a layout guard like `admin` runs concurrently with the page's load, not ahead of it. If a page load has side effects or must not execute for unauthorized visitors, have that page load await the shared `session(c)` and check it too, or move the check into a [table-wide load](#table-wide-loads), which always runs first. Likewise, a layout guard never protects a form action: on a `POST`, the action runs after the table-wide load and before any layout or page load. Always check authorization inside the action itself or in the table-wide load.
 
-A failure is shared too: if `session` throws, every `await session(c)` in that request gets the same error, and the load doesn't run again. A shared load called after its request has ended rejects with the reason the request ended.
+Errors are memoized alongside values: if `session` throws, every `await session(c)` in that request receives the same rejection without re-running the function. Calling a shared load after its request has already ended rejects with the reason the request ended.
 
-`load(fn)` used in a page's `load` slot takes the page's params, like a bare function. Outside a table, `load('/pattern', fn)` types `c.params` from the pattern.
+Passing `load(fn)` directly into a page's `load` option infers the page's parameters just like a plain function. Outside a table, call `load('/pattern', fn)` to type `c.params` from the pattern.
 
-## Table-wide loads {#table-load}
+## Table-wide loads
 
-`routes(table, { load })` runs one load before every route the table matches, pages and endpoints alike. It's Kit's root `+layout.server.ts` load without a component: the place for a sign-in check when there's no shared layout to hang it on. It runs first, once the route has matched and any [`when()`](/docs/router/routes#when) gate has passed, and the branch's own loads start after it ends. A path the table doesn't match never runs it.
+`routes(table, { load })` defines a load that runs before every matched route in the table, covering both pages and endpoints. It acts like SvelteKit's root `+layout.server.ts` without needing a layout component, making it ideal for authentication guards when there is no shared layout. It runs right after the route matches and any [`when()`](/docs/router/routes#conditional-routes) gate passes, and the branch's layout and page loads only start once it finishes. Unmatched paths never run it.
 
-- Throw [`redirect()`](/docs/router/errors#redirect) to send the visitor elsewhere. No other load runs.
-- Throw [`error()`](/docs/router/errors#error-pages) to turn the visitor away. No layout or page load starts, and the root error page renders with empty `data`.
-- Return a `Response` to answer with it. No other load runs, and the route never runs.
-- Return data, and it merges into every page's `data`, outermost.
+- Throw [`redirect()`](/docs/router/errors#redirects) to redirect the visitor; no other loads run.
+- Throw [`error()`](/docs/router/errors#error-pages) to reject the request; no layout or page loads run, and the root error page renders with empty `data`.
+- Return a `Response` to send it immediately; no other loads or route handlers run.
+- Return a data object to merge it into every page's `data` as the outermost layer.
 
-Its data isn't in the `App` type yet; see [Where inference stops](/docs/router/types#limits).
+Its returned data is not yet included in the `App` type; see [Where inference stops](/docs/router/types#limits).
 
-The guard below lets the sign-in page through and checks everything else:
+The guard below allows the login page through and protects every other route:
 
-- It tells routes apart by `c.route.id`, the matched key, not by `c.url.pathname`. The key is the same under a [`base`](/docs/router/serve#base) and whatever the [`slash`](/docs/router/serve#slash) policy, so the sign-in page is never sent to itself in a loop.
-- It builds the sign-in URL with `c.href()`, which puts the `base` in front.
-- An endpoint behind the guard gets a `401` `Response`, not a redirect. A redirect would send the [typed client](/docs/router/endpoints#client) to an HTML page, which it would read as the endpoint's answer.
+- It checks `c.route.id` (the matched pattern) rather than `c.url.pathname`. Because the pattern stays identical under any [`base`](/docs/router/serve#table-options-mount-under-a-prefix-with-base) or [`slash`](/docs/router/serve#table-options-pick-a-trailing-slash-policy-with-slash) policy, the login page can never redirect to itself in a loop.
+- It constructs the login URL with `c.href()`, which automatically prepends `base`.
+- It returns a `401` `Response` for API endpoints instead of redirecting, since a redirect would send the [typed client](/docs/router/endpoints#typed-client) to an HTML login page and attempt to parse it as endpoint data.
 
 ```ts title=src/lib/router.ts
 import { routes, page, redirect } from '@ogygia/router';
@@ -181,11 +181,11 @@ export const router = routes(
 );
 ```
 
-An endpoint doesn't get the table-wide load's data. Hand it over through `c.state`, the per-request scratch object, as the guard above does with `c.state.user`, or make the guard a shared `load()` and await it in the handler.
+Endpoints do not receive the table-wide load's returned data. Pass values to them via `c.state` (the per-request scratch object, as shown with `c.state.user` above), or wrap the logic in a shared `load()` and await it inside the handler.
 
-## Responses from loads {#response}
+## Responses from loads
 
-A load can return a `Response` instead of data. The response is sent as it is, and nothing renders. Use it for a load that sometimes has to answer with a file or a redirect it builds itself. In `App`, the `Response` arm is dropped from `data`, so the component sees only the data arm.
+A load function can return a `Response` directly instead of plain data. When it does, the router sends that response as-is and skips rendering. This is handy when a route occasionally needs to serve a file download or a custom redirect. In `App`, the `Response` union branch is stripped from `data`, so your page component only sees the data shape.
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -207,16 +207,16 @@ export const router = routes({
 });
 ```
 
-## Load timing {#when-loads-run}
+## Load timing
 
-- On every `GET` and `HEAD` of the page.
-- After an action, on a `POST`: the action runs first, then every load, so the page renders with fresh data and the action's `form`.
-- For the error page, when an `error()` is thrown on the branch: the table-wide load and the loads of the layouts the error page renders inside, never the page's own. See [What data the error page gets](/docs/router/errors#error-data).
+- On every `GET` and `HEAD` request to a page.
+- After a form action on a `POST`: the action runs first, followed by every load, so the page re-renders with updated data alongside the action's `form` result.
+- When rendering an error page after an `error()` is thrown on the branch: the table-wide load and the loads of any layouts wrapping the error page run, while the failing page's own load does not. See [What data the error page gets](/docs/router/errors#error-pages-what-data-the-error-page-gets).
 
-The page's and layouts' loads never run for a `params` or `search` schema miss, which answers before they start. The table-wide load has already run by then: it runs before the page checks its schemas.
+Layout and page loads never run when a `params` or `search` schema fails validation, because the router responds before they start. The table-wide load has already executed by then, since it runs before the page validates its schemas.
 
-## Invalidation {#refresh}
+## Invalidation
 
-There's no `depends()`. On a router page, `invalidate(url)` and `invalidateAll()` from `$app/navigation` both fetch the page again, which runs every load on its branch, and islands that read `page` update. A [remote `form()`](/docs/data-state/remote-functions#forms) does the same after a successful submit. See [Refresh the page's data](/docs/app/spa-router#invalidate).
+There is no `depends()` API on router pages. Calling either `invalidate(url)` or `invalidateAll()` from `$app/navigation` re-fetches the page, running every load on its branch and updating any islands that read `page`. A [remote `form()`](/docs/data-state/remote-functions#forms) triggers the same refresh after a successful submission. See [Refresh the page's data](/docs/app/spa-router#invalidation).
 
-With `ogygia({ router: false })` they work the same way: the page is fetched again and `page.data` updates.
+Even with `ogygia({ router: false })`, both functions work the same way: the page is re-fetched and `page.data` updates.

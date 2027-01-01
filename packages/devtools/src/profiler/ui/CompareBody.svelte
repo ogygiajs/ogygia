@@ -6,7 +6,7 @@
 	 * is a regression (b slower than a) and reads red.
 	 */
 	import { fmt_ms } from './format.ts';
-	import type { Comparison } from '../compare.ts';
+	import { drill_row_key, type Comparison } from '../compare.ts';
 
 	let { base, cmp }: { base: string; cmp: Comparison } = $props();
 
@@ -166,7 +166,7 @@
 			></thead
 		>
 		<tbody>
-			{#each cmp.drill as r, i (r.path.join('\0') + '\0' + i)}
+			{#each cmp.drill as r, i (drill_row_key(r.path, i))}
 				<tr>
 					<td class="status {r.status}">{r.status}</td>
 					<td class="fn">

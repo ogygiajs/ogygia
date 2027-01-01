@@ -202,11 +202,15 @@ interface ReachWalk {
 	readonly index: Map<string, number>;
 	readonly stack: string[];
 }
-const PAGE_FREE_APP_MODULES: ReadonlySet<string> = new Set([
+const PAGE_FREE_APP_MODULES: readonly string[] = [
 	'$app/environment',
 	'$app/paths',
 	'$app/env/public'
-]);
+];
+function reads_page_app_module(spec: string): boolean {
+	if (!spec.startsWith('$app/')) return false;
+	return !PAGE_FREE_APP_MODULES.some((free) => spec === free || spec.startsWith(`${free}/`));
+}
 const ASSET_EXTS =
 	'css|scss|sass|less|styl|pcss|postcss|json|svg|png|jpe?g|gif|webp|avif|ico|bmp|woff2?|ttf|otf|eot|txt|wasm|mp4|webm|mp3|wav';
 const ASSET_EXT_RE = new RegExp(`\\.(?:${ASSET_EXTS})$`, 'i');
@@ -252,6 +256,16 @@ export interface ModuleGraph {
 	getModuleIds?(): Iterable<string>;
 }
 const KIT_RUNTIME_APP = '/@sveltejs/kit/src/runtime/app/';
+function app_module_of(id: string, shim_specs: ReadonlyMap<string, string>): string | null {
+	if (id.startsWith('$app/')) return id;
+	const file = strip_id(id);
+	const shim = shim_specs.get(file);
+	if (shim !== undefined) return shim;
+	const at = file.indexOf(KIT_RUNTIME_APP);
+	if (at === -1) return null;
+	return `$app/${file.slice(at + KIT_RUNTIME_APP.length).replace(KIT_APP_FILE_END_RE, '')}`;
+}
+const KIT_APP_FILE_END_RE = /(?:\/index)?\.js$/;
 /**
  * The island shim for an `$app/*` import, by specifier or by where Kit's alias sent it: Vite's alias
  * plugin runs before any plugin's resolveId, so an import the transform did not rewrite (a module
@@ -1207,9 +1221,7 @@ export class Compiler implements CoreApp {
 		const page = !features.includes('page');
 		if (!head && !page) return;
 		const shims = this.#ctx.app_shims;
-		const page_shims = new Set<string>();
-		for (const [spec, file] of Object.entries(shims))
-			if (!PAGE_FREE_APP_MODULES.has(spec)) page_shims.add(file);
+		const shim_specs = new Map(Object.entries(shims).map(([spec, file]) => [file, spec]));
 		const missed = new Map<string, Set<string>>();
 		const add = (feature: string, id: string) => {
 			let ids = missed.get(feature);
@@ -1222,8 +1234,8 @@ export class Compiler implements CoreApp {
 			if (head && info.code && uses_svelte_head(info.code)) add('head', id);
 			if (!page) continue;
 			for (const dep of [...info.importedIds, ...info.dynamicallyImportedIds]) {
-				const shim = page_shims.has(strip_id(dep)) ? strip_id(dep) : app_shim_for(dep, shims);
-				if (shim !== null && page_shims.has(shim)) add('page', id);
+				const spec = app_module_of(dep, shim_specs);
+				if (spec !== null && reads_page_app_module(spec)) add('page', id);
 			}
 		}
 		if (!missed.size) return;
@@ -1350,7 +1362,7 @@ export class Compiler implements CoreApp {
 				for (const spec of imports.all) {
 					if (!spec || spec[0] === '\0') continue;
 					if (spec.startsWith('$app/')) {
-						if (app && !PAGE_FREE_APP_MODULES.has(spec)) program.island_reads_page = true;
+						if (app && reads_page_app_module(spec)) program.island_reads_page = true;
 						continue;
 					}
 					if (spec.startsWith('$env/') || is_generated_specifier(spec) || is_island_path(spec))

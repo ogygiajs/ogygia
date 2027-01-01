@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/core/plugin/client'
-summary: A plugin's browser half. defineClient, its boot context, and the runtime hooks with the type of each hook's event.
+summary: Browser-side plugin API, including defineClient, its boot context, and all runtime hooks with their event types.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. `ogygia/plugin/client` re-exports the same module. The plugin API is internal and can change in any release ([Core](/docs/core/overview)). [Browser hooks](/docs/core/client) explains it.
+This page is generated directly from the package's `.d.ts` files on every build, so the signatures, descriptions, and examples below always match the source. `ogygia/plugin/client` re-exports the same module. The plugin API is internal and may change in any release ([Core](/docs/core/overview)). See [Browser hooks](/docs/core/client) for guides and usage details.
 
 > MODULE: @ogygia/core/plugin/client
