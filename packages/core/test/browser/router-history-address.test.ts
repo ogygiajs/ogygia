@@ -31,12 +31,15 @@ test('a page script strips a tracking param with its own state: the page on scre
 	expect(state()).toEqual({ app: 'own', ogygia: entry.id });
 });
 
-test('a back step: the page being left keeps its own address while the bar is already on the next', () => {
+test('a back step: the page being left keeps its own address while the bar is already on the next', async () => {
 	const h = new RouterHistory();
 	h.start();
-	const first = h.current;
+	h.current;
 	const second = h.commit(new URL('?elsewhere=1', home), 'push');
-	history.replaceState({ ogygia: first.id }, '', home);
+	await new Promise((landed) => {
+		addEventListener('popstate', landed, { once: true });
+		history.back();
+	});
 	expect(h.current).toBe(second);
 	expect(h.current.url.href).toBe(new URL('?elsewhere=1', home).href);
 });
