@@ -613,6 +613,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/rewrite/src/pass.ts > late_owners",
+			"reason": "once per streamed document, at its end: one walk of the head sheets it sent, linear in their owners; test/rewrite.test.ts › sheet owners (#2582) runs it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > late_owners > filter:0~19c985",
+			"reason": "one sheet's owners against the ones its tag named; test/rewrite.test.ts › sheet owners (#2582) runs it"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > Outside > #put",
 			"reason": "at most four calls per chunk with a rewritten element (the waiting items, the stand-in style, the meta, the sheets), each a short insertion; it writes to the live response (not replayable); test/used-by.test.ts and test/rewrite.test.ts prove each placement"
 		},
