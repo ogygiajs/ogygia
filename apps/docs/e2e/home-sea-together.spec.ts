@@ -6,7 +6,7 @@
  *
  * Self-booting: the docs app's `vite dev` comes up in `beforeAll` and is torn down after.
  */
-import { test, expect, REPO as root } from '@ogygia/tooling/e2e';
+import { test, expect, REPO as root, test_fetch } from '@ogygia/tooling/e2e';
 import type { Page } from '@playwright/test';
 import { port, spawn_server, type SpawnedServer } from '@ogygia/tooling/e2e/servers.ts';
 
@@ -56,7 +56,7 @@ for (const scheme of ['dark', 'light'] as const) {
 		let release!: () => void;
 		const held = new Promise<void>((r) => (release = r));
 		await page.route(/ocean-(dark|light)-\d+/, async (route) => {
-			const answer = await route.fetch();
+			const answer = await test_fetch(route);
 			await held;
 			await route.fulfill({ response: answer });
 		});

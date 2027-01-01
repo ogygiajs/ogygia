@@ -23,9 +23,14 @@ export function check_args(root = process.cwd()): string[] {
 	const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
 		scripts?: Record<string, string>;
 	};
-	const [turbo, run, task, ...args] = (pkg.scripts?.check ?? '').trim().split(/\s+/);
+	const script = pkg.scripts?.check ?? '';
+	if (/['"`$&;|<>\\]/.test(script))
+		throw new Error(
+			`the root check script is not plain words (a quote, $, &&, ;, | or a redirect), so its flags cannot be read by splitting it: ${script}`
+		);
+	const [turbo, run, task, ...args] = script.trim().split(/\s+/);
 	if (turbo !== 'turbo' || run !== 'run' || task !== 'check')
-		throw new Error(`the root check script is not \`turbo run check ...\`: ${pkg.scripts?.check}`);
+		throw new Error(`the root check script is not \`turbo run check ...\`: ${script}`);
 	return args;
 }
 

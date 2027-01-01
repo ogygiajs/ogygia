@@ -1,7 +1,7 @@
 // An island in another island's slot that wakes before its host: the host re-creates its slot from
 // the server's markup, not from the island the browser has already woken (#2429).
 // Usage: pnpm exec playwright test slot-island-woke-first
-import { expect, test } from '@ogygia/tooling/e2e';
+import { expect, test, test_fetch } from '@ogygia/tooling/e2e';
 import type { Page } from '@playwright/test';
 
 async function woke_first_then_shown_again(page: Page, path: string): Promise<void> {
@@ -12,7 +12,7 @@ async function woke_first_then_shown_again(page: Page, path: string): Promise<vo
 	let release!: () => void;
 	const held = new Promise<void>((resolve) => (release = resolve));
 	await page.route('**/_app/immutable/chunks/*.js', async (route) => {
-		const response = await route.fetch();
+		const response = await test_fetch(route);
 		const body = await response.text();
 		if (body.includes('data-card-toggle')) await held;
 		await route.fulfill({ response, body });

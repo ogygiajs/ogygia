@@ -9,6 +9,7 @@ import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import {
 	browser_packages,
 	cheap_plan,
+	check_args,
 	formal_rig_job,
 	e2e_packages,
 	E2E_SLICES,
@@ -573,4 +574,25 @@ test("check's remembered pass is keyed by the runner it runs on: a pass on the s
 		't',
 		'a#check:h1'
 	]);
+});
+
+test("the root check script's flags are read only when they are plain words: a quote, $, &&, ; or | throws, as splitting on spaces would plan other tasks than the shell runs (#2677)", () => {
+	const root = mkdtempSync(join(tmpdir(), 'check-args-'));
+	const args = (check: string) => {
+		writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { check } }));
+		return () => check_args(root);
+	};
+	assert.deepEqual(args('turbo run check --filter=./packages/* --filter=./apps/*')(), [
+		'--filter=./packages/*',
+		'--filter=./apps/*'
+	]);
+	for (const check of [
+		"turbo run check --filter='./packages/*'",
+		'turbo run check --filter="./apps/*"',
+		'turbo run check --filter=$PKGS',
+		'turbo run check --filter=./apps/* && node x.ts',
+		'turbo run check --filter=./apps/*; node x.ts',
+		'turbo run check --filter=./apps/* | tee out'
+	])
+		assert.throws(args(check), /plain/, check);
 });

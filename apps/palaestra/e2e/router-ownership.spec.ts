@@ -11,7 +11,7 @@
 // Against the built palaestra (/soft-race, /soft-race/b, the home page's links).
 // Usage: pnpm exec playwright test router-ownership
 import { expect, type Page, type Route } from '@playwright/test';
-import { test, check, while_open } from '@ogygia/tooling/e2e';
+import { test, check, while_open, test_fetch } from '@ogygia/tooling/e2e';
 
 /** A string only the navigation chunk carries (the SPA fetch header). */
 const ROUTER_NAV_MARKER = 'x-ogygia-spa';
@@ -42,7 +42,7 @@ test.describe('work in flight belongs to what started it', () => {
 		await page.route(
 			(url) => url.pathname.endsWith('.js'),
 			while_open(async (route) => {
-				const response = await route.fetch();
+				const response = await test_fetch(route);
 				const body = await response.text();
 				if (!body.includes(ROUTER_NAV_MARKER)) return route.fulfill({ response, body });
 				await chunk.hold(route, () => route.fulfill({ response, body }));
@@ -158,7 +158,7 @@ test.describe('work in flight belongs to what started it', () => {
 				const r = route.request();
 				if (r.headers()['x-ogygia-purpose'] !== 'prefetch') return route.continue();
 				// the page as it was before the mutation: marked, so a click served from it shows
-				const response = await route.fetch();
+				const response = await test_fetch(route);
 				const body = (await response.text()).replace(
 					'Soft race B',
 					'Soft race B (before the mutation)'

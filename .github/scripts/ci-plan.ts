@@ -34,7 +34,7 @@ import {
 	type PlanScope
 } from './ci-plan-inputs.ts';
 import { is_batched, is_stacked } from './ci-stack.ts';
-import { page_plan, size_tool_files, size_tool_key } from './size-pages.ts';
+import { page_plan, size_dist_packages, size_tool_files, size_tool_key } from './size-pages.ts';
 
 const ENGINES = ['chromium', 'firefox', 'webkit'] as const;
 /** The browser jobs beside `check` (which runs the browser projects in Chromium). */
@@ -244,7 +244,7 @@ const core_builds = pull_request
 			'run',
 			'build',
 			'--filter=@ogygia/core...',
-			'--filter=@ogygia/compiler...',
+			...size_dist_packages(process.cwd()).map((name) => `--filter=${name}...`),
 			...pages.packages.map((name) => `--filter=${name}...`)
 		])
 	: [];

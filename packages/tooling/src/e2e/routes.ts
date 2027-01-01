@@ -27,3 +27,25 @@ export function while_open(
 		}
 	};
 }
+
+const RESET_RE = /ECONNRESET|socket hang up/;
+const ASKED_AGAIN: ReadonlySet<string> = new Set(['GET', 'HEAD']);
+
+/**
+ * The test's own read of what the server answers a routed request (`route.fetch`), asked again once
+ * when its connection resets. The page never sees this read, so a reset here is no drop the page
+ * should handle: it is the server closing a kept-alive connection as Playwright reuses it (#2929).
+ * A second reset, a method that is not safe to ask twice, or any other failure is the test's.
+ */
+export async function test_fetch(
+	route: Route,
+	init?: Parameters<Route['fetch']>[0]
+): ReturnType<Route['fetch']> {
+	try {
+		return await route.fetch(init);
+	} catch (e) {
+		const method = (init?.method ?? route.request().method()).toUpperCase();
+		if (!(e instanceof Error) || !RESET_RE.test(e.message) || !ASKED_AGAIN.has(method)) throw e;
+		return route.fetch(init);
+	}
+}

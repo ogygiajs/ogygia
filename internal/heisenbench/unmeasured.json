@@ -3565,7 +3565,7 @@
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > catch:0~670aab",
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > task:0~784060 > catch:0~670aab",
 			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
 		},
 		{
@@ -3575,10 +3575,6 @@
 		{
 			"id": "packages/core/src/runtime/live-program.ts > wake_live > hydrate_live:4~bb4cf7",
 			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > ours",
-			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unsafe_attr",
@@ -10711,6 +10707,10 @@
 		{
 			"id": "packages/core/src/open-elements.ts > map:0~1c6dfa",
 			"reason": "module constant: IMPLIED_CLOSERS takes those names, once when the module loads"
+		},
+		{
+			"id": "packages/core/src/open-elements.ts > OpenElements > get templates",
+			"reason": "constant work: the length of the template insertion modes; proven in packages/core/test/template-depth-differential.test.ts"
 		},
 		{
 			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > space_in",

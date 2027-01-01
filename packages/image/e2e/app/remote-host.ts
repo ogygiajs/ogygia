@@ -6,13 +6,14 @@ import sharp from 'sharp';
 // (the build, the dev server), never keeping that process alive. Its pictures are drawn by sharp,
 // with an etag, so a build that keeps the cache revalidates with a 304. `/moved/…` redirects to
 // `/photos/…`. `/huge.jpg` is 30 MB (past the default `remote.maxBytes`), and `/slow.jpg` sends
-// its headers and stops for 8 s (past the fixture's `remote.timeout`).
+// its headers and stops for 30 s (past the fixture's `remote.timeout`).
 export const REMOTE_PORT = 4176;
 export const REMOTE_ORIGIN = `http://127.0.0.1:${REMOTE_PORT}`;
-/** The fixture's `remote.timeout`, in ms. */
-export const REMOTE_TIMEOUT = 3000;
+/** The fixture's `remote.timeout`, in ms: the default, a hang guard. A build serves this host from
+ *  its own process, so a build busy with its own work answers its own fetches seconds late. */
+export const REMOTE_TIMEOUT = 10_000;
 const HUGE_BYTES = 30_000_000;
-const SLOW_MS = 8000;
+const SLOW_MS = 30_000;
 
 async function picture(width: number, height: number, background: string): Promise<Buffer> {
 	const stripe = await sharp({

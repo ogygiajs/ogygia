@@ -13,7 +13,7 @@ import { said_rules, server_log_since, server_log_size } from './server-log.ts';
 
 export { expect };
 export { REPO } from './paths.ts';
-export { while_open } from './routes.ts';
+export { test_fetch, while_open } from './routes.ts';
 
 /** A rule ogygia found broken on itself (core src/rules.ts): its code, and what it found. */
 export type BrokenRule = { code: string; detail: string };
