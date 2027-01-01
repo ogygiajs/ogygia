@@ -63,7 +63,7 @@ export interface CompileCtxInit {
 	kit_dirs?: KitDirs;
 	/** Kit's resolved `paths.base`, as the plugin read it off Kit's own plugin (vite/kit-dirs.ts
 	 *  `kit_identity`), never Vite's `base` (Kit sets that to './' in a build); `''` when none was
-	 *  read. It names the app on Kit's env channel (`Compiler.kit_env_build`). */
+	 *  read. Kit serves its public env at `<base>/<app dir>/env.js` (KIT-PUBLIC-ENV). */
 	base: string;
 	/** SvelteKit `config.kit.appDir` (default `_app`) — the dir Kit emits AND serves its immutable
 	 *  assets under. ogygia's runtime + island chunks MUST land here too: a custom appDir otherwise
@@ -73,9 +73,6 @@ export interface CompileCtxInit {
 	 *  `asset()`'s job — `Region.svelte` runs every baked entry / runtime URL through it at SSR — so
 	 *  ogygia never bakes a base into these URLs (doing so double-applies it). */
 	app_dir: string;
-	/** Kit's resolved `version.name`, as the plugin read it off Kit's own plugin (vite/kit-dirs.ts
-	 *  `kit_identity`); `null` (the default) when it read none. */
-	kit_version?: string | null;
 	/** The folder of the Kit that runs `sveltekit()` (kit.ts `running_kit`), `null` when none runs;
 	 *  absent: worked out from `root` and `resolve_alias`. */
 	kit?: string | null;
@@ -176,8 +173,6 @@ export class CompileCtx {
 	/** Kit's resolved `paths.base` (`''` when it was not read), never Vite's `base`. */
 	readonly base: string;
 	readonly app_dir: string;
-	/** Kit's resolved `version.name`, `null` when it was not read. */
-	readonly kit_version: string | null;
 	/** The folder of the Kit that runs `sveltekit()`, `null` when none runs: Kit's paths, its major
 	 *  and its public env are read from it. */
 	readonly kit: string | null;
@@ -246,7 +241,6 @@ export class CompileCtx {
 		this.kit_dirs = init.kit_dirs ?? default_kit_dirs(init.root);
 		this.base = init.base;
 		this.app_dir = init.app_dir;
-		this.kit_version = init.kit_version ?? null;
 		this.kit = init.kit !== undefined ? init.kit : running_kit(init.root, init.resolve_alias);
 		this.libDir = init.libDir;
 		this.pkg_scan = init.pkg_scan ?? [];

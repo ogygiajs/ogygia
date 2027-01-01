@@ -7,12 +7,7 @@ import {
 	kit_major as kit_major_of,
 	rootLayoutCsrTrue
 } from '../kit.ts';
-import {
-	kit_env_path,
-	kit_env_reader_module,
-	kit_env_url_module,
-	kit_public_env_module
-} from '../kit-patches.ts';
+import { kit_env_path, kit_env_reader_module, kit_env_url_module } from '../kit-patches.ts';
 import {
 	generateFeatureCodeSource,
 	generateHydrateFeaturesSource,
@@ -64,7 +59,6 @@ import {
 	type RemoteSeedsModule,
 	type KitTransportModule,
 	type KitWireModule,
-	type KitEnvModule,
 	type KitEnvUrlModule,
 	type KitEnvReaderModule,
 	type RegionDepsModule,
@@ -104,10 +98,6 @@ export interface CoreApp {
 	routes_dir(): string;
 	/** the plugins listed beside `ogygia()` */
 	plugins(): CorePlugins;
-	/** the app's identity on Kit's env channel, one per build (`Compiler.kit_env_build`) */
-	kit_env_build(): string;
-	/** Kit 2's `runtime/shared-server.js`, one lookup per build (`Compiler.kit_shared_server`) */
-	kit_shared_server(): string | null;
 }
 
 /** The plugins listed beside `ogygia()`: their server halves, browser halves, and the route
@@ -127,9 +117,7 @@ export const CORE_PARTS: Parts<CoreApp> = {
 	region_names: 'regions',
 	router_css_roots: 'styles',
 	routes_dir: 'routes',
-	plugins: 'plugins',
-	kit_env_build: 'options',
-	kit_shared_server: 'options'
+	plugins: 'plugins'
 };
 
 type Value<T extends object> = ValueEntry<CoreApp, T>;
@@ -494,24 +482,6 @@ export const kit_wire: Family<KitWireModule> = virtual.family({
 			: `export { create_remote_key } from ${JSON.stringify(ctx.kit_wire_path)};`
 });
 
-/** KIT-PUBLIC-ENV, the server's half: the public env Kit puts in its boot payload (kit-patches.ts
- *  `kit_public_env_module`), `null` on a Kit ogygia reads none from. */
-export const kit_env: Family<KitEnvModule> = virtual.family({
-	realm: 'server',
-	id: 'kit-env',
-	exports: { kit_public_env: 'kit_public_env', kit_env_build: 'kit_env_build' },
-	load(app: CoreApp, { ssr }) {
-		const { ctx } = app;
-		const major = ssr ? kit_major_of(ctx.kit) : null;
-		if (major === null) return kit_public_env_module(null, '');
-		return kit_public_env_module(
-			major,
-			app.kit_env_build(),
-			major < 3 ? app.kit_shared_server() : null
-		);
-	}
-});
-
 /** KIT-PUBLIC-ENV: where this app's Kit serves its public env (`env.js`), which a region that reads
  *  it says it needs (server/region-needs.ts); `null` with no Kit. */
 export const kit_env_url: Family<KitEnvUrlModule> = virtual.family({
@@ -526,16 +496,10 @@ export const kit_env_url: Family<KitEnvUrlModule> = virtual.family({
 export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 	realm: 'boot',
 	id: 'kit-env',
-	load(app: CoreApp) {
-		const { ctx } = app;
+	load({ ctx }: CoreApp) {
 		const rt = ctx.is_build ? null : dev_runtime_of(ctx.runtime_dir);
 		const file = posix(`${rt?.dir ?? ctx.runtime_dir}/kit-env${rt?.ts ? '.ts' : '.js'}`);
-		const major = kit_major_of(ctx.kit);
-		return kit_env_reader_module(
-			file,
-			major === null ? '' : app.kit_env_build(),
-			kit_env_path(ctx.base, ctx.app_dir)
-		);
+		return kit_env_reader_module(file, kit_env_path(ctx.base, ctx.app_dir));
 	}
 });
 
@@ -841,7 +805,6 @@ export const CORE_VIRTUALS: readonly Entry<CoreApp>[] = [
 	request_event,
 	region_endpoint,
 	kit_wire,
-	kit_env,
 	kit_env_url,
 	kit_env_reader,
 	rate_limit,

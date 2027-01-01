@@ -1162,11 +1162,10 @@ describe('transform', () => {
 			);
 			write('package.json', JSON.stringify({ name: 'my-app', private: true }));
 		};
-		/** Kit's own setup plugin, holding its resolved options (Kit 3's flat): `version.name` and
-		 *  `paths.base` too. */
-		const kit_setup = (name: string, base = '') => ({
+		/** Kit's own setup plugin, holding its resolved options (Kit 3's flat): `paths.base` too. */
+		const kit_setup = (base = '') => ({
 			name: 'vite-plugin-sveltekit-setup',
-			api: { options: { version: { name, pollInterval: 0 }, paths: { base } } }
+			api: { options: { paths: { base } } }
 		});
 		/** The plugin set up for `command` as Vite runs it in an app with Kit 3's `sveltekit()`: Kit's
 		 *  setup plugin is in the user's list and in the resolved one, and in a build Kit has set Vite's
@@ -1176,162 +1175,33 @@ describe('transform', () => {
 				plugins: [Promise.resolve([kit])],
 				resolved: { plugins: [kit], base: command === 'build' ? './' : '/' }
 			});
-		const server_id = (code: string | null) =>
-			/kit_env_build\(\) \{ return "([0-9a-f]{12})"; \}/.exec(code ?? '')?.[1];
+		/** The env.js URL a module names: the server's `kit_env_url()`, or the reader's `kit_env_url`. */
+		const env_url = (code: string | null) =>
+			/kit_env_url(?:\(\) \{ return | = )("[^"]*"|null)/.exec(code ?? '')?.[1];
 
-		it("a build's two legs bear one identity, though a plugin writes into src between them", async () => {
+		it("a build's server module and browser reader name one env.js, under Kit's paths.base as Kit's own plugin resolved it, not Vite's base (Kit sets that to './')", async () => {
 			kit3_app();
-			const { p, resolved } = await kit3_setup('build', kit_setup('1700000000000'));
-			await begin(p, 'ssr');
-			const server = (await load(p, 'ogygia:server/kit-env', 'ssr')) ?? '';
-			const id = server_id(server);
-			expect(id, server).toBeDefined();
-			write('src/lib/Generated.svelte', '<p>written mid-build</p>\n');
-			p.configResolved.call(hook_this('client'), { ...resolved });
-			await begin(p, 'client');
-			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
-				`read(${JSON.stringify(id)}, at)`
-			);
-		});
-
-		it("the identity is made of Kit's version.name as Kit's own plugin resolved it: another name, another identity; one pinned name, one identity", async () => {
-			kit3_app();
-			const built = async (name: string) => {
-				const { p } = await kit3_setup('build', kit_setup(name));
-				await begin(p, 'ssr');
-				return server_id(await load(p, 'ogygia:server/kit-env', 'ssr'));
-			};
-			const first = await built('1700000000000');
-			expect(first).toBeDefined();
-			expect(await built('1700000000001')).not.toBe(first);
-			write('src/lib/Counter.svelte', '<button>edited</button>\n');
-			expect(await built('1700000000000')).toBe(first);
-		});
-
-		it("the identity is made of Kit's paths.base, not Vite's base, which Kit sets to './' in a build: two apps that differ only by paths.base have two identities", async () => {
-			kit3_app();
-			const built = async (base: string) => {
-				const { p } = await kit3_setup('build', kit_setup('4f3c2a1', base));
-				await begin(p, 'ssr');
-				return server_id(await load(p, 'ogygia:server/kit-env', 'ssr'));
-			};
-			const root_app = await built('');
-			expect(root_app).toBeDefined();
-			expect(await built('/shop')).not.toBe(root_app);
-			expect(await built('/shop')).toBe(await built('/shop'));
-		});
-
-		it("Kit's setup plugin is read off the resolved plugin list, so one another plugin adds is found: its version.name is read, and nothing is said", async () => {
-			kit3_app();
-			const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
-			try {
-				const built = async (name: string) => {
-					const { p } = await setup('build', {
-						plugins: [{ name: 'adds-sveltekit' }],
-						resolved: { plugins: [{ name: 'adds-sveltekit' }, kit_setup(name)] }
-					});
-					await begin(p, 'ssr');
-					return server_id(await load(p, 'ogygia:server/kit-env', 'ssr'));
-				};
-				expect(await built('1700000000000')).not.toBe(await built('1700000000001'));
-				expect(warned.mock.calls.flat().join(' ')).not.toContain('kit_env_version_unread');
-			} finally {
-				warned.mockRestore();
-			}
-		});
-
-		it('an app on Kit 3 with no Kit setup plugin in its resolved plugins says kit_env_version_unread, naming sveltekit() in vite.config, not svelte.config.js', async () => {
-			kit3_app();
-			const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
-			try {
-				const { p } = await setup('build');
-				await begin(p, 'ssr');
-				expect(server_id(await load(p, 'ogygia:server/kit-env', 'ssr'))).toBeDefined();
-				const said = warned.mock.calls.flat().join(' ');
-				expect(said).toContain('kit_env_version_unread');
-				expect(said).toContain('sveltekit()');
-				expect(said).toContain('vite.config');
-				expect(said).not.toContain('svelte.config.js');
-			} finally {
-				warned.mockRestore();
-			}
-		});
-
-		it("an app on Kit 2 bears one identity in its server module and its browser reader, and the server reads Kit 2's public env (#2211)", async () => {
-			app();
-			write(
-				'node_modules/@sveltejs/kit/package.json',
-				JSON.stringify({ name: '@sveltejs/kit', version: '2.70.4' })
-			);
-			const shared = write('node_modules/@sveltejs/kit/src/runtime/shared-server.js', '');
-			write('package.json', JSON.stringify({ name: 'my-app', private: true }));
-			const { p } = await kit3_setup('build', kit_setup('1700000000000'));
+			const { p } = await kit3_setup('build', kit_setup('/shop'));
 			await begin(p, 'ssr', 'client');
-			const server = (await load(p, 'ogygia:server/kit-env', 'ssr')) ?? '';
-			const id = server_id(server);
-			expect(id, server).toBeDefined();
-			expect(server).toContain(JSON.stringify(realpathSync(shared)));
-			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
-				`read(${JSON.stringify(id)}, at)`
+			expect(env_url(await load(p, 'ogygia:server/kit-env-url', 'ssr'))).toBe(
+				'"/shop/_app/env.js"'
 			);
+			expect(env_url(await load(p, 'ogygia:boot/kit-env', 'client'))).toBe('"/shop/_app/env.js"');
 		});
 
-		it("an app whose root resolves Kit 3 but runs a second copy on Kit 2 compiles for Kit 2 and its server reads that copy's public env, the one Kit's `$app` alias names", async () => {
+		it('an app on Kit 2 names the same env.js, which Kit 2 serves too', async () => {
 			app();
 			write(
 				'node_modules/@sveltejs/kit/package.json',
-				JSON.stringify({ name: '@sveltejs/kit', version: '3.1.0' })
-			);
-			write(
-				'vendor/kit/package.json',
 				JSON.stringify({ name: '@sveltejs/kit', version: '2.70.4' })
 			);
-			const shared = write('vendor/kit/src/runtime/shared-server.js', '');
-			write('package.json', JSON.stringify({ name: 'my-app', private: true }));
-			const kit = kit_setup('1700000000000');
-			const { p, given } = await setup('build', {
-				plugins: [Promise.resolve([kit])],
-				resolved: {
-					plugins: [kit],
-					base: './',
-					resolve: {
-						alias: [
-							{ find: '$lib', replacement: path.join(root, 'src/lib') },
-							{ find: '$app', replacement: path.join(root, 'vendor/kit/src/runtime/app') }
-						]
-					}
-				}
-			});
+			const { p } = await kit3_setup('build', kit_setup());
 			await begin(p, 'ssr', 'client');
-			expect(given.define.__OGYGIA_KIT_MAJOR__).toBe('2');
-			expect((await load(p, 'ogygia:server/kit-env', 'ssr')) ?? '').toContain(
-				JSON.stringify(shared)
-			);
+			expect(env_url(await load(p, 'ogygia:server/kit-env-url', 'ssr'))).toBe('"/_app/env.js"');
+			expect(env_url(await load(p, 'ogygia:boot/kit-env', 'client'))).toBe('"/_app/env.js"');
 		});
 
-		it("an app on a Kit 2 whose shared-server module is not where ogygia reads it says kit_env_server_missing once, naming Kit's folder, and its server reads no env (#2211)", async () => {
-			app();
-			const kit = write(
-				'node_modules/@sveltejs/kit/package.json',
-				JSON.stringify({ name: '@sveltejs/kit', version: '2.70.4' })
-			);
-			write('package.json', JSON.stringify({ name: 'my-app', private: true }));
-			const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
-			try {
-				const { p } = await kit3_setup('build', kit_setup('1700000000000'));
-				await begin(p, 'ssr');
-				const server = (await load(p, 'ogygia:server/kit-env', 'ssr')) ?? '';
-				expect(server).toContain('return null;');
-				await load(p, 'ogygia:server/kit-env', 'ssr');
-				const said = warned.mock.calls.flat().join(' ');
-				expect(said.split('kit_env_server_missing').length - 1).toBe(1);
-				expect(said).toContain(path.dirname(realpathSync(kit)));
-			} finally {
-				warned.mockRestore();
-			}
-		});
-
-		it('an app with no Kit (a standalone compile) has no identity and no env, and says nothing of a version.name', async () => {
+		it('an app with no Kit (a standalone compile) names no env.js on the server, and says nothing', async () => {
 			app();
 			write(
 				'node_modules/@sveltejs/kit/package.json',
@@ -1341,26 +1211,18 @@ describe('transform', () => {
 			try {
 				const { p } = await setup('build');
 				await begin(p, 'ssr', 'client');
-				const server = await load(p, 'ogygia:server/kit-env', 'ssr');
-				expect(server).toContain('kit_env_build() { return ""; }');
-				expect(server).toContain('kit_public_env() { return null; }');
-				expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain('read("", at)');
+				expect(env_url(await load(p, 'ogygia:server/kit-env-url', 'ssr'))).toBe('null');
 				expect(warned).not.toHaveBeenCalled();
 			} finally {
 				warned.mockRestore();
 			}
 		});
 
-		it('dev: the server module bears the identity its browser reader is bound to from the start, before the app has any dynamic public variable', async () => {
+		it('dev: the server module and the browser reader name the env.js Kit serves in dev too', async () => {
 			kit3_app();
-			const { p } = await kit3_setup('serve', kit_setup('1700000000000'));
-			const server = await load(p, 'ogygia:server/kit-env', 'ssr');
-			const id = server_id(server);
-			expect(id, server ?? '').toBeDefined();
-			expect(server).not.toContain('Symbol.for');
-			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
-				`read(${JSON.stringify(id)}, at)`
-			);
+			const { p } = await kit3_setup('serve', kit_setup());
+			expect(env_url(await load(p, 'ogygia:server/kit-env-url', 'ssr'))).toBe('"/_app/env.js"');
+			expect(env_url(await load(p, 'ogygia:boot/kit-env', 'client'))).toBe('"/_app/env.js"');
 		});
 	});
 
@@ -3380,13 +3242,13 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 				return new Function(`${fn.replace('export ', '')}return fn_manifest();`)() as unknown;
 			};
 			const identity = async (p: Hooks, s: typeof sa, spec: string, leg: Leg) =>
-				/(?:kit_env_build\(\) \{ return |read\()("[^"]*")/.exec(await on(p, s, spec, leg))?.[1];
+				/kit_env_url(?:\(\) \{ return | = )("[^"]*")/.exec(await on(p, s, spec, leg))?.[1];
 			expect({ a: await fn_manifest(a.p, sa), b: await fn_manifest(b.p, sb) }).toEqual({
 				a: { base: '' },
 				b: { base: '/b' }
 			});
-			const server_a = await identity(a.p, sa, 'ogygia:server/kit-env', 'ssr');
-			const server_b = await identity(b.p, sb, 'ogygia:server/kit-env', 'ssr');
+			const server_a = await identity(a.p, sa, 'ogygia:server/kit-env-url', 'ssr');
+			const server_b = await identity(b.p, sb, 'ogygia:server/kit-env-url', 'ssr');
 			expect(server_a).not.toBe(server_b);
 			expect({
 				a: await identity(a.p, sa, 'ogygia:boot/kit-env', 'client'),
@@ -3526,7 +3388,7 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 				has.mockRestore();
 			}
 		};
-		expect(await lookups('ogygia:server/kit-env')).toBe(0);
+		expect(await lookups('ogygia:server/kit-env-url')).toBe(0);
 		expect(await lookups('ogygia:server/region-deps')).toBeGreaterThan(0);
 	});
 });

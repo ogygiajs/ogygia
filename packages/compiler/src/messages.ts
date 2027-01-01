@@ -967,25 +967,13 @@ const WARNED = {
 		details: (): string => prose`
 			SvelteKit's browser module for \`$app/env/public\` (on Kit 2, also \`$env/dynamic/public\`) reads its dynamic public variables
 			from the payload Kit's client boot writes. A \`csr = false\` page never boots Kit's
-			client, so ogygia makes that module fall back to the env the server writes into the
-			page. This time it could not: the module did not read the payload the way ogygia
-			expects. A newer SvelteKit may have changed the module.
+			client, so ogygia makes that module fall back to the env Kit serves at its app's
+			\`env.js\`, which the runtime loads before the region's code runs. This time it could
+			not: the module did not read the payload the way ogygia expects. A newer SvelteKit may
+			have changed the module.
 		`
 	},
-	kit_env_server_missing: {
-		text: (a: { kit: string }): string => prose`
-			SvelteKit 2 at ${a.kit} has no \`src/runtime/shared-server.js\`, where ogygia reads the
-			public env Kit sends to the browser, so a region on a \`csr = false\` page that imports
-			\`$env/dynamic/public\` reads an empty env. ${BUG}
-		`,
-		details: (): string => prose`
-			On a \`csr = false\` page Kit's client never starts, so ogygia writes Kit's public env
-			into the page for the regions that import \`$env/dynamic/public\`. On SvelteKit 2 it reads
-			that env from Kit's own \`public_env\`, in \`src/runtime/shared-server.js\` of the Kit the
-			app root resolves. That file was not there: a newer SvelteKit 2 may have moved it, or the
-			app root resolves another copy of Kit than the one its build runs.
-		`
-	},
+
 	kit_app_alias_not_kit: {
 		text: (a: { app: string }): string => prose`
 			Vite's \`$app\` alias points at ${a.app}, which looks like SvelteKit's runtime but is not
@@ -1000,25 +988,7 @@ const WARNED = {
 			reads its major version and its files, not those of the Kit that runs.
 		`
 	},
-	kit_env_version_unread: {
-		text: (a: { name: string }): string => prose`
-			${a.name}: ogygia found no SvelteKit Vite plugin holding a \`version.name\`, so the
-			identity on its public env channel is made without it or Kit's \`paths.base\`. Another
-			app with the same package name and app dir that also has no \`sveltekit()\` plugin
-			reads this app's public env as its own. Add
-			\`sveltekit()\` to the plugins in vite.config.
-		`,
-		details: (): string => prose`
-			On a \`csr = false\` page ogygia writes Kit's public env into the page beside an
-			identity of the build, and an island takes that env only when the identity is its own
-			build's. The identity is made from the app's package name, Kit's \`paths.base\`, the app
-			dir and Kit's \`version.name\`, which ogygia reads off SvelteKit's own Vite plugin (the
-			one \`sveltekit()\` adds) in the resolved plugin list. This time that list held none, so
-			a federated app with the same package name and app dir is not told apart. Add
-			\`sveltekit()\` to the plugins in vite.config; pass it \`version: { name }\` (a commit
-			hash, say) to pin the name.
-		`
-	},
+
 	scoped_css_failed: {
 		text: (a: { file: string; reason: string }): string =>
 			`scoped CSS for ${a.file} could not be compiled (${a.reason}) — shipping its style bodies unscoped`,

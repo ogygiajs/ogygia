@@ -243,26 +243,15 @@ export interface KitWireModule {
 	create_remote_key(id: string, payload: string): string;
 }
 
-/** `ogygia:server/kit-env`: the public env Kit puts in its boot payload on a csr=true page (Kit 3's
- *  `rendered_env`; Kit 2's `public_env` of the Kit that runs `sveltekit()`, or its `rendered_env`
- *  under `explicitEnvironmentVariables`), or `null` where this Kit has none ogygia reads. */
-export interface KitEnvModule {
-	kit_public_env(): Record<string, unknown> | null;
-	/** This build's identity as the channel is written, beside the env, so only this build's reader
-	 *  reads it: a constant, the same built and in dev, made from the app's package name, Kit's
-	 *  `paths.base`, its app dir and Kit's `version.name`. */
-	kit_env_build(): string;
-}
-
 /** `ogygia:server/kit-env-url`: where this app's Kit serves its public env module
  *  (`<base>/<app dir>/env.js`), `null` where ogygia reads no env from this Kit. */
 export interface KitEnvUrlModule {
 	kit_env_url(): string | null;
 }
 
-/** `ogygia:boot/kit-env`: the browser's reader of that env (runtime/kit-env.ts), bound to this
- *  build's identity (`kit_env_build`), which Kit's patched `$app/env/public` imports and hands its
- *  own URL (`at`: the app the module belongs to); and where this app's Kit serves `env.js`. */
+/** `ogygia:boot/kit-env`: the browser's reader of Kit's public env (runtime/kit-env.ts), which Kit's
+ *  patched `$app/env/public` imports and hands its own URL (`at`: the app the module belongs to);
+ *  and where this app's Kit serves `env.js`. */
 export interface KitEnvReaderModule {
 	kit_env(at: string): Record<string, unknown>;
 	kit_env_url: string;
@@ -358,7 +347,6 @@ export interface VirtualModules {
 	'ogygia:server/router-css': SideEffectModule;
 	'ogygia:server/secret': SecretModule;
 	'ogygia:server/kit-wire': KitWireModule;
-	'ogygia:server/kit-env': KitEnvModule;
 	'ogygia:server/kit-env-url': KitEnvUrlModule;
 	'ogygia:server/rate-limit': RateLimitModule;
 	'ogygia:server/server-plugins': ServerPluginsModule;
