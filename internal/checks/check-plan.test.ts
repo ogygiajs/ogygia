@@ -57,3 +57,32 @@ test('the bench type check is no turbo task: a plain turbo run check would cache
 		[]
 	);
 });
+
+test("core's check and test hash the flow notes and their drawer, which flow-docs.test.ts reads, so a PR that changes only a note runs it (#2708)", () => {
+	const drawer = 'internal/checks/flow-graphs.ts';
+	const read = [
+		drawer,
+		...[...readFileSync(path.join(ROOT, drawer), 'utf8').matchAll(/note: '([^']+)'/g)].map(
+			(m) => m[1]!
+		)
+	];
+	assert.ok(read.length > 1, 'flow-graphs.ts names its notes');
+	const plan = JSON.parse(
+		execFileSync(
+			'pnpm',
+			['exec', 'turbo', 'run', 'check', 'test', '--filter=@ogygia/core', '--dry=json'],
+			{ cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }
+		)
+	) as { tasks: { taskId: string; directory: string; inputs?: Record<string, string> }[] };
+	for (const id of ['@ogygia/core#check', '@ogygia/core#test']) {
+		const task = plan.tasks.find((t) => t.taskId === id)!;
+		const inputs = new Set(
+			Object.keys(task.inputs ?? {}).map((f) => path.normalize(path.join(task.directory, f)))
+		);
+		assert.deepEqual(
+			read.filter((f) => !inputs.has(f)),
+			[],
+			`${id} does not hash what flow-docs.test.ts reads`
+		);
+	}
+});
