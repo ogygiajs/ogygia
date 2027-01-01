@@ -146,11 +146,7 @@ test("the size job's skip key hashes every file the size gate reads", () => {
 		'apps/palaestra/e2e/bundle-size.snapshot.json',
 		'apps/palaestra/e2e/bundle-size.ts'
 	]);
-	const root = mkdtempSync(join(tmpdir(), 'size-tool-'));
-	for (const f of size_tool_files(REPO)) {
-		mkdirSync(dirname(join(root, f)), { recursive: true });
-		copyFileSync(join(REPO, f), join(root, f));
-	}
+	const root = tool_root();
 	const before = size_tool_key(root);
 	assert.equal(size_tool_key(root), before);
 	const pages = join(root, '.github/scripts/size-pages.ts');
