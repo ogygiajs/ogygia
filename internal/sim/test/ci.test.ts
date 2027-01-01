@@ -148,6 +148,23 @@ describe('a filed finding', () => {
 		expect(seeded_test({ oracle: 'idle_crash' })).toBe(false);
 	});
 
+	it('of a worker that died running a seed is an issue with no seeded test (the seed run alone in a test kills no worker: its test could never go red, #2263)', () => {
+		const f = {
+			seed: 7,
+			steps: 40,
+			oracle: 'worker_death',
+			detail: 'its worker exited (1); it last said:\n[sim-worker-died] TypeError: boom',
+			faults: [],
+			actions: [],
+			trace_tail: []
+		};
+		expect(seeded_test(f)).toBe(false);
+		const body = issue_body(f, 'abc', [f], null);
+		expect(body).toContain('seed 7');
+		expect(body).not.toContain('Failing test');
+		expect(body).not.toContain('A finding of the whole batch');
+	});
+
 	it('of one seed carries its seeded test and its replay', () => {
 		const f = {
 			seed: 7,

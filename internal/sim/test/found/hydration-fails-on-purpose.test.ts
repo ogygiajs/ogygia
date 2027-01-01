@@ -35,6 +35,10 @@ describe.skipIf(!ready)('found: a page whose hydration fails on purpose', () => 
 		process.env.SIM_APP = APP;
 		const { run } = await import('../../src/cli.ts');
 		const res = await run(SEED, PLAN.actions.length, Infinity, undefined, PLAN);
+		expect(
+			res.log.some((l) => l.includes(' said ') && l.includes('hydration boom (on purpose')),
+			'the case it is for: the page threw while Kit hydrated it'
+		).toBe(true);
 		expect(res.broken.filter((b) => signature(b) === 'ebdaa71b07')).toEqual([]);
 	}, 300_000);
 });

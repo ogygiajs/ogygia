@@ -1,8 +1,40 @@
 {
 	"exempt": [
 		{
-			"id": "packages/core/src/server/vary-store.ts > Store > #doubt_sel",
-			"reason": "runs only on an evict the backend refused or did not finish in time: one doubt per key the selector names (one resource, or its tags or varies), each a bounded #doubt, or the store-wide doubt for a bulk evict; proven in packages/core/test/vary-store.test.ts (a refused tag clear hides only the pages that carry that tag)"
+			"id": "packages/core/src/region-snippet.ts > make > thread_head > head:0~5a9bda > title:0~4eebb0",
+			"reason": "Svelte's title callback: its input is Svelte's server renderer, which does not clone; one push, constant work, once per live snippet with a title; proven in packages/core/test/region-snippet-title.test.ts (#2689)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8",
+			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025",
+			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025 > then:0~26bbc7",
+			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > wait_on_sheets",
+			"reason": "browser only: holds the head sheets a region's waiting answer uses (a keyed registry slot by a live element, owned by its lifetime, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-waiting.test.ts (#3119)"
+		},
+		{
+			"id": "packages/core/src/runtime/closed-roots.ts > note_closed_host",
+			"reason": "dev only, folded out of production: one WeakSet add (a DOM element, not cloneable), constant work; proven in packages/core/test/browser/lake-copy-restored-roots.test.ts (#3154)"
+		},
+		{
+			"id": "packages/core/src/runtime/lakes.ts > answer_copy",
+			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth, then one copy of the answer when a lake keeps it, linear in its nodes; proven in packages/core/test/browser/lake-copy-holes.test.ts and lake-copy-shadow-roots.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/shadow-copy.ts > carry_shadow",
+			"reason": "browser only: copies one open shadow root onto a fresh copy of its host (the unit tests' DOM shim has no shadow roots); proven in packages/core/test/browser/page-dsd-parse.test.ts, lake-copy-shadow-roots.test.ts, lake-copy-restored-roots.test.ts and apps/palaestra/e2e/router-dsd.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/shadow-copy.ts > placed_copy",
+			"reason": "browser only: the copy the restorer's __og_carry makes of each child of a restored root it moves to a placed copy, constant work besides that copy; proven in packages/rewrite/test/browser/handoff.test.ts and packages/core/test/browser/lake-copy-restored-roots.test.ts"
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > details",
@@ -367,6 +399,10 @@
 		{
 			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > at",
 			"reason": "config time, once per Vite config resolve: one stat of a Kit runtime file, constant work; proven in packages/compiler/test/kit-running.test.ts › a Kit 3 app running a second Kit copy fills that copy's transport, not the root's"
+		},
+		{
+			"id": "packages/core/src/server/vary-store.ts > Store > #doubt_sel",
+			"reason": "runs only on an evict the backend refused or did not finish in time: one doubt per key the selector names (one resource, or its tags or varies), each a bounded #doubt, or the store-wide doubt for a bulk evict; proven in packages/core/test/vary-store.test.ts (a refused tag clear hides only the pages that carry that tag)"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > first",
@@ -15607,38 +15643,6 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
 			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
-		},
-		{
-			"id": "packages/core/src/runtime/closed-roots.ts > note_closed_host",
-			"reason": "dev only, folded out of production: one WeakSet add (a DOM element, not cloneable), constant work; proven in packages/core/test/browser/lake-copy-restored-roots.test.ts (#3154)"
-		},
-		{
-			"id": "packages/core/src/runtime/lakes.ts > answer_copy",
-			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth, then one copy of the answer when a lake keeps it, linear in its nodes; proven in packages/core/test/browser/lake-copy-holes.test.ts and lake-copy-shadow-roots.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/shadow-copy.ts > carry_shadow",
-			"reason": "browser only: copies one open shadow root onto a fresh copy of its host (the unit tests' DOM shim has no shadow roots); proven in packages/core/test/browser/page-dsd-parse.test.ts, lake-copy-shadow-roots.test.ts, lake-copy-restored-roots.test.ts and apps/palaestra/e2e/router-dsd.spec.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/shadow-copy.ts > placed_copy",
-			"reason": "browser only: the copy the restorer's __og_carry makes of each child of a restored root it moves to a placed copy, constant work besides that copy; proven in packages/rewrite/test/browser/handoff.test.ts and packages/core/test/browser/lake-copy-restored-roots.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8",
-			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025",
-			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025 > then:0~26bbc7",
-			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-sheets.ts > wait_on_sheets",
-			"reason": "browser only: holds the head sheets a region's waiting answer uses (a keyed registry slot by a live element, owned by its lifetime, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-waiting.test.ts (#3119)"
 		}
 	]
 }

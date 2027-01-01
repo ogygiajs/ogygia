@@ -31,7 +31,21 @@ describe.skipIf(!ready)("found: a Kit-mounted peer page's island wakes", () => {
 	it('on an app with no router, a peer page mounted by a Kit catchall loads the runtime and wakes its wake-load island', async () => {
 		process.env.SIM_APP = APP;
 		const { run } = await import('../../src/cli.ts');
-		const res = await run(SEED, PLAN.actions.length, Infinity, undefined, PLAN);
+		let peer_islands = 0;
+		const res = await run(
+			SEED,
+			PLAN.actions.length,
+			Infinity,
+			async (_world, v) => {
+				const doc = v.tabs[0]!.page.mainFrame.document as unknown as Document;
+				peer_islands = doc.querySelectorAll('ogygia-region[entry^="https://peer.test/"]').length;
+			},
+			PLAN
+		);
+		expect(
+			peer_islands,
+			'the case it is for: the mounted page holds its peer’s island'
+		).toBeGreaterThan(0);
 		expect(res.broken.filter((b) => b.oracle === 'islands-wake')).toEqual([]);
 		expect(res.broken.filter((b) => signature(b) === 'd1e83f6a7e')).toEqual([]);
 	}, 300_000);
