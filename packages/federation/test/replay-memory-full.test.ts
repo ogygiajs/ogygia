@@ -1,11 +1,33 @@
 // The replay memory is bounded, so a full one must refuse new calls and forget no live one: a
 // captured call presented again inside its window is refused however many calls came between
-// (#2312).
-import { generateKeyPairSync } from 'node:crypto';
+// (#2312). Real ML-DSA-65 keys and 3,309-byte capability signatures exercise every check in
+// wire.ts; only the lattice sign/verify arithmetic is stubbed so 200,000 calls stay fast under CI
+// CPU load (real ML-DSA-65 sign/verify is proved in federation.test.ts and property-wire.test.ts).
+import { createHash, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { startPlugin } from '@ogygia/core/plugin/testing';
-import fed_server from '../src/server.ts';
-import { sign_headers, verify_signed_request } from '../src/wire.ts';
+
+const SIG_BYTES = 3309;
+const stub_sig = (data: NodeJS.ArrayBufferView): Buffer => {
+	const out = Buffer.alloc(SIG_BYTES);
+	createHash('sha256').update(data).digest().copy(out);
+	return out;
+};
+
+vi.mock('node:crypto', async (actual) => {
+	const m = await actual<typeof import('node:crypto')>();
+	return {
+		...m,
+		sign: (_alg: unknown, data: NodeJS.ArrayBufferView) => stub_sig(data),
+		verify: (_alg: unknown, data: NodeJS.ArrayBufferView, key: KeyObject, sig: Buffer) =>
+			key.asymmetricKeyType === 'ml-dsa-65' &&
+			sig.length === SIG_BYTES &&
+			sig.subarray(0, 32).equals(createHash('sha256').update(data).digest())
+	};
+});
+
+const { startPlugin } = await import('@ogygia/core/plugin/testing');
+const { default: fed_server } = await import('../src/server.ts');
+const { sign_headers, verify_signed_request } = await import('../src/wire.ts');
 
 startPlugin(fed_server, { name: '@ogygia/federation' });
 
