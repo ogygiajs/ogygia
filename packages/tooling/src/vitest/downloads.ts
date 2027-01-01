@@ -23,6 +23,11 @@ export function timeline_full(): void {
 	onTestFinished(() => performance.setResourceTimingBufferSize(TIMELINE_SIZE));
 }
 
+/** How long a wait for a download, or for what it brings (an island waking on its code), may take
+ *  before it is a hang: a busy runner's dev server can take seconds over a module it transforms the
+ *  first time, and the wait ends as soon as the download lands. Under the 30 s test limit. */
+export const DOWNLOAD_WAIT_MS = 20_000;
+
 export class Downloads {
 	#heard: PerformanceResourceTiming[] = [];
 	// oxlint-disable-next-line ogygia/owned-effects -- the test file's frame owns it: it hears every download for as long as the file runs, and goes with the frame
@@ -39,7 +44,7 @@ export class Downloads {
 	}
 
 	/** Resolves once a download whose URL holds `part` is heard: its file is on its way. */
-	async loading(part: string, timeout = 5_000): Promise<void> {
+	async loading(part: string, timeout = DOWNLOAD_WAIT_MS): Promise<void> {
 		await expect
 			.poll(() => this.named(part).length > 0, {
 				timeout,
