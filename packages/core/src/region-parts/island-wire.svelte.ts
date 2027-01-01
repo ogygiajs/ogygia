@@ -1,6 +1,11 @@
 import { untrack, type Component, type Snippet } from 'svelte';
 import { BROWSER } from 'esm-env';
-import { region_fingerprint, region_interactivity, reuse_known_region } from '#region-server';
+import {
+	region_fingerprint,
+	region_interactivity,
+	region_needs,
+	reuse_known_region
+} from '#region-server';
 import { kit_asset } from '../kit-paths.ts';
 import { PropsWire, props_sidecar } from '../server/props-wire.ts';
 import { record_server_event } from '../events/server-registry.ts';
@@ -68,6 +73,11 @@ export class IslandWire {
 	);
 	src: string = $derived.by(() =>
 		this.#rp.plan.nested || !this.entry ? '' : location_of(this.entry)
+	);
+	/** What the island's code needs before it runs (the region's `needs`; server only). A page Kit
+	 *  starts has Kit's env in its payload: nothing to wait for there. */
+	needs: string | undefined = $derived.by(() =>
+		this.#rp.plan.nested || this.#rp.plan.csr || !this.entry ? undefined : region_needs(this.entry)
 	);
 	wire: PropsWire | null = $derived.by(() =>
 		this.#rp.plan.wire === 'island'
