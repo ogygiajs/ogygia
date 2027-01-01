@@ -4175,6 +4175,12 @@
 			"name": "the real streamed page takes every step of the design LateStream at the rig’s sizes, compared with the design after each"
 		},
 		{
+			"site": "packages/router/src/stream.ts > late_region_chunks > stale:0",
+			"reason": "a late region whose slot’s content was replaced is dropped, never baked or sent; proved by hand: the STALE check never true turns the test red",
+			"test": "packages/router/test/router-stream.test.ts",
+			"name": "is cancelled and never sent when the page throws, while a region outside the page slot still streams"
+		},
+		{
 			"site": "packages/router/src/stream.ts > late_region_chunks > reject:0",
 			"reason": "`, (e: unknown) => ({ id, html: error_card_html(e) })`: proved: the rejection handler removed turns the test red, twice",
 			"test": "packages/router/test/router-allow-visitor-late.test.ts",
