@@ -43,6 +43,9 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { encode_parts } from '@ogygia/core/internal/instruments';
 import type { MarkdownOptions } from './index.ts';
 
+/** The markdown preprocessor group's name, as Svelte's preprocess list holds it. */
+export const MARKDOWN_GROUP_NAME = 'ogygia-markdown';
+
 /** Default file extensions handled by {@link markdown}. */
 export const extensions = ['.svx', '.md'] as const;
 
@@ -235,7 +238,7 @@ export function markdown_group(
 	};
 
 	const group: PreprocessorGroup = {
-		name: 'ogygia-markdown',
+		name: MARKDOWN_GROUP_NAME,
 		async markup(input: { content: string; filename?: string }) {
 			const path = (input.filename ?? '').split('?')[0]!;
 			if (!exts.some((x) => path.endsWith(x))) return undefined;

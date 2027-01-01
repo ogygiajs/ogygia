@@ -7,6 +7,10 @@ import type { Plugin } from 'vite';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { content, preprocess } from '../src/vite/index.ts';
 import { bridge } from '../src/bridge.ts';
+import { dedent } from '@ogygia/core/contract';
+
+// the fence's `shown:` as the highlighter writes it: the name, tags between, then its colon
+const TYPED_SHOWN_RE = /shown(<[^>]*>)*:/;
 
 const saved: Partial<typeof bridge> = {};
 beforeEach(() => {
@@ -49,4 +53,33 @@ test('a group with only a markup step before the markdown preprocessor builds: i
 	const plugins = content({ markdown: {} }) as Plugin[];
 	const markup_only = { name: 'markup-only', markup: () => undefined };
 	expect(() => resolve_with(plugins, [markup_only, ...preprocess()])).not.toThrow();
+});
+
+test('with the markdown preprocessor first, a fence\'s <script lang="ts"> is shown as written and the page\'s own is still compiled', async () => {
+	content({ markdown: {} });
+	const { preprocess: svelte_preprocess } = await import('svelte/compiler');
+	const source = `${dedent`
+		<script lang="ts">
+			const real: number = 1;
+		</script>
+
+		\`\`\`svelte
+		<script lang="ts">
+			const shown: number = 2;
+		</script>
+		\`\`\`
+	`}\n`;
+	const flipped = await svelte_preprocess(
+		source,
+		[...preprocess(), vitePreprocess({ script: true })],
+		{
+			filename: '/app/src/content/a/+doc.md'
+		}
+	);
+	expect(flipped.code).not.toContain('real: number');
+	expect(flipped.code).toMatch(TYPED_SHOWN_RE);
+	const old = await svelte_preprocess(source, [vitePreprocess({ script: true }), ...preprocess()], {
+		filename: '/app/src/content/a/+doc.md'
+	});
+	expect(old.code).not.toMatch(TYPED_SHOWN_RE);
 });
