@@ -4,6 +4,7 @@ import { set_federation } from '../src/registry.ts';
 import { reset_deploy_thaw_for_tests, serve_federation } from '../src/serve.ts';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import fed_server from '../src/server.ts';
+import { inline_styles_sealed } from '../../core/src/server/inline-styles.ts';
 
 startPlugin(fed_server, { name: '@ogygia/federation' });
 
@@ -68,5 +69,27 @@ describe('an exposed table is asked on its own origin, whatever path the caller 
 		const seen = exposing();
 		await ask('/me', '?a=1');
 		expect(seen[0]).toBe('https://cms.internal/me?a=1');
+	});
+});
+
+describe('a fragment lands in a host page whose style policy may already be out', () => {
+	it('the table renders a fragment on a request that inlines no region sheet (#2738)', async () => {
+		const sealed: boolean[] = [];
+		vi.stubGlobal('fetch', async () => new Response('{}'));
+		federate({
+			name: 'cms',
+			expose: {
+				fetch: async (req: Request) => {
+					sealed.push(inline_styles_sealed(req));
+					return new Response('<html><head></head><body>ok</body></html>', {
+						headers: { 'content-type': 'text/html' }
+					});
+				}
+			} as never,
+			peers: {},
+			open: true
+		});
+		await ask('/me');
+		expect(sealed).toEqual([true]);
 	});
 });

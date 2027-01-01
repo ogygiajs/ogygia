@@ -80,7 +80,8 @@ import {
 	joins_batch,
 	OTHER_BUILD_DENIALS,
 	RegionAnswerLater,
-	RegionAnswerRefused
+	RegionAnswerRefused,
+	RegionEndpointForeign
 } from './region-endpoint-url.ts';
 import { fetch_hole } from './hole-fetch.ts';
 import { recover_from_stale_deps } from './stale-deps.ts';
@@ -1225,9 +1226,14 @@ class OgygiaRegion extends HTMLElement {
 			if (import.meta.env.DEV) {
 				warn('region_endpoint_foreign', { endpoint });
 			}
-			if (HAS & F_LAKES && revalidate)
-				lakes.after_refresh_failed(this, () => this.#wake_waiting_regions());
-			return;
+			return this.#fetch_failed(
+				turn,
+				new RegionEndpointForeign(endpoint),
+				endpoint,
+				revalidate,
+				1,
+				0
+			);
 		}
 		if (!this.#fetch_started) this.#fetch_started = clock.mono();
 		this.#bind(endpoint);
@@ -1285,7 +1291,8 @@ class OgygiaRegion extends HTMLElement {
 		const deny = refused && err.reason === 'forbidden' ? err.deny || 'no reason given' : undefined;
 		const other_build = deny !== undefined && OTHER_BUILD_DENIALS.has(deny.split(':', 1)[0]);
 		const denied = other_build ? denied_before + 1 : denied_before;
-		const ends = (refused && !other_build) || !this.isConnected;
+		const ends =
+			(refused && !other_build) || err instanceof RegionEndpointForeign || !this.isConnected;
 		const rule = other_build ? region_other_build : region_fetch;
 		const next = ends
 			? GIVE_UP
@@ -1340,7 +1347,12 @@ class OgygiaRegion extends HTMLElement {
 	}
 
 	#gave_up(): void {
-		this.#hole.$go(this.#answered_here() ? 'idle' : 'failed');
+		if (!this.#answered_here()) {
+			this.#hole.$go('failed');
+			return;
+		}
+		// @why an endpoint on another origin gives up before any fetch moves the hole, so an answered hole re-minted there is already at rest (test: packages/core/test/browser/hole-fetch-gates.test.ts › an answered hole a live tick re-mints on another origin keeps its answer and stays at rest: region_fetch_failed is said once, holeFailed is not told (#3103))
+		if (this.#hole.$kind !== 'idle') this.#hole.$go('idle');
 	}
 
 	#said_failed(

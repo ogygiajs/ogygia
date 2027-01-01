@@ -54,11 +54,11 @@ export const docs = site({
 
 ## Sitemap
 
-`emit.sitemap({ base?, origin? })` outputs every page in the sidebar tree in reading order as `<url><loc>…</loc></url>` entries prefixed with `origin` and `base`. Plain external or static links in the outline are excluded. The response uses `content-type: application/xml`.
+`emit.sitemap({ base?, origin? })` outputs every page in the sidebar tree in reading order as `<url><loc>…</loc></url>` entries prefixed with `origin` and `base`. Plain links in the outline are included when they point to a page on the same site (their `href` starts with `/`, not `//`), prefixed with `origin`, while external links are excluded. Pages listed more than once in the tree are emitted only once. The response uses `content-type: application/xml`.
 
 ## llms.txt
 
-`emit.llms({ base?, origin?, title?, description? })` generates an [llms.txt](https://llmstxt.org) index: an `#` title heading, a blockquote description, and bulleted links with page summaries. Top-level pages and links appear under `## Pages`, while each top-level sidebar group gets its own `##` heading containing all pages nested beneath it. `title` defaults to `site.data.title` (falling back to `Documentation`), and `description` defaults to `site.data.description`. The response uses `text/plain`.
+`emit.llms({ base?, origin?, title?, description?, markdown? })` generates an [llms.txt](https://llmstxt.org) index: an `#` title heading, a blockquote description, and bulleted links with page summaries. Links to pages on the same site are prefixed with `origin`, while external links are kept as-is. Top-level pages and links appear under `## Pages`, and each top-level sidebar group gets its own `##` heading containing all pages nested beneath it. `title` defaults to `site.data.title` (falling back to `Documentation`), and `description` defaults to `site.data.description`. With `markdown: true`, each page links to its raw markdown endpoint (`origin + href + '.md'`, served by [`emit.raw()`](#raw-markdown) when mounted at `[...slug].md` as llmstxt.org recommends), while plain links stay unchanged. The response uses `text/plain`.
 
 ```ts title=src/routes/llms.txt/+server.ts
 import { docs } from '$lib/docs.server';
