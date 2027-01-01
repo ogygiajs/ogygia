@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/flags/devtools'
-summary: flagsPanel(), the data behind the devtools Flags panel for one request, with each decision, the steps that led to it, and the og-a entries the request read.
+summary: flagsPanel(), exposing per-request data for the devtools Flags panel including every decision, its evaluation trail, and the og-a entries read.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Overrides and QA](/docs/flags/overrides#why-did-it-decide-that) explains the trails.
+Generated directly from the package's `.d.ts` files on every build so signatures, descriptions, and examples stay in sync with the source. See [Overrides and QA](/docs/flags/overrides#why-did-it-decide-that) for details on decision trails.
 
 > MODULE: @ogygia/flags/devtools

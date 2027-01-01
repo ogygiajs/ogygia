@@ -1,13 +1,13 @@
 ---
 title: Getting started
-summary: 'Set up one experiment from install to test: the Vite plugin, an instance, the handle, a read in a load, and a test that runs the read the way production does.'
+summary: 'Set up your first experiment from installation to testing: add the Vite plugin, define an instance, wire the server handle, read in a load, and verify it with a unit test.'
 related:
   - flags/declaring
   - flags/reading
   - flags/testing
 ---
 
-This page sets up one experiment on a home page, from install to test. You don't need a vendor or a secret. The experiment is decided by a hash of the browser id, so your server and any CDN in front of it agree on the variant without storing anything.
+This guide sets up a working home page experiment from installation to unit test. You do not need an external vendor or a signing secret. Because the experiment is decided by hashing the browser id, your server and any CDN in front of it agree on the same variant without storing extra state.
 
 ## Install the plugin
 
@@ -15,7 +15,7 @@ This page sets up one experiment on a home page, from install to test. You don't
 pnpm add @ogygia/flags
 ```
 
-List `flags()` beside `ogygia()`, before `sveltekit()`.
+Register `flags()` alongside `ogygia()`, before `sveltekit()`.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -30,7 +30,7 @@ export default defineConfig({
 
 ## Declare an instance
 
-Make an instance with `defineFlags` in a server-only module. Its `id` is required, because it's part of the name each read is recorded under (`flag@main:<name>`). Use lowercase letters, digits and `-`, up to 32 characters. Declare your flags at the module's top level, so the plugin can find them.
+Create an instance with `defineFlags` inside a server-only module. Its `id` is required because every read is recorded under `flag@<id>:<name>` (for example, `flag@main:hero`). Use lowercase letters, digits, and `-`, up to 32 characters. Declare your flags at the module's top level so the Vite plugin can discover them at build time.
 
 ```ts title=src/lib/server/flags.ts
 import { defineFlags } from '@ogygia/flags';
@@ -42,11 +42,11 @@ export const hero = flags.experiment('hero', {
 });
 ```
 
-`hero` is an `Experiment<'control' | 'bold', never, 'main'>`. The first variant is the control.
+`hero` has the type `Experiment<'control' | 'bold', never, 'main'>`, with the first variant acting as the control.
 
 ## Wire the owner
 
-Core needs to reach the instance during a request. It asks for a flag's value before serving a cached copy, lets the instance write its cookie when the response headers are built, and tells it which responses were views. List the instance's owner in `vary.owners` so core can find it.
+Core needs access to your flags instance during each request so it can resolve flag values before serving a cached copy, persist the flag cookie when building response headers, and report which responses counted as views. Register `flags.owner` in `vary.owners` inside your server handle.
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -57,11 +57,11 @@ export const handle = ogygia.handle({
 });
 ```
 
-If you forget, reading the instance fails with [`flags_not_wired`](/e/flags_not_wired). The dev server throws on every such read. In production it warns once per instance and every flag reads its control. Those reads aren't recorded anywhere, but since every visitor gets the same control, a cache that keeps the page keeps nothing personal.
+If you forget to wire the owner, reading from the instance triggers [`flags_not_wired`](/e/flags_not_wired). On the dev server this throws immediately; in production it warns once per instance and every flag falls back to its control. Those fallback reads are not recorded as varies, which is safe because every visitor receives the same control and nothing personalized enters a cache.
 
 ## Read in a load
 
-Read the flags you need in one call and return the values. They're plain, frozen data.
+Read all the flags you need in a single call and return the resulting values. They are plain, frozen data ready to pass straight to your Svelte components.
 
 ```ts title=src/routes/+page.server.ts
 import { flags, hero } from '$lib/server/flags';
@@ -87,11 +87,11 @@ export const load: PageServerLoad = async (event) => {
 {/if}
 ```
 
-The first time a browser asks, core mints its id, `og-vid`, and sends it with the response. Every later request from that browser gets the same variant. To see the other variant, add [`overrides()`](/docs/flags/overrides) to the instance's adapters and open the page on the dev server with `?og-exp=hero:bold`. By default, overrides only work on the dev server.
+On a browser's first visit, core mints its id (`og-vid`) and sends it back in the response. Every subsequent request from that browser receives the same variant. To preview the other variant locally, add [`overrides()`](/docs/flags/overrides) to your instance's adapters and open the page on the dev server with `?og-exp=hero:bold`. By default, overrides are enabled only in development.
 
 ## Test it
 
-`testRequest` from `@ogygia/flags/testing` runs a read through core's own handle. What the request read, the browser id, the cookies and the cache headers all come out the way production makes them, and you don't need a Kit server.
+`testRequest` from `@ogygia/flags/testing` runs a flag read through core's own handle, giving you the exact varies, browser id, cookies, and cache headers that production produces without needing to spin up a SvelteKit server.
 
 ```ts title=src/lib/server/flags.test.ts
 import { expect, test } from 'vitest';
@@ -110,7 +110,7 @@ test('a browser keeps its arm', async () => {
 
 ## Next steps
 
-- [Add a stored assignment and QA overrides](/docs/flags/adapters#built-in-adapters): `stored()` and `overrides()` each take a secret from your environment.
-- [Put the page in the page store](/docs/flags/recipes/ab-test), stored once per variant.
-- [Count exposures](/docs/flags/exposures) by adding an adapter with `track`.
-- [Run a real experiment](/docs/flags/experiments) with traffic, a schedule, a layer and a holdout.
+- [Add stored assignments and QA overrides](/docs/flags/adapters#built-in-adapters) using `stored()` and `overrides()` with secrets from your environment.
+- [Cache the page in the page store](/docs/flags/recipes/ab-test), storing one copy per variant.
+- [Count exposures](/docs/flags/exposures) by adding an adapter that implements `track`.
+- [Configure a full experiment](/docs/flags/experiments) with traffic limits, schedules, layers, and holdouts.

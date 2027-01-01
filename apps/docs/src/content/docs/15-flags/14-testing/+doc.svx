@@ -1,19 +1,19 @@
 ---
 title: Testing
-summary: 'testRequest runs a fake request through core''s real handle, so a test sees the same decisions, cookies, cache headers and exposures production would. checkCatalogs and checkSplit catch risky declaration changes in CI, and adapterContract checks an adapter you wrote.'
+summary: 'Test flags under production conditions with testRequest, which runs requests through core''s real handle to verify decisions, cookies, cache headers, and exposures. Use checkCatalogs, checkSplit, and adapterContract to guard declarations and custom adapters in CI.'
 related:
   - flags/api/testing
   - flags/overrides
   - core/testing
 ---
 
-A flag test is only useful if it behaves like production. A mock that returns `'bold'` tells you nothing about whether the page gets cached per variant, whether `og-a` is written, or whether an exposure goes out.
+A flag test only builds confidence when it behaves like production. Stubbing a flag to return `'bold'` will not tell you whether the page is cached per variant, whether `og-a` is persisted, or whether an exposure fires.
 
-`@ogygia/flags/testing` runs in Vitest (or any Node test runner) with no server and no build. Its requests go through core's real handle, with your flags instance plugged in the same way your hooks plug it in. So a test sees what production would: the browser id, `og-a`, the cache headers and whether the response counts as a view.
+`@ogygia/flags/testing` runs directly in Vitest (or any Node test runner) with no server or build step. Every request passes through core's real handle with your flags instance wired identically to `hooks.server.ts`, giving you exact production behavior for browser ids, `og-a`, cache headers, and view detection.
 
 ## testRequest
 
-`testRequest(flags, options)` makes one request. You read flags with its `event` as a load would, then check what happened:
+`testRequest(flags, options)` creates a simulated request. Pass its `event` to `flags.read` (or directly to your load function), then inspect the outcomes:
 
 ```ts title=src/lib/server/flags.test.ts
 import { expect, test } from 'vitest';
@@ -46,44 +46,44 @@ test('a view sends one exposure', async () => {
 });
 ```
 
-Here `checkoutButton` is a sticky flag a remote adapter decides, so its arm is kept in `og-a`, signed with the `FLAGS_SECRET` the instance's `stored()` uses.
+In this example, `checkoutButton` is a sticky flag backed by a remote adapter, so its variant is stored in `og-a` signed with the same `FLAGS_SECRET` configured on `stored()`.
 
-The options set up the request:
+Available request options:
 
 | Option | What it sets |
 | --- | --- |
-| `url` | The request's URL. Default `https://example.com/`. |
-| `browser` | The `og-vid` cookie. It must be one core keeps, 8 to 64 of `A-Z a-z 0-9 _ -`, or `testRequest` throws. Absent: core mints one, as in production. |
-| `visitor` | `{ sub?, bot? }`, as your `visitor` function would claim it, or `null`. |
-| `traits` | Replaces every context adapter. |
-| `cookies` | Request cookies. |
-| `now` | The request's clock, for schedules. |
-| `qa` | `{ set?, as? }`: as if opened through a QA link. |
-| `answers` | Canned answers per adapter name, replacing that adapter's `decide`. |
-| `hop` | A verified hop's varies (`{ 'flag@main:hero': 'bold' }`): the request is a federation forward. |
-| `kind`, `purpose`, `secPurpose`, `ended` | What kind of request it is and how it ends, for views: `'document'`, `'data'`, `'hole'` …, a prefetch, a cancelled body. |
-| `viewId`, `seen` | The browser's view id, and for a hole the varies its page had read. |
+| `url` | Incoming request URL. Defaults to `https://example.com/`. |
+| `browser` | Value for the `og-vid` cookie (must match core's format: 8 to 64 characters of `A-Z a-z 0-9 _ -`, or `testRequest` throws). When omitted, core mints one just as in production. |
+| `visitor` | `{ sub?, bot? }` matching your `visitor` callback, or `null`. |
+| `traits` | Static traits that replace all `context` adapters for this request. |
+| `cookies` | Request cookies map. |
+| `now` | Simulated request timestamp for testing schedules. |
+| `qa` | `{ set?, as? }`, simulating a signed QA link. |
+| `answers` | Canned responses keyed by adapter name, replacing each adapter's `decide`. |
+| `hop` | Verified federation hop varies (`{ 'flag@main:hero': 'bold' }`), marking the request as a federation forward. |
+| `kind`, `purpose`, `secPurpose`, `ended` | Request type and completion status for view classification (`'document'`, `'data'`, `'hole'`, prefetch headers, or cancelled body). |
+| `viewId`, `seen` | Browser view id, plus varies already read by the parent page when simulating a server island hole. |
 
-What you get back:
+Returned handle methods:
 
 | Member | What it returns |
 | --- | --- |
-| `event` | A `RequestEvent` to pass to `flags.read`, a load or a remote function. |
-| `decisions()` | Every decision the request made. |
-| `explained()` | The same, with each one's trail. |
-| `varies()` | What the request read: each vary with its value, or `null` when it's per visitor. |
-| `answer(status?)` | Builds the response as core does and returns its `Set-Cookie` lines by name: `og-a`, `og-exp`, an adapter's cookie. |
-| `headers({ edge? })` | The response headers after core has set the cache headers (`cache-control`, `og-vary`, `og-bypass`). The test marks its page `public, s-maxage=3600` (`TEST_CACHE_CONTROL`), so you can see what core changed. Pass `edge: { varies }` to act as an edge that proved its cache key. |
-| `end()` | Ends the request and returns the exposures and conversions it queued. |
+| `event` | A SvelteKit `RequestEvent` ready for `flags.read`, loads, or remote functions. |
+| `decisions()` | All decisions made during the request. |
+| `explained()` | Same as `decisions()`, including each decision's full trail. |
+| `varies()` | Map of varies read by the request, mapping to their keyed value or `null` when per-visitor. |
+| `answer(status?)` | Assembles response cookies through core and returns `Set-Cookie` entries by name (`og-a`, `og-exp`, and adapter cookies). |
+| `headers({ edge? })` | Final response headers after core computes caching (`cache-control`, `og-vary`, `og-bypass`). Tests default the page to `public, s-maxage=3600` (`TEST_CACHE_CONTROL`) so you can inspect core's modifications. Pass `edge: { varies }` to simulate an edge proving its cache key. |
+| `end()` | Finishes the request and returns all queued exposures and conversion events. |
 
 ## Fakes and helpers
 
 | Helper | What it does |
 | --- | --- |
-| `signedFor(entries, secret)` | A valid `og-a` value: `{ name: variant }`, or `{ name: { variant, revision } }`. |
-| `overrideCookie(set, secret, { as? })` | A valid `og-exp` value, for a real-browser test that forces variants. |
-| `fakeAdapter(name, script)` | An adapter with canned `answers` (or a function of the queries), `traits`, a `delay`, a `fail` error, `local`, and `handles`. It records every call in `.calls` and every tracked event in `.tracked`. |
-| `splitOf(flag, ids)` | The share of `ids` in each variant, decided by the flag's own split alone (no adapters), for a test that a split or a layer holds. |
+| `signedFor(entries, secret)` | Builds a signed `og-a` cookie value from `{ name: variant }` or `{ name: { variant, revision } }`. |
+| `overrideCookie(set, secret, { as? })` | Builds a signed `og-exp` cookie value for end-to-end browser tests forcing variants. |
+| `fakeAdapter(name, script)` | Creates a mock adapter supporting canned `answers` (static or dynamic), `traits`, `delay`, `fail`, `local`, and `handles`, recording calls in `.calls` and events in `.tracked`. |
+| `splitOf(flag, ids)` | Computes the variant distribution across `ids` using only the flag's own split (no adapters), useful for verifying split and layer ratios. |
 
 ```ts
 import { splitOf } from '@ogygia/flags/testing';
@@ -93,7 +93,7 @@ const shares = splitOf(hero, ids);
 expect(shares.bold).toBeCloseTo(0.5, 1);
 ```
 
-To render a specific variant, pass `member.force(variant)` in `qa`:
+To force a specific variant in a test, pass `member.force(variant)` inside `qa`:
 
 ```ts
 const t = testRequest(flags, { qa: { set: [hero.force('bold')] } });
@@ -101,18 +101,18 @@ const t = testRequest(flags, { qa: { set: [hero.force('bold')] } });
 
 ## Catalog checks {#catalog-checks}
 
-Two things can go wrong with declarations that no request test catches. The flag service can drift from your code, and an edit to a split can quietly move visitors who were already assigned. Two checks catch them in CI. Both take the instance and read `await flags.catalog()`, which loads every module that declares flags first.
+Two classes of declaration bugs slip past unit request tests: drift between your code and external flag services, and split edits that silently re-bucket assigned visitors. Two CI helpers catch both. Each accepts your flags instance and calls `await flags.catalog()` to load every declaring module first.
 
-`checkCatalogs(flags, { adapters?, signal? })` asks each adapter that has a `catalog` capability what the vendor has, and returns one entry for each mismatch with your declarations:
+`checkCatalogs(flags, { adapters?, signal? })` queries every adapter implementing `catalog` and returns a list of discrepancies against your code declarations:
 
 | `kind` | What it means |
 | --- | --- |
-| `missing-at-vendor` | A flag the adapter handles is declared, but the vendor doesn't have it. |
-| `undeclared-variant` | The vendor has a variant the code doesn't declare: its answers would be ignored. |
-| `never-answered` | The code declares a variant the vendor never answers. |
-| `adapter-failed` | The catalog call failed. A failure is a drift, never a pass. |
+| `missing-at-vendor` | Your code declares a flag handled by the adapter, but the vendor does not have it. |
+| `undeclared-variant` | The vendor defines a variant missing from your code (its responses would be ignored). |
+| `never-answered` | Your code declares a variant the vendor never returns. |
+| `adapter-failed` | Fetching the vendor catalog failed (always treated as drift, never a pass). |
 
-It calls your vendors, so run it in a test that has their credentials:
+Because `checkCatalogs` calls live vendor APIs, run it in an integration test with vendor credentials:
 
 ```ts title=tests/flags-catalog.test.ts
 import { expect, test } from 'vitest';
@@ -124,14 +124,14 @@ test('the vendor and the code agree', async () => {
 });
 ```
 
-`checkSplit(flags, previous)` compares the catalog with a snapshot you commit. It returns one `flags_split_moved` entry for each change that would move a visitor who was already assigned, while the flag's `revision` stays the same. It calls no vendor. These changes move visitors ([Ramping](/docs/flags/experiments#ramps-and-revisions)):
+`checkSplit(flags, previous)` diffs your live catalog against a committed snapshot without making any network calls, returning a `flags_split_moved` entry for every change that would shift already-assigned visitors without bumping `revision` ([Ramps and revisions](/docs/flags/experiments#ramps-and-revisions)):
 
-- the variants changed;
-- a layer's lanes (the slice of the layer a flag owns) narrowed or moved;
-- traffic lowered for a flag kept by hash;
-- a start moved later while the flag is running;
-- weights changed in any way other than a ramp;
-- a holdout raised in the scope of a running flag.
+- adding, removing, or renaming variants;
+- narrowing or moving a flag's layer lanes;
+- lowering `traffic` on a hash-sticky flag;
+- pushing `schedule.start` later while the flag is active;
+- altering weights in a non-monotonic way (outside a safe ramp);
+- raising a holdout covering a running flag.
 
 ```ts title=tests/flags-split.test.ts
 import { expect, test } from 'vitest';
@@ -144,13 +144,13 @@ test('no assigned visitor moves', async () => {
 });
 ```
 
-The snapshot is `{ v: 1, instances: { [id]: FlagInfo[] } }`, committed as `flags.catalog.json` at your app's root. When a change is meant to ship, write it from `await flags.catalog()`, and give a new `revision` to every flag that moves visitors on purpose.
+Commit the snapshot as `flags.catalog.json` at your app root in the shape `{ v: 1, instances: { [id]: FlagInfo[] } }`. Whenever you intentionally ship a breaking change, regenerate it from `await flags.catalog()` and increment `revision` on any affected flag.
 
-You also get this check without writing a test. The flags plugin hands `flags.catalog.json` to the instance on the dev server, and the first decision compares your declarations with it. Each change that moves visitors is logged as [`flags_split_moved`](/e/flags_split_moved). Starting the dev server never calls a vendor, because `checkCatalogs` runs only where you call it. A build never reads the snapshot.
+You also get this check automatically in development: the flags Vite plugin passes `flags.catalog.json` to the instance on the dev server, checking your declarations on the first decision and logging [`flags_split_moved`](/e/flags_split_moved) for any unsafe edits. Dev startup never contacts external vendors (`checkCatalogs` only runs where you invoke it), and production builds never read the snapshot file.
 
 ## Check an adapter {#adapter-contract}
 
-If you [write your own adapter](/docs/flags/adapters), `adapterContract(adapter, cases)` checks that it follows the rules every adapter has to follow. It registers a Vitest test for each capability the adapter has. Call it at the top level of a test file:
+When you [write a custom adapter](/docs/flags/adapters), run `adapterContract(adapter, cases)` at the top level of a test file to register Vitest contract tests for every capability it implements:
 
 ```ts title=src/lib/server/flags/flag-service.test.ts
 import { adapterContract } from '@ogygia/flags/testing';
@@ -172,20 +172,20 @@ adapterContract(flagService, {
 });
 ```
 
-It checks that:
+The contract verifies that:
 
-- the abort signal is honoured and the timeout holds;
-- only the names queried are answered, and unknown ones are ignored;
-- `record` sets only the adapter's own cookies;
-- `context` returns only the traits in `provides`;
-- `track` sends the same idempotency key and event ids on a retry;
-- `changes` ends when its owner closes.
+- abort signals are honored and timeouts hold;
+- only queried flag names are answered and unknown names are ignored;
+- `record` only sets cookies owned by the adapter;
+- `context` only returns traits listed in `provides`;
+- `track` reuses the same `idempotencyKey` and event ids on retries;
+- `changes` terminates cleanly when `owner` closes.
 
-`cases` also takes `cookies`, `traits`, a `sink` that answers the adapter's fetches, and `slow` for an adapter whose timeout test needs a real wait. If your adapter posts through its own `fetch` and not the global one, pass `withFetch`, a function that makes the adapter with a given `fetch`.
+`cases` also accepts `cookies`, `traits`, a `sink` responding to the adapter's HTTP calls, and `slow` for adapters whose timeout test requires a real wait. If your adapter uses a custom `fetch` rather than global `fetch`, pass `withFetch` as a factory taking a `fetch` function and returning the adapter.
 
 ## Inventory {#inventory}
 
-Before you delete a flag, you want to know what still reads it. The flags plugin writes which modules read which flags, as the last build or dev session saw them, to `node_modules/.ogygia/flags-inventory.json`. `flagInventory()` from `@ogygia/flags/inventory` returns it: one entry per module, with its file, its route under `src/routes`, and the flags it reads in `members`.
+Before retiring a flag, you need to verify nothing in your codebase still reads it. On every build and dev session, the flags Vite plugin writes a module-to-flag map to `node_modules/.ogygia/flags-inventory.json`. Call `flagInventory()` from `@ogygia/flags/inventory` to read it, returning one entry per module with its file path, route under `src/routes`, and the list of flag names it reads in `members`:
 
 ```ts
 import { flagInventory } from '@ogygia/flags/inventory';
@@ -193,4 +193,4 @@ import { flagInventory } from '@ogygia/flags/inventory';
 const readers = flagInventory().filter((e) => e.members.includes('hero'));
 ```
 
-The list is empty until the plugin has written the file.
+The returned array is empty until the plugin has run and generated the file.

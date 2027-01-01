@@ -1,16 +1,16 @@
 ---
 title: Identity and consent
-summary: 'Which id a split hashes to keep a visitor in the same variant. By default it is the browser, through core''s og-vid cookie, which an edge can read too. identity: ''user'' follows the signed-in person instead, and consent decides whether a browser id exists at all.'
+summary: 'Choose which identifier a split hashes to keep visitors in the same variant. By default, flags hash core''s og-vid browser cookie so edges can evaluate them too; identity: ''user'' follows signed-in users instead, and consent controls whether a browser id is minted at all.'
 related:
   - core/request-model
   - flags/experiments
   - flags/caching
 ---
 
-A split is sticky because it hashes the same key on every request: the visitor who got `bold` yesterday gets `bold` today because their key hasn't changed. So which key you hash decides what "the same visitor" means. `@ogygia/flags` has two, and each flag picks one:
+A split stays sticky by hashing the same identifier on every request: a visitor who got `bold` yesterday gets `bold` today because their key has not changed. Which identifier you hash therefore defines what "the same visitor" means. `@ogygia/flags` supports two identities, chosen per flag:
 
-- the *browser*: core's browser id, the `og-vid` cookie. This is the default.
-- the *user*: the `sub` your [`visitor`](/docs/core/request-model#the-visitor) function returns for a signed-in person.
+- *browser*: core's browser id, stored in the `og-vid` cookie (the default).
+- *user*: the `sub` returned by your [`visitor`](/docs/core/request-model#the-visitor) callback for a signed-in person.
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -25,27 +25,27 @@ export const handle = ogygia.handle({
 
 ## The browser id
 
-The browser key is core's `og-vid`, always. It's a random id that core creates the first time something asks for it, sends back as a cookie with the response, and reads again on every later request ([The browser id](/docs/core/request-model#the-browser-id)). An edge function in front of your server can read that cookie and create it the same way. Origin and the edge hash the same cookie with the same code, so edge and origin agree by construction.
+The browser key is always core's `og-vid` cookie. Core generates this random id the first time a request needs it, sends it back in `Set-Cookie`, and reads it on subsequent requests ([The browser id](/docs/core/request-model#the-browser-id)). An edge function sitting in front of your server can read and mint `og-vid` in the exact same way, so origin and edge always hash the same cookie with the same code and agree by construction.
 
-Your `visitor` function never sets it, on purpose. If a flag hashed an id your app returned, a visitor could flip to another variant the moment they signed in and the app started returning a different id. An edge, which can only read cookies, would also hash something other than what origin hashes. Hashing the browser id avoids both:
+Your `visitor` callback deliberately never sets the browser id. If flags hashed an application-supplied id instead, signing in would suddenly swap a visitor's key and flip them to a different variant, and an edge (which only sees cookies) would hash a different key than origin. Using `og-vid` avoids both problems:
 
-- Signing in changes nothing. The variant stays with this browser.
-- A crawler is bucketed like anyone else, and its views are never counted as exposures (return `bot: true` from `visitor`).
-- The price is that one person on two browsers may see two variants. A flag that has to follow the person declares `identity: 'user'`.
+- Signing in does not change the visitor's variant; it stays tied to that browser.
+- Crawlers are bucketed normally, while their views are excluded from exposures when `visitor` returns `bot: true`.
+- The trade-off is that one person using two different browsers may see two variants. For flags that must follow the person across devices, declare `identity: 'user'`.
 
-Rules, adapters and `track` see both keys in `c.identity`:
+Rules, adapters, and `track` receive both identifiers on `c.identity`:
 
 | Field | What it is |
 | --- | --- |
-| `sub` | The person, from your `visitor`. |
-| `vid` | Core's browser id; under a federation hop, the shell's. |
-| `bot` | Your `visitor` returned `bot: true`. |
-| `key.browser`, `key.user` | The key each identity hashes: `vid` or `sub`, `''` when there's none. |
-| `from` | `'visitor'`, `'hop'`, `'qa'` (a QA link with a fresh identity) or `'nobody'`. |
+| `sub` | The signed-in user id returned by your `visitor` callback. |
+| `vid` | Core's browser id, or the shell's browser id during a federation hop. |
+| `bot` | `true` when your `visitor` callback returns `bot: true`. |
+| `key.browser`, `key.user` | The actual key hashed for each identity (`vid` or `sub`, or `''` when absent). |
+| `from` | `'visitor'`, `'hop'`, `'qa'` (a QA link requesting a fresh identity), or `'nobody'`. |
 
 ## identity: 'user' {#identity-user}
 
-A pricing page shown to a signed-in person shouldn't change between their phone and their laptop. Declare that experiment with `identity: 'user'` and it hashes the person's `sub`, so they get one variant on every browser:
+A pricing page shown to signed-in customers should not look different on their phone than on their laptop. Declare that experiment with `identity: 'user'` so it hashes `sub` and assigns one variant per person across all their browsers:
 
 ```ts title=src/lib/server/flags.ts
 import { defineFlags } from '@ogygia/flags';
@@ -58,25 +58,25 @@ export const plan = flags.experiment('plan-page', {
 });
 ```
 
-A hero copy test doesn't need that, and keeping it on the browser keeps it cacheable at an edge. So you choose per flag:
+By contrast, a landing-page hero test rarely needs cross-device consistency, and keeping it on browser identity preserves edge caching. You choose per flag:
 
 | | `identity: 'browser'` (default) | `identity: 'user'` |
 | --- | --- | --- |
 | Key | core's `og-vid` | the visitor's `sub` |
-| Promise | One arm per browser, kept at sign-in | One arm per person across browsers |
-| Anonymous visitor | bucketed by the browser id | control, `by: 'no-identity'`. Not an assignment and not recorded, so they enter at sign-in with no arm jump. |
-| Decided at an edge | yes, when nothing else makes it impure | never |
-| Page at an edge | keyed by its program | private: an edge has no way to find its value |
-| At origin | keyed | keyed, though a signed-in request usually carries a session cookie and isn't stored |
-| Holdout | drawn on `og-vid` | drawn on `sub` with the same salt, so a person is held alike on every browser |
-| Layer | lanes on `og-vid` | the layer declares `identity: 'user'`, and its members take it |
-| Kept in `og-a` | never when pure | when sticky |
+| Guarantee | One arm per browser, preserved across sign-in | One arm per person across browsers |
+| Anonymous visitor | Bucketed by browser id | Control with `by: 'no-identity'`; not assigned or recorded, so they enter cleanly upon sign-in with no variant jump |
+| Evaluated at the edge | Yes, when nothing else makes the flag impure | Never |
+| Edge caching | Keyed by its pure program | Private, because an edge cannot inspect `sub` |
+| Origin caching | Keyed | Keyed, though authenticated requests typically carry a session cookie and bypass shared storage |
+| Holdout | Hashed on `og-vid` | Hashed on `sub` with the same salt, holding the person out across all browsers |
+| Layer | Lanes hashed on `og-vid` | Declared on the layer as `identity: 'user'` and inherited by its members |
+| Stored in `og-a` | Never when pure | Yes, when sticky |
 
-An `identity: 'user'` member hashes `sub`, which no edge sees, so it is never pure. That makes every page that reads it private at the edge. Use it where following the person matters, and keep the rest on the browser.
+Because an `identity: 'user'` flag hashes `sub` (which an edge cannot read), it is never pure, making any page that reads it private at the edge. Reserve it for experiments where cross-device consistency matters and leave the rest on `'browser'`.
 
 ## Consent
 
-In some places you need the visitor's consent before you set an id cookie. Core's `vid` option names the cookie that grants it:
+When regulations require visitor consent before setting an identifier cookie, configure core's `vid` option to gate `og-vid` on a consent cookie:
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -88,17 +88,17 @@ export const handle = ogygia.handle({
 });
 ```
 
-Until that cookie says `yes`, core creates no browser id, and every flag that hashes the browser reads its control, `by: 'no-identity'`. Those visitors aren't assigned. Nothing is recorded for them, and an analysis drops them by their `by`. Once the visitor consents, the next request creates an id, and the visitor enters every split like someone new. Flags that don't hash, such as a kill switch, a rule or a vendor's answer, decide as usual.
+Until that cookie equals `yes`, core does not mint a browser id and every browser-hashed flag resolves to its control with `by: 'no-identity'`. These visitors are not assigned or recorded, so your analysis filters them out by `by`. Once consent is granted, the next request mints an `og-vid` and the visitor enters splits cleanly. Non-hashed flags (such as kill switches, targeting rules, and vendor answers) continue to evaluate normally.
 
-Consent can be taken back. Once the consent cookie no longer says `yes`, a browser's `og-vid` is ignored at origin and at the edge, and hashed flags read control again. The next origin response that reads a hashed flag deletes the `og-vid` the browser still sends, so the id doesn't come back later, and that response is `private, no-store`. An edge never deletes it. It ignores the id and leaves the deleting to origin. If the visitor consents again, they get a new id and enter every split like someone new.
+Consent can also be revoked. As soon as the consent cookie no longer equals `yes`, any existing `og-vid` is ignored at both origin and the edge, and hashed flags revert to control. The next origin response that reads a hashed flag clears the stale `og-vid` cookie so it cannot linger, and that response is sent as `private, no-store`. Edges never delete the cookie themselves; they simply ignore it and let origin clear it. If the visitor later re-consents, they receive a brand-new id and enter splits as a fresh visitor.
 
-The edge follows the same rule as origin, because the rule travels with the page. The edge and origin mint `og-vid` only under the one consent rule the page's `og-vary` header carries. An edge log record names `og-vid` only under that same rule, so a CDN log never holds the id of a visitor who didn't consent.
+Because the consent rule travels in the page's `og-vary` header, the edge enforces the exact same rule as origin: it only mints `og-vid` and only logs `og-vid` in CDN access logs when consent is present, ensuring unconsented visitors are never tagged in edge logs.
 
 ### A consent cookie with many groups
 
-`requires.value` must equal the whole cookie value. Consent managers usually keep every group in one cookie, something like `groups=necessary:1,analytics:1,ads:0`, and there's no `value` that means "analytics is on" whatever the other groups say. Pointing `requires` at that cookie mints nothing for anyone.
+`requires.value` matches the entire cookie value. Most consent managers bundle every preference into one structured cookie (such as `groups=necessary:1,analytics:1,ads:0`), so no single `value` string can match "analytics is on" regardless of the other groups. Pointing `requires` directly at that cookie will prevent `og-vid` from ever being minted.
 
-Give ogygia a cookie of its own instead. Your consent manager calls your code when the visitor saves their choice. Set a single-purpose cookie there when the group you need is on, delete it when it's off, and point `requires` at it:
+Instead, maintain a dedicated single-purpose cookie for ogygia. Inside your consent manager's "preferences saved" callback, set that cookie when the required category is enabled, clear it when disabled, and point `requires` at it:
 
 ```ts title=src/lib/consent.ts
 // Call this from your consent manager's "choice saved" callback.
@@ -119,20 +119,20 @@ export const handle = ogygia.handle({
 });
 ```
 
-Deleting that cookie is how the visitor withdraws. The next request ignores `og-vid`, and origin deletes it.
+Deleting that cookie withdraws consent: subsequent requests ignore `og-vid` immediately, and origin clears it on the next response.
 
 ## First visits {#first-visits}
 
-A browser's first requests carry no cookies, and a page with images, server islands and prefetches may send several of them at once. Each one creates its own id and decides on its own, and the browser keeps the last cookies it receives.
+A brand-new browser sends no cookies, and an initial page load with images, server islands, and prefetches can fire several requests in parallel. Each request mints its own `og-vid` and evaluates independently, and the browser retains whichever set of cookies arrives last.
 
-That's safe. Each response is consistent: the variants it rendered are the ones its `og-a` entries and `og-vid` say. Once a response has been received, every later request decides from its cookies and agrees with them. The worst the race can do is show a visitor one variant on their very first view and another on the next. Only an edge function that creates `og-vid` before the request reaches origin removes the race for the pages behind it. Nothing at origin can, because each of those requests arrives with no cookie to agree on.
+This race is safe. Every individual response is internally consistent (the variants rendered match its `og-vid` and `og-a` cookies), and once a response settles, all future requests carry those cookies and agree. At worst, a visitor sees one variant on their very first view and another on their second. Deploying an edge function that mints `og-vid` before forwarding to origin eliminates the race for pages behind it; origin alone cannot prevent it because the parallel requests arrive without a shared cookie.
 
-Server islands that fetch together share one request, and that request's headers leave before its islands render. On a first visit, an island that reads a hashed flag gets an id minted for that request, but the id can't be sent, and the server logs [`state_after_answer`](/e/state_after_answer). The islands still render with that id. The page's own response, or the next request, sends the id the browser keeps.
+Batched server islands share a single response whose headers flush before the islands finish rendering. On a first visit, if a server island reads a hashed flag, core mints a browser id for that request, but because headers have already been sent, it cannot write the cookie and logs [`state_after_answer`](/e/state_after_answer). The islands still render consistently with that id, and the main page response (or the next request) persists the browser's `og-vid`.
 
 ## Federation, public holes and QA links
 
-Who the visitor is gets worked out once for a request, and any requests made on its behalf (like a federation fragment) reuse it ([Request chains](/docs/core/request-model#request-chains)). A few cases differ:
+Visitor identity is resolved once per request and reused across any sub-requests made on its behalf, such as federation fragments ([Request chains](/docs/core/request-model#request-chains)). A few special cases behave differently:
 
-- On a federation peer, under a hop it has verified, the identity is the shell's: its `sub` and browser id. The peer writes no cookies of its own, and the flag values the shell carried answer first ([Federation](/docs/flags/federation)).
-- A `public` server island renders as a stranger, with no identity. Nothing is created, no cookie is written, nothing is counted, and reading a flag there logs a [`public_hole_read_visitor`](/e/public_hole_read_visitor) warning.
-- A QA link with `fresh:1` uses a random key for the link's lifetime, so a tester sees what a first visit sees ([QA overrides](/docs/flags/overrides#forcing-who-the-request-is)).
+- On a federation peer handling a verified hop, identity comes from the shell (`sub` and `vid`). The peer writes no cookies of its own, and flag values carried from the shell take priority ([Federation](/docs/flags/federation)).
+- A `public` server island renders with no visitor identity at all: nothing is minted, no cookies are written, no exposures are recorded, and reading a flag logs [`public_hole_read_visitor`](/e/public_hole_read_visitor).
+- A QA link carrying `fresh:1` uses a random key for the lifetime of the link, letting testers preview the first-visit experience ([QA overrides](/docs/flags/overrides#forcing-who-the-request-is)).
