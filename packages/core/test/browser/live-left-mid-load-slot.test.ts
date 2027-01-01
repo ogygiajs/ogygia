@@ -45,3 +45,26 @@ test('a live region that leaves while its island downloads keeps its download pl
 	entry_gate('live-left-slot').resolve();
 	await expect.poll(() => slots_of(GATED).out, { timeout: 2_000 }).toBe(0);
 });
+
+test('a live region whose island download fails gives its download place back', async () => {
+	const failing = '/test/browser/fixtures/gated-entry.ts?live-failed-slot';
+	const el = document.createElement('ogygia-region') as LiveRegion;
+	el.setAttribute('live', '');
+	document.body.append(el);
+	bootDev();
+	void el
+		.applyLive({
+			id: 'liveslot0002',
+			module: failing,
+			props: {},
+			html: '<p>server</p>',
+			hydrate: 'load'
+		})
+		.catch(() => {});
+	await expect.poll(() => slots_of(failing).out, { timeout: 2_000 }).toBe(1);
+	const gate = entry_gate('live-failed-slot');
+	// (the entry's own await is the only reader of the failure)
+	gate.promise.catch(() => {});
+	gate.reject(new Error('the island file threw'));
+	await expect.poll(() => slots_of(failing).out, { timeout: 2_000 }).toBe(0);
+});
