@@ -213,10 +213,26 @@ function status_of(entries: readonly PerformanceEntry[]): number | null {
 	return status;
 }
 
-function status_told(url: string, landed: number | null): Promise<number | null> {
+/** The status read's own code (./status-told.ts), a lazy chunk like any other: a download of it that
+ *  failed is asked for again under a fresh URL, as every lazy chunk's is. A plain `import()` kept it
+ *  failed for the page: every later read told nothing, and a stuck loader never said so (#3275).
+ *  Made on first use, so a page that never reads a status hears no downloads for it. */
+let status_read: (() => Promise<typeof import('./status-told.ts')>) | null = null;
+
+/** The status `landed` (a retry's timing) says, asked of the server when the timing has none
+ *  (WebKit's 0). `asker` is the loader whose retry is judged: the status read's own retry is read by
+ *  its timing alone, as asking it of itself would wait on its own verdict; it imports nothing, so no
+ *  dependency can leave it stuck, and it is asked for again. */
+function status_told(
+	url: string,
+	landed: number | null,
+	asker: () => Promise<unknown>
+): Promise<number | null> {
 	if (landed !== 0) return Promise.resolve(landed);
-	// oxlint-disable-next-line ogygia/no-silent-failures -- a status read whose own code did not load tells nothing: the retry reads as one whose file did not come, so it is asked for again
-	return import('./status-told.ts').then(
+	const read = (status_read ??= import_again(() => import('./status-told.ts')));
+	if (asker === read) return Promise.resolve(null);
+	// oxlint-disable-next-line ogygia/no-silent-failures -- a status read whose own code did not load tells nothing: the retry reads as one whose file did not come, so it is asked for again (and so is the status read's code)
+	return read().then(
 		(m) => m.status_told(url, net.fetch, rootLife()),
 		() => null
 	);
@@ -295,7 +311,7 @@ export function import_again<T>(
 				// runs out). The caller hears the failure now; a later call waits for the verdict.
 				const landed = response_landed(url);
 				const verdict: Promise<void> = landed
-					.then((status) => status_told(url, status))
+					.then((status) => status_told(url, status, next))
 					.then((status) => {
 						// its own file came, and it still failed: a dependency's failure, which no URL fixes
 						if (status !== null && status < 400 && state.$move('failed', 'stuck', { error }))
