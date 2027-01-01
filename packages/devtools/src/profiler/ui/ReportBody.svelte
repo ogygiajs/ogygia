@@ -445,7 +445,6 @@
 	const gc_with_pauses = $derived(!!gc_attr?.makers.some((m) => m.pauses > 0));
 	const gc_with_component = $derived(!!gc_attr?.makers.some((m) => m.component));
 	const page_assets = $derived(extras.assets);
-	/** A browser CPU profile's components or functions, as the tables' rows. */
 	const cpu_rows = <F extends { total_ms: number; calls?: number }>(fs: F[]) =>
 		fs.map((f) => ({
 			...f,
@@ -459,13 +458,9 @@
 	const client_fns = $derived(
 		extras.client_cpu ? cpu_rows(extras.client_cpu.analysis.functions.slice(0, 60)) : []
 	);
-	/** GB-seconds a Lambda of the report's memory is billed per million renders of `ms` each. */
 	const lambda_gbs = (ms: number) => (((ms / 1000) * (meta.lambda_mb ?? 0)) / 1024) * 1e6;
-	/** A vital's name as the report writes it. */
 	const vital_label = (k: string) => (k === 'cls' ? 'CLS' : k.toUpperCase());
-	/** A vital's value with its unit (CLS has none). */
 	const vital_value = (k: string, v: number) => (k === 'cls' ? String(v) : `${fmt_ms(v)} ms`);
-	/** A changed asset by its name and what it holds. */
 	const asset_line = (c: { name: string; contains?: string[] }) =>
 		`${c.name}${c.contains ? ` (${c.contains.join(', ')})` : ''}`;
 	const gc_ticks = $derived(

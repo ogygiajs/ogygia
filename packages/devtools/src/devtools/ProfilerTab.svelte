@@ -98,7 +98,6 @@
 			set.add(el.getAttribute('data-og-fp'));
 		return set;
 	});
-	/** Whether the island with this fingerprint is on the page now. */
 	const here = (fp: string | null) => fp !== null && on_page.has(fp);
 	function short_url(u: string) {
 		try {

@@ -20,7 +20,6 @@
 		line: '',
 		more: ''
 	};
-	/** A split's time as one call's share. */
 	const per_call = (ms: number, calls: number) => fmt_ms(ms / calls);
 </script>
 

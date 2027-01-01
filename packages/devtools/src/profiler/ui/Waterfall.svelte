@@ -11,9 +11,7 @@
 
 	let { rows }: { rows: WfRow[] } = $props();
 	let selected = $state<WfCall | null>(null);
-	/** What a service's own Server-Timing says it spent. */
 	const theirs_ms = (timings: { ms: number }[]) => timings.reduce((a, t) => a + t.ms, 0);
-	/** An upstream trace's time that was neither CPU nor waiting on its calls. */
 	const trace_rest = (t: { ms: number; cpu_ms: number; wait_ms: number }) =>
 		Math.max(0, t.ms - t.cpu_ms - t.wait_ms);
 </script>

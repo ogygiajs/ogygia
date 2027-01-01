@@ -124,7 +124,6 @@
 	// a hole's bar, cut where the browser and the server timed it (the profiler's One clock cuts it
 	// the same way: hole-segments.ts)
 	const hole_segs = hole_segments;
-	/** When a row's island got its turn: loaded, then queued behind the others. */
 	const turn_at = (r: IslandRow): number =>
 		r.queue_ms === null ? r.t0 + r.load_ms : r.t0 + r.load_ms + r.queue_ms;
 	const SEG_TITLE = HOLE_SEG_LABEL;

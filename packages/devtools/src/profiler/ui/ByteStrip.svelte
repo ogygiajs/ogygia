@@ -63,7 +63,6 @@
 	);
 	let lit = $state<StripKind | null>(null);
 	let tip = $state<{ s: StripSegment; x: number; y: number } | null>(null);
-	/** When the hovered bytes left the server, first and last (the render's flush times). */
 	const left = $derived.by(() =>
 		tip && strip.chunks
 			? {
@@ -72,7 +71,6 @@
 				}
 			: { l0: undefined, l1: undefined }
 	);
-	/** When the hovered bytes reached the browser, under a steady download. */
 	const arrives = $derived(
 		tip && nav ? arrival_ms(tip.s, strip.total, nav.res_start, nav.res_end) : null
 	);

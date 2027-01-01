@@ -62,7 +62,6 @@
 		const b = pts[pts.length - 1].median;
 		return a > 0 ? ((b - a) / a) * 100 : 0;
 	};
-	/** Each tracked page with its sparkline, its move, and its last two runs. */
 	const trends = $derived(
 		tracked.map((h) => ({
 			h,

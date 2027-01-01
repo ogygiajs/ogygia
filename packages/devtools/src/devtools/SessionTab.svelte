@@ -186,10 +186,8 @@
 
 	// CLIENT → SERVER in one click: a slow request found in the session, profiled on the server
 	let server = $state<Record<string, { busy?: boolean; error?: string; p?: SlimProfile }>>({});
-	/** Each finding beside what profiling its request on the server has said so far. */
 	const with_profiles = <F extends { url?: string }>(findings: F[]) =>
 		findings.map((f) => [f, f.url ? server[f.url] : undefined] as const);
-	/** What took a millisecond or more in a server profile. */
 	const hot_of = (p: SlimProfile) => p.hot.filter((h) => h.ms >= 1);
 	/** The tab's server profiles (their requests, their waits for a busy profiler): end with the tab. */
 	const owner = scope();

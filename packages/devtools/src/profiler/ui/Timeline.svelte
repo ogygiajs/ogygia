@@ -63,7 +63,6 @@
 
 	let tip = $state<{ i: number; x: number; y: number } | null>(null);
 	const tip_seg = $derived(tip ? view[tip.i] : null);
-	/** What a service's own Server-Timing says it spent. */
 	const theirs_ms = (timings: { ms: number }[]) => timings.reduce((a, t) => a + t.ms, 0);
 	let picked = $state<number | null>(null);
 	const pct = (s: ViewSegment) => ((s.t1 - s.t0) / t.window_ms) * 100;

@@ -40,7 +40,6 @@
 			})
 			.filter((p): p is { e: AwaitEdge; a: AwaitNode; b: AwaitNode } => !!p)
 	);
-	/** An edge's line, from the end of its `from` box to the start of its `to` box. */
 	const edge_path = (p: { a: AwaitNode; b: AwaitNode }) => {
 		const x1 = x(p.a.t1);
 		const y1 = PAD + p.a.lane * LANE + H / 2;
