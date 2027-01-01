@@ -78,7 +78,7 @@ import {
 const LOGIN_FAILED_PARAM = 'session';
 /** The origin a login's `next` is read against: one it keeps never names another. */
 const SAME_ORIGIN = 'http://same.origin';
-/** The loopback addresses a browser reaches over plain http (`URL.hostname` keeps IPv6's brackets). */
+// @why `URL.hostname` keeps IPv6's brackets, and a browser keeps a cookie without Secure from plain http to loopback (test: test/profiler-cookie-secure.test.ts › plain http to this machine, or any dev server, gets them without Secure, so a browser keeps them)
 const LOOPBACK: ReadonlySet<string> = new Set(['127.0.0.1', '[::1]']);
 /** A region entry's id prefix on the dev server (core's ids.ts `islandVirtualId`). */
 const REGION_ENTRY_ID = 'ogygia:region/entry/';
@@ -2839,9 +2839,7 @@ class Profiler {
 		return null;
 	}
 
-	/** `; Secure` as Kit's own cookies decide it: always, unless this is a dev server or the
-	 *  request is plain http to this machine. A proxy that ends TLS hands the app `http:`, and the
-	 *  visitor is still on https. */
+	// @why Kit's cookies are Secure but on a dev server or plain http to this machine, and a proxy that ends TLS hands the app `http:` while the visitor is on https (test: test/profiler-cookie-secure.test.ts › behind a proxy that ends TLS (the app sees http://example.com), every profiler cookie is Secure)
 	#secure(event: RequestEvent): string {
 		const { protocol, hostname } = event.url;
 		const here =
