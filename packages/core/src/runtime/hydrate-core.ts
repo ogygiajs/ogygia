@@ -83,6 +83,11 @@ export const kit_page_thread = (signal: AbortSignal): Promise<unknown> | null =>
 export const apply_live: SourceLive['apply_live'] | null = live_on
 	? (live as unknown as SourceLive).apply_live
 	: null;
+/** A held region's wake step, once its island's code is in (./live-program.ts), `null` without
+ *  the live feature. */
+export const wake_live: SourceLive['wake_live'] | null = live_on
+	? (live as unknown as SourceLive).wake_live
+	: null;
 
 if (wire_on) wire.install();
 

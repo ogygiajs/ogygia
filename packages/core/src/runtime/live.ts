@@ -7,4 +7,4 @@
  * (`ogygia:boot/hydrate-features`), never the boot.
  */
 export { PushableProps } from './pushable-props.svelte.ts';
-export { apply_live } from './live-program.ts';
+export { apply_live, wake_live } from './live-program.ts';
