@@ -5589,6 +5589,14 @@
 			"reason": "returns the transform's own map, constant work"
 		},
 		{
+			"id": "packages/compiler/src/driver.ts > reads_page_app_module",
+			"reason": "one prefix test against three page-free module names, constant work; test/island-marks-missed.test.ts runs it through the walk and the backstop"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > reads_page_app_module > some:0~0cff08",
+			"reason": "two string compares, constant work"
+		},
+		{
 			"id": "packages/compiler/src/macros/dollar.ts > dollar_edits > find:0~5a7f30",
 			"reason": "was rewrite_dollar's (renamed, same work): one edit test while merging the import, measured by the dollar macros bench's module"
 		},
