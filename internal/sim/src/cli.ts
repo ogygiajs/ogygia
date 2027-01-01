@@ -36,7 +36,11 @@ import {
 } from 'node:fs';
 import { availableParallelism } from 'node:os';
 // (the host's real timers: a run replaces the global ones with its simulated ones)
-import { clearInterval as clearRealInterval, setInterval as real_interval } from 'node:timers';
+import {
+	clearInterval as clearRealInterval,
+	setInterval as real_interval,
+	setTimeout as real_timeout
+} from 'node:timers';
 import { basename, join, relative, resolve } from 'node:path';
 import { getHeapStatistics } from 'node:v8';
 import {
@@ -1474,6 +1478,12 @@ export class Pool {
 				oracle: 'idle_crash',
 				detail: idle_death({ code, signal, out_of_heap: w.out_of_heap, said: w.said, seeds: w.ran })
 			});
+		else if (code === HUNG_EXIT)
+			// (its hang report went out before it ended, and its end came first: the report is lost,
+			// and the run was still a hang, never a crash of its own)
+			now.job.resolve(
+				crashed(w, now.job, 'its run hung, and its worker ended before its report came', 'hung')
+			);
 		else {
 			const death = worker_death({
 				runs: w.ran.length,
@@ -1488,7 +1498,7 @@ export class Pool {
 				);
 				this.reruns.push(now.job.seed);
 				this.#queue.push({ ...now.job, fresh: true });
-			} else now.job.resolve(crashed(w, now.job, death.detail));
+			} else now.job.resolve(crashed(w, now.job, death.detail, 'worker_death'));
 		}
 		this.#pump();
 	}
@@ -1571,7 +1581,13 @@ function worker(): void {
 		const watchdog = real_interval(() => {
 			if (!dog.hung(running?.loop.ran ?? -1, real_ms())) return;
 			clearRealInterval(watchdog);
-			process.send!({ hung: hung_report(job.seed) }, () => process.exit(3));
+			// (the pool ends the worker once it has the report; it ends itself only when the report
+			// could not go, or the pool never answered: a report that raced its own exit was filed as
+			// a crash, #2263)
+			process.send!({ hung: hung_report(job.seed) }, (error) => {
+				if (error) process.exit(HUNG_EXIT);
+				else real_timeout(() => process.exit(HUNG_EXIT), HUNG_REPORT_MS);
+			});
 		}, 1000);
 		timed(job.seed, job.steps, job.stop_at ?? Infinity, job.plan).then(
 			(result) => {
@@ -1590,6 +1606,12 @@ function worker(): void {
 function heap_now(): Heap {
 	return { used: process.memoryUsage().heapUsed, limit: getHeapStatistics().heap_size_limit };
 }
+
+/** A hung run's worker's exit code (the pool reads one it hears before the report as a hang). */
+const HUNG_EXIT = 3;
+
+/** Real ms a hung run's worker waits for the pool to end it once its report went out. */
+const HUNG_REPORT_MS = 10_000;
 
 /** Real ms a run's loop may run no task before the run is called hung. */
 const HANG_MS = Number(arg('--hang-ms') ?? 60_000);
