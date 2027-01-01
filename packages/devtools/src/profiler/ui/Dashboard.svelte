@@ -62,6 +62,16 @@
 		const b = pts[pts.length - 1].median;
 		return a > 0 ? ((b - a) / a) * 100 : 0;
 	};
+	/** Each tracked page with its sparkline, its move, and its last two runs. */
+	const trends = $derived(
+		tracked.map((h) => ({
+			h,
+			g: spark(h.points),
+			d: delta_pct(h.points),
+			last: h.points[h.points.length - 1],
+			before: h.points[h.points.length - 2]
+		}))
+	);
 </script>
 
 <svelte:head><title>profiler — dashboard</title></svelte:head>
@@ -227,11 +237,7 @@
 						>
 					</thead>
 					<tbody>
-						{#each tracked as h (h.page)}
-							{@const g = spark(h.points)}
-							{@const d = delta_pct(h.points)}
-							{@const last = h.points[h.points.length - 1]}
-							{@const before = h.points[h.points.length - 2]}
+						{#each trends as { h, g, d, last, before } (h.page)}
 							<tr>
 								<td class="fn">{h.page}</td>
 								<td
@@ -311,15 +317,14 @@
 						>
 					</thead>
 					<tbody>
-						{#each reports as r (r.id)}
+						{#each reports.map((r) => [r, top_fix?.[r.id]] as const) as [r, t] (r.id)}
 							<tr>
 								<td><a href="{base}/report/{r.id}">{label_of(r)}</a></td>
 								<td>{time(r.created)}</td>
 								<td class="num">{fmt_ms(r.duration_ms)} ms</td>
 								<td class="num">{r.requests.length}</td>
 								<td class="fix">
-									{#if top_fix?.[r.id]}
-										{@const t = top_fix[r.id]}
+									{#if t}
 										<a href="{base}/report/{r.id}#pattern-0">{t.title}</a>
 										{#if t.save_ms >= 0.1}<span class="save"
 												>~{fmt_ms(t.save_ms)} ms{t.wait ? ' of waiting' : ''}</span

@@ -40,6 +40,16 @@
 			})
 			.filter((p): p is { e: AwaitEdge; a: AwaitNode; b: AwaitNode } => !!p)
 	);
+	/** An edge's line, from the end of its `from` box to the start of its `to` box. */
+	const edge_path = (p: { a: AwaitNode; b: AwaitNode }) => {
+		const x1 = x(p.a.t1);
+		const y1 = PAD + p.a.lane * LANE + H / 2;
+		const x2 = x(p.b.t0);
+		const y2 = PAD + p.b.lane * LANE + H / 2;
+		return p.a.lane === p.b.lane
+			? `M${x1},${y1} L${x2},${y2}`
+			: `M${x1},${y1} C${x1 + 12},${y1} ${x2 - 12},${y2} ${x2},${y2}`;
+	};
 	// fixed mid-tone series colours (SVG `fill` attributes can't take a CSS var); they read on both themes
 	const color = (kind: string) => (kind === 'net' ? '#6ca8e0' : '#e0a06f');
 	const short = (s: string, px: number) => {
@@ -121,15 +131,9 @@
 			</g>
 		{/each}
 		{#each placed as p, i (i)}
-			{@const x1 = x(p.a.t1)}
-			{@const y1 = PAD + p.a.lane * LANE + H / 2}
-			{@const x2 = x(p.b.t0)}
-			{@const y2 = PAD + p.b.lane * LANE + H / 2}
 			<path
 				class="edge"
-				d={p.a.lane === p.b.lane
-					? `M${x1},${y1} L${x2},${y2}`
-					: `M${x1},${y1} C${x1 + 12},${y1} ${x2 - 12},${y2} ${x2},${y2}`}
+				d={edge_path(p)}
 				marker-end="url(#aw-head)"
 				onmouseenter={(ev) =>
 					show(

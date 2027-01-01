@@ -442,6 +442,32 @@
 	const page_path = $derived(meta.page ?? meta.request?.path ?? null);
 	// WHO CAUSED THE GC: the pauses on the timeline's clock (the window starts `window_offset_ms` into the capture)
 	const gc_attr = $derived(extras.gc_attr ?? null);
+	const gc_with_pauses = $derived(!!gc_attr?.makers.some((m) => m.pauses > 0));
+	const gc_with_component = $derived(!!gc_attr?.makers.some((m) => m.component));
+	const page_assets = $derived(extras.assets);
+	/** A browser CPU profile's components or functions, as the tables' rows. */
+	const cpu_rows = <F extends { total_ms: number; calls?: number }>(fs: F[]) =>
+		fs.map((f) => ({
+			...f,
+			per: f.total_ms / Math.max(f.calls ?? 1, 1),
+			count: f.calls ?? 0,
+			alloc: null
+		}));
+	const client_rows = $derived(
+		extras.client_cpu ? cpu_rows(extras.client_cpu.analysis.components) : []
+	);
+	const client_fns = $derived(
+		extras.client_cpu ? cpu_rows(extras.client_cpu.analysis.functions.slice(0, 60)) : []
+	);
+	/** GB-seconds a Lambda of the report's memory is billed per million renders of `ms` each. */
+	const lambda_gbs = (ms: number) => (((ms / 1000) * (meta.lambda_mb ?? 0)) / 1024) * 1e6;
+	/** A vital's name as the report writes it. */
+	const vital_label = (k: string) => (k === 'cls' ? 'CLS' : k.toUpperCase());
+	/** A vital's value with its unit (CLS has none). */
+	const vital_value = (k: string, v: number) => (k === 'cls' ? String(v) : `${fmt_ms(v)} ms`);
+	/** A changed asset by its name and what it holds. */
+	const asset_line = (c: { name: string; contains?: string[] }) =>
+		`${c.name}${c.contains ? ` (${c.contains.join(', ')})` : ''}`;
 	const gc_ticks = $derived(
 		gc_attr
 			? gc_attr.pauses.map((p) => ({
@@ -599,10 +625,11 @@
 		<!-- SINCE THE LAST PROFILE of this page: did the change pay, and which rows moved -->
 		<section class="since">
 			{#if since.score && since.score.a !== since.score.b}
-				{@const ds = since.score.b - since.score.a}
 				<p data-since-score>
-					<b class={ds < 0 ? 'warn' : 'good'}>Score {since.score.a} → {since.score.b}</b> ({since
-						.score.a_grade} → {since.score.b_grade}){#if since.score.moved.length}: {since.score.moved
+					<b class={since.score.b - since.score.a < 0 ? 'warn' : 'good'}
+						>Score {since.score.a} → {since.score.b}</b
+					>
+					({since.score.a_grade} → {since.score.b_grade}){#if since.score.moved.length}: {since.score.moved
 							.map((m) => `${m.label} ${m.a} → ${m.b}`)
 							.join(', ')}{/if}.
 				</p>
@@ -618,59 +645,53 @@
 			{/if}
 			{#if since.vitals}
 				<!-- the vitals each report's own visit measured, and the part of each that moved most -->
-				{@const label = (k: string) => (k === 'cls' ? 'CLS' : k.toUpperCase())}
-				{@const val = (k: string, v: number) => (k === 'cls' ? String(v) : `${fmt_ms(v)} ms`)}
 				<p data-since-vitals>
 					<b class={since.vitals.some((v) => v.b > v.a) ? 'warn' : 'good'}>Vitals</b>: {since.vitals
 						.map(
 							(v) =>
-								`${label(v.key)} ${val(v.key, v.a)} → ${val(v.key, v.b)}${v.part ? ` (${v.part.label} ${fmt_ms(v.part.a)} → ${fmt_ms(v.part.b)} ms)` : ''}`
+								`${vital_label(v.key)} ${vital_value(v.key, v.a)} → ${vital_value(v.key, v.b)}${v.part ? ` (${v.part.label} ${fmt_ms(v.part.a)} → ${fmt_ms(v.part.b)} ms)` : ''}`
 						)
 						.join('; ')}.
 				</p>
 			{/if}
 			{#if since.islands}
-				{@const isl = since.islands}
 				<!-- what the deploy costs a returning visitor: each island keeps its file (its cache still
 				     serves it) or moves to a new one (downloaded again) -->
 				<p data-since-islands>
-					<b class={isl.moved.length ? 'warn' : 'good'}
-						>Island files: {isl.moved.length} changed, {isl.kept} kept</b
-					>{#if isl.moved.length}{' '}— a returning visitor downloads {isl.bytes
-							? fmt_bytes(isl.bytes) + ' '
-							: ''}again for {isl.moved
+					<b class={since.islands.moved.length ? 'warn' : 'good'}
+						>Island files: {since.islands.moved.length} changed, {since.islands.kept} kept</b
+					>{#if since.islands.moved.length}{' '}— a returning visitor downloads {since.islands.bytes
+							? fmt_bytes(since.islands.bytes) + ' '
+							: ''}again for {since.islands.moved
 							.slice(0, 6)
 							.map((m) => m.name)
-							.join(', ')}{isl.moved.length > 6
-							? ` and ${isl.moved.length - 6} more`
-							: ''}{/if}.{#if isl.all_moved}{' '}Every island changed: if their code did not, the
-						build's names are not stable. SvelteKit bakes its version (the build time, by default)
-						into its client code — set <code>kit.version.name</code> to your commit.{/if}
+							.join(', ')}{since.islands.moved.length > 6
+							? ` and ${since.islands.moved.length - 6} more`
+							: ''}{/if}.{#if since.islands.all_moved}{' '}Every island changed: if their code did
+						not, the build's names are not stable. SvelteKit bakes its version (the build time, by
+						default) into its client code — set <code>kit.version.name</code> to your commit.{/if}
 				</p>
 			{/if}
 			{#if since.assets}
-				{@const d = since.assets}
-				{@const line = (c: { name: string; contains?: string[] }) =>
-					`${c.name}${c.contains ? ` (${c.contains.join(', ')})` : ''}`}
 				<!-- the files behind a JS move: known by what they hold (hashed names change every build) -->
 				<p data-since-assets>
-					<b class={d.js.b > d.js.a ? 'warn' : 'good'}
-						>JS at start {fmt_bytes(d.js.a)} → {fmt_bytes(d.js.b)}</b
-					>{d.lazy_js.a !== d.lazy_js.b
-						? ` (loads later ${fmt_bytes(d.lazy_js.a)} → ${fmt_bytes(d.lazy_js.b)})`
-						: ''}{#if d.added.length}; new: {d.added
-							.map((c) => `${line(c)} ${fmt_bytes(c.b)}${c.lazy ? ' later' : ''}`)
-							.join('; ')}{/if}{#if d.grew.length}; grew: {d.grew
-							.map((c) => `${line(c)} ${fmt_bytes(c.a)} → ${fmt_bytes(c.b)}`)
-							.join('; ')}{/if}{#if d.shrank.length}; shrank: {d.shrank
-							.map((c) => `${line(c)} ${fmt_bytes(c.a)} → ${fmt_bytes(c.b)}`)
-							.join('; ')}{/if}{#if d.removed.length}; gone: {d.removed
-							.map((c) => `${line(c)} ${fmt_bytes(c.a)}`)
-							.join('; ')}{/if}{#if d.to_start.length}; now at start (it loaded later before — an
-						island's wake changed?): {d.to_start
-							.map((c) => `${line(c)} ${fmt_bytes(c.b)}`)
-							.join('; ')}{/if}{#if d.to_later.length}; now loads later: {d.to_later
-							.map((c) => `${line(c)} ${fmt_bytes(c.b)}`)
+					<b class={since.assets.js.b > since.assets.js.a ? 'warn' : 'good'}
+						>JS at start {fmt_bytes(since.assets.js.a)} → {fmt_bytes(since.assets.js.b)}</b
+					>{since.assets.lazy_js.a !== since.assets.lazy_js.b
+						? ` (loads later ${fmt_bytes(since.assets.lazy_js.a)} → ${fmt_bytes(since.assets.lazy_js.b)})`
+						: ''}{#if since.assets.added.length}; new: {since.assets.added
+							.map((c) => `${asset_line(c)} ${fmt_bytes(c.b)}${c.lazy ? ' later' : ''}`)
+							.join('; ')}{/if}{#if since.assets.grew.length}; grew: {since.assets.grew
+							.map((c) => `${asset_line(c)} ${fmt_bytes(c.a)} → ${fmt_bytes(c.b)}`)
+							.join('; ')}{/if}{#if since.assets.shrank.length}; shrank: {since.assets.shrank
+							.map((c) => `${asset_line(c)} ${fmt_bytes(c.a)} → ${fmt_bytes(c.b)}`)
+							.join('; ')}{/if}{#if since.assets.removed.length}; gone: {since.assets.removed
+							.map((c) => `${asset_line(c)} ${fmt_bytes(c.a)}`)
+							.join('; ')}{/if}{#if since.assets.to_start.length}; now at start (it loaded later
+						before — an island's wake changed?): {since.assets.to_start
+							.map((c) => `${asset_line(c)} ${fmt_bytes(c.b)}`)
+							.join('; ')}{/if}{#if since.assets.to_later.length}; now loads later: {since.assets.to_later
+							.map((c) => `${asset_line(c)} ${fmt_bytes(c.b)}`)
 							.join('; ')}{/if}.
 				</p>
 			{/if}
@@ -688,10 +709,11 @@
 						)} ms, within the runs' own spread){/if}.
 				</p>
 			{:else if since.a_ms !== undefined && since.b_ms !== undefined}
-				{@const d = since.b_ms - since.a_ms}
 				<p>
-					<b class={d > 0 ? 'warn' : 'good'}>{d > 0 ? '+' : '−'}{fmt_ms(Math.abs(d))} ms</b> since
-					your last profile ({fmt_ms(since.a_ms)} → {fmt_ms(since.b_ms)} ms){#if since.moved.length},
+					<b class={since.b_ms - since.a_ms > 0 ? 'warn' : 'good'}
+						>{since.b_ms - since.a_ms > 0 ? '+' : '−'}{fmt_ms(Math.abs(since.b_ms - since.a_ms))} ms</b
+					>
+					since your last profile ({fmt_ms(since.a_ms)} → {fmt_ms(since.b_ms)} ms){#if since.moved.length},
 						mostly:{:else}.{/if}
 				</p>
 			{/if}
@@ -804,8 +826,6 @@
 								measured: the page rendered in {fmt_ms(fc.answers.measured.ms)} ms with those answers
 								served from memory{/if}.{/if}
 						{#if fc?.cpu_now_ms && fc.cpu_after_ms && fc.cpu_after_ms < fc.cpu_now_ms * 0.9}
-							{@const lambda_gbs = (ms: number) =>
-								(((ms / 1000) * (meta.lambda_mb ?? 0)) / 1024) * 1e6}
 							Capacity: the main thread spends {fmt_ms(fc.cpu_now_ms)} ms of CPU a render, about {fmt_ms(
 								fc.cpu_after_ms
 							)} ms after the CPU fixes, so one core serves about
@@ -1087,8 +1107,6 @@
 						</div>{/if}
 				</div>
 				{#if gc_attr.makers.length}
-					{@const with_pauses = gc_attr.makers.some((m) => m.pauses > 0)}
-					{@const with_comp = gc_attr.makers.some((m) => m.component)}
 					<h3 class="sub-h">
 						Garbage makers <span class="hint"
 							>allocators by the pause time their allocations caused{renders > 1
@@ -1099,9 +1117,9 @@
 					<table>
 						<thead
 							><tr
-								><th>function</th>{#if with_comp}<th>in</th>{/if}<th>where</th><th class="num"
-									>allocated</th
-								><th class="num">share</th><th class="num">GC ms caused</th>{#if with_pauses}<th
+								><th>function</th>{#if gc_with_component}<th>in</th>{/if}<th>where</th><th
+									class="num">allocated</th
+								><th class="num">share</th><th class="num">GC ms caused</th>{#if gc_with_pauses}<th
 										class="num">pauses</th
 									>{/if}</tr
 							></thead
@@ -1114,7 +1132,7 @@
 												← {m.caller}</span
 											>{/if}</td
 									>
-									{#if with_comp}<td class="fn">{m.component ?? '—'}</td>{/if}
+									{#if gc_with_component}<td class="fn">{m.component ?? '—'}</td>{/if}
 									<td class="file"
 										>{m.url ? `${m.url.split('/').slice(-3).join('/')}:${m.line}` : ''}
 										<span class="hint">{m.category}</span></td
@@ -1122,7 +1140,7 @@
 									<td class="num">{fmt_mb(m.allocated / renders)}</td>
 									<td class="num">{Math.round(m.share * 100)}%</td>
 									<td class="num"><b>{fmt_ms(m.gc_ms / renders)}</b></td>
-									{#if with_pauses}<td class="num">{m.pauses}</td>{/if}
+									{#if gc_with_pauses}<td class="num">{m.pauses}</td>{/if}
 								</tr>
 							{/each}
 						</tbody>
@@ -1519,14 +1537,14 @@
 			/>
 		</section>
 	{/if}
-	{#if extras.assets}
-		{@const pa = extras.assets}
+	{#if page_assets}
 		<section class="panel" id="page-weight">
 			<h2>
 				What the page loads <span class="hint" style="font-weight:400"
-					>({fmt_bytes(pa.totals.wire)} on the wire at start · {fmt_bytes(pa.totals.js)} of JS in {pa
-						.totals.js_files} files{#if pa.totals.lazy_js}
-						· {fmt_bytes(pa.totals.lazy_js)} more on demand{/if})</span
+					>({fmt_bytes(page_assets.totals.wire)} on the wire at start · {fmt_bytes(
+						page_assets.totals.js
+					)} of JS in {page_assets.totals.js_files} files{#if page_assets.totals.lazy_js}
+						· {fmt_bytes(page_assets.totals.lazy_js)} more on demand{/if})</span
 				>
 			</h2>
 			<p class="hint">
@@ -1545,7 +1563,7 @@
 					></thead
 				>
 				<tbody>
-					{#each pa.assets.slice(0, 25) as x (x.url)}
+					{#each page_assets.assets.slice(0, 25) as x (x.url)}
 						<tr class:lazy={x.lazy}>
 							<td class="file" title={x.url}>{x.url.split('?')[0].split('/').pop()}</td>
 							<td
@@ -1561,14 +1579,16 @@
 					{/each}
 				</tbody>
 			</table>
-			{#if pa.assets.length > 25}<p class="hint">
-					…and {pa.assets.length - 25} smaller files.
+			{#if page_assets.assets.length > 25}<p class="hint">
+					…and {page_assets.assets.length - 25} smaller files.
 				</p>{/if}
-			{#if pa.missed.length}<p class="hint">
-					Not weighed: {pa.missed
+			{#if page_assets.missed.length}<p class="hint">
+					Not weighed: {page_assets.missed
 						.slice(0, 5)
 						.map((u) => u.split('/').pop())
-						.join(', ')}{pa.missed.length > 5 ? ` and ${pa.missed.length - 5} more` : ''}.
+						.join(', ')}{page_assets.missed.length > 5
+						? ` and ${page_assets.missed.length - 5} more`
+						: ''}.
 				</p>{/if}
 		</section>
 	{:else if extras.assets_missing}
@@ -1787,19 +1807,6 @@
 	{/if}
 
 	{#if extras.client_cpu}
-		{@const c = extras.client_cpu.analysis}
-		{@const cRows = c.components.map((f) => ({
-			...f,
-			per: f.total_ms / Math.max(f.calls ?? 1, 1),
-			count: f.calls ?? 0,
-			alloc: null
-		}))}
-		{@const fRows = c.functions.slice(0, 60).map((f) => ({
-			...f,
-			per: f.total_ms / Math.max(f.calls ?? 1, 1),
-			count: f.calls ?? 0,
-			alloc: null
-		}))}
 		<section class="panel">
 			<h2>In the browser: CPU while the page hydrated</h2>
 			<p class="hint">
@@ -1810,30 +1817,41 @@
 				from. A visitor is never sampled.
 			</p>
 			<div class="summary">
-				<div class="stat"><b>{fmt_ms(c.duration_ms)} ms</b><span>sampled</span></div>
-				<div class="stat"><b>{fmt_ms(c.busy_ms)} ms</b><span>main thread busy</span></div>
 				<div class="stat">
-					<b>{c.duration_ms > 0 ? ((c.busy_ms / c.duration_ms) * 100).toFixed(0) : 0}%</b><span
-						>busy</span
-					>
+					<b>{fmt_ms(extras.client_cpu.analysis.duration_ms)} ms</b><span>sampled</span>
 				</div>
-				<div class="stat"><b>{c.components.length}</b><span>components seen</span></div>
+				<div class="stat">
+					<b>{fmt_ms(extras.client_cpu.analysis.busy_ms)} ms</b><span>main thread busy</span>
+				</div>
+				<div class="stat">
+					<b
+						>{extras.client_cpu.analysis.duration_ms > 0
+							? (
+									(extras.client_cpu.analysis.busy_ms / extras.client_cpu.analysis.duration_ms) *
+									100
+								).toFixed(0)
+							: 0}%</b
+					><span>busy</span>
+				</div>
+				<div class="stat">
+					<b>{extras.client_cpu.analysis.components.length}</b><span>components seen</span>
+				</div>
 			</div>
-			{#if cRows.length}
+			{#if client_rows.length}
 				<h3 class="sub-h">Components <span class="hint">by hydration cost in the browser</span></h3>
 				<ComponentsTable
-					rows={cRows}
-					busy={c.busy_ms}
+					rows={client_rows}
+					busy={extras.client_cpu.analysis.busy_ms}
 					hasAlloc={false}
-					maxTotal={Math.max(...cRows.map((r) => r.total_ms), 1)}
+					maxTotal={Math.max(...client_rows.map((r) => r.total_ms), 1)}
 					{base}
 					dev={false}
 				/>
 			{/if}
 			<h3 class="sub-h">Hot functions <span class="hint">in the browser</span></h3>
-			<FunctionsTable rows={fRows} hasAlloc={false} {base} dev={false} />
+			<FunctionsTable rows={client_fns} hasAlloc={false} {base} dev={false} />
 			<h3 class="sub-h">Flame graph <span class="hint">the browser's main thread</span></h3>
-			<Flame flame={c.flame} />
+			<Flame flame={extras.client_cpu.analysis.flame} />
 		</section>
 	{/if}
 
@@ -1983,18 +2001,18 @@
 										<div class="byh num">p50</div>
 										<div class="byh num">max</div>
 										{#each rows as r (r.value)}
-											{@const share = r.share_ms ?? r.wall_ms}
 											<div class="byv"><code>{r.value}</code></div>
 											<div class="bybar">
 												<i
 													style="width:{Math.max(
 														1,
-														(share / Math.max(...rows.map((x) => x.share_ms ?? x.wall_ms), 0.01)) *
+														((r.share_ms ?? r.wall_ms) /
+															Math.max(...rows.map((x) => x.share_ms ?? x.wall_ms), 0.01)) *
 															100
 													)}%"
 												></i>
 											</div>
-											<div class="num"><b>{fmt_ms(share / span_runs)}</b></div>
+											<div class="num"><b>{fmt_ms((r.share_ms ?? r.wall_ms) / span_runs)}</b></div>
 											<div class="num">{fmt_ms(r.total_ms / span_runs)}</div>
 											<div class="num">
 												{(r.count / span_runs) % 1 === 0

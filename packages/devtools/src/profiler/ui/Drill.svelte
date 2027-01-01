@@ -20,6 +20,8 @@
 		line: '',
 		more: ''
 	};
+	/** A split's time as one call's share. */
+	const per_call = (ms: number, calls: number) => fmt_ms(ms / calls);
 </script>
 
 {#snippet kind(n: DrillNode)}
@@ -57,9 +59,8 @@
 	{/if}
 {/snippet}
 
-{#snippet fills(n: DrillNode)}
+{#snippet fills(n: DrillNode, unread: boolean = !!n.fills?.every((f) => !f.read))}
 	{#if n.fills}
-		{@const unread = n.fills.every((f) => !f.read)}
 		<!-- what the row was for: the page-data keys its lines feed; all unread = time for nothing -->
 		<span
 			class="dr-fills"
@@ -80,10 +81,8 @@
 	{/if}
 {/snippet}
 
-{#snippet split(n: DrillNode)}
-	{#if n.split}
-		{@const s = n.split}
-		{@const per = (ms: number) => fmt_ms(ms / s.calls)}
+{#snippet split(n: DrillNode, s: DrillNode['split'] = n.split)}
+	{#if s}
 		<!-- each call's own clock: what the other side claims, the rest until headers, the body -->
 		<span
 			class="dr-split"
@@ -91,21 +90,20 @@
 		>
 			{s.calls > 1 ? 'each call' : 'the call'}:
 			{#if s.theirs_ms !== undefined}
-				<b>{per(s.theirs_ms)} ms their side</b>{#if s.top}&nbsp;({s.top
-						.map((t) => `${t.name} ${per(t.ms)}`)
+				<b>{per_call(s.theirs_ms, s.calls)} ms their side</b>{#if s.top}&nbsp;({s.top
+						.map((t) => `${t.name} ${per_call(t.ms, s.calls)}`)
 						.join(', ')}){/if}{#if s.told && s.told < s.calls}
 					on {s.told} of {s.calls}{/if}
-				· {per(s.network_ms)} ms network &amp; the rest
+				· {per_call(s.network_ms, s.calls)} ms network &amp; the rest
 			{:else}
-				{per(s.network_ms)} ms until headers
+				{per_call(s.network_ms, s.calls)} ms until headers
 			{/if}
-			· {per(s.body_ms)} ms body
+			· {per_call(s.body_ms, s.calls)} ms body
 		</span>
 	{/if}
 {/snippet}
 
-{#snippet row(n: DrillNode, depth: number)}
-	{@const pct = root.ms > 0 ? (n.ms / root.ms) * 100 : 0}
+{#snippet row(n: DrillNode, depth: number, pct: number = root.ms > 0 ? (n.ms / root.ms) * 100 : 0)}
 	{#if n.children?.length}
 		<details class="d{depth}" open={depth < 1 && n.kind !== 'more'}>
 			<summary>

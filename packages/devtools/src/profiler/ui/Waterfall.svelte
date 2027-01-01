@@ -11,6 +11,11 @@
 
 	let { rows }: { rows: WfRow[] } = $props();
 	let selected = $state<WfCall | null>(null);
+	/** What a service's own Server-Timing says it spent. */
+	const theirs_ms = (timings: { ms: number }[]) => timings.reduce((a, t) => a + t.ms, 0);
+	/** An upstream trace's time that was neither CPU nor waiting on its calls. */
+	const trace_rest = (t: { ms: number; cpu_ms: number; wait_ms: number }) =>
+		Math.max(0, t.ms - t.cpu_ms - t.wait_ms);
 </script>
 
 <svelte:window
@@ -47,14 +52,15 @@
 </div>
 
 {#if selected}
-	{@const c = selected}
 	<!-- Non-modal side panel — no full-screen dimming backdrop (it caused a compositing repaint glitch,
 	     and blocked seeing the waterfall). Close with ✕ or Escape; click another bar to switch. -->
 	<div class="wf-drawer" role="dialog" aria-label="Request detail">
 		<div class="wf-drawer-head">
-			<span class="rm">{c.method}</span>
-			<span class="ru" title={c.url}>{c.url}</span>
-			<span class="rs" class:warn={c.error}>{c.error ? 'ERR' : c.status || '—'}</span>
+			<span class="rm">{selected.method}</span>
+			<span class="ru" title={selected.url}>{selected.url}</span>
+			<span class="rs" class:warn={selected.error}
+				>{selected.error ? 'ERR' : selected.status || '—'}</span
+			>
 			<button type="button" class="wf-close" aria-label="Close" onclick={() => (selected = null)}
 				>✕</button
 			>
@@ -63,89 +69,100 @@
 			<dl>
 				<dt>Size</dt>
 				<dd>
-					{#if c.bytes != null}<b>{fmt_bytes(c.bytes)}</b> decoded{/if}{#if c.transfer_bytes != null && c.transfer_bytes !== c.bytes}{#if c.bytes != null},
-						{/if}{fmt_bytes(c.transfer_bytes)} on the wire{#if c.encoding}
-							<span class="dim">({c.encoding})</span
-							>{/if}{/if}{#if c.bytes == null && c.transfer_bytes == null}—{/if}
+					{#if selected.bytes != null}<b>{fmt_bytes(selected.bytes)}</b> decoded{/if}{#if selected.transfer_bytes != null && selected.transfer_bytes !== selected.bytes}{#if selected.bytes != null},
+						{/if}{fmt_bytes(selected.transfer_bytes)} on the wire{#if selected.encoding}
+							<span class="dim">({selected.encoding})</span
+							>{/if}{/if}{#if selected.bytes == null && selected.transfer_bytes == null}—{/if}
 				</dd>
 				<dt>Timing</dt>
 				<dd>
-					{fmt_ms(c.ms)} to headers{#if c.body_ms}
-						· {fmt_ms(c.body_ms)} reading the body{/if}
+					{fmt_ms(selected.ms)} to headers{#if selected.body_ms}
+						· {fmt_ms(selected.body_ms)} reading the body{/if}
 				</dd>
 				<dt>Response</dt>
 				<dd>
-					{c.error ? 'error' : c.status || '—'}{#if c.type}
-						· {c.type}{/if}{#if c.error}
-						· {c.error}{/if}
+					{selected.error ? 'error' : selected.status || '—'}{#if selected.type}
+						· {selected.type}{/if}{#if selected.error}
+						· {selected.error}{/if}
 				</dd>
-				{#if c.route ?? c.path}<dt>Triggered by</dt>
-					<dd class="brk">{c.route ?? c.path}</dd>{/if}
-				{#if c.caller}<dt>Caller</dt>
-					<dd class="brk">{c.caller}</dd>{/if}
-				{#if c.callers && c.callers.length > 1}<dt>Call path</dt>
+				{#if selected.route ?? selected.path}<dt>Triggered by</dt>
+					<dd class="brk">{selected.route ?? selected.path}</dd>{/if}
+				{#if selected.caller}<dt>Caller</dt>
+					<dd class="brk">{selected.caller}</dd>{/if}
+				{#if selected.callers && selected.callers.length > 1}<dt>Call path</dt>
 					<dd class="brk">
-						{#each c.callers as k, i (i)}{#if i > 0}<span class="dim"> ← </span>{/if}{k}{/each}
+						{#each selected.callers as k, i (i)}{#if i > 0}<span class="dim">
+									←
+								</span>{/if}{k}{/each}
 					</dd>{/if}
-				{#if c.timings?.length}
-					{@const theirs = c.timings.reduce((a, t) => a + t.ms, 0)}
+				{#if selected.timings?.length}
 					<dt>Their side</dt>
 					<dd>
-						{#each c.timings as t, i (t.name + '\0' + i)}<span class="st"
+						{#each selected.timings as t, i (t.name + '\0' + i)}<span class="st"
 								><b>{t.desc ?? t.name}</b> {fmt_ms(t.ms)} ms</span
 							>{/each}
-						{#if theirs > 0}<span class="dim"
-								>— {fmt_ms(theirs)} ms measured on their side, {fmt_ms(Math.max(0, c.ms - theirs))} ms
-								network + framework (from their Server-Timing)</span
+						{#if theirs_ms(selected.timings) > 0}<span class="dim"
+								>— {fmt_ms(theirs_ms(selected.timings))} ms measured on their side, {fmt_ms(
+									Math.max(0, selected.ms - theirs_ms(selected.timings))
+								)} ms network + framework (from their Server-Timing)</span
 							>{/if}
 					</dd>
 				{/if}
-				{#if c.trace}
-					{@const t = c.trace}
-					{@const rest = Math.max(0, t.ms - t.cpu_ms - t.wait_ms)}
+				{#if selected.trace}
 					<dt>Inside the upstream</dt>
 					<dd>
 						<span class="st"
-							><b>{fmt_ms(t.ms)} ms</b> on their profiler's clock{#if t.route}
-								· route <code>{t.route}</code>{/if}</span
+							><b>{fmt_ms(selected.trace.ms)} ms</b> on their profiler's clock{#if selected.trace.route}
+								· route <code>{selected.trace.route}</code>{/if}</span
 						>
 						<span
 							class="trace-bar"
-							title="{fmt_ms(t.cpu_ms)} ms CPU · {fmt_ms(
-								t.wait_ms
-							)} ms waiting on {t.calls} call{t.calls === 1 ? '' : 's'} · {fmt_ms(rest)} ms other"
+							title="{fmt_ms(selected.trace.cpu_ms)} ms CPU · {fmt_ms(
+								selected.trace.wait_ms
+							)} ms waiting on {selected.trace.calls} call{selected.trace.calls === 1
+								? ''
+								: 's'} · {fmt_ms(trace_rest(selected.trace))} ms other"
 						>
-							<i class="tb-cpu" style="width:{(t.cpu_ms / Math.max(t.ms, 0.01)) * 100}%"></i><i
+							<i
+								class="tb-cpu"
+								style="width:{(selected.trace.cpu_ms / Math.max(selected.trace.ms, 0.01)) * 100}%"
+							></i><i
 								class="tb-wait"
-								style="width:{(t.wait_ms / Math.max(t.ms, 0.01)) * 100}%"
-							></i><i class="tb-rest" style="width:{(rest / Math.max(t.ms, 0.01)) * 100}%"></i>
+								style="width:{(selected.trace.wait_ms / Math.max(selected.trace.ms, 0.01)) * 100}%"
+							></i><i
+								class="tb-rest"
+								style="width:{(trace_rest(selected.trace) / Math.max(selected.trace.ms, 0.01)) *
+									100}%"
+							></i>
 						</span>
 						<span class="dim"
-							>{fmt_ms(t.cpu_ms)} ms CPU · {fmt_ms(t.wait_ms)} ms waiting on {t.calls} call{t.calls ===
-							1
-								? ''
-								: 's'} · {fmt_ms(rest)} ms other · {fmt_ms(Math.max(0, c.ms - t.ms))} ms network between
+							>{fmt_ms(selected.trace.cpu_ms)} ms CPU · {fmt_ms(selected.trace.wait_ms)} ms waiting on
+							{selected.trace.calls} call{selected.trace.calls === 1 ? '' : 's'} · {fmt_ms(
+								trace_rest(selected.trace)
+							)} ms other · {fmt_ms(Math.max(0, selected.ms - selected.trace.ms))} ms network between
 							us</span
 						>
-						{#if t.top?.length}
+						{#if selected.trace.top?.length}
 							<span class="dim"
-								>their own calls: {#each t.top as u, i (i)}{#if i > 0},
+								>their own calls: {#each selected.trace.top as u, i (i)}{#if i > 0},
 									{/if}{u.url.replace(/^https?:\/\/[^/]+/, '')}
 									{fmt_ms(u.ms)} ms{/each}</span
 							>
 						{/if}
-						{#if t.profiler}<span class="dim">their profiler: <code>{t.profiler}</code></span>{/if}
+						{#if selected.trace.profiler}<span class="dim"
+								>their profiler: <code>{selected.trace.profiler}</code></span
+							>{/if}
 					</dd>
 				{/if}
 			</dl>
 
 			<h4>URL</h4>
-			<pre class="wf-url">{c.url}</pre>
+			<pre class="wf-url">{selected.url}</pre>
 
-			{#if c.headers && Object.keys(c.headers).length}
+			{#if selected.headers && Object.keys(selected.headers).length}
 				<h4>Response headers</h4>
 				<dl class="hdrs">
-					{#each Object.entries(c.headers) as [k, v]}
+					{#each Object.entries(selected.headers) as [k, v]}
 						<dt>{k}</dt>
 						<dd class="brk">{v}</dd>
 					{/each}

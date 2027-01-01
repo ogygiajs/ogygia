@@ -62,6 +62,9 @@
 			: `${calls[0]} → ${calls[1]} → … → ${calls[calls.length - 1]} (${calls.length} calls)`;
 
 	let tip = $state<{ i: number; x: number; y: number } | null>(null);
+	const tip_seg = $derived(tip ? view[tip.i] : null);
+	/** What a service's own Server-Timing says it spent. */
+	const theirs_ms = (timings: { ms: number }[]) => timings.reduce((a, t) => a + t.ms, 0);
 	let picked = $state<number | null>(null);
 	const pct = (s: ViewSegment) => ((s.t1 - s.t0) / t.window_ms) * 100;
 
@@ -142,8 +145,7 @@
 <div class="axis">
 	<span>0 ms</span><span>{fmt_ms(t.window_ms / 2)} ms</span><span>{fmt_ms(t.window_ms)} ms</span>
 </div>
-{#if tip}
-	{@const s = view[tip.i]}
+{#if tip && tip_seg}
 	<div
 		class="tip"
 		style="left:{Math.min(
@@ -152,23 +154,27 @@
 		)}px;top:{tip.y + 16}px"
 	>
 		<div class="tip-h">
-			<i style="background:{dot(s)}"></i>
-			<b>{fmt_ms(s.t1 - s.t0)} ms</b> · {pct(s).toFixed(1)}% · from {fmt_ms(s.t0)} to {fmt_ms(s.t1)} ms
+			<i style="background:{dot(tip_seg)}"></i>
+			<b>{fmt_ms(tip_seg.t1 - tip_seg.t0)} ms</b> · {pct(tip_seg).toFixed(1)}% · from {fmt_ms(
+				tip_seg.t0
+			)} to {fmt_ms(tip_seg.t1)} ms
 		</div>
-		{#if s.within}<div class="dim">inside span <b>{s.within}</b></div>{/if}
-		{#if s.kind === 'cpu'}
+		{#if tip_seg.within}<div class="dim">inside span <b>{tip_seg.within}</b></div>{/if}
+		{#if tip_seg.kind === 'cpu'}
 			<div>
-				on the CPU: <b>{s.label}</b>{#if s.detail}
-					— mostly {s.detail}{/if}
+				on the CPU: <b>{tip_seg.label}</b>{#if tip_seg.detail}
+					— mostly {tip_seg.detail}{/if}
 			</div>
-			{#if s.file}<div class="mono">{s.file}</div>{/if}
-			<div class="dim">{CATEGORY_LABEL[s.category]} · {PHASE_LABEL[s.phase]}</div>
-		{:else if s.kind === 'wait'}
+			{#if tip_seg.file}<div class="mono">{tip_seg.file}</div>{/if}
+			<div class="dim">{CATEGORY_LABEL[tip_seg.category]} · {PHASE_LABEL[tip_seg.phase]}</div>
+		{:else if tip_seg.kind === 'wait'}
 			<div>
-				waiting on {s.calls && s.calls.length > 1 ? `${s.calls.length} calls at once` : 'one call'} ·
-				{PHASE_LABEL[s.phase]}
+				waiting on {tip_seg.calls && tip_seg.calls.length > 1
+					? `${tip_seg.calls.length} calls at once`
+					: 'one call'} ·
+				{PHASE_LABEL[tip_seg.phase]}
 			</div>
-			{#each (s.calls ?? []).slice(0, 8) as c, i (c.label + '\0' + i)}
+			{#each (tip_seg.calls ?? []).slice(0, 8) as c, i (c.label + '\0' + i)}
 				<div class="mono">
 					{c.label}
 					<span class="dim">{fmt_ms(c.ms)} ms{c.caller ? ` · from ${c.caller}` : ''}</span>
@@ -184,14 +190,14 @@
 			{/each}
 		{:else}
 			<div>nothing recorded — a promise chain, a driver on its own socket, a worker</div>
-			{#if s.pending?.length}
+			{#if tip_seg.pending?.length}
 				<div class="dim">pending across it:</div>
-				{#each s.pending as p (p)}<div class="mono dim">{p}</div>{/each}
+				{#each tip_seg.pending as p (p)}<div class="mono dim">{p}</div>{/each}
 			{/if}
 		{/if}
-		{#if s.inside && s.inside.length > 1}
-			<div class="dim" style="margin-top:4px">{s.parts} small pieces folded in:</div>
-			{#each s.inside.slice(0, 6) as p (p.kind + p.label)}
+		{#if tip_seg.inside && tip_seg.inside.length > 1}
+			<div class="dim" style="margin-top:4px">{tip_seg.parts} small pieces folded in:</div>
+			{#each tip_seg.inside.slice(0, 6) as p (p.kind + p.label)}
 				<div class="mono dim">{p.kind === 'wait' ? 'wait ' : ''}{p.label} {fmt_ms(p.ms)} ms</div>
 			{/each}
 		{/if}
@@ -293,8 +299,7 @@
 	The steps that set the time <span class="hint">in order, biggest first is the one to fix</span>
 </h3>
 <ol class="steps">
-	{#each steps as s (s.i)}
-		{@const g = save_at.get(s.i)}
+	{#each steps.map((s) => [s, save_at.get(s.i)] as const) as [s, g] (s.i)}
 		<li id="tl-step-{s.i}" class:picked={picked === s.i}>
 			<i class="sw" style="background:{dot(s.seg)}"></i>
 			<b>{fmt_ms(s.ms)} ms</b>
@@ -317,14 +322,13 @@
 					>
 				{/if}
 				{#if s.seg.calls?.length === 1 && s.seg.calls[0].timings?.length}
-					{@const tm = s.seg.calls[0].timings}
-					{@const theirs = tm.reduce((a, t) => a + t.ms, 0)}
 					<div class="inside">
-						their Server-Timing: {tm
+						their Server-Timing: {s.seg.calls[0].timings
 							.map((t) => `${t.desc ?? t.name} ${fmt_ms(t.ms)} ms`)
-							.join(' · ')}{#if theirs > 0}
-							— <b>{fmt_ms(theirs)} ms on their side</b>, {fmt_ms(Math.max(0, s.ms - theirs))} ms network
-							+ framework{/if}
+							.join(' · ')}{#if theirs_ms(s.seg.calls[0].timings) > 0}
+							— <b>{fmt_ms(theirs_ms(s.seg.calls[0].timings))} ms on their side</b>, {fmt_ms(
+								Math.max(0, s.ms - theirs_ms(s.seg.calls[0].timings))
+							)} ms network + framework{/if}
 					</div>
 				{/if}
 			{:else}
