@@ -10542,7 +10542,7 @@
 		},
 		{
 			"id": "packages/federation/src/tools.ts > mintKeys",
-			"reason": "a script's call, once per key pair: one Ed25519 generateKeyPairSync (crypto, its cost is the OS's); proven in packages/federation/test/tools.test.ts"
+			"reason": "a script's call, once per key pair: one ML-DSA-65 generateKeyPairSync (crypto, its cost is the OS's); proven in packages/federation/test/tools.test.ts"
 		},
 		{
 			"id": "packages/federation/src/tools.ts > probePeer",

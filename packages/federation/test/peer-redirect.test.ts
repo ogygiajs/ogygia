@@ -17,7 +17,7 @@ import fed_server from '../src/server.ts';
 
 startPlugin(fed_server, { name: '@ogygia/federation' });
 
-const { privateKey } = generateKeyPairSync('ed25519');
+const { privateKey } = generateKeyPairSync('ml-dsa-65');
 const key = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 
 type Asked = { method: string; url: string; signed: boolean };
@@ -34,7 +34,7 @@ function stub(
 		asked.push({
 			method: req.method ?? '',
 			url: req.url ?? '',
-			signed: 'x-og-cap' in req.headers || 'x-og-sig' in req.headers
+			signed: 'x-og-cap' in req.headers
 		});
 		req.resume();
 		req.on('end', () => {

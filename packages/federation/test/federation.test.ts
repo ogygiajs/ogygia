@@ -1,6 +1,6 @@
 /**
  * Fragment federation v2 seams that run WITHOUT a browser: the peer transport (SWR cache,
- * coalescing, generation-safe invalidation, failover), Ed25519 signing/verification (audience,
+ * coalescing, generation-safe invalidation, failover), ML-DSA-65 signing/verification (audience,
  * replay, rotation), the document lifter, remote regions, provenance
  * adoption, and cross-app thaw. Design: internal/notes/federation.md.
  */
@@ -143,11 +143,11 @@ describe('peer transport — one per remote app', () => {
 	});
 });
 
-describe('Ed25519 signing / verification', () => {
-	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+describe('ML-DSA-65 signing / verification', () => {
+	const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 	const pub = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 	const priv = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
-	const { publicKey: pk2 } = generateKeyPairSync('ed25519');
+	const { publicKey: pk2 } = generateKeyPairSync('ml-dsa-65');
 	const pub2 = pk2.export({ type: 'spki', format: 'der' }).toString('base64');
 
 	const signed = (host = 'cms.test', audience?: string) => {
@@ -159,8 +159,7 @@ describe('Ed25519 signing / verification', () => {
 	const at_cms = { publicKeys: [pub], audience: 'cms.test' };
 
 	describe('the call capability (x-og-cap)', () => {
-		const LEGACY = ['x-og-ts', 'x-og-n', 'x-og-sig'];
-		/** a call as a peer of this release sends it, with only the capability (legacy headers off) */
+		/** a call as a peer of this release sends it */
 		const cap_only = (
 			o: {
 				method?: string;
@@ -180,7 +179,6 @@ describe('Ed25519 signing / verification', () => {
 				o.claims ?? { sub: 'u1' },
 				o.audience
 			);
-			for (const k of LEGACY) delete h[k];
 			return { headers: h, url: u, body };
 		};
 		const at = (
@@ -193,9 +191,13 @@ describe('Ed25519 signing / verification', () => {
 			return verify_signed_request(at_cms, req, url, body);
 		};
 
-		it('a signed call carries one token that names it', () => {
+		it('a signed call carries only its ML-DSA-65 capability and any claims', () => {
 			const { headers } = cap_only();
-			expect(headers['x-og-cap']).toMatch(/^v1\.\d{13}\.[\w-]{22}\.[\w-]{86}$/);
+			expect(Object.keys(headers).sort()).toEqual(['x-og-cap', 'x-og-user']);
+			expect(headers['x-og-cap']).toMatch(/^v1\.\d{13}\.[\w-]{22}\.[\w-]{4412}$/);
+			const u = new URL('http://cms.test/og/fragment/page?path=/p');
+			const anonymous = sign_headers(priv, 'POST', u);
+			expect(Object.keys(anonymous)).toEqual(['x-og-cap']);
 		});
 
 		it('the token alone checks, once', () => {
@@ -214,8 +216,8 @@ describe('Ed25519 signing / verification', () => {
 			expect(at(cap_only({ audience: 'dash.test' }))).toBeNull();
 		});
 
-		it('a token from another key is refused, and a bad token is not saved by good legacy headers', () => {
-			const { privateKey: other } = generateKeyPairSync('ed25519');
+		it('a token from another key is refused', () => {
+			const { privateKey: other } = generateKeyPairSync('ml-dsa-65');
 			const u = new URL('http://cms.test/og/fragment/page?path=/p');
 			const theirs = sign_headers(
 				other.export({ type: 'pkcs8', format: 'der' }).toString('base64'),
@@ -227,33 +229,61 @@ describe('Ed25519 signing / verification', () => {
 			expect(verify_signed_request(at_cms, req, u)).toBeNull();
 		});
 
-		it('a call signed the old way only still checks (peers upgrade one at a time)', () => {
+		it('a capability with a wrong-length, non-URL-safe, or altered signature is refused', () => {
+			const c = cap_only();
+			const [v, exp, nonce, sig] = c.headers['x-og-cap']!.split('.') as [
+				string,
+				string,
+				string,
+				string
+			];
+			const bad = [
+				sig.slice(0, 86),
+				`${sig}A`,
+				`${sig.slice(0, -1)}=`,
+				`${sig.slice(0, -1)}+`,
+				`${sig.slice(0, -1)}.`,
+				(sig[0] === 'A' ? 'B' : 'A') + sig.slice(1)
+			];
+			for (const s of bad) {
+				const token = `${v}.${exp}.${nonce}.${s}`;
+				expect(
+					at({ ...c, headers: { ...c.headers, 'x-og-cap': token } }),
+					`signature ${s.length} chars`
+				).toBeNull();
+			}
+		});
+
+		it('legacy headers alone are refused', () => {
 			const u = new URL('http://cms.test/og/fragment/page?path=/p');
 			const h = sign_headers(priv, 'GET', u, undefined, { sub: 'u1' });
 			delete h['x-og-cap'];
-			expect(verify_signed_request(at_cms, new Request(u, { headers: h }), u)?.user?.sub).toBe(
-				'u1'
-			);
+			Object.assign(h, {
+				'x-og-ts': String(Date.now()),
+				'x-og-n': 'abcdefghij_klmnop',
+				'x-og-sig': Buffer.alloc(64).toString('base64')
+			});
+			expect(verify_signed_request(at_cms, new Request(u, { headers: h }), u)).toBeNull();
 		});
 
-		it('a call is accepted once, whichever of its two signatures arrives first (#822)', () => {
-			const u = new URL('http://cms.test/og/remote/save');
-			const body = new TextEncoder().encode('a=1');
-			const send = (h: Record<string, string>) =>
-				verify_signed_request(at_cms, new Request(u, { method: 'POST', headers: h }), u, body);
-			const stripped = (h: Record<string, string>) => {
-				const copy = { ...h };
-				delete copy['x-og-cap'];
-				return copy;
-			};
-			// the capability first, then the same call with its capability removed
-			const a = sign_headers(priv, 'POST', u, body, { sub: 'u1' });
-			expect(send(a)?.user?.sub).toBe('u1');
-			expect(send(stripped(a))).toBeNull();
-			// the copy without its capability first, then the call as it was sent
-			const b = sign_headers(priv, 'POST', u, body, { sub: 'u1' });
-			expect(send(stripped(b))?.user?.sub).toBe('u1');
-			expect(send(b)).toBeNull();
+		it('Ed25519 and non-ML-DSA-65 keys are refused for signing and verification', () => {
+			const { publicKey: edPub, privateKey: edPriv } = generateKeyPairSync('ed25519');
+			const { publicKey: dsa44Pub, privateKey: dsa44Priv } = generateKeyPairSync('ml-dsa-44');
+			const u = new URL('http://cms.test/og/fragment/page?path=/p');
+			const edPrivB64 = edPriv.export({ type: 'pkcs8', format: 'der' }).toString('base64');
+			const dsa44PrivB64 = dsa44Priv.export({ type: 'pkcs8', format: 'der' }).toString('base64');
+			expect(() => sign_headers(edPrivB64, 'GET', u)).toThrow(/ML-DSA-65/);
+			expect(() => sign_headers(dsa44PrivB64, 'GET', u)).toThrow(/ML-DSA-65/);
+			const edPubB64 = edPub.export({ type: 'spki', format: 'der' }).toString('base64');
+			const dsa44PubB64 = dsa44Pub.export({ type: 'spki', format: 'der' }).toString('base64');
+			const req = signed();
+			expect(
+				verify_signed_request(
+					{ publicKeys: [edPubB64, dsa44PubB64], audience: 'cms.test' },
+					req,
+					new URL(req.url)
+				)
+			).toBeNull();
 		});
 	});
 
@@ -308,51 +338,6 @@ describe('Ed25519 signing / verification', () => {
 			peers: { shell: { origin: 'http://shell.test', key: pub } }
 		});
 		expect(warn.mock.calls.flat().join(' ')).not.toContain('federation_audience_missing');
-	});
-
-	/** a call from a peer that signs only the legacy headers (x-og-ts, x-og-n, x-og-sig) */
-	const legacy = () => {
-		const req = signed();
-		const h = Object.fromEntries(req.headers);
-		delete h['x-og-cap'];
-		return new Request(req.url, { headers: h });
-	};
-
-	it('a signature counts once however its base64 is spelled', () => {
-		const req = legacy();
-		const url = new URL(req.url);
-		const sig = req.headers.get('x-og-sig') ?? '';
-		expect(verify_signed_request(at_cms, req, url)?.user?.sub).toBe('u1');
-		const spellings = [
-			sig.replace(/=+$/, ''),
-			`${sig}!`,
-			`${sig.slice(0, 40)}.${sig.slice(40)}`,
-			`${sig.replace(/=+$/, '')}===`,
-			` ${sig}`
-		];
-		for (const spelling of spellings) {
-			const again = new Request(req.url, {
-				headers: { ...Object.fromEntries(req.headers), 'x-og-sig': spelling }
-			});
-			expect(verify_signed_request(at_cms, again, url)).toBeNull();
-		}
-	});
-
-	it('a signature that is not canonical base64 is refused, even the first time', () => {
-		const req = legacy();
-		const sig = req.headers.get('x-og-sig') ?? '';
-		const loose = new Request(req.url, {
-			headers: { ...Object.fromEntries(req.headers), 'x-og-sig': sig.replace(/=+$/, '') }
-		});
-		expect(verify_signed_request(at_cms, loose, new URL(loose.url))).toBeNull();
-	});
-
-	it('NaN timestamp does not bypass the freshness gate', () => {
-		const req = legacy();
-		const forged = new Request(req.url, {
-			headers: { ...Object.fromEntries(req.headers), 'x-og-ts': 'not-a-number' }
-		});
-		expect(verify_signed_request(at_cms, forged, new URL(forged.url))).toBeNull();
 	});
 
 	it('a second authorized key still verifies (rotation / multi-caller)', () => {

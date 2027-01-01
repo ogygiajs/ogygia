@@ -22,7 +22,7 @@ import { server_rules_hold } from '../../core/test/sim/_server.ts';
 
 startPlugin(fed_server, { name: '@ogygia/federation' });
 
-const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 const cms_pub = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 const cms_priv = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 

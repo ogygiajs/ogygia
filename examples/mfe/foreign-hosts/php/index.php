@@ -5,7 +5,7 @@
  * this page prints it and loads the MFE's OWN runtime script, which wakes the islands.
  * Run: php -S 127.0.0.1:5185 (with the cms app running on :5192)
  *
- * NOTE: this host does NOT sign its calls (PHP Ed25519 over a PKCS8-DER key is out of scope for
+ * NOTE: this host does NOT sign its calls (PHP ML-DSA-65 over a PKCS8-DER key is out of scope for
  * the demo), so it needs a cms whose fragment endpoint is reachable UNSIGNED — i.e. a cms started
  * with `federate({ …, open: true })` (behind a mesh / mTLS in real life). The plain-node host next
  * to this one shows the SIGNED path.

@@ -9,7 +9,7 @@ export interface PeerConfig {
 	/** Origin(s). Extra entries are same-build REPLICAS tried in order for READS (a retried
 	 *  mutation risks a double write — POSTs stay on the first). */
 	origin: string | string[];
-	/** The peer's Ed25519 PUBLIC key(s), base64 SPKI DER — verifies calls and thaw notices FROM
+	/** The peer's ML-DSA-65 PUBLIC key(s), base64 SPKI DER — verifies calls and thaw notices FROM
 	 *  it. A list = rotation overlap. Omit for a peer this app only CALLS (never hears from). */
 	key?: string | string[];
 	/** Max ms per UNCACHED hop; a miss becomes a boundary card, never a hung shell. Default 5000. */
@@ -50,7 +50,7 @@ export type WidgetDef = Widget | { props: readonly string[]; make: Widget };
 export interface FederateConfig<P extends Record<string, PeerConfig> = Record<string, PeerConfig>> {
 	/** This app's name — the tag prefix peers file its fragments under (`r:<name>:…`). */
 	name: string;
-	/** This app's Ed25519 PRIVATE key (base64 PKCS8 DER; `mintKeys(name)` from `@ogygia/federation/tools`). Signs every
+	/** This app's ML-DSA-65 PRIVATE key (base64 PKCS8 DER; `mintKeys(name)` from `@ogygia/federation/tools`). Signs every
 	 *  outbound hop and thaw notice. Omit for an app that only ANSWERS (never calls). */
 	key?: string;
 	/** Everyone this app talks to, in either direction. */

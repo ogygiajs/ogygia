@@ -11,4 +11,4 @@ It breaks Authentic.
      mem = {}
 2. Foreign.
      last: [kind |-> "none"]
-       -> [kind |-> "foreign", f |-> "both", verdict |-> "ok", by |-> "other"]
+       -> [kind |-> "foreign", verdict |-> "ok", by |-> "other"]

@@ -5138,7 +5138,7 @@ export const MODELS: readonly Model[] = [
 			'packages/federation/src/carry.ts',
 			'packages/machine/src/nonces.ts'
 		],
-		states: 135199,
+		states: 49969,
 		constants: {
 			MaxCalls: '3',
 			MaxSends: '3',
@@ -5177,24 +5177,14 @@ export const MODELS: readonly Model[] = [
 				what: 'a call signed one tick past the window, either side of the clock, is accepted'
 			},
 			{
-				name: 'older_saves',
-				breaks: 'Authentic',
-				what: 'a call whose token is bad is accepted when its older headers check, so the token is not checked alone'
-			},
-			{
 				name: 'field_unsigned',
 				breaks: 'Authentic',
-				what: 'a field the signature covers (the claims, the path or the method) is left out of the older headers’ signed data, so a call with it changed is accepted with the signature kept'
+				what: 'a field the signature covers (the claims, the path or the method) is left out of the capability’s signed data, so a call with it changed is accepted with the signature kept'
 			},
 			{
 				name: 'no_memory',
 				breaks: 'OnceEach',
 				what: 'an accepted call is not remembered, so a captured call sent again inside its window is accepted again'
-			},
-			{
-				name: 'per_form',
-				breaks: 'OnceEach',
-				what: 'the token and the older headers keep apart replay records, so a call accepted in one form is accepted again in the other (#822)'
 			},
 			{
 				name: 'pops_latest',

@@ -48,7 +48,7 @@ function remote_document(regions: number): string {
 }
 
 function keys(): { pub: string; priv: string } {
-	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+	const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 	return {
 		pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
 		priv: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')
@@ -205,29 +205,6 @@ bench(
 		scale: (ctx, k) => {
 			fill_replay_guard(1000 * k);
 			return ctx;
-		},
-		teardown: empty_replay_memory
-	}
-);
-
-bench(
-	'signed hop from a peer on the legacy headers only: verify against three keys in rotation',
-	({ cfg, body, headers, url }) =>
-		verify_signed_request(cfg, new Request(url, { method: 'POST', headers }), url, body),
-	{
-		setup: () => {
-			const rotation = [keys(), keys(), keys()];
-			fill_replay_guard(1000);
-			const url = new URL('https://shell.example.test/og/fragment/page?path=%2Fcatalog');
-			const body = new TextEncoder().encode(JSON.stringify({ q: 'catalog', page: 2 }));
-			const headers = sign_headers(rotation[2].priv, 'POST', url, body, { sub: 'visitor-1' });
-			delete headers['x-og-cap'];
-			return {
-				cfg: { publicKeys: rotation.map((k) => k.pub), audience: 'shell.example.test' },
-				body,
-				headers,
-				url
-			};
 		},
 		teardown: empty_replay_memory
 	}

@@ -6,12 +6,11 @@
  * The receiver's clock is the fake `Date`, one millisecond a tick, and its window (`skewMs`) is the
  * design's `Skew` ticks. A sign is `sign_headers` with the clock set to the call's signing time, by
  * the listed key for `cms.test` (the receiver's audience). A delivery is `verify_signed_request` on
- * a request carrying the call's headers, all of them, only the token, or only the older headers: as
- * signed, with the first signature it carries changed, or with a signed field changed and every
- * signature kept, once for each field (the claims in `x-og-user`, the path, the method), so a field
- * left out of either form's signed data is accepted where the design refuses. A foreign delivery is
- * a call signed on the spot by a key the receiver does not list, or by the listed key for
- * `dash.test`. After each the rig compares whether the code accepted it, and whether it said
+ * a request carrying the call's capability header: as signed, with its signature changed, or with a
+ * signed field changed and the signature kept, once for each field (the claims in `x-og-user`, the
+ * path, the method), so a field left out of the signed data is accepted where the design refuses. A
+ * foreign delivery is a call signed on the spot by a key the receiver does not list, or by the
+ * listed key for `dash.test`. After each the rig compares whether the code accepted it, and whether it said
  * `federation_replay_full`, with the design's `last`. A hop is `peer_fetch` to a real local server
  * that answers the design's document, or each redirect in turn (301, 302, 303, 307 and 308 to a
  * second local server, and a 302 with no `location`); the rig compares whether each threw
@@ -99,8 +98,8 @@ if (Object.values(rig_of(NAME).rig.bug_sizes ?? {}).some((s) => 'Skew' in s))
 
 type Last =
 	| { kind: 'none' | 'tick' | 'sign' }
-	| { kind: 'send'; c: number; f: string; t: string; verdict: string; said: boolean }
-	| { kind: 'foreign'; by: string; f: string; verdict: string }
+	| { kind: 'send'; c: number; t: string; verdict: string; said: boolean }
+	| { kind: 'foreign'; by: string; verdict: string }
 	| {
 			kind: 'hop';
 			answer: string;
@@ -111,7 +110,7 @@ type Last =
 			before: string[];
 			after: string[];
 	  };
-type Entry = { c: number; rec: string; until: number };
+type Entry = { c: number; until: number };
 type State = {
 	now: number;
 	calls: { ts: number }[];
@@ -121,7 +120,7 @@ type State = {
 export type Plan = { states: State[]; walks: number[][]; sizes: Record<string, string> };
 
 function pair(): { pub: string; priv: string } {
-	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+	const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 	return {
 		pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
 		priv: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')
@@ -220,8 +219,8 @@ const flip = (sig: string) => (sig[0] === 'A' ? 'B' : 'A') + sig.slice(1);
 type Step =
 	| { kind: 'tick' }
 	| { kind: 'sign'; ts: number }
-	| { kind: 'send'; c: number; f: string; t: string }
-	| { kind: 'foreign'; by: string; f: string }
+	| { kind: 'send'; c: number; t: string }
+	| { kind: 'foreign'; by: string }
 	| { kind: 'hop'; answer: string; who: string; before: string[] };
 
 function step_of(s: State, t: State): Step {
@@ -229,8 +228,8 @@ function step_of(s: State, t: State): Step {
 	if (l.kind === 'tick' && t.now > s.now) return { kind: 'tick' };
 	if (l.kind === 'sign' && t.calls.length > s.calls.length)
 		return { kind: 'sign', ts: t.calls[t.calls.length - 1]!.ts };
-	if (l.kind === 'send') return { kind: 'send', c: l.c, f: l.f, t: l.t };
-	if (l.kind === 'foreign') return { kind: 'foreign', by: l.by, f: l.f };
+	if (l.kind === 'send') return { kind: 'send', c: l.c, t: l.t };
+	if (l.kind === 'foreign') return { kind: 'foreign', by: l.by };
 	if (l.kind === 'hop') return { kind: 'hop', answer: l.answer, who: l.who, before: l.before };
 	throw new Error(`formal rig: no step from ${JSON.stringify(s)} to ${JSON.stringify(t)}`);
 }
@@ -241,35 +240,24 @@ const describe_step = (step: Step): string =>
 		: step.kind === 'sign'
 			? `a call is signed at ${step.ts}`
 			: step.kind === 'send'
-				? `call ${step.c} is delivered with ${step.f}${step.t === 'sig' ? ', its signature changed' : step.t === 'field' ? ', a signed field changed' : ''}`
+				? `call ${step.c} is delivered${step.t === 'sig' ? ', its signature changed' : step.t === 'field' ? ', a signed field changed' : ''}`
 				: step.kind === 'foreign'
-					? `a call signed by the ${step.by} key is delivered with ${step.f}`
+					? `a call signed by the ${step.by} key is delivered`
 					: `visitor ${step.who}'s shell, having read ${step.before.join(', ') || 'nothing'}, sends a signed request to the peer, answered with a ${step.answer}`;
-
-/** `headers` in form `f`: all of them, only the token, or only the older headers. */
-function in_form(headers: Record<string, string>, f: string): Record<string, string> {
-	const out = { ...headers };
-	if (f === 'cap') for (const h of ['x-og-ts', 'x-og-n', 'x-og-sig']) delete out[h];
-	if (f === 'older') delete out['x-og-cap'];
-	return out;
-}
 
 /** A delivery as the receiver gets it: its request and the URL it is checked against. */
 type Delivery = { request: Request; url: URL };
 
-/** Call `c`'s deliveries for tamper `t`: one, as signed or with its first signature changed, or
- *  one for each signed field changed (the claims, the path, the method) with the signature kept. */
-function deliveries(c: number, headers: Record<string, string>, f: string, t: string): Delivery[] {
+/** Call `c`'s deliveries for tamper `t`: one, as signed or with its signature changed, or one for
+ *  each signed field changed (the claims, the path, the method) with the signature kept. */
+function deliveries(c: number, headers: Record<string, string>, t: string): Delivery[] {
 	const url = url_of(c);
 	if (t === 'none') return [{ request: new Request(url, { headers }), url }];
 	if (t === 'sig') {
 		const h = { ...headers };
-		if (f === 'older') h['x-og-sig'] = flip(h['x-og-sig']!);
-		else {
-			const parts = h['x-og-cap']!.split('.');
-			parts[3] = flip(parts[3]!);
-			h['x-og-cap'] = parts.join('.');
-		}
+		const parts = h['x-og-cap']!.split('.');
+		parts[3] = flip(parts[3]!);
+		h['x-og-cap'] = parts.join('.');
 		return [{ request: new Request(url, { headers: h }), url }];
 	}
 	const moved = url_of(c, '/elsewhere');
@@ -385,16 +373,11 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 		return null;
 	}
 	if (step.kind === 'send') {
-		const headers = in_form(w.headers[step.c - 1]!, step.f);
+		const headers = w.headers[step.c - 1]!;
 		const l = t.last as Extract<Last, { kind: 'send' }>;
 		memory.taken = [];
-		const d = verdict_differs(
-			check(deliveries(step.c, headers, step.f, step.t)),
-			l.verdict,
-			l.said
-		);
-		const kept = (e: Entry) =>
-			s.mem.some((o) => o.c === e.c && o.rec === e.rec && o.until === e.until);
+		const d = verdict_differs(check(deliveries(step.c, headers, step.t)), l.verdict, l.said);
+		const kept = (e: Entry) => s.mem.some((o) => o.c === e.c && o.until === e.until);
 		const ends = t.mem.filter((e) => !kept(e)).map((e) => e.until);
 		const took = memory.taken.map((u) => u - w.base);
 		if (
@@ -411,7 +394,7 @@ async function take(w: World, step: Step, s: State, t: State): Promise<string | 
 		const l = t.last as Extract<Last, { kind: 'foreign' }>;
 		memory.taken = [];
 		const d = verdict_differs(
-			check([{ request: new Request(url, { headers: in_form(headers, step.f) }), url }]),
+			check([{ request: new Request(url, { headers }), url }]),
 			l.verdict,
 			false
 		);

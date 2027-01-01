@@ -1,11 +1,12 @@
 // FRAGMENT FEDERATION v2 — end to end, three real dev servers (shell + cms + dash) from
-// examples/mfe with throwaway Ed25519 keys. Covers: `mount()` a whole remote app, a remote widget
+// examples/mfe with throwaway ML-DSA-65 keys. Covers: `mount()` a whole remote app, a remote widget
 // as a REGION (static baked + deferred hole), the signed endpoint gate, the unsigned __catalog
 // manifest, and cross-app THAW notices over HTTP. Design: internal/notes/federation.md.
-import { createPrivateKey, createHash, randomBytes, sign as ed_sign } from 'node:crypto';
+import { createPrivateKey, createHash, randomBytes, sign as crypto_sign } from 'node:crypto';
 import { test, expect, BUILT } from './mfe.ts';
 
-/** Sign a request exactly like `federation/wire.ts` `sign_headers` (ts.METHOD.pathq.bhash.claims.aud.nonce). */
+/** Sign a request exactly like `federation/wire.ts` `sign_headers`: one `x-og-cap` token with an
+ *  ML-DSA-65 signature over the length-prefixed capability message. */
 function sign_headers(
 	priv_b64: string,
 	method: string,
@@ -17,14 +18,16 @@ function sign_headers(
 		format: 'der',
 		type: 'pkcs8'
 	});
-	const ts = String(Date.now());
-	const nonce = randomBytes(8).toString('hex');
 	const bhash = createHash('sha256')
 		.update(body ? new Uint8Array(body) : new Uint8Array(0))
 		.digest('base64');
-	const msg = `${ts}.${method.toUpperCase()}.${u.pathname + u.search}.${bhash}..${u.host}.${nonce}`;
-	const sig = ed_sign(null, Buffer.from(msg), key).toString('base64');
-	return { 'x-og-ts': ts, 'x-og-n': nonce, 'x-og-sig': sig };
+	const exp = Date.now() + 1;
+	const nonce = randomBytes(16).toString('base64url');
+	const lp = (s: string) => `${s.length}:${s}`;
+	const fields = [method.toUpperCase(), u.pathname + u.search, bhash, ''];
+	const msg = `${lp('federation.call')}|${lp('1')}|${lp(u.host)}|${lp(String(exp))}|${lp(nonce)}|4|${fields.map(lp).join('|')}`;
+	const sig = crypto_sign(null, Buffer.from(msg), key).toString('base64url');
+	return { 'x-og-cap': `v1.${exp}.${nonce}.${sig}` };
 }
 
 test.describe('fragment federation v2', () => {

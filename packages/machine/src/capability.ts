@@ -15,7 +15,7 @@
  *   mint the same token (links that stay identical between renders), never single-use;
  * - a clock that reads NaN mints nothing and checks nothing.
  *
- * The cryptography is the caller's `signer` (an HMAC, an Ed25519 key pair): this module never
+ * The cryptography is the caller's `signer` (an HMAC, an ML-DSA-65 key pair): this module never
  * imports a crypto library, so it runs in a browser, a server and an edge runtime alike.
  *
  *   const region = capability({ name: 'region', version: 3, signer, ttl: { max: 3_600_000 } });
@@ -97,9 +97,9 @@ export interface Capability {
 
 /** `v<version>.<expiry ms>.<nonce>.<signature>`: every part URL-safe, none holds a `.`. With
  *  nonce off, the nonce part is empty (`v3.<exp>..<sig>`), so the two kinds never pass for each other. */
-const TOKEN_RE = /^v(\d{1,6})\.(\d{1,16})\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{16,512})$/;
-const FIXED_RE = /^v(\d{1,6})\.(\d{1,16})\.()\.([A-Za-z0-9_-]{16,512})$/;
-const SIG_RE = /^[A-Za-z0-9_-]{16,512}$/;
+const TOKEN_RE = /^v(\d{1,6})\.(\d{1,16})\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{16,8192})$/;
+const FIXED_RE = /^v(\d{1,6})\.(\d{1,16})\.()\.([A-Za-z0-9_-]{16,8192})$/;
+const SIG_RE = /^[A-Za-z0-9_-]{16,8192}$/;
 
 /** A field, length-prefixed (its length in UTF-16 units, the same on both sides of a check). */
 const lp = (s: string): string => `${s.length}:${s}`;

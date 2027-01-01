@@ -1,5 +1,5 @@
 /**
- * Mint the demo's Ed25519 keypairs → keys.env (gitignored — keys are never committed).
+ * Mint the demo's ML-DSA-65 keypairs → keys.env (gitignored — keys are never committed).
  * v2 federation is symmetric: EVERY app both calls and answers, so each app gets its own
  * signing key and every app holds all three public keys (+ every origin). MFEs still hold only
  * PUBLIC keys of their peers.
@@ -10,7 +10,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
 const pair = () => {
-	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+	const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 	return {
 		pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
 		priv: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')

@@ -10,7 +10,7 @@ import fed_server from '../src/server.ts';
 
 startPlugin(fed_server, { name: '@ogygia/federation' });
 
-const { privateKey } = generateKeyPairSync('ed25519');
+const { privateKey } = generateKeyPairSync('ml-dsa-65');
 const key = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 
 afterEach(() => {

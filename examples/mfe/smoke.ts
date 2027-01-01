@@ -1,5 +1,5 @@
 /**
- * Self-contained smoke of the federation demo: mints throwaway Ed25519 keys, boots the three
+ * Self-contained smoke of the federation demo: mints throwaway ML-DSA-65 keys, boots the three
  * adapter-node builds, and curls every seam — SSR stitch, whole-app mount, identity, sticky +
  * overridable experiments, three-hop trace continuity, the lazy-stitch proxy, the signature
  * gate, and failure isolation. Build first, then:  node smoke.ts
@@ -8,7 +8,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { spawn } from 'node:child_process';
 
 const pair = () => {
-	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+	const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 	return {
 		pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
 		priv: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')

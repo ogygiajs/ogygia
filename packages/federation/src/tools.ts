@@ -9,7 +9,7 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { is_names, probe_peer } from './peer-probe.ts';
 import { OgygiaError } from './tools-messages.ts';
 
-/** A caller's Ed25519 signing pair: {@link mintKeys}. */
+/** A caller's ML-DSA-65 signing pair: {@link mintKeys}. */
 export interface MintedKeys {
 	/** the env name prefix, e.g. `'SHELL'` */
 	name: string;
@@ -41,7 +41,7 @@ const ENV_TRIM_RE = /^_|_$/g;
 const DIGIT_FIRST_RE = /^\d/;
 
 /**
- * Mint one Ed25519 signing pair for a federation caller, in the exact format `federate()` reads
+ * Mint one ML-DSA-65 signing pair for a federation caller, in the exact format `federate()` reads
  * (base64 PKCS8 DER private, base64 SPKI DER public). `name` (default `'ogygia'`) names the env
  * lines, upper-cased, with `OGYGIA_` before a name that starts with a digit (a shell name cannot). It writes no file and keeps nothing: store the signing key in your secret
  * store, never in the repository.
@@ -56,7 +56,7 @@ export function mintKeys(name?: string): MintedKeys {
 	const cleaned = raw.toUpperCase().replace(ENV_NAME_RE, '_').replace(ENV_TRIM_RE, '');
 	let env_name = cleaned || 'OGYGIA';
 	if (DIGIT_FIRST_RE.test(env_name)) env_name = `OGYGIA_${env_name}`;
-	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+	const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 	const signingKey = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 	const public_key = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
 	return {

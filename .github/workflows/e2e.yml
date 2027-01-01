@@ -218,8 +218,8 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          # Node 22: adapter-vercel rejects unpinned bleeding-edge Node; 22 is a supported runtime.
-          node-version: 22
+          # Node 24: active LTS, supported by adapter-vercel, and includes ML-DSA-65 (OpenSSL 3.5+).
+          node-version: 24
           cache: pnpm
 
       - name: Install workspace deps
@@ -430,7 +430,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install workspace deps
@@ -638,7 +638,7 @@ jobs:
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install workspace deps

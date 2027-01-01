@@ -1,5 +1,5 @@
 /**
- * federation — the wire: Ed25519 caller signing + verification (audience-bound, nonce'd,
+ * federation — the wire: ML-DSA-65 caller signing + verification (audience-bound, nonce'd,
  * replay-guarded), signature-bound visitor claims, W3C trace continuity, the fragment document
  * shapes, and the asset absolutizer. Design: internal/notes/federation.md.
  */
@@ -7,8 +7,8 @@ import {
 	createPrivateKey,
 	createPublicKey,
 	createHash,
-	sign as ed_sign,
-	verify as ed_verify
+	sign as crypto_sign,
+	verify as crypto_verify
 } from 'node:crypto';
 import {
 	body_end,
@@ -45,11 +45,8 @@ export const THAW_PATH = '/og/thaw';
 export const OFF_SITE_PATH_RE: RegExp = /^(?:[/\\]{2}|\\)/;
 
 // ── headers ──────────────────────────────────────────────────────────────────────────────────
-const SIG_HEADER = 'x-og-sig';
-const TS_HEADER = 'x-og-ts';
 const USER_HEADER = 'x-og-user';
-const NONCE_HEADER = 'x-og-n';
-/** The call capability: `v1.<signed at + 1 ms>.<nonce>.<Ed25519 signature, base64url>`. */
+/** The call capability: `v1.<signed at + 1 ms>.<nonce>.<ML-DSA-65 signature, base64url>`. */
 const CAP_HEADER = 'x-og-cap';
 export const DEFAULT_SKEW_MS = 120_000;
 /** Default cap on a forwarded fragment/notice body (form posts are small; 1 MiB is generous). */
@@ -58,7 +55,6 @@ export const DEFAULT_MAX_BODY: number = 1024 * 1024;
 // ── replay defense ───────────────────────────────────────────────────────────────────────────
 const MAX_LIVE_CALLS = 100_000;
 const CALM_LIVE_CALLS = 90_000;
-const OLDER_NONCE_RE = /^[A-Za-z0-9_-]{0,128}$/;
 const calls = nonces({ max: MAX_LIVE_CALLS });
 const full = say({ max: 1 });
 
@@ -73,7 +69,7 @@ function first_time(key: string, until: number, now: number): boolean {
 }
 
 /** Visitor claims — who is BROWSING (the caller signature says who is CALLING). Bound into the
- *  signed payload: forging claims means forging the Ed25519 signature. They never transit the
+ *  signed payload: forging claims means forging the ML-DSA-65 signature. They never transit the
  *  browser — the shell attaches them server-side from its own session. */
 export type Claims = Record<string, unknown>;
 
@@ -83,9 +79,8 @@ const body_hash = (body?: ArrayBuffer | Uint8Array | null) =>
 		.digest('base64');
 
 // ── KeyObject caches ─────────────────────────────────────────────────────────────────────────
-// DER parsing dominates the crypto (sign ~48μs fresh vs ~17μs cached). Keys are few and static,
-// so cache parsed KeyObjects by their base64 string, capped as a safety valve (the least recently
-// used goes first).
+// DER parsing is avoidable per-call work. Keys are few and static, so cache parsed KeyObjects by
+// their base64 string, capped as a safety valve (the least recently used goes first).
 const MAX_CACHED_KEYS = 64;
 const private_keys = cache<string, ReturnType<typeof createPrivateKey>>({
 	name: 'federation private keys',
@@ -103,6 +98,8 @@ function private_key(b64: string) {
 			format: 'der',
 			type: 'pkcs8'
 		});
+		if (k.asymmetricKeyType !== 'ml-dsa-65')
+			throw new TypeError(`federation signing keys must be ML-DSA-65, not ${k.asymmetricKeyType}`);
 		private_keys.set(b64, k);
 	}
 	return k;
@@ -123,11 +120,9 @@ function public_key(b64: string) {
 // ── the call capability ──────────────────────────────────────────────────────────────────────
 // A signed call as a capability (@ogygia/machine): the method, path, body hash and claims as
 // length-prefixed fields, the audience, a nonce, and when it was signed. It is minted for 1 ms:
-// the receiver's `skewMs` is its whole window (signed within skewMs either way of its own clock),
-// as the legacy headers' was. Proved in test/federation.test.ts › "the call capability".
+// the receiver's `skewMs` is its whole window (signed within skewMs either way of its own clock).
+// Proved in test/federation.test.ts › "the call capability".
 const CALL = { name: 'federation.call', version: 1, ttl: { max: 1 } } as const;
-
-const cap_nonce = (token: string): string => token.split('.')[2] ?? '';
 
 /** The mint side, one per private key (as cached as its KeyObject). */
 const minters = cache<string, Capability>({
@@ -141,7 +136,7 @@ function minter(b64: string): Capability {
 		cap = capability({
 			...CALL,
 			signer: {
-				sign: (m) => ed_sign(null, Buffer.from(m), key).toString('base64url'),
+				sign: (m) => crypto_sign(null, Buffer.from(m), key).toString('base64url'),
 				verify: () => false // (a minter checks nothing: the receiver brings its keys)
 			}
 		});
@@ -167,18 +162,20 @@ function checker(skew: number): Capability {
 	return cap;
 }
 
-const ED25519_SIG_B64URL = /^[A-Za-z0-9_-]{86}$/;
+const ML_DSA_65_SIG_B64URL = /^[A-Za-z0-9_-]{4412}$/;
 
-/** Does any of `keys` verify `sig` (canonical base64url of 64 bytes) over `message`? */
+/** Does any ML-DSA-65 key in `keys` verify `sig` (canonical base64url of 3,309 bytes)? */
 function any_key(keys: readonly string[]) {
 	return (message: string, sig: string): boolean => {
-		if (!ED25519_SIG_B64URL.test(sig)) return false;
+		if (!ML_DSA_65_SIG_B64URL.test(sig)) return false;
 		const bytes = Buffer.from(sig, 'base64url');
 		if (bytes.toString('base64url') !== sig) return false;
 		const msg = Buffer.from(message);
 		for (const pk of keys) {
 			try {
-				if (ed_verify(null, msg, public_key(pk), bytes)) return true;
+				const key = public_key(pk);
+				if (key.asymmetricKeyType !== 'ml-dsa-65') continue;
+				if (crypto_verify(null, msg, key, bytes)) return true;
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a malformed key entry verifies nothing; the next is tried
 			} catch {}
 		}
@@ -193,20 +190,6 @@ const call_fields = (method: string, pathq: string, bhash: string, claims: strin
 	claims
 ];
 
-// The signed payload binds the AUDIENCE (the target host) so a hop signed for one peer cannot be
-// replayed at a sibling that trusts the same key. The NONCE makes every signature unique:
-// Ed25519 is deterministic, so two identical concurrent requests would otherwise collide with
-// the replay guard.
-const sig_payload = (
-	ts: string,
-	method: string,
-	pathq: string,
-	bhash: string,
-	claims: string,
-	aud: string,
-	nonce: string
-) => Buffer.from(`${ts}.${method.toUpperCase()}.${pathq}.${bhash}.${claims}.${aud}.${nonce}`);
-
 /** Caller side: headers proving "the holder of this private key sent EXACTLY this request, to
  *  THIS audience, now". `audience` defaults to the target URL's host. Send the request with
  *  `redirect: 'manual'` and treat a redirect as a failure: a followed redirect hands these headers
@@ -219,40 +202,19 @@ export function sign_headers(
 	claims?: Claims,
 	audience?: string
 ): Record<string, string> {
-	const key = private_key(privateKey);
-	const ts = String(clock.wall()); // wall: signed, and checked by the peer's clock
 	const pathq = url.pathname + url.search;
 	const user_b64 = claims ? Buffer.from(JSON.stringify(claims)).toString('base64') : '';
 	const bhash = body_hash(body);
 	const aud = audience ?? url.host;
 	const cap = minter(privateKey).mint(aud, call_fields(method, pathq, bhash, user_b64), 1);
-	// the legacy signature carries the capability's nonce: one call, one identity in the replay
-	// memory, whichever of its signatures a receiver checks (test/federation.test.ts › "#822")
-	const nonce = cap_nonce(cap);
-	const sig = ed_sign(null, sig_payload(ts, method, pathq, bhash, user_b64, aud, nonce), key);
 	return {
 		[CAP_HEADER]: cap,
-		// (the legacy headers, for a peer that does not read the capability yet)
-		[TS_HEADER]: ts,
-		[NONCE_HEADER]: nonce,
-		[SIG_HEADER]: sig.toString('base64'),
 		...(user_b64 ? { [USER_HEADER]: user_b64 } : {})
 	};
 }
 
-// One spelling per signature, so the replay guard (keyed on the header text) sees every copy:
-// test/federation.test.ts › "a signature counts once however its base64 is spelled".
-const ED25519_SIG_B64 = /^[A-Za-z0-9+/]{86}==$/;
-
-/** The 64 signature bytes, or `null` when `sig` is not their canonical base64. */
-function signature_bytes(sig: string): Buffer | null {
-	if (!ED25519_SIG_B64.test(sig)) return null;
-	const bytes = Buffer.from(sig, 'base64');
-	return bytes.toString('base64') === sig ? bytes : null;
-}
-
 export interface VerifyConfig {
-	/** base64 SPKI DER Ed25519 public keys of AUTHORIZED callers (a list = rotation overlap). */
+	/** base64 SPKI DER ML-DSA-65 public keys of AUTHORIZED callers (a list = rotation overlap). */
 	publicKeys: readonly string[];
 	/** Max clock skew / replay window in ms (default 120s). */
 	skewMs?: number;
@@ -304,40 +266,15 @@ export function verify_signed_request(
 	const bhash = body_hash(body);
 	const pathq = url.pathname + url.search;
 	const token = request.headers.get(CAP_HEADER);
-	const now = clock.wall(); // wall: against the sender's signed timestamp
-	// A call with the capability is checked by it alone (a bad one is not saved by legacy headers)
-	if (token !== null) {
-		const fields = call_fields(request.method, pathq, bhash, user_b64);
-		const verify = any_key(cfg.publicKeys);
-		for (const aud of audiences) {
-			const r = checker(skew).check(token, aud, fields, verify);
-			if (!r.ok) continue;
-			if (!first_time(r.nonce, r.exp + skew, now)) return null;
-			return claims_of(user_b64);
-		}
-		return null;
-	}
-	const ts = request.headers.get(TS_HEADER);
-	const sig = request.headers.get(SIG_HEADER);
-	if (!ts || !sig) return null;
-	const ts_n = Number(ts);
-	// a non-numeric ts → NaN; guard it, else `NaN > window` is false and the freshness gate opens
-	if (!Number.isFinite(ts_n) || Math.abs(now - ts_n) > skew) return null;
-	const nonce = request.headers.get(NONCE_HEADER) ?? '';
-	if (!OLDER_NONCE_RE.test(nonce)) return null;
-	const sig_buf = signature_bytes(sig);
-	if (!sig_buf) return null;
+	if (token === null) return null;
+	const now = clock.wall(); // wall: against the sender's signed expiry
+	const fields = call_fields(request.method, pathq, bhash, user_b64);
+	const verify = any_key(cfg.publicKeys);
 	for (const aud of audiences) {
-		const payload = sig_payload(ts, request.method, pathq, bhash, user_b64, aud, nonce);
-		for (const pk of cfg.publicKeys) {
-			try {
-				const key = public_key(pk);
-				if (!ed_verify(null, payload, key, sig_buf)) continue;
-				if (!first_time(nonce === '' ? `s:${sig}` : nonce, ts_n + skew + 1, now)) return null;
-				return claims_of(user_b64);
-				// oxlint-disable-next-line ogygia/no-silent-failures -- a malformed key entry verifies nothing; the next is tried, and none verifying refuses the call
-			} catch {}
-		}
+		const r = checker(skew).check(token, aud, fields, verify);
+		if (!r.ok) continue;
+		if (!first_time(r.nonce, r.exp + skew, now)) return null;
+		return claims_of(user_b64);
 	}
 	return null;
 }

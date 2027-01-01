@@ -76,7 +76,7 @@ type S = {
 };
 
 const key_pair = () => {
-	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+	const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 	return {
 		pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
 		priv: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')

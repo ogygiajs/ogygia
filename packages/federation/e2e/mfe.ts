@@ -1,5 +1,5 @@
 // Worker fixture: the three examples/mfe apps as `vite dev` servers (the shell mounts cms, cms
-// stitches dash), with throwaway Ed25519 keys so the signature gate stays on. Boots once per worker,
+// stitches dash), with throwaway ML-DSA-65 keys so the signature gate stays on. Boots once per worker,
 // torn down after the last test. Dev mode by default: dev-only warnings ship stripped from a
 // production island bundle. `OGYGIA_MFE_BUILD=1`: each app built (`vite build`, rules on) and served
 // from its adapter-node build (`examples/mfe/serve.ts`), as production runs it. Dev turns every
@@ -34,12 +34,12 @@ export interface MfeServers {
 	origin: (app: App) => string;
 	/** Captured stdout/stderr per app, for a failure report. */
 	logs: Record<App, string[]>;
-	/** The throwaway Ed25519 keypairs, so a test can sign a hop/notice AS a given team. */
+	/** The throwaway ML-DSA-65 keypairs, so a test can sign a hop/notice AS a given team. */
 	keys: Record<App, { pub: string; priv: string }>;
 }
 
 const pair = () => {
-	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+	const { publicKey, privateKey } = generateKeyPairSync('ml-dsa-65');
 	return {
 		pub: publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
 		priv: privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64')

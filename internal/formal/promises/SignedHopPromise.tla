@@ -9,17 +9,15 @@ EXTENDS Prelude
 \* immediately receives a 401 before any routing, widget rendering, or thaw handling runs."
 \* "Modifying any of those fields invalidates the signature." "Audience binding prevents a call
 \* signed for one app from being replayed against another." "A signature is considered fresh within
-\* ... on either side of the receiver's clock". "A receiver that understands the token verifies it
-\* directly." A delivery is accepted only when a key the receiver lists signed it, for the receiver's
-\* own audience, with nothing it signs changed (a bad token never saved by the older headers), and it
-\* is fresh.
+\* ... on either side of the receiver's clock". "The producer verifies that token". A delivery is
+\* accepted only when a key the receiver lists signed it, for the receiver's own audience, with
+\* nothing it signs changed, and it is fresh.
 Authentic(listed, own, intact, fresh) == listed /\ own /\ intact /\ fresh
 
 \* Keys and signing: "Within that window, your app records accepted signatures and rejects any
-\* duplicate delivery with a 401." "Both formats share the same replay cache, so replaying a request
-\* in either form is rejected". The changelog of #2358: "A captured signed federation call is refused
-\* when sent again inside its window, however many calls came between". A call is accepted at most
-\* once, in whichever form it comes.
+\* duplicate delivery with a 401." "replaying a captured request within that window is rejected".
+\* The changelog of #2358: "A captured signed federation call is refused when sent again inside its
+\* window, however many calls came between". A call is accepted at most once.
 OnceEach(accepted) == accepted <= 1
 
 \* Keys and signing: "Once full, any new signed call gets a 401 and the server logs ... instead of

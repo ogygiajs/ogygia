@@ -28,29 +28,29 @@ It breaks OnceEach.
      oks: <<0, 0, 0>>
        -> <<1, 0, 0>>
      last: [kind |-> "sign"]
-       -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+       -> [c |-> 1, kind |-> "send", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
      sends: 0
        -> 1
      mem: {}
-       -> {[c |-> 1, until |-> 2, rec |-> "one"]}
+       -> {[c |-> 1, until |-> 2]}
 6. Send.
      oks: <<1, 0, 0>>
        -> <<1, 1, 0>>
-     last: [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
-       -> [c |-> 2, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 0]
+     last: [c |-> 1, kind |-> "send", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+       -> [c |-> 2, kind |-> "send", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 0]
      sends: 1
        -> 2
-     mem: {[c |-> 1, until |-> 2, rec |-> "one"]}
-       -> {[c |-> 1, until |-> 2, rec |-> "one"], [c |-> 2, until |-> 3, rec |-> "one"]}
+     mem: {[c |-> 1, until |-> 2]}
+       -> {[c |-> 1, until |-> 2], [c |-> 2, until |-> 3]}
 7. Tick.
      now: 1
        -> 2
-     last: [c |-> 2, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 0]
+     last: [c |-> 2, kind |-> "send", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 0]
        -> [kind |-> "tick"]
 8. Send.
      oks: <<1, 1, 0>>
        -> <<1, 2, 0>>
      last: [kind |-> "tick"]
-       -> [c |-> 2, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 1]
+       -> [c |-> 2, kind |-> "send", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 1, took |-> 1]
      sends: 2
        -> 3

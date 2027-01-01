@@ -272,6 +272,29 @@ describe('capability: the keys a check trusts', () => {
 	});
 });
 
+describe('capability: signature size', () => {
+	it('accepts a 4,412-character ML-DSA-65 signature and refuses one past 8,192 characters', () => {
+		const signature = 'a'.repeat(4_412);
+		const signer: Signer = { sign: () => signature, verify: (_m, sig) => sig === signature };
+		for (const nonce of [true, false]) {
+			const cap = capability({ name: 'n', version: 1, signer, ttl: { max: 60_000 }, nonce });
+			const token = cap.mint(AUD, [], 60_000);
+			expect(token.split('.')[3]).toHaveLength(4_412);
+			expect(cap.check(token, AUD, [])).toMatchObject({ ok: true });
+			const too_long = `${token.slice(0, -4_412)}${'a'.repeat(8_193)}`;
+			expect(cap.check(too_long, AUD, [])).toEqual({ ok: false, why: 'shape' });
+		}
+		const oversized = capability({
+			name: 'n',
+			version: 1,
+			signer: { sign: () => 'a'.repeat(8_193), verify: () => true },
+			ttl: { max: 60_000 }
+		});
+		expect(() => oversized.mint(AUD, [], 60_000)).toThrow(/machine_bad_option/);
+		expect(() => oversized.mint(AUD, [], 60_000)).toThrow(/signer\.sign/);
+	});
+});
+
 describe('capability: options', () => {
 	it('refuses a missing audience, name, version or bounds with a coded error', () => {
 		const signer = hmac('k');

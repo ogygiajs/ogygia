@@ -23,15 +23,15 @@ It breaks OnceEach.
      oks: <<0, 0, 0>>
        -> <<1, 0, 0>>
      last: [kind |-> "tick"]
-       -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+       -> [c |-> 1, kind |-> "send", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
      sends: 0
        -> 1
      mem: {}
-       -> {[c |-> 1, until |-> 3, rec |-> "one"]}
+       -> {[c |-> 1, until |-> 3]}
 5. Tick.
      now: 1
        -> 2
-     last: [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
+     last: [c |-> 1, kind |-> "send", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 0]
        -> [kind |-> "tick"]
 6. Tick.
      now: 2
@@ -40,8 +40,8 @@ It breaks OnceEach.
      oks: <<1, 0, 0>>
        -> <<2, 0, 0>>
      last: [kind |-> "tick"]
-       -> [c |-> 1, kind |-> "send", f |-> "both", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 1]
+       -> [c |-> 1, kind |-> "send", t |-> "none", verdict |-> "ok", said |-> FALSE, held |-> 0, took |-> 1]
      sends: 1
        -> 2
-     mem: {[c |-> 1, until |-> 3, rec |-> "one"]}
-       -> {[c |-> 1, until |-> 5, rec |-> "one"]}
+     mem: {[c |-> 1, until |-> 3]}
+       -> {[c |-> 1, until |-> 5]}
