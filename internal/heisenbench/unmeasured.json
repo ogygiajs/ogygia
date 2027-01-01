@@ -1,36 +1,24 @@
 {
 	"exempt": [
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > holds",
-			"reason": "browser only: does the live run still hold the tick this wake started for, two field reads, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+			"id": "packages/core/src/region-snippet.ts > make > thread_head > head:0~5a9bda > title:0~4eebb0",
+			"reason": "Svelte's title callback: its input is Svelte's server renderer, which does not clone; one push, constant work, once per live snippet with a title; proven in packages/core/test/region-snippet-title.test.ts (#2689)"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > tick_of",
-			"reason": "browser only: the live run's pending tick, one field read, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8",
+			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #sleep",
-			"reason": "browser only: a held region's island let go by the live program: tells the unmount and moves the wake machine to cold, constant work; proven in packages/core/test/browser/held-region-code-online-retry.test.ts"
+			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025",
+			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
+			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025 > then:0~26bbc7",
+			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > catch:0~670aab",
-			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > defer:0~086a3d",
-			"reason": "browser only: the live visit's cleanup: tells the unmount and disposes the island when the visit ends, constant work besides the island's own dispose; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > hydrate_live:4~bb4cf7",
-			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/live-program.ts > wake_live > ours",
-			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
+			"id": "packages/core/src/runtime/region-sheets.ts > wait_on_sheets",
+			"reason": "browser only: holds the head sheets a region's waiting answer uses (a keyed registry slot by a live element, owned by its lifetime, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-waiting.test.ts (#3119)"
 		},
 		{
 			"id": "packages/core/src/runtime/closed-roots.ts > note_closed_host",
@@ -3611,6 +3599,38 @@
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unmark",
 			"reason": "off the restorer bench's path: only for a host that refuses a shadow root, drops one key's og-c markers from its elements, linear in the marked elements; the restorer's browser tests run it"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > holds",
+			"reason": "browser only: does the live run still hold the tick this wake started for, two field reads, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > tick_of",
+			"reason": "browser only: the live run's pending tick, one field read, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #sleep",
+			"reason": "browser only: a held region's island let go by the live program: tells the unmount and moves the wake machine to cold, constant work; proven in packages/core/test/browser/held-region-code-online-retry.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live",
+			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > catch:0~670aab",
+			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > defer:0~086a3d",
+			"reason": "browser only: the live visit's cleanup: tells the unmount and disposes the island when the visit ends, constant work besides the island's own dispose; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > hydrate_live:4~bb4cf7",
+			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > ours",
+			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unsafe_attr",
@@ -15631,22 +15651,6 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
 			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8",
-			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025",
-			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > region_fragment > task:0~69f6f8 > Promise:0~351025 > then:0~26bbc7",
-			"reason": "the wait for a region answer's sheets on the region's lifetime (a scope and live link elements, not cloneable), constant work per answer; run in the browser suite (packages/core/test/browser/region-sheet-waiting.test.ts)"
-		},
-		{
-			"id": "packages/core/src/runtime/region-sheets.ts > wait_on_sheets",
-			"reason": "browser only: holds the head sheets a region's waiting answer uses (a keyed registry slot by a live element, owned by its lifetime, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-waiting.test.ts (#3119)"
 		}
 	]
 }
