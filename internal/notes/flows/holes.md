@@ -36,6 +36,7 @@ stateDiagram-v2
     idle --> fetching
     armed --> idle
     armed --> fetching
+    armed --> failed
     fetching --> idle
     fetching --> retrying
     fetching --> offline

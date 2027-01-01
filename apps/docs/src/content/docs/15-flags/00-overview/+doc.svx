@@ -1,15 +1,15 @@
 ---
 title: Feature flags
-summary: '@ogygia/flags decides kill switches, rollouts, experiments and personalization on the server, once per request. A page under a test can still be cached, one copy per variant, and the browser gets plain HTML with no JavaScript for the decision.'
+summary: '@ogygia/flags evaluates kill switches, rollouts, experiments, and personalization on the server, once per request. Pages under test remain cacheable (one copy per variant), and the browser receives plain HTML with no JavaScript required for the decision.'
 related:
   - flags/how-it-works
   - flags/getting-started
   - core/request-model
 ---
 
-A kill switch, a staged rollout, an A/B test and a banner for one audience all ask the same question: which variant does this visitor get? `@ogygia/flags` answers it on the server, while the page renders, so the browser gets the chosen variant as ordinary HTML. Nothing flickers while a client SDK loads, nothing hydrates for the decision, and a `csr = false` page can run an experiment with no JavaScript at all.
+A kill switch, a staged rollout, an A/B test, and a targeted banner all ask the same question: which variant should this visitor see? `@ogygia/flags` answers that question on the server while the page renders, so the browser receives the chosen variant as ordinary HTML. Nothing flickers while a client SDK loads, nothing hydrates just to make a flag decision, and a `csr = false` page can run an experiment with no JavaScript at all.
 
-Testing a page usually means you can't cache it. Flags fixes that by recording each decision in a way a cache can use. When a load reads `hero` and gets `bold`, the request records `flag@main:hero` as `bold`. The [page store](/docs/postrender/overview) then keeps one copy per variant, and a CDN can serve the `bold` copy to everyone who gets `bold`.
+Running an experiment on a page usually breaks caching. `@ogygia/flags` solves this by recording every decision in a form caches can key on. When a load reads `hero` and gets `bold`, the request records `flag@main:hero` as `bold`. The [page store](/docs/postrender/overview) then keeps one cached copy per variant, and a CDN can serve the `bold` copy to everyone assigned to `bold`.
 
 ```ts title=src/lib/server/flags.ts
 import { defineFlags, overrides, stored } from '@ogygia/flags';
@@ -40,9 +40,9 @@ export const load: PageServerLoad = async (event) => {
 };
 ```
 
-## Installation {#install}
+## Installation
 
-Install the package and list its `flags()` plugin beside `ogygia()`, before `sveltekit()`.
+Install the package and add its `flags()` Vite plugin alongside `ogygia()`, before `sveltekit()`.
 
 ```bash
 pnpm add @ogygia/flags
@@ -59,14 +59,14 @@ export default defineConfig({
 });
 ```
 
-The plugin has no options and calls no vendor. It does four things at build time and on the dev server:
+The plugin takes no options and makes no network calls. It handles four tasks during builds and in dev:
 
-- It finds every module that declares flags, so each instance knows the app's whole catalog from the first request.
-- It writes the [inventory](/docs/flags/testing#inventory) of which modules read which flags, and fails a build that reads a flag in prerendered code ([`flags_read_while_prerendering`](/e/flags_read_while_prerendering)).
-- It turns on [view ids](/docs/core/views#view-ids), so an exposure from a server island or a router answer names the page view it belongs to.
-- On the dev server, it hands the instance your committed [catalog snapshot](/docs/flags/testing#catalog-checks). If you change a split in a way that moves visitors, you hear about it when the server starts.
+- Discovers every module that declares flags, so each instance knows the full catalog from the very first request.
+- Generates the [inventory](/docs/flags/testing#inventory) mapping modules to the flags they read, and fails the build if prerendered code reads a flag ([`flags_read_while_prerendering`](/e/flags_read_while_prerendering)).
+- Enables [view ids](/docs/core/views#view-ids), so exposures from server islands or router responses link back to the page view they belong to.
+- Loads your committed [catalog snapshot](/docs/flags/testing#catalog-checks) into the instance on the dev server, warning you at startup if a split change would move existing visitors between variants.
 
-Then list the instance's owner in your handle. Through it, core asks the instance for a flag's value before a render, lets it write its cookie when the response headers are built, and tells it which pages were seen:
+Next, register the instance's owner in your server handle. This lets core query flag values before rendering, write the flag cookie when building response headers, and report which responses counted as views:
 
 ```ts title=src/hooks.server.ts
 import * as ogygia from 'ogygia/server';
@@ -77,43 +77,43 @@ export const handle = ogygia.handle({
 });
 ```
 
-[Getting started](/docs/flags/getting-started) walks through the whole setup.
+[Getting started](/docs/flags/getting-started) walks through the complete setup step by step.
 
-## How it works {#how}
+## How it works
 
-You declare flags on an instance, and read them with one call. `flags.read(event, members)` picks a variant for each flag, records what it picked so caches can see it, and returns plain frozen data you can return from a load. The rest happens around that read:
+You declare flags on an instance and read them in a single call. `flags.read(event, members)` resolves a variant for each flag, records those decisions so caches can key on them, and returns plain frozen values you can return directly from a load. The rest of the lifecycle happens automatically around that read:
 
-- *Choosing a variant* follows a fixed order: a QA override, a value carried in from a federation shell, the flag's schedule, your adapters in order, then the flag's own split, which hashes the browser id ([Decision order](/docs/flags/how-it-works#decision-order)).
-- *Sticky variants* that can't be worked out again from the browser id are written once, when the response headers are built, into one signed cookie, `og-a` ([Caching](/docs/flags/caching#og-a)).
-- *Exposures* are sent once core decides the response was a view, one for each flag the view read ([Views and exposures](/docs/flags/exposures)).
+- *Choosing a variant* follows a strict priority order: QA overrides, values carried in from a federation shell, the flag's schedule, your adapters in order, and finally the flag's own split hashed from the browser id ([Decision order](/docs/flags/how-it-works#decision-order)).
+- *Sticky variants* that cannot be recomputed from the browser id alone are persisted once, when response headers are built, into a single signed cookie named `og-a` ([Caching](/docs/flags/caching#og-a-stored-assignments)).
+- *Exposures* are dispatched once core confirms the response was a view, sending one exposure per flag read during that view ([Views and exposures](/docs/flags/exposures)).
 
-[How flags work](/docs/flags/how-it-works) follows one request from the browser through a CDN to your server, and covers what gets cached and what the package promises.
+[How flags work](/docs/flags/how-it-works) traces a request from the browser through a CDN to your server, explaining what gets cached and what guarantees the package provides.
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
-| [How flags work](/docs/flags/how-it-works) | The request flow, the decision order, what is cached, the guarantees and the limits. |
-| [Getting started](/docs/flags/getting-started) | The smallest working setup, with a test. |
-| [Declaring flags](/docs/flags/declaring) | `defineFlags`, the four flag shapes, options, payloads, picks and namespaces. |
-| [Reading flags](/docs/flags/reading) | `flags.read` in loads, server islands, held regions, streamed pages, remote functions and the router. |
-| [Experiments](/docs/flags/experiments) | `experiment`, traffic, eligibility, layers, holdouts, schedules, ramps and the sample-ratio check. |
-| [Identity and consent](/docs/flags/identity) | The browser id, `identity: 'user'`, consent, bots and sign-in. |
-| [Traits and assignments](/docs/flags/traits) | Traits from adapters or the request, rules over them, and `flags.assignment` for tests that live in a CMS. |
-| [Adapters](/docs/flags/adapters) | The built-ins, the six capabilities, writing your own and the conformance kit. |
+| [How flags work](/docs/flags/how-it-works) | The request flow, decision order, caching behavior, guarantees, and limits. |
+| [Getting started](/docs/flags/getting-started) | The minimal working setup, including a unit test. |
+| [Declaring flags](/docs/flags/declaring) | `defineFlags`, the four flag shapes, options, payloads, picks, and namespaces. |
+| [Reading flags](/docs/flags/reading) | `flags.read` in loads, server islands, held regions, streamed pages, remote functions, and the router. |
+| [Experiments](/docs/flags/experiments) | `experiment`, traffic, eligibility, layers, holdouts, schedules, ramps, and the sample-ratio check. |
+| [Identity and consent](/docs/flags/identity) | The browser id, `identity: 'user'`, consent, bots, and sign-in. |
+| [Traits and assignments](/docs/flags/traits) | Traits from adapters or the request, targeting rules, and `flags.assignment` for CMS-driven tests. |
+| [Adapters](/docs/flags/adapters) | Built-in adapters, the six capabilities, writing custom adapters, and the conformance kit. |
 | [OpenFeature](/docs/flags/openfeature) | `openfeature()` and `ofrep()`. |
-| [QA overrides](/docs/flags/overrides) | `?og-exp`, `?og-as`, QA links and `explain`. |
-| [Views and exposures](/docs/flags/exposures) | When an exposure is sent, its id, conversions with `track`, and what isn't counted. |
-| [Caching](/docs/flags/caching) | Keyed and per-visitor reads, `og-a`, edge decisions and kill switches. |
+| [QA overrides](/docs/flags/overrides) | `?og-exp`, `?og-as`, QA links, and `explain`. |
+| [Views and exposures](/docs/flags/exposures) | When exposures fire, view ids, tracking conversions with `track`, and what is excluded. |
+| [Caching](/docs/flags/caching) | Keyed and per-visitor reads, `og-a`, edge decisions, and kill switches. |
 | [Federation](/docs/flags/federation) | Shared declarations and flags carried across a hop. |
-| [Testing](/docs/flags/testing) | `@ogygia/flags/testing`, `checkCatalogs`, `checkSplit` and the inventory. |
+| [Testing](/docs/flags/testing) | `@ogygia/flags/testing`, `checkCatalogs`, `checkSplit`, and the inventory. |
 | [Reference](/docs/flags/reference/formats) | [Cookies and headers](/docs/flags/reference/formats), [defaults and rules](/docs/flags/reference/defaults), [messages](/docs/flags/reference/messages). |
 | Recipes | [A/B test on a cached page](/docs/flags/recipes/ab-test), [percentage rollout](/docs/flags/recipes/rollout), [personalization from an audience](/docs/flags/recipes/audience), [kill switch](/docs/flags/recipes/kill-switch). |
 | [API](/docs/flags/api/flags) | The generated reference for every entry: [`/openfeature`](/docs/flags/api/openfeature), [`/ofrep`](/docs/flags/api/ofrep), [`/pure`](/docs/flags/api/pure), [`/testing`](/docs/flags/api/testing), [`/vite`](/docs/flags/api/vite), [`/inventory`](/docs/flags/api/inventory), [`/devtools`](/docs/flags/api/devtools). |
 
-## Integrations {#with-others}
+## Integrations
 
-- *[Request model](/docs/core/request-model)*: an instance plugs into core as a vary owner. Core keeps track of what each request read, the browser id and the response's cookies, and writes the cache headers ([Caching](/docs/core/caching)).
-- *[@ogygia/postrender](/docs/postrender/overview)* stores a page once per value of the flags it read. When a flag `changes`, only the copies that read it are evicted.
-- *[@ogygia/router](/docs/router/overview)*: every member is a `Readable`, so a boolean flag gates a route with `when(newNav, page(Nav))` and a pick chooses a page with `page(hero.pick({ control: Home, bold: HomeBold }))`.
-- *[@ogygia/federation](/docs/federation/overview)* signs the values of the flags a peer declares into each request it makes to that peer, so every team's part of the page shows the visitor the same variant.
+- *[Request model](/docs/core/request-model)*: each flags instance registers with core as a vary owner. Core tracks what every request read, manages the browser id and response cookies, and writes the appropriate cache headers ([Caching](/docs/core/caching)).
+- *[@ogygia/postrender](/docs/postrender/overview)* stores one copy of a page per combination of flag values it read. When a flag signals `changes`, only the cached copies that read that flag are evicted.
+- *[@ogygia/router](/docs/router/overview)*: every flag member is a `Readable`, so you can gate a route with a boolean flag using `when(newNav, page(Nav))` or select a page component with `page(hero.pick({ control: Home, bold: HomeBold }))`.
+- *[@ogygia/federation](/docs/federation/overview)* signs the values of any flags declared by a peer into outgoing requests to that peer, keeping every team's fragment of the page on the same variant.

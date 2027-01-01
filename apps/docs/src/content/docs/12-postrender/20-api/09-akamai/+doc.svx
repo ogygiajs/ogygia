@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/postrender/akamai'
-summary: 'akamai() is the Akamai origin half, with its Edge-Control grants and Fast Purge by tag.'
+summary: 'API reference for akamai(), the Akamai origin target handling Edge-Control grants and tag-based Fast Purge.'
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Akamai](/docs/postrender/cdns/akamai) has the setup.
+This reference is generated from the package's `.d.ts` files on every build, so all signatures, descriptions, and examples match the source. See [Akamai](/docs/postrender/cdns/akamai) for setup instructions.
 
 > MODULE: @ogygia/postrender/akamai

@@ -6,7 +6,7 @@
  * ```js
  * // svelte.config.js
  * import { preprocess, extensions } from '@ogygia/content/vite';
- * export default { extensions: extensions(), preprocess: [vitePreprocess(), ...preprocess()] };
+ * export default { extensions: extensions(), preprocess: [...preprocess(), vitePreprocess()] };
  * ```
  *
  * The plugin brings `import.meta.og.code` / `.md` (a snippet baked through the app's own fence
@@ -23,6 +23,7 @@ import { find_og_calls } from '@ogygia/compiler';
 import { bridge } from '../bridge.ts';
 import { ogygiaPresetPreprocess, type MarkdownOptions } from '../markdown/index.ts';
 import { hold_markdown_extensions } from '../markdown/extensions.ts';
+import { MARKDOWN_GROUP_NAME } from '../markdown/preprocess.ts';
 import { snippet_macros } from '../macros/snippets.ts';
 import { rewrite_loaders } from '../macros/loaders.ts';
 import { rewrite_regions } from '../macros/regions.ts';
@@ -57,6 +58,7 @@ function calls_in_component(code: string, m: MacroContext, name: string): boolea
 }
 
 const DEFAULT_EXTENSIONS = ['.svx', '.md'];
+const SVELTE_CONFIG_PLUGIN = 'vite-plugin-svelte:config';
 
 /**
  * A named content preset — a partial content config referenced by a literal `preset: 'name'` on a
@@ -157,6 +159,7 @@ function content_checks(get_root: () => string, exts: readonly string[]): VitePl
 		enforce: 'pre',
 		configResolved(config) {
 			hold_markdown_extensions(config.plugins);
+			check_preprocess_order(config.plugins);
 		},
 		transform(code, id) {
 			// vite-plugin-svelte strips the query from the `filename` its preprocessors see, so the id
@@ -181,6 +184,20 @@ function content_checks(get_root: () => string, exts: readonly string[]): VitePl
 			return null;
 		}
 	};
+}
+
+type PreprocessGroup = { name?: string; script?: unknown; style?: unknown } | null | undefined;
+
+// @why Svelte runs each preprocessor group's markup, script and style before the next group starts, so a script or style step listed before markdown's reads its code fences as code (test: test/content-preprocess-order.test.ts › vitePreprocess listed before the markdown preprocessor stops the build with a code that says to list it after)
+function check_preprocess_order(plugins: readonly { name?: string; api?: unknown }[]): void {
+	const api = plugins.find((p) => p.name === SVELTE_CONFIG_PLUGIN)?.api as
+		| { options?: { preprocess?: PreprocessGroup | PreprocessGroup[] } }
+		| undefined;
+	const groups = [api?.options?.preprocess ?? []].flat();
+	const markdown = groups.findIndex((g) => g?.name === MARKDOWN_GROUP_NAME);
+	for (const g of groups.slice(0, Math.max(markdown, 0)))
+		if (g && (g.script !== undefined || g.style !== undefined))
+			throw new OgygiaError('content_preprocess_order', { group: g.name ?? 'a preprocessor' });
 }
 
 /**
@@ -223,7 +240,7 @@ function markdown_extensions(): string[] {
 
 /**
  * The svelte config's markdown preprocessor. Spread into `preprocess`:
- * `preprocess: [vitePreprocess(), ...preprocess()]`. The markdown preprocessor when
+ * `preprocess: [...preprocess(), vitePreprocess()]`. The markdown preprocessor when
  * `content({ markdown })` is set, otherwise nothing. mdsvex loads lazily on first use.
  */
 // NOTE(deferred-types, 2026-09-01): a preprocessor that rewrote `render:'deferred'` imports to

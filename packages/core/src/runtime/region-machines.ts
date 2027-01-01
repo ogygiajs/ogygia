@@ -67,7 +67,7 @@ type HoleStates = {
 
 const hole_steps = {
 	idle: ['armed', 'fetching'],
-	armed: ['idle', 'fetching'],
+	armed: ['idle', 'fetching', 'failed'],
 	fetching: ['idle', 'retrying', 'offline', 'failed'],
 	retrying: ['idle', 'armed', 'fetching', 'failed'],
 	offline: ['idle', 'armed', 'fetching'],
@@ -87,7 +87,8 @@ const hole_definition = $machine<HoleStates>()({
  * own fetch is in flight (`revalidate`: past the browser cache). `retrying`: a fetch failed and it
  * waits to try again. `offline`: a fetch failed for the network while the browser is offline; it
  * asks again, with fresh tries, once the browser is back online (#891). `failed`: refused, or out of
- * tries; the fallback (or the answer before) stands. `attempts` counts the fetches that failed
+ * tries, or its endpoint is on another origin (never asked: from `armed`, #3103); the
+ * fallback (or the answer before) stands. `attempts` counts the fetches that failed
  * before; `denied` counts those refused for the answering server (`sig`, `shape`, `foreign-key`),
  * which have tries of their own.
  */

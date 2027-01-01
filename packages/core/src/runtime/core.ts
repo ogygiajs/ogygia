@@ -65,6 +65,7 @@ import { report_thrown } from '../report-thrown.ts';
 import { kit_hydrates_page, publish_kit_hydrates } from './kit-boot.ts';
 import {
 	init_shadow_registries,
+	noscript_ready,
 	parse_region_html,
 	vouch_remote_answer,
 	type VerifiedHtml
@@ -79,7 +80,8 @@ import {
 	joins_batch,
 	OTHER_BUILD_DENIALS,
 	RegionAnswerLater,
-	RegionAnswerRefused
+	RegionAnswerRefused,
+	RegionEndpointForeign
 } from './region-endpoint-url.ts';
 import { fetch_hole } from './hole-fetch.ts';
 import { recover_from_stale_deps } from './stale-deps.ts';
@@ -716,6 +718,8 @@ class OgygiaRegion extends HTMLElement {
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
 			if (pristine != null) mark_region_changed(this);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- noscript_ready never rejects: a failed load is said by the parse that waits on it (test: noscript-scan-unloaded)
+			if (this.#ssr_html !== null) void noscript_ready(this.#ssr_html);
 		}
 		if (this.#ssr_html !== null) this.#watch();
 		if (!deferred && HAS & F_LAKES && lakes.wait_for_boundary(this, boundary)) return;
@@ -1131,6 +1135,11 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const revalidate = is_frozen(this) || this.#answer.$kind === 'answered';
+		const scan = noscript_ready(html);
+		if (scan) {
+			$await(turn.wait(scan));
+			if (this.#paint.epoch !== painting) return;
+		}
 		const answer = region_fragment(html);
 		$await(turn.wait(answer.ready));
 		if (this.#paint.epoch !== painting) return;
@@ -1139,7 +1148,7 @@ class OgygiaRegion extends HTMLElement {
 		if (v !== undefined) note_shown(this, v);
 		take_answer(this, answer);
 		const frag = answer.frag;
-		const kept = HAS & F_LAKES && lakes.keeps_copy(this) ? frag.cloneNode(true) : null;
+		const kept = HAS & F_LAKES ? lakes.answer_copy(this, frag) : null;
 		this.#shown = { html, address, kept };
 		if (HAS & F_LAKES) {
 			lakes.settle_in(frag);
@@ -1218,9 +1227,14 @@ class OgygiaRegion extends HTMLElement {
 			if (import.meta.env.DEV) {
 				warn('region_endpoint_foreign', { endpoint });
 			}
-			if (HAS & F_LAKES && revalidate)
-				lakes.after_refresh_failed(this, () => this.#wake_waiting_regions());
-			return;
+			return this.#fetch_failed(
+				turn,
+				new RegionEndpointForeign(endpoint),
+				endpoint,
+				revalidate,
+				1,
+				0
+			);
 		}
 		if (!this.#fetch_started) this.#fetch_started = clock.mono();
 		this.#bind(endpoint);
@@ -1278,7 +1292,8 @@ class OgygiaRegion extends HTMLElement {
 		const deny = refused && err.reason === 'forbidden' ? err.deny || 'no reason given' : undefined;
 		const other_build = deny !== undefined && OTHER_BUILD_DENIALS.has(deny.split(':', 1)[0]);
 		const denied = other_build ? denied_before + 1 : denied_before;
-		const ends = (refused && !other_build) || !this.isConnected;
+		const ends =
+			(refused && !other_build) || err instanceof RegionEndpointForeign || !this.isConnected;
 		const rule = other_build ? region_other_build : region_fetch;
 		const next = ends
 			? GIVE_UP
@@ -1333,7 +1348,12 @@ class OgygiaRegion extends HTMLElement {
 	}
 
 	#gave_up(): void {
-		this.#hole.$go(this.#answered_here() ? 'idle' : 'failed');
+		if (!this.#answered_here()) {
+			this.#hole.$go('failed');
+			return;
+		}
+		// @why an endpoint on another origin gives up before any fetch moves the hole, so an answered hole re-minted there is already at rest (test: packages/core/test/browser/hole-fetch-gates.test.ts › an answered hole a live tick re-mints on another origin keeps its answer and stays at rest: region_fetch_failed is said once, holeFailed is not told (#3103))
+		if (this.#hole.$kind !== 'idle') this.#hole.$go('idle');
 	}
 
 	#said_failed(
@@ -1625,6 +1645,7 @@ class OgygiaRegion extends HTMLElement {
 			use_code_sheets,
 			hydrate_turn,
 			region_changed,
+			noscript_ready,
 			hydrating: (el) => {
 				set_hydrating(el, (el as OgygiaRegion).#life);
 			},
@@ -1662,6 +1683,7 @@ class OgygiaRegion extends HTMLElement {
 			use_code_sheets,
 			init_shadow_registries,
 			vouch_remote_answer,
+			noscript_ready,
 			frameAddress,
 			older_by,
 			hydrate_core: () => hydrate_core.get(),

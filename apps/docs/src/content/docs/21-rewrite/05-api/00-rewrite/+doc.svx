@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/rewrite'
-summary: Render custom elements, or rewrite the whole page, on the HTML ogygia sends; ogygia puts back what the render moved before anything hydrates.
+summary: Server-render custom elements or transform full pages on ogygia's HTML output while restoring Svelte's markup before hydration.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+This page is generated directly from the package's `.d.ts` files on every build, so the signatures, descriptions, and examples below always match the source.
 
 > MODULE: @ogygia/rewrite

@@ -1,13 +1,13 @@
 ---
 title: Cross-app thaw
-summary: A page that baked another team's fragment is stored like any other page. When that team publishes or deploys, its app sends a signed notice to every peer, and each one clears the stored pages and cached documents that used the fragment.
+summary: A page that embeds another team's static fragment is stored just like any other page. When that team publishes new content or deploys a new build, its app sends a signed thaw notice to every peer so each one clears the stored pages and cached documents that depended on it.
 related:
   - postrender/invalidate
   - federation/remote-regions
   - federation/caching
 ---
 
-A static fragment baked into a shell's page is stored with that page by [postrender](/docs/postrender/overview), like any other page. The question a store always asks is when the stored page stops being true. For a fragment, the answer lives on another team's server: the page is stale once that team publishes the content or deploys a new build. Federation answers it without wiring on either side. The team that made the fragment, the *producer*, sends each peer a signed *thaw notice*, and each peer clears what used it.
+When a shell bakes a static fragment into a page, [postrender](/docs/postrender/overview) stores that page like any other. The hard part of any cache is knowing when a stored page is no longer fresh. For federated fragments, that knowledge lives on another team's server: the page becomes stale the moment that team publishes updated content or deploys a new build. Federation handles this automatically with no custom webhook wiring on either side. The team serving the fragment (the *producer*) sends each peer a signed *thaw notice*, and every peer clears the stored pages and cached documents that depended on it.
 
 ```ts title=src/routes/admin/posts/[id]/+page.server.ts
 import type { Actions } from './$types';
@@ -25,63 +25,63 @@ export const actions: Actions = {
 };
 ```
 
-That runs on the cms app, which exposes its table under `/cms`. `posts` stands for your own data module. Every shell that baked `/cms/posts/<id>` clears its stored pages that hold it.
+In this example, the action runs on the `cms` app, which exposes its table under `/cms`, and `posts` represents your own data module. Every shell that baked `/cms/posts/<id>` clears its stored pages containing that fragment.
 
 ## Tags
 
-When a shell uses a fragment, it files the render, and so the page postrender stores, under tags named after the peer. The name is the one the shell gave the peer in its own `peers`:
+Whenever a shell renders a static fragment, it registers the render (and therefore the page postrender stores) under tags prefixed with the peer's local name from the shell's own `peers` map:
 
 | Tag | Added for | Cleared by, on the producer |
 | --- | --- | --- |
 | `a:<peer>` | every page and widget from the peer | a deploy, or `postrender.invalidateWhere({ prefix })` |
 | `p:<peer>:<path>` | a page of the exposed table, at its own path (`base` included) | `postrender.invalidate('<path>')` with that exact path |
-| `r:<peer>:<receipt>` | each [data source](/docs/postrender/invalidate#sources) the fragment's render read | `postrender.invalidate(source, args)` |
+| `r:<peer>:<receipt>` | each [data source](/docs/postrender/invalidate#selectors-by-data-source) the fragment's render read | `postrender.invalidate(source, args)` |
 
-Only static regions, `peer.page()` and `peer.widget()`, file the render under these tags. A page served by [`mount()`](/docs/federation/mounts#stored-pages) or `mount.kit()`, or built from `peer.doc()`, isn't filed under any of them today, so the peer's notices never clear a stored copy of it ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11). Keep such pages out of the store, or clear them yourself.
+Only static regions created with `peer.page()` and `peer.widget()` attach these tags to the render. Pages served via [`mount()`](/docs/federation/mounts#stored-pages), `mount.kit()`, or raw `peer.doc()` calls are not currently tagged, so thaw notices from the peer will not clear stored copies of them ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11). Keep those routes out of postrender storage or invalidate them manually.
 
-A fragment carries its receipts in the answer's `sources`, and the shell prefixes each one. A producer that never declared a source still gets `a:<peer>`, so deploys reach every page that used it. The peer's [cached documents](/docs/federation/caching#document-cache) carry the same tags, so a notice drops them too.
+Every fragment response includes its data-source receipts in its `sources` field, and the shell prefixes each one. Even if a producer declares no data sources at all, every fragment still carries `a:<peer>`, ensuring deploys invalidate every page that embedded it. The peer's [cached documents](/docs/federation/caching#document-cache) carry the exact same tags, so thaw notices evict them too.
 
 ## Publishing
 
-Every clear on the producer is also sent to its peers, after its own store and edges are cleared:
+After a producer clears its own store and edges, it forwards every invalidation to its peers:
 
-- *By path*, `postrender.invalidate('/cms/posts/1')` sends `p:/cms/posts/1`. Write the path the way the fragment's `path` field has it: `base` plus the route, as the page is addressed on the producer, so the cms home is `/cms/`.
-- *By source*, `postrender.invalidate(loadPost, ['1'])` sends that source's receipt, which clears every page that baked a fragment whose render read it.
-- *By prefix*, `postrender.invalidateWhere({ prefix })` has no receipts to name, so it tells each peer to clear everything it baked from this app, whatever the prefix.
+- *By path*: `postrender.invalidate('/cms/posts/1')` sends `p:/cms/posts/1`. Use the exact path format from the fragment's `path` field (`base` plus route, as addressed on the producer, so the cms home page is `/cms/`).
+- *By source*: `postrender.invalidate(loadPost, ['1'])` sends that source's receipt, clearing every page that baked a fragment whose render read it.
+- *By prefix*: `postrender.invalidateWhere({ prefix })` has no individual receipts to enumerate, so it instructs every peer to clear everything baked from this app regardless of the prefix.
 
-The producer needs postrender for this: its clears are what send notices. A notice carries only tags, never data, so the worst a notice can cause is that some pages render again.
+The producer needs postrender configured for this to happen, since postrender's invalidation calls trigger the notices. A thaw notice contains only tags and never carries data, so the worst impact of a notice is causing affected pages to re-render.
 
 ## Receiving
 
-A notice is a signed `POST /og/thaw` with `{ id, hop, tags }`, where `tags` is a list or `'all'` ([the wire](/docs/federation/other-hosts#endpoints-thaw-notices)). The receiving app:
+A thaw notice is a signed `POST /og/thaw` carrying `{ id, hop, tags }`, where `tags` is either an array of tags or `'all'` (see [the wire format](/docs/federation/other-hosts#endpoints-thaw-notices)). When a receiving app gets a notice, it:
 
-1. checks the signature against each peer's keys, and takes the sender to be the peer whose key passed. It never trusts a name in the body, so one peer can't clear another peer's pages;
-2. puts each tag under that peer's name (`p:/x` becomes `p:cms:/x`, a receipt becomes `r:cms:<receipt>`, `'all'` becomes `a:cms`);
-3. drops its cached documents from that peer, clears its stored pages with those tags at its store and every edge, and answers 200;
-4. sends the notice on to every one of its own peers, as the next hop, under the same `id`. That includes the peer it came from, and peers the producer already reached directly.
+1. verifies the signature against all configured peer keys and identifies the sender by whichever peer's key verified it. It never trusts a peer name from the body, preventing one peer from clearing another peer's pages;
+2. scopes each incoming tag under that peer's local name (`p:/x` becomes `p:cms:/x`, a receipt becomes `r:cms:<receipt>`, and `'all'` becomes `a:cms`);
+3. evicts matching cached documents from that peer, invalidates matching stored pages across its store and edges, and responds with 200;
+4. forwards the notice to all of its own peers as the next hop using the same `id` (including the peer it arrived from and peers the producer may have already notified directly).
 
-A peer accepts notices only from peers whose public `key` it lists, so a shell lists the key of every producer it wants to hear from. An app without postrender still accepts a notice and drops its cached documents; it has no stored pages to clear, and turning postrender on later needs no change. A notice is applied once: a copy with the same `id` within 10 minutes is answered `{ ok: true, deduped: true }`, whichever peer sent it. Since the tags a notice clears are filed under its sender, that can skip a clear when apps list each other in a triangle: if the dash gets the shell's forwarded copy of a cms notice before the cms's own copy, it clears the pages filed under `shell`, then skips the cms's copy, so its pages filed under `cms` stay. Postrender's TTL is the backstop. Any clear on the cms sent again later goes out under a new id; a deploy's thaw-all that was skipped this way isn't sent again, since its retries reuse the id and the skipped copy counted as taken. When the store fails to clear, the app answers 503 and keeps nothing, so the sender's retry is applied.
+An app only accepts notices from peers whose public `key` it lists, so a shell must configure the public key of every producer it wants invalidations from. Even if a receiving app does not use postrender, it still accepts notices and evicts its in-memory document cache; enabling postrender later requires no extra configuration. Each notice is applied at most once: any duplicate with the same `id` arriving within 10 minutes returns `{ ok: true, deduped: true }`, regardless of which peer sent it. Because tags are scoped to the immediate sender, deduplication can occasionally skip an invalidation in a triangular topology: if `dash` receives `shell`'s forwarded copy of a `cms` notice before `cms`'s direct copy arrives, `dash` clears pages tagged under `shell` and deduplicates the later copy from `cms`, leaving pages tagged directly under `cms` intact until postrender's TTL expires. A subsequent invalidation on `cms` will use a new ID, though a deploy's thaw-all skipped this way will not be re-sent because its retries reuse the original ID and the deduplicated response counted as delivered. If clearing the store fails, the app responds with 503 without recording the ID, allowing the sender's retry to succeed.
 
 ## Delivery
 
-A notice goes to every peer in the producer's `peers`, each through its own queue, and never holds up or fails the publish. A peer that doesn't take it is tried up to 4 times, with 200 ms, 1 s and 5 s between tries (20% jitter), each try waiting up to 5 seconds for an answer, all within 30 seconds. After that the producer logs [`federation_thaw_notice_failed`](/e/federation_thaw_notice_failed), and the peer serves its stored copy until postrender's [TTL](/docs/postrender/invalidate#ttl) clears it. On platforms with `waitUntil`, the sends are kept alive past the response.
+Each peer in the producer's `peers` map gets its own delivery queue, so sending notices never blocks or fails the publish action. If a peer fails to accept a notice, the producer retries up to 4 times with delays of 200 ms, 1 s, and 5 s (plus 20% jitter), waiting up to 5 seconds per attempt within a 30-second total budget. If all attempts fail, the producer logs [`federation_thaw_notice_failed`](/e/federation_thaw_notice_failed) and the peer continues serving its stored copy until postrender's [TTL](/docs/postrender/invalidate#when-nothing-evicts) expires. On runtimes that provide `waitUntil`, outbound deliveries are kept alive after the response completes.
 
-Notices are signed for the host of the peer's first `origin`, even when the peer has an `audience` option, so the receiving app's own [`audience`](/docs/federation/keys#audience) must include that host ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 3).
+Note that thaw notices are always signed for the host of the peer's first `origin`, even if that peer configures an explicit `audience` option, so the receiving app's [`audience`](/docs/federation/keys#audience) must include that host ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 3).
 
 ## Deploys
 
-A new producer build should clear every shell page that baked its fragments, or those pages keep pointing at asset files of the old build. With `deploy: 'auto'`, the default, the producer checks on the first fragment or widget request it answers after it starts: it asks postrender which build it saw last, Kit's `version.name`, and if that's another build, it sends every peer `'all'`. Each peer clears every page tagged `a:<producer>`.
+Whenever a producer deploys a new build, every shell page that baked its fragments needs to be cleared so those pages do not keep referencing asset hashes from the previous build. With `deploy: 'auto'` (the default), the producer checks on the very first fragment or widget request it handles after booting: it asks postrender which build ID (`version.name` in SvelteKit) it last saw, and if the current build differs, it broadcasts `'all'` to every peer so each one clears all pages tagged `a:<producer>`.
 
-- *Only producers send it.* An app with no `expose` and no `widgets` never does.
-- *The producer needs postrender with a shared store.* Postrender keeps the last build in its store. Without postrender nothing remembers a build, and the `memory()` backend starts empty on every start, so it never sees an earlier one. Use the `valkey()`, `upstash()` or `cloudflareKv()` backend ([Backends](/docs/postrender/stores#shared)).
-- *One instance sends it.* The first instance to see the new build moves the record, and only it owes the notice, so ten instances don't send it ten times.
+- *Only producers run this check.* Apps with neither `expose` nor `widgets` never send deploy notices.
+- *The producer needs postrender backed by a shared store.* Postrender persists the last seen build ID in its store. Without postrender nothing tracks builds, and the `memory()` backend starts empty on every boot, so it never detects a build change. Use `valkey()`, `upstash()`, or `cloudflareKv()` ([Backends](/docs/postrender/stores#one-process-or-many)).
+- *Only one instance sends the broadcast.* The first instance to observe the new build updates the stored record and takes ownership of sending the notice, preventing ten replicas from broadcasting ten times.
 
-A failed store check, or peers that didn't take the notice, are tried again by the next fragment or widget request the producer answers (a catalog fetch counts, and so does a call that fails its signature check) at least 30 seconds after the last try, with no timer of its own. Requests from the producer's own visitors don't start it, so a producer nobody calls doesn't retry. The notice goes again, under the same id, only to the peers that missed it, for 10 rounds. Then the producer logs [`federation_deploy_thaw_undelivered`](/e/federation_deploy_thaw_undelivered), naming them.
+If the store check fails or some peers do not accept the notice, the producer retries on the next incoming fragment or widget request (including catalog fetches and requests that fail signature verification) at least 30 seconds after the previous attempt, with no background timer of its own. Direct visitor requests to the producer do not trigger retries, so an idle producer that nobody calls will not retry. Retries reuse the same notice ID and only target peers that have not yet acknowledged it, for up to 10 rounds. After that, the producer logs [`federation_deploy_thaw_undelivered`](/e/federation_deploy_thaw_undelivered) listing the unreachable peers.
 
-`deploy: 'manual'` turns the check off. To clear by hand after a deploy, call `store.evict('all')` on the producer, which also sends every peer `'all'`.
+Setting `deploy: 'manual'` disables automatic deploy detection. To trigger a deploy thaw manually, call `store.evict('all')` on the producer, which also broadcasts `'all'` to every peer.
 
 ## Chains
 
-A notice travels on: a shell that receives one sends it to its own peers with the tags it just applied, one hop further, up to 4 hops. So a deploy or a prefix clear on a team at the end of a chain clears every page that used its work, however it got there. A source clear does too, since each app in the chain passes the receipts up as `r:` tags.
+Thaw notices propagate across multi-hop topologies: a shell that receives a notice forwards the tags it just applied to its own peers, incrementing the hop count up to a maximum of 4 hops. As a result, a deploy or prefix clear at the end of a chain clears every upstream page that depended on it, no matter how many hops away. Data-source invalidations propagate the same way because each app in the chain passes receipts upward as `r:` tags.
 
-A path clear reaches only the apps that baked the page directly from the producer. Two hops away, the page is filed as `r:<middle>:p:<producer>:<path>`, and the forwarded tag is `p:<middle>:<producer>:<path>`, which doesn't match ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 4). Clear by source or by prefix when a chain bakes your pages.
+Path-based invalidations, however, only reach apps that embedded the page directly from the producer. Two hops away, the page is tagged `r:<middle>:p:<producer>:<path>`, whereas the forwarded tag is `p:<middle>:<producer>:<path>`, which does not match ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 4). When your fragments are embedded through a chain, invalidate by data source or by prefix instead.

@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/jumpstart'
-summary: The server build in a few files, for a fast cold start.
+summary: API reference for the jumpstart() Vite plugin for fast serverless cold starts.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+This reference is generated from the package's `.d.ts` files on every build, so signatures, descriptions, and examples always stay in sync with the source.
 
 > MODULE: @ogygia/jumpstart

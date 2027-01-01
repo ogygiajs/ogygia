@@ -33,17 +33,17 @@ EntryParseIsRecompute(edge, origin) == edge = origin
 \* with them on every input." The source-text form decides as the function does.
 PureSourceIsPure(source, function) == source = function
 
-\* "A pure decision is never recorded, because its stickiness comes from `og-vid`." No pure flag has an
-\* entry in `og-a`.
+\* "Pure decisions are never stored in `og-a` because their stickiness already comes from `og-vid`."
+\* No pure flag has an entry in `og-a`.
 PureUnrecorded(recorded) == ~recorded
 
-\* "`catalog()` and `changes` still need the whole catalog. To know it from the first request, the
-\* instance loads every module that declares flags before its first decision." No entry of a declared
-\* name is dropped by cleanup.
+\* "Because `catalog()` and `changes` need the complete set of declared flags from the first request,
+\* the instance loads all declaring modules before its first decision." No entry of a declared name
+\* is dropped by cleanup.
 CleanupIndependentOfLoadOrder(cleaned, declared) == cleaned \cap declared = {}
 
-\* "no entry is dropped just because no flag declares its name: a running assignment would lose its
-\* visitors." No entry of a name no module declares is dropped for being outside the catalog.
+\* "dropping unrecognized names would wipe out active assignments." No entry of a name no module
+\* declares is dropped for being outside the catalog.
 AssignmentKept(cleaned, undeclared) == cleaned \cap undeclared = {}
 
 \* "`catalog()` awaited inside a declaring module's own evaluation throws

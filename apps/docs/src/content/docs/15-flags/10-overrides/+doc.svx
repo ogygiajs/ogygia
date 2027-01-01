@@ -1,13 +1,13 @@
 ---
 title: Overrides and QA
-summary: 'Force a variant when you need to see it: `?og-exp=` picks variants, `?og-as=` pretends to be another kind of visitor, a signed QA link does both for someone without access, and `explain()` shows why a flag decided what it did.'
+summary: 'Force variants and simulate visitor contexts during development and QA: use `?og-exp=` to pick variants, `?og-as=` to impersonate traits or holdouts, signed QA links to share previews safely, and `explain()` to inspect why a flag decided what it did.'
 related:
   - flags/adapters
   - flags/testing
   - flags/reference/formats
 ---
 
-When you're building the `bold` hero, you don't want to reload the page until the split happens to give it to you. You want to ask for `bold` and get it. The `overrides()` adapter lets you do that: it reads forced variants from the URL and from a signed cookie, and it answers before anything else gets a say.
+While building a `bold` hero variant, you do not want to clear cookies repeatedly until the hash lands you in the right bucket. You want to request `bold` directly. The `overrides()` adapter enables that by reading forced variants from URL query parameters and a signed cookie, always taking priority over every other decision step.
 
 ```ts title=src/lib/server/flags.ts
 import { env } from '$env/dynamic/private';
@@ -25,33 +25,33 @@ export const flags = defineFlags({
 });
 ```
 
-`allow` decides who may force anything. Leave it out and forcing only works on the dev server, so a visitor in production can't pick their own variant.
+`allow` controls who is permitted to force variants. When omitted, overrides are restricted to the dev server so end users in production cannot override flags.
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `secret` | required unless `cookie: false` | Signs the cookie and QA links. A list rotates: the first signs, every one verifies. |
-| `allow(event)` | dev only | Who may force with URL parameters, call `explain` and make QA links. |
-| `param` | `'og-exp'` | The URL parameter that forces variants. |
-| `cookie` | `'og-exp'` | The cookie that carries what was forced. `false`: no cookie, so a forced variant lasts one request. |
-| `as` | `false` | Also read `?og-as=`, which forces who the request is. |
+| `secret` | required unless `cookie: false` | Signs the override cookie and QA links. Accepts an array for key rotation (first signs, all verify). |
+| `allow(event)` | dev only | Authorizes URL parameter overrides, `explain()`, and generating QA links. |
+| `param` | `'og-exp'` | Query parameter name for forcing variants. |
+| `cookie` | `'og-exp'` | Cookie carrying active overrides. Pass `false` to disable the cookie so overrides apply only to a single request. |
+| `as` | `false` | Enables `?og-as=` to override visitor traits, holdouts, and identity. |
 
 ## Forcing variants
 
-Add `og-exp` to any URL with the variants you want:
+Append `og-exp` to any URL with the variants you want to force:
 
 ```
 https://example.com/?og-exp=hero:bold,svc/checkout:on
 ```
 
-It takes `name:variant` pairs separated by commas. Each pair splits on its last `:`, so a name that has a colon in it still works: an assignment called `cms:a1` is forced with `cms:a1:v2`. Use the flag's declared name with its namespace (`@x/checkout/new-flow:on`). If you ask for a variant the flag doesn't declare, it's ignored and the flag decides as usual.
+Provide comma-separated `name:variant` pairs. Each pair splits on its last `:`, so names containing colons work naturally: forcing an assignment named `cms:a1` uses `cms:a1:v2`. Always include the flag's full declared name with any namespace (for example, `@x/checkout/new-flow:on`). Requesting an undeclared variant is silently ignored and evaluation proceeds normally.
 
-If `allow` turns the request down, the parameter is ignored without a warning. If it lets the request through, the response also sets the `og-exp` cookie: signed, `HttpOnly`, for one hour. That's how the forced variant reaches the requests the page makes afterwards, such as server islands, data requests, remote functions and edge includes. To clear it, open a URL with `?og-exp=` and no value.
+If `allow` rejects the request, the query parameter is ignored without warning. If `allow` permits it, the response also sets the signed, `HttpOnly` `og-exp` cookie for one hour so subsequent sub-requests triggered by the page (server islands, data requests, remote functions, and edge includes) inherit the same overrides. Clear the cookie by visiting any URL with an empty `?og-exp=`.
 
-A page you forced a variant on is yours alone. The forced value can't be worked out again from someone else's request, so the page isn't stored. `og-exp` is also a bypass cookie: while you have it, an edge never serves you a stored copy, and never stores what it sends you.
+Any page with an active override is strictly private to that visitor. Because forced values cannot be recomputed from other visitors' requests, the response is never cached. `og-exp` also acts as a cache bypass cookie, ensuring edges neither serve cached copies to nor cache responses from requests carrying it.
 
 ## Forcing who the request is
 
-Some flags depend on who the visitor is: a country, an audience segment, whether they're in a holdout. With `as: true`, the `og-as` parameter lets you pretend:
+When flags depend on visitor traits (such as country or audience segments) or holdout membership, enabling `as: true` lets you simulate them via `og-as`:
 
 ```
 https://example.com/?og-as=traits.segments:["vip"],traits.country:DE,holdout:1
@@ -59,15 +59,15 @@ https://example.com/?og-as=traits.segments:["vip"],traits.country:DE,holdout:1
 
 | Key | What it forces |
 | --- | --- |
-| `traits.<name>:<value>` | A trait. The value is read as JSON when it parses, and as text otherwise. Forced traits replace every context adapter for the request. |
-| `holdout:1` or `holdout:0` | In or out of every holdout. |
-| `fresh:1` | A new visitor: a random key for the link, no stored entries read or written. |
+| `traits.<name>:<value>` | Overrides a trait. Values parse as JSON when valid and fall back to plain strings otherwise. Forced traits bypass all `context` adapters for that request. |
+| `holdout:1` or `holdout:0` | Forces the request into or out of all holdouts. |
+| `fresh:1` | Simulates a brand-new visitor using a random key for the link's lifetime, without reading or writing `og-a`. |
 
-On an `og-as` request, every flag counts as forced. The page is yours alone, so it isn't stored, and nothing is written to `og-a`.
+On any `og-as` request, every flag is treated as overridden: the response is never cached and nothing is written to `og-a`.
 
 ## QA links
 
-Sometimes the person who needs to see a variant can't pass `allow`: a reviewer, a designer, or your own phone without a staff login. A QA link forces variants for whoever opens it. You make it from a request that does pass `allow`:
+Often someone who needs to preview a variant cannot satisfy `allow`: an external reviewer, a designer, or your own phone without a staff session. A signed QA link grants temporary overrides to anyone who opens it. Generate the link from a request that passes `allow`:
 
 ```ts title=src/routes/qa/+page.server.ts
 import { error } from '@sveltejs/kit';
@@ -85,17 +85,17 @@ export async function load(event) {
 }
 ```
 
-`qaLink` returns `null` when `allow` turns the request down. The link carries `?og-qa=`, signed with the first secret. It expires after `ttl`, a number of hours or days such as `'1h'`, `'24h'` (the default) or `'7d'`, and never later than seven days. Opening it sets the `og-exp` cookie for at most an hour, so the rest of that visit keeps what the link forced.
+`qaLink` returns `null` if `allow` rejects the caller. The generated URL carries a `?og-qa=` token signed with your first secret and expires after `ttl` (expressed in hours or days like `'1h'`, `'24h'` by default, or up to a maximum of `'7d'`). Opening the link sets the `og-exp` cookie for up to one hour so the overrides persist across the session.
 
-A link with a bad signature, or one past its time, forces nothing. The server logs [`flags_qa_link_invalid`](/e/flags_qa_link_invalid), at most once a minute.
+Links with invalid signatures or expired timestamps force nothing and log [`flags_qa_link_invalid`](/e/flags_qa_link_invalid) at most once per minute.
 
-`member.force(variant)` builds a forced variant for `qaLink` and for tests. TypeScript only accepts a variant the flag declares.
+Use `member.force(variant)` to construct typed overrides for `qaLink` and tests; TypeScript rejects any variant not declared on the flag.
 
-## Explaining a decision {#why-did-it-decide-that}
+## Explaining a decision
 
-When a flag gives you a variant you didn't expect, `flags.explain(event, members)` tells you why. It returns each flag's `Decision` with its `trail`, every step the decision went through, in order.
+When a flag resolves to an unexpected variant, call `flags.explain(event, members)` to inspect how it got there. It returns each flag's `Decision` along with a `trail` listing every step evaluated in order.
 
-It returns `null` unless `allow` passes, and it always runs on the dev server. It doesn't count as a read: nothing is added to what the page varies on and no cookie is written, so you can call it from a debug endpoint.
+`explain` returns `null` unless `allow` passes (and is always enabled on the dev server). Because it does not count as a read, it adds no vary keys and writes no cookies, making it safe to call from diagnostic or debug endpoints.
 
 ```ts
 const why = await flags.explain(event, { hero });
@@ -110,15 +110,15 @@ const why = await flags.explain(event, { hero });
 // ]
 ```
 
-Here the flag service was skipped because the request's time budget was spent, the visitor wasn't in a holdout, and the weights picked the variant. A rule step either `took` the decision or `passed` it on. An adapter step ends with one of these outcomes:
+In this trace, `flag-service` was skipped because the request budget was already exhausted, the visitor passed the holdout check, and the weighted split chose the variant. Each rule step records either `took` or `passed`, while each adapter step ends in one of these outcomes:
 
 | Outcome | What happened |
 | --- | --- |
-| `answered` | The adapter gave a declared variant, and it was used. |
-| `not-handled` | The adapter doesn't handle this flag. |
-| `when-false` | The adapter's `when` turned this request down. |
-| `budget` | The request's time budget was already spent, so the adapter wasn't asked. |
-| `timeout` | The adapter didn't answer in time. |
-| `failed` | The adapter threw or its call failed. |
-| `invalid` | The adapter answered a variant the flag doesn't declare. |
-| `no-answer` | The adapter was asked and had nothing for this flag. |
+| `answered` | The adapter returned a valid declared variant, which was accepted. |
+| `not-handled` | The adapter's `handles` filter excluded this flag. |
+| `when-false` | The adapter's `when` gate returned `false` for this request. |
+| `budget` | The request's remote adapter budget was already spent, so the adapter was skipped. |
+| `timeout` | The adapter exceeded its timeout before responding. |
+| `failed` | The adapter threw an error or its network request failed. |
+| `invalid` | The adapter returned a variant not declared on the flag. |
+| `no-answer` | The adapter was queried and abstained (`undefined`). |

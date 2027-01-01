@@ -32,7 +32,7 @@ function adapted() {
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
 	extensions: extensions(),
-	preprocess: [vitePreprocess(), ...preprocess()],
+	preprocess: [...preprocess(), vitePreprocess()],
 	compilerOptions: {
 		experimental: { async: true }
 	},

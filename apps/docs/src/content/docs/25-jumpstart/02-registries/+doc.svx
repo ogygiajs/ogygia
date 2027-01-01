@@ -1,13 +1,13 @@
 ---
 title: Region registries
-summary: A region registry, a .ts or .js module that marks region imports, gets a server chunk of its own named regions-<file>, with the components its regions render. Only a page that imports the registry loads it, and code it shares with other pages goes in a shared chunk.
+summary: Each region registry (.ts or .js module with marked region imports) gets its own server chunk named regions-<file> alongside the components it renders. Non-registry pages never load it, and shared app code moves into a shared chunk.
 related:
   - jumpstart/overview
   - content/blocks
   - content/macros/regions
 ---
 
-A page builder renders blocks from a registry: one module that imports every block a CMS page might use. Bundled with the rest of the server, that registry would make every page load every block. `jumpstart()` gives each registry a chunk of its own instead, so a page with no blocks starts as fast as before, and a CMS page loads its blocks in one read.
+A CMS page builder typically renders blocks from a central registry: a single module importing every block component a CMS page might reference. If that registry were bundled into the main server chunk, every route in your app would pay to load every block. `jumpstart()` isolates each registry into its own chunk so non-CMS routes stay fast, while CMS pages load their entire block registry in a single file read.
 
 ```ts title=src/lib/blocks.ts
 import Hero from './blocks/Hero.svelte' with {
@@ -23,17 +23,17 @@ export const blocks = { Hero, Gallery, Quote };
 
 ## What counts
 
-A registry is a script module, `.ts` or `.js` (also `.mts`, `.cts`, `.mjs`, `.cjs`), that marks region imports, as above. A `.svelte` component that marks regions is not a registry: its regions stay where the bundler puts them.
+A module qualifies as a region registry if it is a script file (`.ts`, `.js`, `.mts`, `.cts`, `.mjs`, or `.cjs`) containing region-marked imports like the example above. A `.svelte` component that imports regions directly is not treated as a registry; its regions stay wherever the bundler normally places them.
 
 ## Chunk names
 
-Each registry's chunk is named `regions-` and the registry's file name without its extension, with anything but letters, digits, `_` and `-` turned into `-`: `src/lib/blocks.ts` becomes `regions-blocks`. Two registries with the same file name get `regions-blocks` and `regions-blocks-2`, in path order. No registry can take the name `server` or `shared`, whatever its file is called.
+Each registry produces a chunk named `regions-` followed by its filename without the extension, replacing any characters outside letters, digits, `_`, and `-` with `-` (so `src/lib/blocks.ts` becomes `regions-blocks`). If two registries share the same basename, they are numbered in path order (`regions-blocks` and `regions-blocks-2`). Because of the `regions-` prefix, no registry can collide with `server` or `shared`.
 
-The chunk holds the registry module, the components its regions render, and the modules ogygia writes for those regions.
+Each registry chunk contains the registry module itself, the components rendered by its marked regions, and the generated ogygia wrappers for those regions.
 
 ## Shared code
 
-App code that a registry's blocks import and that a page outside the registry also imports goes in a chunk called `shared`. Without it, the bundler might put that code in the registry's chunk, and the light page would load every block to get it. Code only the registry reaches is left to the bundler, which never makes a light page load it. Dependencies are never in `shared`: they're in `server`.
+Application code imported by both a registry's blocks and a route outside that registry is placed into a `shared` chunk. Without a dedicated `shared` chunk, the bundler could fold that helper into `regions-blocks`, forcing lightweight pages to load the entire block registry just to use one utility. Modules used only by the registry remain with the registry, and npm dependencies always live in `server`, never in `shared`.
 
 ```ts title=src/lib/format.ts
 // imported by a block and by a page with no blocks: goes in `shared`
@@ -43,7 +43,7 @@ export const price = (cents: number): string =>
 
 ## Edge cases
 
-- *A component both a registry and a `.svelte` file mark* stays where the bundler puts it, outside the registry's chunk, since a page that never imports the registry renders it too.
-- *A component two registries mark* goes with the first registry by path.
-- *An app with no registry* builds with no `regions-*` chunk, and only `server` changes its shape.
-- *A dependency a region is built from* (a component from an npm package marked in your registry) goes with the registry, not in `server`.
+- *A component marked in both a registry and a `.svelte` file* stays outside the registry chunk, since pages that do not import the registry also render it.
+- *A component marked in two registries* is assigned to the first registry in path order.
+- *An app with no registries* emits no `regions-*` chunks; only `server` is consolidated.
+- *A region component imported from an npm package* and marked in your registry is placed in the registry chunk rather than `server`.

@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/postrender/edge/cloudfront'
-summary: 'cloudfrontFunction() generates the viewer-request and viewer-response CloudFront Functions.'
+summary: 'API reference for cloudfrontFunction(), which generates the viewer-request and viewer-response CloudFront Functions.'
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [CloudFront](/docs/postrender/cdns/cloudfront#functions) has the setup.
+This reference is generated from the package's `.d.ts` files on every build, so all signatures, descriptions, and examples match the source. See [CloudFront](/docs/postrender/cdns/cloudfront#functions) for setup instructions.
 
 > MODULE: @ogygia/postrender/edge/cloudfront

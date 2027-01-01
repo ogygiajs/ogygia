@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/postrender/testing'
-summary: 'emulate(), backendConformance(), edgeConformance(), differential() and the test certificate.'
+summary: 'API reference for emulate(), backendConformance(), edgeConformance(), differential(), and the test edge certificate.'
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Testing](/docs/postrender/testing) shows each in use.
+This reference is generated from the package's `.d.ts` files on every build, so all signatures, descriptions, and examples match the source. See [Testing](/docs/postrender/testing) for usage examples.
 
 > MODULE: @ogygia/postrender/testing
