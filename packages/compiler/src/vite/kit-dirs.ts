@@ -12,7 +12,6 @@ type KitOptions = {
 	outDir?: string;
 	inlineStyleThreshold?: number;
 	paths?: { base?: unknown };
-	version?: { name?: unknown };
 };
 
 type PluginOption = unknown;
@@ -78,10 +77,9 @@ export async function load_kit_config(root: string, plugins?: PluginOption): Pro
 	};
 }
 
-/** Kit's `paths.base` and `version.name` as Kit resolved them, off Kit's own setup plugin in
- *  `plugins`, the resolved config's final plugin list (so one another plugin adds is found too).
- *  Only that plugin holds them as Kit ships them: in a build Kit sets Vite's `base` to './', and its
- *  default `version.name` is the time its config loaded. With no such plugin, neither is read. */
+/** Kit's `paths.base` as Kit resolved it, off Kit's own setup plugin in `plugins`, the resolved
+ *  config's final plugin list (so one another plugin adds is found too). Only that plugin holds it as
+ *  Kit ships it: in a build Kit sets Vite's `base` to './'. With no such plugin, it is not read. */
 export function kit_identity(
 	plugins: readonly { name?: string; api?: unknown }[] | undefined
 ): KitIdentity {
@@ -89,11 +87,7 @@ export function kit_identity(
 		const kit = kit_setup_options(p);
 		if (!kit) continue;
 		const base = kit.paths?.base;
-		const version = kit.version?.name;
-		return {
-			base: typeof base === 'string' ? base : '',
-			version: typeof version === 'string' ? version : null
-		};
+		return { base: typeof base === 'string' ? base : '' };
 	}
-	return { base: '', version: null };
+	return { base: '' };
 }

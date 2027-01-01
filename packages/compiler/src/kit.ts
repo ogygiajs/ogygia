@@ -249,17 +249,6 @@ export function resolve_kit_paths(root: string, kit: string | null): KitPaths {
 }
 
 /**
- * Kit 2's `runtime/shared-server.js` in the running Kit (`kit`, {@link running_kit}): the module
- * whose `public_env` Kit 2's page render sends as `env` (KIT-PUBLIC-ENV), with that Kit's folder
- * (`file` null when it has no such file). Null when no Kit runs.
- */
-export function kit_shared_server(kit: string | null): { kit: string; file: string | null } | null {
-	if (kit === null) return null;
-	const file = path.join(kit, 'src', 'runtime', 'shared-server.js');
-	return { kit, file: fs.existsSync(file) ? file : null };
-}
-
-/**
  * The running Kit's MAJOR version (`kit`, {@link running_kit}), or null when no Kit runs. The one
  * fact `kit_asset` needs: Kit 2's `asset()` takes a path with its leading slash, Kit 3's without —
  * and no runtime probe can tell them apart (Kit 2 refuses a slash-less path only in dev; in a build
@@ -286,13 +275,10 @@ export interface KitConfig {
 	inline_style_threshold: number;
 }
 
-/** What Kit's own plugin holds of the values that name an app on its env channel (vite/kit-dirs.ts
- *  `kit_identity`). */
+/** What Kit's own plugin holds of the app's paths (vite/kit-dirs.ts `kit_identity`). */
 export interface KitIdentity {
 	/** Kit's resolved `paths.base` (`''` when none was read) */
 	base: string;
-	/** Kit's resolved `version.name`, `null` when none was read */
-	version: string | null;
 }
 
 /** The dirs an app with no Kit config has. */

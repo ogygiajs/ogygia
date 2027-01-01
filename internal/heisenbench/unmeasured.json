@@ -389,10 +389,6 @@
 			"reason": "config time, twice per Vite config resolve: Vite's alias list in one shape, linear in a handful of aliases; proven in packages/compiler/test/vite-hooks.test.ts › an app whose root resolves Kit 3 but runs a second copy on Kit 2 compiles for Kit 2 and its server reads that copy's public env, the one Kit's `$app` alias names"
 		},
 		{
-			"id": "packages/compiler/src/kit.ts > kit_shared_server",
-			"reason": "build time, once per load of the server's kit-env module: one stat only; proven in packages/compiler/test/canary/kit-build.test.ts (#2211)"
-		},
-		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > reads_env",
 			"reason": "build time, once per client build: one regex test per module id of an island's closure, beside the remotes walk over the same ids; proven in packages/compiler/test/island-deps.test.ts (#2177)"
 		},
@@ -403,14 +399,6 @@
 		{
 			"id": "packages/core/src/runtime/kit-env.ts > kit_env",
 			"reason": "once per document, at the evaluation of Kit's $app/env/public on a page Kit never started: one head querySelector, one querySelectorAll of the env scripts, one devalue parse and one string compare of the build; proven in packages/core/test/browser/side-channel-seeds.test.ts and packages/core/test/browser/kit-env-unlinked.test.ts (#2177)"
-		},
-		{
-			"id": "packages/core/src/runtime/kit-env.ts > env_channel",
-			"reason": "browser only, once per document with kit_env: one head querySelector and one querySelectorAll of the env scripts; proven in packages/core/test/browser/kit-env-unlinked.test.ts and packages/core/test/browser/side-channel-seeds.test.ts (#2177)"
-		},
-		{
-			"id": "packages/core/src/runtime/kit-env.ts > is_record",
-			"reason": "browser only: one typeof check, at most twice per kit_env; proven in packages/core/test/browser/side-channel-seeds.test.ts (#2177)"
 		},
 		{
 			"id": "packages/core/src/runtime/kit-env.ts > missing",
@@ -501,34 +489,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_server_missing > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_server_missing > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server",
-			"reason": "build time, once per build: the lookup is kept on the build state; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~b64b96",
-			"reason": "build time, once per build: at most one stat, then kept; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
-		},
-		{
-			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_version_unread > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_version_unread > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/driver.ts > Compiler > kit_env_build",
-			"reason": "once per build: reads the app's package.json and digests four short strings (kit-patches.ts kit_env_build), kept on the build after; reads the compiler's context (a live object, not replayable); proven in packages/compiler/test/kit-env-build.test.ts (#2192)"
-		},
-		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > island_not_put_back > text",
 			"reason": "a message table entry: wording only"
 		},
@@ -542,14 +502,6 @@
 		},
 		{
 			"id": "packages/core/src/messages/core.ts > WARNINGS > kit_env_missing > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > kit_env_unshipped > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > kit_env_unshipped > details",
 			"reason": "a message table entry: wording only"
 		},
 		{

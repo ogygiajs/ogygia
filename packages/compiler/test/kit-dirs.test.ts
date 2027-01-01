@@ -135,27 +135,18 @@ describe('kit.files.routes / kit.outDir', () => {
 		expect(ctx(given).kit_dirs).toEqual(given);
 	});
 
-	it("Kit's paths.base and version.name: off Kit's own plugin in the resolved plugin list, as Kit resolved them; neither read when no such plugin is in it", () => {
+	it("Kit's paths.base: off Kit's own plugin in the resolved plugin list, as Kit resolved it; not read when no such plugin is in it", () => {
 		const setup = (options: object) => ({ name: 'vite-plugin-sveltekit-setup', api: { options } });
-		expect(
-			kit_identity([
-				{ name: 'other' },
-				setup({ paths: { base: '/shop' }, version: { name: '1700000000000' } })
-			])
-		).toEqual({ base: '/shop', version: '1700000000000' });
-		expect(
-			kit_identity([setup({ kit: { paths: { base: '/b' }, version: { name: '4f3c2a1' } } })])
-		).toEqual({ base: '/b', version: '4f3c2a1' });
-		expect(kit_identity([setup({})])).toEqual({ base: '', version: null });
-		expect(kit_identity([setup({ paths: { base: 1 }, version: { name: 7 } })])).toEqual({
-			base: '',
-			version: null
+		expect(kit_identity([{ name: 'other' }, setup({ paths: { base: '/shop' } })])).toEqual({
+			base: '/shop'
 		});
+		expect(kit_identity([setup({ kit: { paths: { base: '/b' } } })])).toEqual({ base: '/b' });
+		expect(kit_identity([setup({})])).toEqual({ base: '' });
+		expect(kit_identity([setup({ paths: { base: 1 } })])).toEqual({ base: '' });
 		expect(kit_identity([{ name: 'vite-plugin-sveltekit-setup' }, { name: 'other' }])).toEqual({
-			base: '',
-			version: null
+			base: ''
 		});
-		expect(kit_identity([])).toEqual({ base: '', version: null });
+		expect(kit_identity([])).toEqual({ base: '' });
 	});
 
 	it("Kit's inlineStyleThreshold is read for the region CSS too; none, or a value that is not a positive number, is 0", async () => {

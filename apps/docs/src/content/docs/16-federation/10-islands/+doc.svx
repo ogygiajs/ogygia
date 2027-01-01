@@ -82,7 +82,7 @@ An island's props travel from the peer's server render to its client hydration o
 
 - *Snippets and children.* A federated fragment is finished HTML, so you cannot pass your own Svelte snippets or children into a peer's island.
 - *Wired classes.* A [wired](/docs/macros/wire) class instance from one build cannot be revived inside another build's Svelte runtime and throws [`wired_class_foreign`](/e/wired_class_foreign). Pass plain data instead.
-- *SvelteKit's public env.* A peer island importing `$app/env/public` sees an empty environment object on your page (never yours) and logs [`kit_env_missing`](/e/kit_env_missing) ([#2221](https://github.com/ogygiajs/ogygia/issues/2221)). Pass any needed configuration values as props.
+- *Kit's public env.* A peer island that imports `$app/env/public` reads the peer's own public env, never yours: the runtime loads the peer's `env.js` from beside its files. A peer whose assets sit on another origin than its server (Kit's `paths.assets`) has no `env.js` there, so its island reads an empty env and says [`kit_env_missing`](/e/kit_env_missing); in dev it reads yours. Pass the value as a prop there.
 
 When islands from different teams need to share live client-side state on the same page, use [`SharedState`](/docs/federation/shared-state), which shares plain data page-wide by name.
 

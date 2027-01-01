@@ -410,7 +410,7 @@ function kit_env_files(): Plugin {
 				res.setHeader('content-type', 'text/javascript');
 				res.end(dedent`
 					import { kit_env } from '/src/runtime/kit-env.ts';
-					export const env = kit_env('fixture-build', import.meta.url);
+					export const env = kit_env(import.meta.url);
 				`);
 			});
 		}

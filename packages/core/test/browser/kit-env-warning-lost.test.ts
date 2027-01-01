@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 it_with_network_routes(
-	'a page with no env channel whose warning chunk does not load still reads an empty env, and leaves nothing unhandled',
+	'an island whose app loaded no env.js, and whose warning chunk does not load still reads an empty env, and leaves nothing unhandled',
 	async () => {
 		await commands.drop_downloads(WARNING, 10);
 		const unhandled: unknown[] = [];
@@ -28,7 +28,7 @@ it_with_network_routes(
 		window.addEventListener('unhandledrejection', on);
 		try {
 			const { kit_env } = await import('../../src/runtime/kit-env.ts');
-			expect(kit_env('a-build')).toEqual({});
+			expect(kit_env(import.meta.url)).toEqual({});
 			// (the same module, asked for again: it settles once the reader's own ask failed)
 			await expect(import('../../src/messages/lazy.ts')).rejects.toBeTruthy();
 			await new Promise((r) => setTimeout(r, 50));

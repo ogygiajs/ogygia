@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
 	kit_major,
-	kit_shared_server,
 	other_running_kit,
 	resolve_kit_paths,
 	running_kit,
@@ -41,7 +40,7 @@ const kit_at = (dir: string, version: string) => {
 };
 const app_alias = (kit: string) => ({ find: '$app', replacement: `${kit}/src/runtime/app` });
 
-test("an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env", () => {
+test('an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2', () => {
 	const dir = tmp();
 	const root = path.join(dir, 'app');
 	kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '3.1.0');
@@ -49,9 +48,6 @@ test("an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and it
 	const kit = running_kit(root, [app_alias(running)]);
 	expect(kit).toBe(running);
 	expect(kit_major(kit)).toBe(2);
-	expect(kit_shared_server(kit)?.file).toBe(
-		path.join(running, 'src', 'runtime', 'shared-server.js')
-	);
 });
 
 test("one Kit copy named in Kit's forward-slash spelling and in Node's backslash one on Windows is one folder, not two copies (#2439 review)", () => {
