@@ -149,6 +149,8 @@ An island can navigate, refresh or listen to navigations with the functions from
 
 Kit's shallow routing, `pushState` and `replaceState`, has no equivalent. A call does nothing, and the console says so ([`shallow_routing_unsupported`](/e/shallow_routing_unsupported)). Navigate with `goto()`, or keep the state in the URL.
 
+Your own `history.pushState` calls still work, and each entry they push is one of the visitor's steps. An entry pushed with the current state copied into it, as `history.pushState({ ...history.state, tab: 2 }, '', url)` does, is an entry of its own: the router tells it apart from the entry it copied by the browser's key for each entry. Known limit: a browser without the Navigation API has no key, so the copy reads as the entry it copied. To be safe there, push a state of your own instead of a copy.
+
 With `router: false`, `goto()` is a full page load, `preloadData()` and `preloadCode()` add [speculation](#speculate) hints, and `beforeNavigate` and `afterNavigate` never fire.
 
 In the example, a search island sends the visitor to the results page, replacing the current history entry while they type.
