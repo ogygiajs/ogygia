@@ -114,6 +114,9 @@ const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
 const BULK_EVICT_MARK = 'og.ev.*';
+/** A doubt's key in the store's one bounded set: a resource's, or a tag's (#3214). */
+const resource_doubt = (rk: string): string => `r${rk}`;
+const tag_doubt = (tag: string): string => `t${tag}`;
 const evict_mark_of = (rk: string | null): string =>
 	rk === null ? BULK_EVICT_MARK : `og.ev.${rk}`;
 const RUNNING_MARK_TTL_SEC = 60;
@@ -436,32 +439,57 @@ class Store<E> implements VaryStore<E> {
 	}
 
 	// @why an evict the backend did not confirm may have left every copy from before it, and a copy lives until its own expiry (a ttl may be a year), so a doubt has no end of its own: an evict the backend confirmed ends it, and a copy it covers expires on its own (test: test/vary-store.test.ts › a GET a day after an evict the backend refused is not served the page from before it, while that page’s week-long ttl runs (#3200))
-	#doubt(rk: string | null, at: number): void {
-		if (rk === null) {
+	#doubt(key: string | null, at: number): void {
+		if (key === null) {
 			this.#doubt_all = Math.max(this.#doubt_all, at);
 			for (const [k, a] of this.#doubts) if (a <= this.#doubt_all) this.#doubts.delete(k);
 			return;
 		}
 		if (at <= this.#doubt_all) return;
-		const was = this.#doubts.get(rk) ?? -Infinity;
-		this.#doubts.delete(rk);
-		this.#doubts.set(rk, Math.max(at, was));
+		const was = this.#doubts.get(key) ?? -Infinity;
+		this.#doubts.delete(key);
+		this.#doubts.set(key, Math.max(at, was));
 		// @why past VARY_DOUBTS_MAX the least recently doubted resource folds into the store-wide doubt: that hides more pages from before it, which only loses them (test: test/vary-store.test.ts › evicts refused for many resources hold a bounded set of doubts, and still hide every page from before them)
 		const oldest = this.#doubts.values().next();
 		if (this.#doubts.size > VARY_DOUBTS_MAX && oldest.done !== true)
 			this.#doubt(null, oldest.value);
 	}
 
-	#confirm(rk: string | null, since: number): void {
-		if (rk !== null && (this.#doubts.get(rk) ?? Infinity) <= since) this.#doubts.delete(rk);
+	/** Each doubt an evict of `sel` leaves when the backend does not confirm it: its resource's, or
+	 *  each of its tags' (#3214); null (a prefix, or everything): the store-wide doubt. */
+	#doubts_of(sel: EvictSel): readonly string[] | null {
+		if ('resource' in sel) return [resource_doubt(resource_key(sel.resource))];
+		if ('tags' in sel) return sel.tags.map(tag_doubt);
+		if ('varies' in sel) return sel.varies.map((name) => tag_doubt(vary_tag(name)));
+		return null;
+	}
+
+	#doubt_sel(sel: EvictSel, at: number): void {
+		const keys = this.#doubts_of(sel);
+		if (keys === null) this.#doubt(null, at);
+		else for (const key of keys) this.#doubt(key, at);
+	}
+
+	#confirm(sel: EvictSel, since: number): void {
+		for (const key of this.#doubts_of(sel) ?? [])
+			if ((this.#doubts.get(key) ?? Infinity) <= since) this.#doubts.delete(key);
 	}
 
 	#doubted(resource: Resource, e: VaryEntry<E>): boolean {
 		if (e.kind !== 'leaf') return false;
 		if (e.read <= this.#doubt_all) return true;
-		return (
-			this.#doubts.size > 0 && e.read <= (this.#doubts.get(resource_key(resource)) ?? -Infinity)
-		);
+		if (this.#doubts.size === 0) return false;
+		if (e.read <= (this.#doubts.get(resource_doubt(resource_key(resource))) ?? -Infinity))
+			return true;
+		const tags = e.tags;
+		// @why an entry written before entries carried their tags cannot say which tag clears cover it, so any tag doubt newer than its read hides it (test: test/vary-store.test.ts › a tag clear the backend refused hides a page stored without its tags (written before entries carried them), whatever its tags were (#3214))
+		if (tags === undefined) {
+			for (const [key, at] of this.#doubts) if (key[0] === 't' && e.read <= at) return true;
+			return false;
+		}
+		for (const tag of tags)
+			if (e.read <= (this.#doubts.get(tag_doubt(tag)) ?? -Infinity)) return true;
+		return false;
 	}
 
 	#moved(t: VaryTicket<E>): boolean {
@@ -951,12 +979,12 @@ class Store<E> implements VaryStore<E> {
 			ids =
 				ran === STALE
 					? STALE
-					: await this.#send_evict(sel, rk, since, io).catch((error: unknown) => {
-							this.#doubt(rk, since);
+					: await this.#send_evict(sel, since, io).catch((error: unknown) => {
+							this.#doubt_sel(sel, since);
 							throw error;
 						});
 			if (ids === STALE || ran === STALE) {
-				this.#doubt(rk, since);
+				this.#doubt_sel(sel, since);
 				throw new Error(`the backend did not finish the evict within ${deadline} ms`);
 			}
 			if (id !== null) failed = ran.failed ?? (await this.#mark_done(mark, id, ran.prior, io));
@@ -993,15 +1021,10 @@ class Store<E> implements VaryStore<E> {
 		return { prior: mark_runs(was) ? was : null, failed };
 	}
 
-	async #send_evict(
-		sel: EvictSel,
-		rk: string | null,
-		since: number,
-		io: Scope
-	): Promise<readonly string[] | Stale> {
+	async #send_evict(sel: EvictSel, since: number, io: Scope): Promise<readonly string[] | Stale> {
 		const sent = this.#backend.evict(backend_evict_of(sel));
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the task below hears the refusal while the evict is waited on, and a later one was already doubted at its give-up
-		sent.then(() => this.#confirm(rk, since), noop);
+		sent.then(() => this.#confirm(sel, since), noop);
 		return io.task(() => sent);
 	}
 
