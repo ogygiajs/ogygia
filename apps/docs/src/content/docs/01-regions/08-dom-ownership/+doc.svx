@@ -1,15 +1,15 @@
 ---
 title: DOM ownership
-summary: Every node inside an island has one owner, so ogygia repairs only what Svelte's hydration reads and leaves a web component's own nodes alone. This page shows where to put a third-party widget inside an island so nothing fights over it.
+summary: Every node inside an island has a single owner, so ogygia only repairs what Svelte's hydration reads and leaves web components' own DOM alone. Learn how to place third-party widgets inside an island without hydration conflicts.
 related:
   - regions/client-islands
   - regions/lakes
   - app/web-components
 ---
 
-An island's DOM doesn't belong to ogygia alone. Svelte binds parts of it when the island wakes. A web component rewrites its own children when it upgrades. A design-system script may strip whitespace while the island sleeps. To keep these from fighting, ogygia gives *every node one owner*, and everything ogygia does to the DOM starts by asking who owns the node.
+An island's DOM is rarely touched by ogygia alone. Svelte binds parts of it when the island wakes, a web component might rewrite its own children when it upgrades, and a design-system script could strip whitespace while the island is still asleep. To keep all of these from colliding, ogygia assigns *every node a single owner*, and every DOM operation ogygia performs starts by checking who owns that node.
 
-This matters when you put a third-party widget inside an island, such as a web component or an embed, or when the devtools Hydration tab reports a *conflict*. The simplest fix is to mark the widget as yours, and ogygia never touches it:
+This becomes important whenever you place a third-party widget (like a web component or an embed) inside an island, or when the devtools Hydration tab reports a *conflict*. The simplest solution is to mark the widget as yours so ogygia leaves it alone completely:
 
 ```svelte title=src/lib/StoreMap.svelte
 <div class="map">
@@ -25,26 +25,26 @@ This matters when you put a third-party widget inside an island, such as a web c
 
 | Owner | What it is | What ogygia does with it |
 | --- | --- | --- |
-| *Svelte's walk* | the parts of the island's markup Svelte's hydration binds by position | before the wake, puts it back to the server's shape if another script changed it |
-| *Static* | markup Svelte never reads again: `{@html}` content, `bind:innerHTML`, a custom element whose children are static | leaves it alone before the wake; a hole answer or a live update still replaces it |
-| *You* | an element you marked `data-ogygia-keep` | never touches it: not before the wake, not on a hole answer, not on a navigation |
-| *A web component* | children and attributes a custom element added itself | keeps them on a hole answer, a live update and a navigation |
-| *Lake* | `wake: 'none'` content | the server's HTML, lifted out of the way while the island hydrates |
-| *Slot* | children the page passes between an island's tags, rendered in place and adopted by the island | never repairs it; Svelte adopts it whole |
+| *Svelte's walk* | The parts of the island's markup that Svelte's hydration binds by position | Before the island wakes, restores it to the server's shape if another script modified it |
+| *Static* | Markup Svelte never reads again: `{@html}` content, `bind:innerHTML`, or a custom element whose children are static | Leaves it untouched before waking; a hole response or live update still replaces it |
+| *You* | An element marked with `data-ogygia-keep` | Never touches it: not before waking, not on a hole response, and not on a navigation |
+| *A web component* | Children and attributes that a custom element added itself | Preserves them across hole responses, live updates, and navigations |
+| *Lake* | `wake: 'none'` content | Keeps the server's HTML, lifting it out of the way while the island hydrates |
+| *Slot* | Children passed between an island's tags, rendered in place and adopted by the island | Never repairs it; Svelte adopts it as-is |
 
-You don't mark static markup yourself. The compiler finds `{@html}`, `bind:innerHTML` and custom elements with static children, and stamps them in the server HTML with `data-og-opaque`. How ogygia restores the markup Svelte's walk owns is in [Client islands](/docs/regions/client-islands#when-another-script-edits-a-sleeping-island).
+You do not need to mark static markup by hand. The compiler automatically detects `{@html}`, `bind:innerHTML`, and custom elements with static children, stamping them in the server HTML with `data-og-opaque`. To see how ogygia restores the markup owned by Svelte's walk, read [Client islands](/docs/regions/client-islands#when-another-script-edits-a-sleeping-island).
 
 ## Third-party widgets {#placing}
 
-A widget that rewrites its own children has to sit somewhere Svelte never reads. Any of these works:
+Any widget that rewrites its own children needs to live somewhere Svelte will not walk during hydration. You have three options:
 
-1. *Inside `{@html}`.* Svelte takes the content whole and never walks into it.
-2. *As a custom element whose children are static.* Svelte never walks inside it.
-3. *Marked `data-ogygia-keep`.* ogygia never touches it, anywhere.
+1. *Inside `{@html}`.* Svelte takes the entire HTML string as an opaque block and never walks into it.
+2. *As a custom element with static children.* Svelte does not walk inside it.
+3. *Marked with `data-ogygia-keep`.* ogygia leaves it completely alone everywhere.
 
-With `{@html}`, put the widget *inside* the HTML string, not as the element that holds it, because Svelte keeps its own markers as the direct children of that element. The `{@html}` can sit beside other content (`<div><h3>{title}</h3>{@html markup}</div>`); the elements of that `<div>` are then compared by position only and never entered. An `{@html}` at the very top of a component has no element around it, so wrap it in one.
+When using `{@html}`, put the widget *inside* the HTML string rather than using the widget itself as the wrapping element, because Svelte stores its own comment markers as direct children of the container. You can place `{@html}` alongside other content (`<div><h3>{title}</h3>{@html markup}</div>`); in that case, the elements inside the `<div>` are compared by position only and never entered. If `{@html}` sits at the top level of a component with no surrounding element, wrap it in one.
 
-To render a web component on the server so it paints before its JavaScript loads, see [Web components](/docs/app/web-components).
+If you also want to server-render a web component so it paints before its JavaScript loads, see [Web components](/docs/app/web-components).
 
 ```svelte title=src/lib/SearchBox.svelte
 <script>
@@ -71,9 +71,9 @@ To render a web component on the server so it paints before its JavaScript loads
 
 ## Conflicts
 
-If a web component changes its children in a place Svelte's hydration *does* read, such as a custom element whose children use `{expressions}` or blocks, both can't win. Svelte binds nodes by position, so ogygia removes the nodes the component added and lets the island hydrate.
+If a web component mutates its children inside a subtree that Svelte's hydration *does* read (for example, a custom element whose children contain `{expressions}` or template blocks), both sides cannot win. Because Svelte binds nodes by position, ogygia removes the nodes the component added so the island can hydrate cleanly.
 
-It reports the conflict instead of hiding it. In development you get a console warning ([`ownership_conflict`](/e/ownership_conflict)) and a *conflict* finding in the devtools Hydration tab, naming the element and the fix: one of the three placements above, or a [lake](/docs/regions/lakes).
+Rather than hiding this, ogygia surfaces it immediately. In development, you will see a console warning ([`ownership_conflict`](/e/ownership_conflict)) and a *conflict* finding in the devtools Hydration tab, identifying the element and pointing you to the fix: one of the three placements above, or a [lake](/docs/regions/lakes).
 
 ```svelte title=src/lib/Rating.svelte
 <script>
@@ -89,6 +89,6 @@ It reports the conflict instead of hiding it. In development you get a console w
 
 ## data-ogygia-keep {#keep}
 
-On a plain element, `data-ogygia-keep` means *the live DOM owns this subtree*. Before the wake, on a hole answer, on a live update and on a navigation, ogygia matches the element and keeps it exactly as it is. With the SPA router, the same attribute carries layout chrome across navigations; see [Keep layout chrome](/docs/app/spa-router#keep).
+On a regular element, `data-ogygia-keep` tells ogygia that *the live DOM owns this subtree*. Before waking, on hole responses, on live updates, and across navigations, ogygia matches the element and preserves it untouched. When using the SPA router, the same attribute carries layout chrome across navigations; see [Keep layout chrome](/docs/app/spa-router#keep).
 
-The `keep` import attribute on an island is related but different: the island survives a navigation. Svelte still owns that island, so it is repaired and hydrated like any other. See [Client islands](/docs/regions/client-islands#keep).
+The `keep` import attribute on an island is related, but distinct: it preserves an island across navigations while Svelte still owns its DOM, meaning it is still repaired and hydrated like any other island. See [Client islands](/docs/regions/client-islands#keep).

@@ -1,17 +1,17 @@
 ---
 title: Web components
-summary: A web component can paint before its JavaScript loads when the server renders it. Put its server output inside {@html} in a host that stays Svelte markup, and the island around it still hydrates.
+summary: Render web components on the server so they paint before their JavaScript loads. Place the server-rendered declarative shadow root inside {@html} within a Svelte host element so the surrounding island still hydrates cleanly.
 related:
   - regions/dom-ownership
   - rewrite/elements
   - regions/client-islands
 ---
 
-A web component usually renders in the browser, once its definition loads. Until then its host is empty, or shows unstyled light DOM. Many component libraries can also render on the server: they give you HTML for the component, often as a [declarative shadow root](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/template#shadowrootmode) (`<template shadowrootmode="open">`). The browser turns that template into a real shadow root while it parses the page, so the component paints before any JavaScript runs.
+Normally, a web component only renders once its custom element definition loads in the browser, leaving its host blank or showing unstyled light DOM until then. Many component libraries support server rendering by outputting HTML, often as a [declarative shadow root](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/template#shadowrootmode) (`<template shadowrootmode="open">`). The browser parses that template directly into a shadow root as the page loads, so the component paints before any JavaScript executes.
 
-There are two ways to put that server output on an ogygia page. This page covers the simple one, the `{@html}` host pattern. The other is a pass over the HTML after Svelte renders it, [`rewrite()`](/docs/rewrite/overview) from `@ogygia/rewrite`.
+There are two ways to integrate server-rendered web components in ogygia. This page covers the simpler `{@html}` host pattern. For cases that need post-render HTML processing, use [`rewrite()`](/docs/rewrite/overview) from `@ogygia/rewrite`.
 
-In the example, a `Card` component wraps a library's `<x-card>`. On the server, `renderCard()` returns the card's declarative shadow root, and `{@html}` puts it inside the host. In the browser, `{@html}` gets an empty string.
+In the example below, `Card` wraps a library's `<x-card>` element. On the server, `renderCard()` returns the declarative shadow root and `{@html}` injects it inside the host; in the browser, `{@html}` evaluates to an empty string.
 
 ```svelte title=src/lib/Card.svelte
 <script lang="ts">
@@ -30,20 +30,20 @@ In the example, a `Card` component wraps a library's `<x-card>`. On the server, 
 
 ## Host rendering {#pattern}
 
-Write the host element in your Svelte markup as usual, as `Card` does above. Put the component's server output inside it with `{@html}`, and render nothing there in the browser.
+Write the host element as ordinary Svelte markup, just like `Card` above, inject the component's server output inside it with `{@html}`, and output an empty string on the client.
 
-- *The host stays Svelte markup.* Its attributes, event handlers and `bind:this` are Svelte's, as on any element.
-- *The server output goes inside `{@html}`.* On the server, `renderCard()` returns the declarative shadow template. The browser's parser turns it into the host's shadow root, so nothing of it is left in the light DOM. Keep the output to that template alone: a node it leaves in the light DOM is one Svelte doesn't expect, and the island fails hydration.
-- *In the browser the `{@html}` is empty.* When the island hydrates, Svelte finds nothing to compare there. `browser` is a build-time constant, so the browser build drops the `renderCard()` call, and the renderer with it when its module has no side effects.
-- *The light DOM is Svelte's.* The `<p>` in the example is slotted into the shadow root like any other child, and it stays reactive.
+- *The host stays Svelte markup.* Attributes, event listeners, and `bind:this` work just like on any other element.
+- *Server output goes inside `{@html}`.* On the server, `renderCard()` emits the declarative shadow template, which the browser parser converts into a shadow root without leaving extra nodes in the light DOM. Make sure the output contains only that template: any stray light-DOM node it leaves behind will cause Svelte hydration to fail.
+- *`{@html}` is empty in the browser.* When the island hydrates, Svelte finds nothing to reconcile there. Because `browser` is a build-time constant, the client bundler tree-shakes the `renderCard()` call (and the renderer module itself, provided it has no side effects).
+- *Light DOM remains Svelte's.* The `<p>` element in the example slots into the shadow root like any other child and stays fully reactive.
 
-When the component's definition loads, it finds its server shadow root already there and adopts it instead of rendering again. How it does that is up to the library; see [Avoid the traps](#traps).
+Once the custom element definition loads, it detects the existing server shadow root and adopts it rather than rendering from scratch. Exact adoption rules depend on the library; see [Pitfalls](#traps) below.
 
-The pattern works in a page's markup, inside an island (any `wake`), inside a lake and in a server island's answer. It also works after a navigation with the [SPA router](/docs/app/spa-router): the next page is parsed the same way the first one was, so its hosts get their shadow roots too.
+This pattern works in page markup, inside islands with any `wake` schedule, inside lakes, and in server island responses. It also works across navigations with the [SPA router](/docs/app/spa-router), since incoming pages are parsed the same way and receive their shadow roots automatically.
 
-Load the component definitions from `src/app.html`, so every page has them. The SPA router doesn't run scripts from the next page, in its `<head>` or its body. A definition script in one page's `<svelte:head>` would run on a full load of that page, but never for a visitor who reaches it by a client navigation, and its `<x-card>` would stay undefined. A module script runs after the page is parsed (see [Load definitions after the page is parsed](#load-order)).
+Load custom element definitions from `src/app.html` so they are available on every page. Because the SPA router does not execute `<script>` tags from incoming pages, placing a definition script in a single route's `<svelte:head>` would work on a direct page load, but fail when a visitor navigates there client-side, leaving `<x-card>` undefined. Use a module script so it runs after HTML parsing completes (see [Load definitions after the page is parsed](#load-order)).
 
-In the example, `src/app.html` loads the definitions, and a page uses `Card` as an island.
+In the example below, `src/app.html` loads the definitions and a route mounts `Card` as an island.
 
 ```html title=src/app.html
 <head>
@@ -63,30 +63,30 @@ In the example, `src/app.html` loads the definitions, and a page uses `Card` as 
 
 ## Compatibility {#fits}
 
-The pattern fits a component when both of these are true:
+The `{@html}` host pattern works when a component satisfies both of these requirements:
 
-- *It renders into a shadow root.* Its server output is a declarative shadow template and nothing else.
-- *Its light DOM is Svelte's, or empty.* The host's children are what you wrote in Svelte, and the component only shows them through `<slot>`s. It doesn't add, move or remove children of its own.
+- *It renders into a shadow root.* Its server output is solely a declarative shadow template.
+- *Its light DOM is owned by Svelte or empty.* The host's children come strictly from your Svelte template and are projected through `<slot>`s; the component does not insert, move, or remove light-DOM children on its own.
 
-Most design-system components built on shadow DOM fit: buttons, cards, badges, icons, dialogs.
+Most shadow-DOM design-system primitives (buttons, cards, badges, icons, dialogs) fit this model.
 
 ## rewrite() fallback {#use-rewrite}
 
-Use a [rewrite](/docs/rewrite/elements) with `rewrite()` for a component that does any of these:
+Reach for a [rewrite](/docs/rewrite/elements) with `rewrite()` when a component does any of the following:
 
-- *It renders into its light DOM.* A "scoped" component, or one with no shadow root, writes its markup next to your children. The server output leaves nodes in the light DOM, and Svelte's hydration trips on them.
-- *Its server render reads its children.* A carousel that counts its slides, or a list that sorts its items, needs the children while it renders. Inside `{@html}` the renderer runs before the children exist, so it sees none.
-- *It changes its light DOM when it upgrades.* A component that adds a backdrop, wraps its children or reorders them changes nodes Svelte's hydration reads. See [DOM ownership](/docs/regions/dom-ownership#conflicts).
+- *Renders into its light DOM.* "Scoped" components or components without a shadow root emit markup alongside your children, leaving extra light-DOM nodes that trip up Svelte hydration.
+- *Inspects its children during server rendering.* A carousel counting slides or a list sorting items needs its children present at render time, whereas `{@html}` executes before the children exist.
+- *Mutates its light DOM on upgrade.* Components that inject a backdrop, wrap children, or reorder nodes modify DOM that Svelte's hydration expects to walk. See [DOM ownership](/docs/regions/dom-ownership#conflicts).
 
-`rewrite()` runs after Svelte renders, sees each element whole, and in the browser puts back what hydration needs before anything hydrates. One site can use both: `{@html}` for the components that fit, `rewrite()` for the rest.
+`rewrite()` runs after Svelte finishes rendering, sees each element complete with its children, and restores whatever hydration expects in the browser before islands wake. You can mix both approaches in the same app: `{@html}` for compatible shadow-DOM components, and `rewrite()` for everything else.
 
 ## Pitfalls {#traps}
 
 ### Add the component's own classes to class {#class}
 
-Svelte writes the whole `class` attribute of a custom element when the island hydrates, and again on every change, so a class the component added to its own host is removed. Many libraries add one when they upgrade (`hydrated`, a mode, a state) and use it in their CSS, say to hide a host until it's ready.
+When an island hydrates (and on every subsequent update), Svelte rewrites the custom element's entire `class` attribute, wiping out any classes the web component added to itself. Many libraries attach upgrade classes (such as `hydrated`, a theme mode, or a state flag) and depend on them in CSS, for instance to unhide the element once ready.
 
-Add those classes to your own `class` list, so Svelte writes them too. A class that depends on the component's props has to be worked out the same way on the server and in the browser, without the renderer.
+Include those classes in your Svelte `class` expression so Svelte preserves them. Any class derived from props needs to be computed identically on both server and client without calling the SSR renderer.
 
 ```svelte title=src/lib/Card.svelte
 <script lang="ts">
@@ -112,7 +112,7 @@ Add those classes to your own `class` list, so Svelte writes them too. A class t
 
 ### Write the host id the library expects {#host-id}
 
-Some libraries adopt a server shadow root only when the host carries an id their server render wrote (an attribute such as `data-render-id`, with matching ids inside the template). Without it, the component renders again over the server root, and its content shows twice. If your library's server output puts an attribute on the host, write it on the host in Svelte, from the same inputs.
+Some libraries only adopt a server-rendered shadow root if the host element carries an identifier emitted by their SSR renderer (for example, `data-render-id`, paired with matching IDs inside the template). Without it, the component renders again on top of the server root and duplicates its content. If your library expects a host attribute, render it on the host in Svelte from the same inputs.
 
 ```svelte title=src/lib/Card.svelte
 <script lang="ts">
@@ -129,26 +129,26 @@ Some libraries adopt a server shadow root only when the host carries an id their
 
 ### Load definitions after the page is parsed {#load-order}
 
-Load the component definitions with a module script or a `defer` script, never with a blocking `<script>` in `<head>`. A definition that runs before the body is parsed upgrades each host as soon as its start tag is read, before the declarative template inside it. The component attaches its own shadow root, and the server's is dropped.
+Always load custom element definitions with a `type="module"` or `defer` script, never a render-blocking `<script>` in `<head>`. A definition that executes before the body finishes parsing upgrades each host as soon as its opening tag is encountered, before the declarative shadow template inside it is parsed, causing the component to attach a fresh shadow root and discard the server-rendered one.
 
 ### Count the CSS each copy carries {#css}
 
-A declarative shadow root holds its own `<style>`, so each instance carries the component's whole stylesheet. A page with fifty buttons sends the button CSS fifty times. Compression helps, but the browser still parses every copy. For a component with many instances per page, a light-DOM render with one shared stylesheet, through `rewrite()`, can make the smaller page.
+Every declarative shadow root embeds its own `<style>` tag, meaning each instance repeats the component's stylesheet. A page with fifty buttons ships that CSS fifty times. While HTTP compression mitigates wire size, the browser still parses every duplicate copy. For components rendered dozens of times per page, a light-DOM render sharing one stylesheet via `rewrite()` can produce a lighter page.
 
 ### A host kept across a navigation keeps its shadow root {#kept-host}
 
-When the SPA router keeps an element across a navigation (the same tag in the same place on both pages), a web component's host belongs to the component: ogygia keeps its live shadow root and its attributes, and doesn't apply the next page's server shadow root. Give the host a different `id` or `data-key` on each page when it should take the new page's render instead.
+When the SPA router reuses an element across navigations (same tag in the same position on both pages), a web component's host remains owned by the component: ogygia preserves its live shadow root and attributes rather than swapping in the incoming page's server shadow root. If you want the host to adopt the next page's render instead, give it a distinct `id` or `data-key` on each page.
 
 ### A closed shadow root is lost on a copied element {#closed-root}
 
-When the router, or a region update, brings in a new element, it copies it from the next page's HTML. An open declarative shadow root comes along. A closed one (`<template shadowrootmode="closed">`) doesn't: scripts can't read a closed root, so the copy has none, and whatever the root painted is gone. A closed root marked `shadowrootclonable` is the one exception.
+When the SPA router or a region update inserts a new element, it clones that element from the incoming HTML. Open declarative shadow roots are cloned automatically, but closed ones (`<template shadowrootmode="closed">`) are not: scripts cannot inspect a closed shadow root, so the cloned element ends up empty unless the template also specifies `shadowrootclonable`.
 
-In dev, ogygia warns [`closed_shadow_root_lost`](/e/closed_shadow_root_lost) when this happens. Pick one of these:
+In development, ogygia logs [`closed_shadow_root_lost`](/e/closed_shadow_root_lost) when this occurs. You can fix it in one of three ways:
 
-1. Use `shadowrootmode="open"`.
-2. Have the component attach its root itself (`attachShadow` in its constructor or `connectedCallback`), so the copy builds it again when it connects.
-3. Keep the element the same on both pages (the same tag in the same place, or the same `id` or `data-key`), so the router keeps it, and its root, instead of copying it.
+1. Switch to `shadowrootmode="open"`.
+2. Have the component attach its shadow root in JavaScript (`attachShadow` inside its constructor or `connectedCallback`) so cloned instances recreate it on connect.
+3. Keep the element matched across pages (same tag and position, or the same `id` or `data-key`) so the router moves the live element and its shadow root instead of cloning it.
 
 ## Svelte gaps
 
-The pattern relies on how Svelte hydrates `{@html}` and custom elements. The gaps that keep it from fitting every component (an `{@html}` whose server content left light-DOM nodes, declarative shadow roots created in the browser, and `class` on custom elements) are tracked in [sveltejs/svelte#19264](https://github.com/sveltejs/svelte/issues/19264).
+This pattern depends on how Svelte hydrates `{@html}` blocks and custom elements. The remaining limitations that prevent it from covering every component (such as `{@html}` leaving light-DOM nodes, client-created declarative shadow roots, and `class` handling on custom elements) are tracked in [sveltejs/svelte#19264](https://github.com/sveltejs/svelte/issues/19264).

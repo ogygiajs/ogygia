@@ -1,15 +1,15 @@
 ---
 title: Wired classes
-summary: static wire = import.meta.og.wire({ encode, decode }) tells a class how its instances cross into islands, and every island that gets one gets the same live object. A codec with an id keeps it across navigations.
+summary: Declare static wire = import.meta.og.wire({ encode, decode }) on a class to let its instances cross into islands as one shared live object. Add an id to persist that live instance across client-side navigations.
 related:
   - data-state/state-context
   - data-state/boundary
   - macros/overview
 ---
 
-What crosses into an island is a *serialized copy* of a prop, not a reference. A plain object survives that copy. A class instance doesn't: its prototype and methods are lost. A class opts in by declaring how it travels, with a codec in a static member named `wire`.
+Props passed into an island cross as *serialized copies* rather than live references. Plain data objects survive serialization intact, while class instances lose their prototype and methods. A class opts into crossing island boundaries by defining a codec on a static member named `wire`.
 
-`encode` turns an instance into data that can be serialized, and `decode` builds an instance back from that data. You write both, so nothing is guessed from the class's shape. Once a class has a codec, its instances can be island props and context values, and every island that holds one shares *one live object*, whose `$state` is reactive across all of them. [Share one live object](/docs/data-state/state-context#sharing-state) shows it in a page.
+`encode` converts a class instance into serializable plain data, and `decode` reconstructs an instance from that data. Because you provide both functions explicitly, ogygia never guesses from the class's structure. Once a class defines a `wire` codec, its instances can be passed as island props or context values, and every island receiving that instance shares *one live object* whose `$state` stays reactive across all of them. See [Share one live object](/docs/data-state/state-context#sharing-state) for a full page example.
 
 ```ts title=src/lib/cart.svelte.ts
 export class Cart {
@@ -28,45 +28,45 @@ export class Cart {
 
 ## Codecs {#codec}
 
-The codec has two required fields and two optional ones:
+A codec accepts two required fields and two optional fields:
 
 | Field | What it does |
 | --- | --- |
-| `encode(instance)` | Returns the data that crosses. It's serialized like any prop, so return plain data: use `$state.snapshot()` on `$state` fields. |
-| `decode(data)` | Builds an instance from that data. It runs in the browser once per instance, and on the server when a server island receives one. |
-| `id` | A name that keeps the instance alive across navigations in the tab. See [Keep it across navigations](#continuity). |
-| `merge(live, fresh)` | With `id`: folds the next page's server copy (`fresh`) into the instance the visitor already has (`live`). |
+| `encode(instance)` | Returns serializable data to send across the boundary. Return plain data, using `$state.snapshot()` for `$state` fields. |
+| `decode(data)` | Reconstructs an instance from the encoded payload. Runs once per instance in the browser, and on the server when a server island receives it. |
+| `id` | A unique identifier that keeps the live instance alive across navigations in the same tab. See [Persistence across navigations](#continuity). |
+| `merge(live, fresh)` | Used with `id`: merges fresh server data (`fresh`) into the visitor's existing live instance (`live`). |
 
-`encode` and `decode` are typed from each other, and `merge` from them, so a mistake shows in your editor.
+TypeScript infers the types of `encode`, `decode`, and `merge` from one another so mismatches are caught directly in your editor.
 
 ## Allowed places {#contract}
 
-`wire` is valid in exactly one place: a *static class member named `wire`*, set to the call, with exactly one argument. Everything else fails the build with [`macro_wire_misuse`](/e/macro_wire_misuse), which names the file, the line and what was written:
+`import.meta.og.wire(...)` is only valid in one syntactic position: a *static class property named `wire`* initialized to the call with exactly one argument. Any other form fails the build with [`macro_wire_misuse`](/e/macro_wire_misuse), reporting the file, line, and offending syntax:
 
-- a bare value (`const k = import.meta.og.wire`);
-- a call anywhere but a static member: an object property, a spread, an argument, an instance member;
-- a static member with another name;
-- a call with no argument, or more than one.
+- referencing it as a bare value (`const k = import.meta.og.wire`);
+- calling it outside a static class member (in an object literal, spread, function argument, or instance property);
+- naming the static member anything other than `wire`;
+- calling it with zero arguments or more than one argument.
 
-The class also has to be *exported* from a module your app compiles: `export class Cart`, `export { Cart }`, or `export default class Cart`. That's how the build finds it and registers it under its file and export name. An anonymous `export default class` with a codec fails the build ([`wire_class_anonymous`](/e/wire_class_anonymous)): give it a name. A `<script module>` in a `.svelte` file works too. A class declared somewhere the plugin doesn't compile, such as an installed package that doesn't list the file in `"ogygia.files"`, can't be sent ([`transportable_unregistered`](/e/transportable_unregistered)).
+The class must also be *exported* from a module compiled by your app: `export class Cart`, `export { Cart }`, or a named `export default class Cart`, so the build can register it by file and export name. An anonymous `export default class` with a codec fails with [`wire_class_anonymous`](/e/wire_class_anonymous); give the class a name. Exporting from a `<script module>` block in a `.svelte` file works too. Classes declared in files outside the plugin's compilation scope (such as an installed package that does not list the file in `"ogygia.files"`) cannot be transported ([`transportable_unregistered`](/e/transportable_unregistered)).
 
-An island that only receives an instance doesn't need to import the class: the build makes sure it loads. If it can't, the island fails with [`transportable_class_missing`](/e/transportable_class_missing); import the class as a value there.
+Islands that only receive a wired instance do not need to import its class explicitly; the build ensures the class module loads. If it cannot be loaded, the island fails with [`transportable_class_missing`](/e/transportable_class_missing), which you can resolve by importing the class as a runtime value.
 
 ## Design {#why-a-call}
 
-You might expect a computed key, `static [import.meta.og.wire] = …`. TypeScript doesn't allow it: a computed key on a class property must have a literal type or a `unique symbol` type, and `import.meta.og.wire` has neither, so it could never type-check. The call form type-checks. The build replaces the whole member and writes the real key into the compiled output:
+You might expect a computed property syntax like `static [import.meta.og.wire] = …`. TypeScript forbids this because computed keys on class properties require a literal type or `unique symbol`, neither of which `import.meta.og.wire` can be. The function-call form type-checks cleanly, and the build rewrites the entire member to the real symbol key in the compiled output:
 
 ```ts title="what the build writes"
 static [Symbol.for('ogygia.wire')] = { encode, decode };
 ```
 
-The key never appears in your source, so there's nothing to import, alias or leak. The member's name `wire` is what the build looks for.
+Because the underlying symbol never appears in your source, there is nothing to import, alias, or accidentally leak; the compiler simply keys off the `wire` member name.
 
 ## Persistence across navigations {#continuity}
 
-By default an instance lasts as long as the page. Give the codec an `id`, and it lasts for the session: the same live object follows the visitor across [SPA router](/docs/app/spa-router) navigations in the tab. On each new page the browser joins the server's fresh copy to the instance it already has and calls `merge`. Without `merge` the live instance wins, so a cart mid-edit beats a fresh read. Write `merge` to pull in what the server knows better.
+By default, a wired instance lives only for the current page. Providing an `id` in the codec scopes the instance to the browser tab session, carrying the same live object across [SPA router](/docs/app/spa-router) navigations. On each destination page, the browser matches the incoming server snapshot against the existing live instance and calls `merge`. Without a `merge` function, the live instance wins so in-progress user edits are never clobbered by a fresh read. Write `merge` when you want to adopt fresher server fields.
 
-No two classes may share an `id`; two classes with one `id` log an error in the browser, in every build ([`continuity_id_collision`](/e/continuity_id_collision)). [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation) covers the whole behavior.
+Each wired class must use a unique `id`; duplicate IDs log an error in the browser in every build ([`continuity_id_collision`](/e/continuity_id_collision)). See [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation) for full details.
 
 ```ts title=src/lib/cart.svelte.ts
 export class Cart {
@@ -91,6 +91,6 @@ export class Cart {
 
 ## Limits
 
-- *The server never remembers an instance.* Each request decodes fresh, so one visitor's object can't reach another's page. Create instances per request, in the page or in `load`.
-- *It doesn't cross into another app.* A wired instance can't pass into a [federated](/docs/federation/overview) fragment from another build ([`wired_class_foreign`](/e/wired_class_foreign)): pass its data instead.
-- *It's for classes.* A function crosses with [`import.meta.og.$`](/docs/data-state/boundary#functions), a store crosses on its own, and a component is a [held region](/docs/regions/held-regions).
+- *The server never caches instances.* Each request decodes a fresh instance so one visitor's state can never leak onto another visitor's page. Instantiate wired classes per request in your page or `load` function.
+- *Single-app boundary.* A wired instance cannot be passed into a [federated](/docs/federation/overview) fragment from a different build ([`wired_class_foreign`](/e/wired_class_foreign)); pass plain data instead.
+- *Classes only.* For functions, use [`import.meta.og.$`](/docs/data-state/boundary#functions); stores cross automatically, and server-rendered components use [held regions](/docs/regions/held-regions).

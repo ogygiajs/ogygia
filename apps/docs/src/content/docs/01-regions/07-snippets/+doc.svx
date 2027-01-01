@@ -1,15 +1,15 @@
 ---
 title: Snippets
-summary: Children and snippets you pass into an island work as they would on any component. Plain children freeze to server HTML, a named snippet hydrates inside the island, and region.snippet() builds one by hand.
+summary: Pass children and snippets into an island just like any other Svelte component. Plain children freeze to static server HTML, named snippets hydrate inside the island, and region.snippet() lets you build one by hand.
 related:
   - regions/client-islands
   - regions/timing-nesting
   - data-state/boundary
 ---
 
-An island's props are serialized into the page, and a snippet is a function, which can't be serialized. Yet `<Tabs>{@render children()}</Tabs>`, a `{#snippet header()}` passed to an island, and a wrapper that forwards its children into an island all work. ogygia sends every snippet given to an island across as a *region*, the same idea behind every marked component.
+Island props have to be serialized into the page, and snippets are functions, which normally cannot be serialized. Even so, `<Tabs>{@render children()}</Tabs>`, a `{#snippet header()}` passed to an island, and a wrapper component that forwards its children into an island all work out of the box. ogygia sends every snippet handed to an island across the boundary as a *region*, using the same underlying mechanism as any marked component.
 
-You don't call anything for this. Write children and snippets the way you always do:
+You do not need any extra syntax for this. Write children and snippets the way you normally would:
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -31,25 +31,25 @@ You don't call anything for this. Write children and snippets the way you always
 
 ## Snippet transport {#how-a-snippet-crosses}
 
-ogygia picks one of two ways, based on how you wrote the content, not on what it renders:
+ogygia chooses one of two transport modes based on how you wrote the content, rather than what it renders:
 
-- *Static.* Children written straight between the island's tags, without a `{#snippet}` around them, render *once on the server*. The island adopts that HTML in place, so nothing reruns and nothing ships. This suits prose, a code block or markup with no behavior.
-- *Live.* Every named `{#snippet}` you write between an island's tags compiles to its own entry and *hydrates inside the island*, whatever its body renders. It renders on the server like everything else, then becomes interactive where it lands. Snippet parameters work, and each call's arguments travel with it. A named snippet with no parameters, passed to a plain component, is compiled the same way, so it stays live when a wrapper forwards it into an island.
+- *Static.* Children written directly between an island's opening and closing tags (without a `{#snippet}` block) render *once on the server*. The island adopts that HTML in place, so nothing reruns in the browser and no extra JavaScript ships. This is ideal for prose, code blocks, or static markup.
+- *Live.* Every named `{#snippet}` written inside an island's tags compiles to its own entry and *hydrates inside the island*, regardless of what its body renders. It renders on the server like everything else and then becomes interactive where it mounts. Snippet parameters work as expected, and each call's arguments travel along with it. A parameterless named snippet passed to a plain component is compiled the same way, so it stays live if a wrapper forwards it into an island.
 
-A named snippet that can't be compiled on its own freezes to static HTML instead. That happens when it reads a variable from an enclosing `{#each}`, `{#await}` or `{@const}` that isn't one of its own parameters, or a host variable that the host changes. Snippets in files under `node_modules` are never compiled to entries.
+If a named snippet cannot be compiled on its own, it falls back to static HTML instead. This happens when it references a variable from an enclosing `{#each}`, `{#await}`, or `{@const}` that is not one of its own parameters, or when it reads a host variable that the host mutates. Snippets defined inside `node_modules` are never compiled into separate entries.
 
-Islands nested inside *static* content keep working, in plain children and in a snippet that froze. They render as full islands and wake on their own, even though the content around them is frozen.
+Islands nested inside *static* content still work, both in plain children and in frozen snippets. They render as full islands and wake on their own schedule, even though the surrounding markup is frozen.
 
-A live snippet is part of the island that renders it:
+A live snippet belongs to the island that renders it:
 
-- An island inside it hydrates with that island, as if it were in the island's own template.
-- A server island inside it stays deferred: its fallback ships with the page, and its HTML arrives on its schedule.
-- A lake inside it stays static, and an island inside that lake wakes on its own schedule.
-- It can render the host's top-level snippets, and read the host's `<script module>` imports and values.
-- It reads the page's context, on the server and in the browser.
-- The island sets `data-hydrated` and fires `ogygia:hydrated` only after its live snippets have hydrated too.
+- An island inside it hydrates alongside that island, just as if it lived in the island's own template.
+- A server island inside it stays deferred: its fallback ships with the page, and its HTML arrives on its own schedule.
+- A lake inside it stays static, while any island inside that lake wakes on its own schedule.
+- It can render the host's top-level snippets and read the host's `<script module>` imports and values.
+- It can read the page's context on both the server and the client.
+- The parent island sets `data-hydrated` and fires `ogygia:hydrated` only after its live snippets have finished hydrating too.
 
-In the example, the `row` snippet hydrates inside the `List` island, and each `Star` in it hydrates with `List`.
+In the example below, the `row` snippet hydrates inside the `List` island, and each `Star` inside it hydrates along with `List`.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -68,7 +68,7 @@ In the example, the `row` snippet hydrates inside the `List` island, and each `S
 
 ## Wrapper components {#forward-children-through-a-wrapper}
 
-A plain component (not an island) can forward its children into an island. The crossing happens at the island's boundary, so the wrapper is ordinary Svelte with nothing special in it.
+A plain component (one that is not an island) can forward its children straight into an island. Because the boundary crossing happens at the island itself, the wrapper stays ordinary Svelte with no special annotations.
 
 ```svelte title=src/lib/CardShell.svelte
 <script>
@@ -81,11 +81,11 @@ A plain component (not an island) can forward its children into an island. The c
 
 ## Captured values {#captures}
 
-A snippet crossing into an island is rendered from the values it reads, captured when the page renders. Like any prop, that's a copy: changing the host's variable later doesn't change the island.
+When a snippet crosses into an island, the values it reads are captured at render time. Like any serialized prop, this is a snapshot: changing the host's variable later does not update the island.
 
-- *A `$store` read* inside a crossing snippet is captured as the store's value at render time. The build rewrites it and warns with the file and line ([`snippet_store_snapshot`](/e/snippet_store_snapshot)). To silence it, read the store into a plain variable outside the snippet. For a value that stays live across islands, use a [wired class](/docs/data-state/state-context#sharing-state).
-- *`$$props` and `$$restProps`* belong to the host and can't be captured, so reading them in a crossing snippet fails the build ([`snippet_reads_dollar_props`](/e/snippet_reads_dollar_props)). Read what you need into a plain variable first.
-- *A plain function* (an event handler) passed as a prop never crosses. Only snippets do. The server build marks every snippet, so the server stops with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross), naming the prop. Mark the function with `import.meta.og.$` instead.
+- *`$store` reads* inside a crossing snippet capture the store's value at render time. The build rewrites the read and emits a warning with the file and line number ([`snippet_store_snapshot`](/e/snippet_store_snapshot)). To silence the warning, read the store into a plain variable outside the snippet. If you need reactive state shared across islands, use a [wired class](/docs/data-state/state-context#sharing-state).
+- *`$$props` and `$$restProps`* belong to the host and cannot be captured, so reading them inside a crossing snippet fails the build ([`snippet_reads_dollar_props`](/e/snippet_reads_dollar_props)). Extract the specific values you need into plain variables first.
+- *Plain functions* (such as event handlers) passed as props never cross the boundary; only snippets do. Because the server build marks every snippet, passing a plain function causes the server to fail with [`function_prop_cannot_cross`](/e/function_prop_cannot_cross), naming the offending prop. Wrap the function with `import.meta.og.$` instead.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -102,15 +102,15 @@ A snippet crossing into an island is rendered from the values it reads, captured
 
 ## region.snippet() {#region-snippet}
 
-When you need a snippet made from raw HTML, use `region.snippet()`, the counterpart of `region()` for snippets. It mirrors Svelte's `createRawSnippet`, but the result is a region snippet: you can `{@render}` it, and it can cross into an island.
+When you need to construct a snippet from raw HTML, use `region.snippet()`, the snippet counterpart to `region()`. It mirrors Svelte's `createRawSnippet`, but produces a region snippet that you can both `{@render}` directly and pass across an island boundary.
 
-Pass an existing snippet that takes no parameters, and it's frozen as static content. This form renders the snippet with Svelte's server renderer, so it works only on the server; in the browser it throws [`region_snippet_on_client`](/e/region_snippet_on_client). Or pass `{ render, setup?, captures? }`, which works on both sides. It's like the object `createRawSnippet`'s function returns, except that `render` and `setup` get the captures as arguments:
+If you pass an existing parameterless snippet, it freezes to static HTML. Because this form invokes Svelte's server renderer, it only works on the server; calling it in the browser throws [`region_snippet_on_client`](/e/region_snippet_on_client). Alternatively, you can pass `{ render, setup?, captures? }`, which works on both server and client. It follows the same shape as the object returned by `createRawSnippet`, except `render` and `setup` receive the captured values as arguments:
 
-- `captures` is an array of inputs. They must be serializable, like island props.
-- `render` gets the captures as its arguments and returns the HTML. ogygia wraps it in one `<ogygia-snippet style="display:contents">` element, so it doesn't need a single root.
-- `setup` gets that wrapping element and the captures, and runs in the browser after mount. Its return value is ignored, so it can't return a cleanup. It's dropped when the snippet crosses a boundary, since a frozen snippet has nothing to start.
+- `captures` is an array of inputs that must be serializable, just like island props.
+- `render` receives the captures as arguments and returns an HTML string. ogygia wraps the output in a single `<ogygia-snippet style="display:contents">` element, so you do not need a single root node.
+- `setup` receives that wrapping element along with the captures, and runs in the browser after mount. Its return value is ignored (so it cannot return a cleanup function), and it is dropped when the snippet crosses a boundary since a frozen snippet has no client lifecycle to run.
 
-In the example, `Toolbar` gets two region snippets: `label` is the page's `badge` snippet frozen to HTML, and `stamp` is built from a `render` function with one capture.
+In the example below, `Toolbar` receives two region snippets: `label` is the page's `badge` snippet frozen to HTML, and `stamp` is built from a `render` function with one captured value.
 
 ```svelte title=src/routes/+page.svelte
 <script>
