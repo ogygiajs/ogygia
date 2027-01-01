@@ -5,6 +5,9 @@
  * @packageDocumentation
  */
 
+/** The profiler's path (`devtools({ profiler: { path } })`), defined by the plugin for the dock. */
+declare const __OGYGIA_PROFILER_BASE__: string | undefined;
+
 /** The profiler's path in this app. */
 export const PROFILER_BASE: string =
 	typeof __OGYGIA_PROFILER_BASE__ !== 'undefined' ? __OGYGIA_PROFILER_BASE__ : '/__profiler';

@@ -125,8 +125,7 @@
 					{/if}
 				{/each}
 				{#each l.nodes as n (n.n.key + n.x + n.y + 'n')}
-					{@const h = href(n.n)}
-					<a href={h ?? undefined} class:dead={!h}>
+					<a href={href(n.n) ?? undefined} class:dead={!href(n.n)}>
 						<g
 							class="node"
 							class:hot={n.n.hot}
