@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/devtools/profiler'
-summary: span(), instrument() and tag(), for naming your own server work inside a profiled request.
+summary: span(), instrument(), and tag() for measuring and labeling your own server work inside a profiled request.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+This page is generated from the package's `.d.ts` files on every build, so the signatures, descriptions, and examples below always match the source.
 
 > MODULE: @ogygia/devtools/profiler

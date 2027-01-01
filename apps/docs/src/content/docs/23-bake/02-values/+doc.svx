@@ -1,13 +1,13 @@
 ---
 title: Serialization
-summary: A baked result is written into the module with devalue, so it can hold Dates, Maps, Sets, RegExps, BigInts, typed arrays and repeated or circular references, not only JSON. A function, a symbol or a class instance fails the build.
+summary: Baked results are serialized into JavaScript expressions with devalue, supporting Dates, Maps, Sets, RegExps, BigInts, typed arrays, and shared or circular references. Functions, symbols, and custom class instances fail the build.
 related:
   - bake/functions
   - bake/overview
   - data-state/boundary
 ---
 
-A bake's result becomes source code: the build writes it in place of the call as a JavaScript expression. It does that with [devalue](https://github.com/sveltejs/devalue)'s `uneval`, the same library Kit uses for `load` data, so a result can be much more than JSON.
+Every baked return value becomes JavaScript source code inlined directly in place of the macro call. `@ogygia/bake` uses `uneval` from [devalue](https://github.com/sveltejs/devalue) (the same serializer SvelteKit uses for `load` data), so baked values can hold far richer types than plain JSON.
 
 ```ts title=src/lib/holidays.ts
 import { loadHolidays } from '$lib/server/holidays';
@@ -21,25 +21,25 @@ export const holidays = import.meta.og.bake(async () => {
 
 ## Supported values
 
-- JSON values: strings, numbers, booleans, `null`, plain objects and arrays.
-- `undefined`, `NaN`, `Infinity`, `-0` and `BigInt`.
-- `Date`, `RegExp`, `Map` and `Set`, nested in any way.
-- Typed arrays such as `Uint8Array`, and `ArrayBuffer`.
-- Repeated and circular references: an object that appears twice is one object in the output, and a cycle stays a cycle.
-- A getter is read once, at build, and its value is written.
+- Standard JSON types: strings, numbers, booleans, `null`, plain objects, and arrays.
+- `undefined`, `NaN`, `Infinity`, `-0`, and `BigInt`.
+- `Date`, `RegExp`, `Map`, and `Set`, nested arbitrarily.
+- Typed arrays (such as `Uint8Array`) and `ArrayBuffer`.
+- Shared and circular references: an object referenced twice remains a single shared instance in the output, and cycles are preserved.
+- Getters, which are evaluated once at build time and written as plain property values.
 
-The result is written as a literal, so it's an ordinary value of the module, built when the module loads. A frozen object comes back unfrozen.
+Because the output is emitted as a regular JavaScript expression reconstructed when the module loads, frozen objects (`Object.freeze`) come back unfrozen.
 
 ## Errors
 
-A result devalue can't write fails the build with [`macro_bake_not_serializable`](/e/macro_bake_not_serializable), naming the file, the line and what kind of value it was (`Cannot stringify a function`, `Cannot stringify arbitrary non-POJOs`). It doesn't say where in the result the value sits yet ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). That's:
+Returning a value that `devalue` cannot serialize fails the build with [`macro_bake_not_serializable`](/e/macro_bake_not_serializable), reporting the file, line, and type error (`Cannot stringify a function`, `Cannot stringify arbitrary non-POJOs`). The exact property path inside the returned object is not yet included in the error message ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). Unsupported values include:
 
-- a function, anywhere in the result;
-- a symbol;
-- an instance of your own class, or of any class that isn't one of the built-ins above;
-- a promise nested inside the result (the top-level promise of an `async` function is awaited, so it's fine).
+- functions anywhere in the return value;
+- symbols;
+- custom class instances (any class other than the supported built-ins above);
+- nested promises (the top-level promise returned by an `async` function is awaited automatically, so that works fine).
 
-bake produces data. If you need a class instance at run time, bake its data and construct it where it's used. In the example, baking `new Catalog(…)` would fail, so the module bakes the entries and builds the `Catalog` when it loads.
+`bake` is meant for data. If you need a class instance at runtime, bake its underlying data and instantiate the class when the module loads. For example, instead of baking `new Catalog(…)`, bake the raw entries and construct `Catalog` from them:
 
 ```ts title=src/lib/catalog.ts
 import { Catalog } from '$lib/catalog-class';

@@ -1,17 +1,17 @@
 ---
 title: Formats
-summary: 'The exact shape of everything flags reads or writes: which names are allowed, the cache keys it records, its cookies and query parameters, the optional response header, and how a visitor is hashed into a bucket.'
+summary: 'Exact wire formats for @ogygia/flags: allowed identifiers, vary keys, cookies and query parameters, the optional response header, and the deterministic bucketing hash.'
 related:
   - flags/caching
   - flags/overrides
   - flags/reference/defaults
 ---
 
-You'll rarely need these by hand. They're here for when you debug a cookie, write a tool that reads one, or check what a CDN keyed on.
+You will rarely need these formats by hand, but they serve as a reference when debugging cookies, building custom tooling, or verifying CDN cache keys.
 
 ## Names
 
-Each name flags takes has its own set of characters and length:
+Each identifier in `@ogygia/flags` has a specific character set and length limit:
 
 | What | Characters | Length |
 | --- | --- | --- |
@@ -21,20 +21,20 @@ Each name flags takes has its own set of characters and length:
 | Assignment name | `A-Z a-z 0-9 _ . : @ / -` | 1 to 96 |
 | Variant | `A-Z a-z 0-9 _ . : @ / -` | 1 to 64 |
 
-A flag in a namespace is named `<namespace>/<name>`, and the whole name still has to fit in 96 characters. A name with a character outside its set throws [`flags_name_invalid`](/e/flags_name_invalid). An instance id outside its set throws [`flags_id_invalid`](/e/flags_id_invalid).
+Namespaced flags take the form `<namespace>/<name>`, and the combined string must still fit within 96 characters. Any name violating its character set or length limit throws [`flags_name_invalid`](/e/flags_name_invalid); an invalid instance id throws [`flags_id_invalid`](/e/flags_id_invalid).
 
 ## Varies
 
-When a render reads a flag, flags records it under a name a cache can key on, called a *vary*. A flag `hero` on the instance `main` is recorded as `flag@main:hero`, with the variant the render got.
+Every flag read during a render is recorded under a cache key name called a *vary*. For example, reading `hero` on instance `main` records `flag@main:hero` alongside its resolved variant.
 
 | Vary | Value |
 | --- | --- |
-| `flag@<id>:<name>` | The variant the render read. A read that can't be shared, such as a QA override, is recorded as per visitor instead. |
-| `flag@<id>:<name>~v` | A hash of the payload, when the payload isn't the `fallback`. |
+| `flag@<id>:<name>` | The resolved variant. Unshareable reads (such as QA overrides) are marked per-visitor instead. |
+| `flag@<id>:<name>~v` | A hash of the payload, recorded only when the payload differs from `fallback`. |
 
-You can get these names from code with `member.vary` and `member.withValue.vary`.
+Access these vary keys programmatically via `member.vary` and `member.withValue.vary`.
 
-## og-a {#og-a}
+## og-a
 
 ```
 og-a    = "3." base64url(payload) "." base64url(mac)
@@ -43,13 +43,13 @@ entry   = name "~" variant "~" revision36 "~" week36
 mac     = HMAC-SHA256(secret, "flags:stored\0" payload), first 16 bytes
 ```
 
-`og-a` keeps the variants a visitor was given that can't be worked out again from their browser id. Each entry has the flag's name, its variant, the flag's `revision`, and the week the entry was last stamped. Both numbers are in base 36, and the week is the days since the epoch divided by 7, rounded down.
+`og-a` stores sticky assignments that cannot be recomputed from `og-vid` alone. Each entry encodes the flag name, variant, `revision`, and last-stamped week (both numbers in base 36, where week is `Math.floor(daysSinceEpoch / 7)`).
 
-The cookie is `HttpOnly`, `SameSite=Lax` and `path=/`, and its `Max-Age` is `maxAge` days. If the value doesn't parse, or none of your listed secrets verifies it, flags ignores the whole cookie.
+The cookie is set with `HttpOnly`, `SameSite=Lax`, `path=/`, and `Max-Age` equal to `maxAge` days. If parsing fails or none of the configured secrets verify the MAC, the entire cookie is ignored.
 
-## og-exp and og-qa {#og-exp}
+## og-exp and og-qa
 
-QA overrides travel in two places, the `og-exp` cookie and a QA link's `og-qa` parameter. Both use the same signed form:
+QA overrides use the same signed envelope in both the `og-exp` cookie and the `og-qa` link parameter:
 
 ```
 value = "1." base64url(json) "." base64url(mac)
@@ -57,37 +57,37 @@ json  = { "e": { name: variant, … }, "a"?: { "traits"?, "holdout"?, "fresh"?, 
 mac   = HMAC-SHA256(secret, "flags:qa\0" json), first 16 bytes
 ```
 
-The cookie is `HttpOnly`, `SameSite=Lax` and `path=/`, and it lasts an hour at most. A link lasts for its `ttl`, seven days at most.
+The `og-exp` cookie is `HttpOnly`, `SameSite=Lax`, `path=/`, with a maximum lifetime of one hour. QA links expire after their `ttl`, capped at seven days.
 
-The `og-exp` query parameter is a list of `name:variant` pairs separated by commas, such as `?og-exp=hero:bold`. Each pair is split on its last `:`. An empty value clears the cookie.
+The `og-exp` query parameter accepts comma-separated `name:variant` pairs (such as `?og-exp=hero:bold`), splitting each pair on its last `:`. Passing an empty value clears the cookie.
 
 ## og-as
 
-`og-as` makes a request act as a different visitor, for QA. It's a list of `key:value` pairs separated by commas, such as `?og-as=holdout:1`. Each pair is split on its first `:`.
+`og-as` impersonates visitor attributes for QA using comma-separated `key:value` pairs (such as `?og-as=holdout:1`), splitting each pair on its first `:`.
 
 | Key | Value |
 | --- | --- |
-| `traits.<name>` | JSON when it parses, text otherwise. |
-| `holdout` | `1` (held) or `0`. |
-| `fresh` | `1`: a new random identity for the request. |
+| `traits.<name>` | Parsed as JSON when valid, otherwise treated as a plain string. |
+| `holdout` | `1` (forced into holdouts) or `0` (forced out of holdouts). |
+| `fresh` | `1` assigns a new random identity for the request. |
 
-## The header option {#header}
+## The header option
 
-Sometimes you want to see which variants a response had in your CDN logs. Set `defineFlags({ header: 'og-variants' })`, and every response that read the instance's flags carries a header that lists them, including pages served from the page store:
+To log active flag variants in your CDN access logs, enable `defineFlags({ header: 'og-variants' })`. Every response that read flags from that instance (including page store hits) will carry the header:
 
 ```
 og-variants: hero=bold, cms:a1=v2
 ```
 
-Each entry is a flag's name, without the instance prefix, and the variant the response read. Entries are separated by `, `, and payload varies (`~v`) aren't listed. The header's name has to be a valid HTTP field name (a token, as RFC 9110 defines it) of up to 64 characters, or it throws [`flags_name_invalid`](/e/flags_name_invalid).
+Entries are comma-separated `name=variant` pairs without the instance prefix, omitting payload varies (`~v`). The header name must be a valid RFC 9110 HTTP token up to 64 characters long, or `defineFlags` throws [`flags_name_invalid`](/e/flags_name_invalid).
 
-A postrender edge strips `og-*` response headers before they reach the browser, so this header only shows up in CDN logs and stored copies. Flags doesn't count exposures from it.
+Because a postrender edge strips `og-*` response headers before replying to the browser, this header appears in CDN logs and stored copies without leaking to clients. It is purely informational and does not trigger exposures.
 
-With `header` set, responses also carry `Server-Timing: flags;dur=<ms>`, the time spent deciding flags for the request and any [requests made on its behalf](/docs/core/request-model#request-chains). On the dev server, every response that read flags carries it whether `header` is set or not, with `desc="hero=bold by weights, …"`.
+When `header` is enabled, responses also include `Server-Timing: flags;dur=<ms>` reporting total evaluation time across the request and its [request chain](/docs/core/request-model#request-chains). On the dev server, this timing header is always emitted whenever flags are read, along with `desc="hero=bold by weights, …"`.
 
 ## Hashing
 
-To put a visitor in a bucket without storing anything, flags hashes a salt and the visitor's key into a number from 0 to 9999, hundredths of a percent:
+Pure splits map a salt and visitor key deterministically onto an integer from 0 to 9999 (hundredths of a percent):
 
 ```
 pct(s) = fmix32(fnv1a32(utf8(s))) mod 10000
@@ -95,15 +95,15 @@ pct(s) = fmix32(fnv1a32(utf8(s))) mod 10000
 
 | Step | Salt |
 | --- | --- |
-| Holdout | `"\0h" scope "~" revision ":" key`, where `scope` is the instance id or the layer's name |
-| Layer lane | `"\0l" layer "~" revision ":" key`, mapped onto the layer's lanes (its slices of traffic) |
+| Holdout | `"\0h" scope "~" revision ":" key`, where `scope` is the instance id or layer name |
+| Layer lane | `"\0l" layer "~" revision ":" key`, mapped across the layer's lanes |
 | Traffic | `"\0t" name "~" revision ":" key` |
 | Split | `name "~" revision ":" key` |
 
-Split and traffic use independent salts, so whether a visitor gets into an experiment has no bearing on which arm they get once they're in.
+Traffic and split use independent salts so admission into an experiment is uncorrelated with variant assignment.
 
-The split is laid out so a ramp moves as few visitors as possible. Control takes the bottom of the range, and the treatments are laid from the top down, with the last-declared one at the very top. If you raise the last-declared treatment's weight and lower control's by the same amount, the only visitors who move are ones going from control into that treatment. A rollout's `on` is the bottom of the range, so raising its percentage only adds visitors.
+Variant buckets are laid out to minimize churn during ramps: control occupies the bottom of the 0 to 9999 range, while treatments stack from the top down with the last-declared treatment at the very top. Raising the last-declared treatment's weight while lowering control's by the same amount shifts visitors exclusively from control into that treatment. For boolean rollouts, `on` occupies the bottom of the range, so raising the percentage only adds visitors.
 
-The key is the browser id, `og-vid`, for most flags, and the user's `sub` for a flag with `identity: 'user'`. A visitor with no key reads control, `by: 'no-identity'`.
+The hashed key is `og-vid` for browser-scoped flags and `sub` for `identity: 'user'` flags. Visitors lacking the required key receive control with `by: 'no-identity'`.
 
-`fnv1a32`, `fmix32` and the whole decision are exported from [`@ogygia/flags/pure`](/docs/flags/api/pure).
+`fnv1a32`, `fmix32`, and the full pure evaluation logic are exported from [`@ogygia/flags/pure`](/docs/flags/api/pure).

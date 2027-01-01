@@ -1,28 +1,28 @@
 ---
 title: Foreign islands
-summary: A peer's islands wake on your page with their code loaded from the peer, closed over the peer's own Svelte. Your page loads code only from the origins you listed as peers, the peer serves its assets with CORS, and only plain data crosses between the two builds.
+summary: A peer's islands hydrate on your page using JavaScript loaded directly from the peer, closed over the peer's own Svelte runtime. Your page only loads code from configured peer origins, the peer serves its built assets with CORS headers, and only plain data crosses between builds.
 related:
   - federation/shared-state
   - data-state/boundary
   - regions/client-islands
 ---
 
-A fragment's HTML holds the peer's islands, written by the peer's build. When the page loads, your runtime imports each one from the peer's origin and hydrates it through a function the peer's build exports, which runs with the peer's own copy of Svelte. Your page can carry islands from three builds on three Svelte versions, and each wakes on its own team's schedule. The `federation()` plugin keeps those exports in the peer's build, so every app that serves fragments lists it.
+A federated fragment contains islands compiled by the peer's own build. When your page loads in the browser, ogygia's runtime dynamically imports each island from the peer's origin and hydrates it through a function exported by the peer's build, closed over the peer's own copy of Svelte. A single page can host islands from three separate builds running three different Svelte versions, each waking on its own team's schedule. The `federation()` Vite plugin preserves those hydration exports in the peer's build, which is why every app serving fragments must include it.
 
 ## Asset origin
 
-The browser loads a fragment's island code, CSS, images and the peer's runtime *straight from the peer*, not through your app. Only the server-to-server call and the fetch of a [deferred region](/docs/federation/remote-regions#deferred-regions) go through your server. When the peer answers, it makes every asset URL in the fragment absolute against the origin it answers on:
+The browser fetches a fragment's island modules, CSS, images, and peer runtime *directly from the peer*, not proxied through your app. Only the initial server-to-server call and [deferred region](/docs/federation/remote-regions#deferred-regions) hole requests pass through your server. When the peer renders a fragment, it resolves every asset URL in the HTML to an absolute URL using the origin it answers on:
 
-- the peer's `ORIGIN` environment variable, on adapter-node;
-- without one, the host your app called, from the request's `Host` header. Adapter-node then also assumes `https`.
+- the peer's `ORIGIN` environment variable when running on `adapter-node`;
+- otherwise, the host your app used to call it (from the incoming `Host` header), with `adapter-node` also assuming `https`.
 
-So if your app calls the peer at an internal address, such as `https://cms.internal`, and the peer sets no `ORIGIN`, the fragment tells the browser to load `https://cms.internal/_app/immutable/…`, which it can't reach, and every island and stylesheet from that peer fails. A run on `examples/mfe` showed it: with the shell calling the cms under a host the browser couldn't reach, the cms island logged [`island_load_failed`](/e/island_load_failed) and stayed as server HTML.
+If your app calls a peer over an internal address such as `https://cms.internal` and the peer does not set `ORIGIN`, the fragment instructs the browser to load `https://cms.internal/_app/immutable/…`. Because visitors cannot reach internal hostnames, every island and stylesheet from that peer fails to load. In `examples/mfe`, calling `cms` via an unreachable host causes the cms island to log [`island_load_failed`](/e/island_load_failed) and stay frozen as static server HTML.
 
-Pick one of these:
+You have three ways to configure this cleanly:
 
-- *Call the peer at its public address.* `peers.cms.origin` is `https://cms.example.com`, the address the browser can load. Everything else stays at its defaults.
-- *Call it internally, and give it a public `ORIGIN`.* The peer runs with `ORIGIN=https://cms.example.com`, so its asset URLs name that host, while `peers.cms.origin` stays `https://cms.internal` for the server-to-server call. The peer's default [audience](/docs/federation/keys#audience) is now the public host, so list both hosts in its `audience`. Also list the public address as a second `origin` on your side, `origin: ['https://cms.internal', 'https://cms.example.com']`: the peer's [nested server islands](/docs/federation/remote-regions#nested-server-islands) then point at that address, and your app forwards only URLs on one of the peer's origins. [Mounted](/docs/federation/mounts#forms) form posts then fail: a mount sends the peer's first `origin` as the post's `Origin`, and the peer's Kit refuses one that isn't its own `ORIGIN` with a 403. If you mount the peer, add the internal origin to its Kit `csrf.trustedOrigins`, or list the public address first.
-- *Serve the built files from a public CDN.* With Kit's `paths.assets` set to the CDN, island code, CSS and the runtime are already absolute and stay on the CDN, with [CORS](#cors). URLs the peer's server answers itself, such as image-endpoint files and server islands, still use the answering origin. Your page learns the CDN as a code origin only from static page regions and mounts, so for widgets and deferred regions also list the CDN, last, as one of the peer's `origin` entries ([Code origins](#code-origins)).
+- *Call the peer at its public address.* Set `peers.cms.origin` to `https://cms.example.com`, an address both your server and visitors' browsers can reach. Everything else works with default settings.
+- *Call the peer internally, and set a public `ORIGIN` on the peer.* Run the peer with `ORIGIN=https://cms.example.com` so its asset URLs point to the public domain while `peers.cms.origin` keeps using `https://cms.internal` for server-to-server calls. Because the peer's default [audience](/docs/federation/keys#audience) is now its public host, list both hosts in its `audience` array. On the shell side, also add the public address as a second entry in `origin` (`origin: ['https://cms.internal', 'https://cms.example.com']`), because the peer's [nested server islands](/docs/federation/remote-regions#nested-server-islands) will point at the public address and your shell only forwards hole URLs matching one of the peer's configured origins. Watch out for [mounted](/docs/federation/mounts#forms) form posts in this setup: a mount sends the peer's first `origin` as the `Origin` header, and SvelteKit rejects any `Origin` that does not match `ORIGIN` with a 403. If you mount the peer, add the internal origin to the peer's `csrf.trustedOrigins`, or place the public address first.
+- *Serve built assets from a public CDN.* When SvelteKit's `paths.assets` points to a CDN, island modules, CSS, and the runtime already have absolute CDN URLs (served with [CORS](#cors)). Endpoints answered by the peer server itself, such as image routes and server islands, still use the peer's answering origin. Because your page only discovers the CDN as an allowed code origin from static page regions and mounts, you must also list the CDN last in the peer's `origin` array if you use widgets or deferred regions ([Code origins](#code-origins)).
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -46,15 +46,15 @@ export const { cms } = federate({
 
 ## Code origins
 
-Your runtime imports island code only from your page's own origin, Kit's `paths.assets`, and the origins your server writes on the runtime's script. Federation adds two kinds: every `origin` of every peer in your `federate({ peers })`, replicas included, and the runtime origin a page fragment names, taken only from an answer that came from that peer's own origins and only for a static `peer.page()` or a mount rendered with this page. Island code from anywhere else is refused with [`island_code_refused`](/e/island_code_refused), and the island stays as its server HTML.
+To prevent arbitrary script injection, your client runtime only imports island code from your page's own origin, SvelteKit's `paths.assets`, and the origins explicitly stamped onto the runtime script by your server. Federation adds two sources to that allowlist: every `origin` configured under `federate({ peers })` (including replicas), and the runtime origin reported by a page fragment (accepted only when the response came from that peer's configured origins, and only for static `peer.page()` calls or mounts rendered with the page). Any attempt to load island code from an unlisted origin is blocked with [`island_code_refused`](/e/island_code_refused), leaving the island as static server HTML.
 
-A peer whose built files live on its own origin needs nothing more. When they live on another host, such as a CDN set as its Kit `paths.assets`, only static page regions and mounts are covered, since their fragments name a runtime on that host. A widget's answer names no runtime, and a deferred region's HTML arrives after the page was written, so their islands on the CDN are refused with `island_code_refused`. List the CDN as the last of the peer's `origin` entries to cover them. Every extra entry is also a [replica](/docs/federation/caching#replicas), though: a read that fails on the peer, with no answer or a 5xx, is tried against the CDN too, signed for its host and with its own `timeout`, and fails there with a 502 and [`federation_peer_answer_invalid`](/e/federation_peer_answer_invalid) naming the CDN instead of the peer's own status. A public address listed as a second `origin`, above, is the peer itself, so a read that fails over to it is answered properly. A region whose code points anywhere else came from markup that isn't the peer's render, and is refused on purpose.
+If a peer serves its built files from its own origin, nothing extra is needed. If its assets live on a separate CDN via `paths.assets`, only static page regions and mounts learn that CDN origin automatically (since their fragment documents include a `runtime` URL). Widget responses do not carry a `runtime` URL, and deferred region HTML arrives after the page script has already been written, so their CDN-hosted islands would be blocked with `island_code_refused`. Adding the CDN as the final entry in the peer's `origin` array authorizes it, with one caveat: every extra `origin` entry also acts as a [replica](/docs/federation/caching#replicas). If a read fails on the peer with no response or a 5xx, failover will try the CDN next (signed for the CDN's host and with its own `timeout`), failing with a 502 and logging [`federation_peer_answer_invalid`](/e/federation_peer_answer_invalid) against the CDN instead of reporting the peer's original error. By contrast, listing the peer's public address as a second `origin` (as shown above) points to the peer itself, so failover answers cleanly. Any region pointing to an unknown origin did not come from a trusted peer render and is blocked intentionally.
 
 ## CORS
 
-A peer's island code is loaded by a page on another origin, through a dynamic `import()`, which makes it a CORS request. The peer must answer its built files under `/_app/immutable/` (with Kit's default `appDir`) with `Access-Control-Allow-Origin`, usually `*`, since they're public, content-hashed files. So must its `/_app/ogygia.json`, the map your runtime reads when one of the peer's islands arrives without its file named. Without the header, each foreign island's import fails (Chromium says "Failed to fetch dynamically imported module"; Firefox and WebKit word it differently), and the island stays as server HTML.
+Because a peer's island modules are loaded from another origin via dynamic `import()`, browsers enforce CORS. The peer must serve its built assets under `/_app/immutable/` (using SvelteKit's default `appDir`) with an `Access-Control-Allow-Origin` header, typically `*` since these are public, content-hashed files. The same header is required on `/_app/ogygia.json`, the manifest your runtime fetches if a peer island arrives without an explicit module path. Without this header, every foreign island import fails (Chromium reports "Failed to fetch dynamically imported module", while Firefox and WebKit use their own wording), and the island stays inert server HTML.
 
-Put the header on the peer's CDN or reverse proxy. A plain adapter-node server doesn't set it, and Kit's hooks don't run for its static files. Wrapping the built handler works:
+Configure this header on the peer's CDN or reverse proxy. A bare `adapter-node` server does not add CORS headers, and SvelteKit hooks do not run for static build assets. You can wrap the generated Node handler to add them:
 
 ```js title=server.js
 import { createServer } from 'node:http';
@@ -74,24 +74,24 @@ createServer((req, res) => {
 }).listen(Number(process.env.PORT ?? 3000));
 ```
 
-Checks that only read HTML can't catch a missing header: keep a real-browser test that loads a page with a foreign island and waits for it to wake.
+HTML-only tests will not catch missing CORS headers, so maintain a real-browser test that loads a page with a foreign island and verifies that it hydrates.
 
 ## What crosses
 
-An island's props cross from the peer's server render to its hydration in your page as data, under the same rules as any [island prop](/docs/data-state/boundary#what-crosses). Between two builds, a few things can't cross:
+An island's props travel from the peer's server render to its client hydration on your page following the same serialization rules as any [island prop](/docs/data-state/boundary#value-types). Across separate builds, however, a few things cannot cross:
 
-- *Snippets and children.* A fragment is finished HTML, so you can't pass your own markup into a peer's island.
-- *Wired classes.* A [wired](/docs/macros/wire) object from another build can't revive in another Svelte runtime, so it throws [`wired_class_foreign`](/e/wired_class_foreign). Pass its data.
-- *Kit's public env.* A peer island that imports `$app/env/public` reads an empty env on your page, never yours, and says [`kit_env_missing`](/e/kit_env_missing) ([#2221](https://github.com/ogygiajs/ogygia/issues/2221)). Pass the value as a prop.
+- *Snippets and children.* A federated fragment is finished HTML, so you cannot pass your own Svelte snippets or children into a peer's island.
+- *Wired classes.* A [wired](/docs/macros/wire) class instance from one build cannot be revived inside another build's Svelte runtime and throws [`wired_class_foreign`](/e/wired_class_foreign). Pass plain data instead.
+- *SvelteKit's public env.* A peer island importing `$app/env/public` sees an empty environment object on your page (never yours) and logs [`kit_env_missing`](/e/kit_env_missing) ([#2221](https://github.com/ogygiajs/ogygia/issues/2221)). Pass any needed configuration values as props.
 
-State that two teams' islands share on one page goes through [`SharedState`](/docs/federation/shared-state), which holds plain data by name, page-wide.
+When islands from different teams need to share live client-side state on the same page, use [`SharedState`](/docs/federation/shared-state), which shares plain data page-wide by name.
 
 ## Page store
 
-On the peer's server, `page` from `$app/state` is the peer's page. In your browser, a peer island hydrates inside your document, and the same read returns *your* page: your route, params and `page.data`. So an island that reads `page.data` paints the peer's value on the server and repaints with yours after hydration. The URL matches only for a [mount](/docs/federation/mounts) under the peer's `base`: a `peer.page('/solar')` placed on your home page rendered with `page.url` at `/cms/solar` on the peer, and reads `/` once it hydrates.
+During server rendering on the peer, `page` from `$app/state` reflects the peer's own page. Once that island hydrates in the browser inside your document, reading `page` returns *your* shell's page, including your route, params, and `page.data`. An island that reads `page.data` will therefore render the peer's data on the server and overwrite it with yours upon hydration. Even `page.url` only matches for a [mount](/docs/federation/mounts) under the peer's `base`: a `peer.page('/solar')` embedded on your home page renders with `page.url` set to `/cms/solar` on the server, then reads `/` after hydrating.
 
-When the peer's island comes from a dev build, the peer's own `vite dev`, ogygia warns once per island with [`foreign_page_read`](/e/foreign_page_read), naming the island and its origin, when it reads `page.params`, `page.route`, `page.data`, `page.form` or `page.error`. It doesn't warn for `page.url`, `page.status` and `page.state`, which match on a mount, but not on a page placed as a region. Pass the value the island needs as a prop instead.
+When a peer island comes from a dev server (`vite dev`), ogygia logs [`foreign_page_read`](/e/foreign_page_read) once per island (naming the island and its origin) whenever it reads `page.params`, `page.route`, `page.data`, `page.form`, or `page.error`. It does not warn for `page.url`, `page.status`, or `page.state`, which match on a mount (though not when a page is embedded as a region). Pass whatever values the island needs explicitly as props instead.
 
 ## Context
 
-A [context](/docs/data-state/state-context#context) a peer's page or layout sets reaches that page's islands on your page too, as it does on the peer's own door. It stops at the fragment's edge: it never reaches your chrome, and your context never reaches the peer's islands.
+Any [context](/docs/data-state/state-context#context) set by a peer's page or layout reaches that page's islands on your page just as it does on the peer's own site. Context stops strictly at the fragment boundary: it never leaks into your shell chrome, and your shell's context never reaches into the peer's islands.
