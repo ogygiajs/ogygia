@@ -71,7 +71,7 @@ The request log runs whether anyone logs in or not, invisibly, so the dashboard 
 
 The secret comes from the `secret` option, or from `OGYGIA_PROFILER_SECRET`, read when the profiler loads on the server's first request (with `onDemand`, the first request to `/__profiler`). It must be at least 16 bytes. What `/__profiler` answers depends on the secret:
 
-- *No secret*: a plain-text 404, "ogygia profiler is installed but disabled". (Its text says `ogygia({ profiler: { secret } })`; the option is `devtools({ profiler: { secret } })`, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
+- *No secret*: a plain-text 404, "ogygia profiler is installed but disabled". It says to set `OGYGIA_PROFILER_SECRET` or `devtools({ profiler: { secret } })`.
 - *A secret under 16 bytes*: the server prints [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) when the profiler loads, nobody can log in, send `x-profiler-key` or profile with `x-profile`, and `/__profiler` is passed on to your app, which usually answers its own 404 page ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). When the profiler seems missing, send the server one request and then check its log.
 - *16 bytes or more*: the login page.
 

@@ -92,7 +92,7 @@ A build with the dock listed prints [`devtools_on_in_build`](/e/devtools_on_in_b
 
 ## First look
 
-Start the dev server and open any page with `csr = false`. Click *og devtools* at the bottom right to open the dock, or press *Alt+O* (not yet on a Mac, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In the *Lens* tab, press *show overlay* to see every region outlined on the page, with a list of each one's kind, wake, JS cost and state beside it.
+Start the dev server and open any page with `csr = false`. Click *og devtools* at the bottom right to open the dock, or press *Alt+O* (*Option+O* on a Mac). In the *Lens* tab, press *show overlay* to see every region outlined on the page, with a list of each one's kind, wake, JS cost and state beside it.
 
 Then open `/__profiler` in another tab, and profile the same page by its path to see where its server render spent its time. With `profiler: true`, the dock's *Profiler* tab runs the same profile without leaving the page.
 

@@ -104,7 +104,7 @@ A dock left open when a page loads draws its own text during that load, and the 
 
 The tabs are a real tab list, so a screen reader announces them as tabs with the open one selected. Text in the dock meets 4.5:1 contrast.
 
-On a Mac, *Option+O* types `ø`, and the dock checks for the letter `o`, so the shortcut doesn't open it there with most keyboard layouts. Click the launcher instead. This is a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
+The shortcut goes by the O key's place on the keyboard, so *Option+O* opens the dock on a Mac too, though it types `ø`.
 
 ## Tabs
 

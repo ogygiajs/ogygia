@@ -149,6 +149,6 @@ Set *path* (this page by default) and *renders* (1 to 50, default 5), then press
 
 A few limits:
 
-- When the tab can't reach the profiler, it says "The SSR profiler isn't mounted" and suggests `ogygia({ profiler: true })`. That advice is wrong: `ogygia()` has no `profiler` option and the build refuses it. Turn the profiler on with `devtools({ profiler: true })`, as above. This is a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
-- The tab looks for the profiler at `/__profiler` only. If you set the profiler's `path` option to something else, or a build has no profiler secret (so `/__profiler` answers 404), the tab shows the same "isn't mounted" message ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
+- When the tab can't reach the profiler, it says "The SSR profiler isn't mounted" and suggests `devtools({ profiler: true })`.
+- The tab looks for the profiler at its `path` option (`/__profiler` by default). A build with no profiler secret answers 404 there, so the tab shows the same "isn't mounted" message.
 - In a build, the profiler is behind its login. Log in at `/__profiler` in the same browser first.

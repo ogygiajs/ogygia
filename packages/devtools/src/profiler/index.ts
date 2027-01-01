@@ -2,7 +2,7 @@
  * The drop-in, production-safe SSR profiler for SvelteKit. Configured ENTIRELY in
  * vite.config.ts — never wired in hooks:
  *
- *     ogygia({ profiler: true })          // or { profiler: { secret, path, … } }
+ *     devtools({ profiler: true })        // or { profiler: { secret, path, … } }
  *
  * `ogygia.handle()` reads that config (through the plugins' server halves,
  * `ogygia:server/server-plugins`) and dynamically imports + mounts this internally, so hooks.server.ts stays
@@ -7018,7 +7018,7 @@ class Profiler {
 		// looks like the profiler is broken. This tells the developer exactly what to set.
 		if (!this.#disabled && !this.ui_enabled && !this.dev && this.secret === '' && on_ui_path) {
 			return new Response(
-				`ogygia profiler is installed but disabled: set OGYGIA_PROFILER_SECRET (or \`ogygia({ profiler: { secret } })\`) to enable the UI in production.`,
+				`ogygia profiler is installed but disabled: set OGYGIA_PROFILER_SECRET (or \`devtools({ profiler: { secret } })\`) to enable the UI in production.`,
 				{
 					status: 404,
 					headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
@@ -7425,7 +7425,7 @@ class Profiler {
 
 /**
  * Build a profiler handle. INTERNAL — the profiler is configured in vite.config.ts
- * (`ogygia({ profiler: true })`) and `ogygia.handle()` constructs + mounts this itself.
+ * (`devtools({ profiler: true })`) and devtools' server half constructs + mounts this itself.
  * Kept as a named export only so the handle's lazy import can reach it; it is not a
  * public entry point.
  *

@@ -34,7 +34,7 @@ With the profiler turned on (`devtools({ profiler: true })`), *and the server* i
 
 A slow request also gets *profile it on the server*, which profiles that exact path (three renders) and shows where its time went. *full server report ↗* opens the profiler's report of the whole stretch.
 
-Untick *and the server* to record the browser alone. Without the profiler, the box isn't there. The tab looks for the profiler at `/__profiler` only, so a profiler moved to another `path` isn't found ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In a build, log in to it in the same browser first.
+Untick *and the server* to record the browser alone. Without the profiler, the box isn't there. The tab looks for the profiler at its `path` option (`/__profiler` by default). In a build, log in to it in the same browser first.
 
 ## Report
 
