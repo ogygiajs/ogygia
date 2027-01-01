@@ -54,11 +54,11 @@ export const docs = site({
 
 ## Sitemap
 
-`emit.sitemap({ base?, origin? })` lists every page in the sidebar tree, in reading order, as `<url><loc>…</loc></url>` with the origin and base in front. Plain links in the outline aren't pages and aren't listed. It answers with `content-type: application/xml`.
+`emit.sitemap({ base?, origin? })` lists every page in the sidebar tree, in reading order, as `<url><loc>…</loc></url>` with the origin and base in front. A plain link in the outline is listed when it points at a page of this site (its `href` starts with `/`, not `//`), with the origin in front; a link elsewhere isn't. A page the tree names twice is listed once. It answers with `content-type: application/xml`.
 
 ## llms.txt {#llms}
 
-`emit.llms({ base?, origin?, title?, description? })` writes an [llms.txt](https://llmstxt.org) index: a `#` heading with the title, the description as a quote, then the pages as a list of links with their summaries. Pages and links at the top of the tree go under `## Pages`; each top-level group gets its own `##` heading, with the pages of groups inside it listed under it. `title` defaults to the site's `data.title`, then to `Documentation`; `description` to `data.description`. It answers as `text/plain`.
+`emit.llms({ base?, origin?, title?, description? })` writes an [llms.txt](https://llmstxt.org) index: a `#` heading with the title, the description as a quote, then the pages as a list of links with their summaries. A link to a page of this site gets the origin in front, like the pages do; a link elsewhere is written as it is. Pages and links at the top of the tree go under `## Pages`; each top-level group gets its own `##` heading, with the pages of groups inside it listed under it. `title` defaults to the site's `data.title`, then to `Documentation`; `description` to `data.description`. It answers as `text/plain`.
 
 ```ts title=src/routes/llms.txt/+server.ts
 import { docs } from '$lib/docs.server';

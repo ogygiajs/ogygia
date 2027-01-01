@@ -1,4 +1,4 @@
-import type { NavItem, NavLeaf, NavTree } from './types.ts';
+import type { NavItem, NavTree } from './types.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 const FRONTMATTER_BLOCK_RE = /^﻿?---\r?\n[\s\S]*?\r?\n---\r?\n?/;
@@ -18,20 +18,24 @@ function xml_escape(s: string): string {
 	);
 }
 
-function leaves_of(items: NavTree): NavLeaf[] {
-	const out: NavLeaf[] = [];
+function own_page(href: string): boolean {
+	return href.startsWith('/') && !href.startsWith('//');
+}
+
+function own_hrefs(items: NavTree, out: string[] = []): string[] {
 	for (const item of items) {
-		if (item.kind === 'leaf') out.push(item);
-		else if (item.kind === 'group') out.push(...leaves_of(item.items));
+		if (item.kind === 'group') own_hrefs(item.items, out);
+		else if (item.kind === 'leaf' || own_page(item.href)) out.push(item.href);
 	}
 	return out;
 }
 
-/** A sitemap.xml over every leaf, nested groups included. A leaf's `href` is root-relative, so its
- *  URL is `origin + href`. */
+/** A sitemap.xml over every page of this site the tree names, once each: its leaves and its links
+ *  to its own pages, nested groups included (a link elsewhere is left out). An `href` of one is
+ *  root-relative, so its URL is `origin + href`. */
 export function build_sitemap(tree: NavTree, origin: string): string {
-	const urls = leaves_of(tree)
-		.map((l) => `  <url><loc>${xml_escape(origin + l.href)}</loc></url>`)
+	const urls = [...new Set(own_hrefs(tree))]
+		.map((href) => `  <url><loc>${xml_escape(origin + href)}</loc></url>`)
 		.join('\n');
 	return `${dedent`
 		<?xml version="1.0" encoding="UTF-8"?>
@@ -44,7 +48,8 @@ export function build_sitemap(tree: NavTree, origin: string): string {
 function bullet(item: NavItem, origin: string): string | null {
 	if (item.kind === 'leaf')
 		return `- [${item.title}](${origin + item.href})${item.summary ? `: ${item.summary}` : ''}`;
-	if (item.kind === 'link') return `- [${item.label}](${item.href})`;
+	if (item.kind === 'link')
+		return `- [${item.label}](${own_page(item.href) ? origin + item.href : item.href})`;
 	return null;
 }
 

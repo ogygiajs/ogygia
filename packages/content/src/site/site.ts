@@ -177,7 +177,7 @@ export interface Site {
 	search: SearchBrain;
 	/** Machine-facing serializations — each mints a GET handler for a `+server.ts`. */
 	emit: {
-		/** `sitemap.xml` over every leaf. Pass `origin` for correct absolute URLs when prerendered. */
+		/** `sitemap.xml` over every leaf and every outline link to one of the site's own pages. Pass `origin` for correct absolute URLs when prerendered. */
 		sitemap: (opts?: EmitOptions) => EmitHandler;
 		/** `llms.txt` index (llmstxt.org) from the nav tree. */
 		llms: (opts?: LlmsEmitOptions) => EmitHandler;
