@@ -1,17 +1,17 @@
 ---
 title: Quickstart
-summary: Build a static page with one interactive island and one server island, from an empty route to a working page in about five minutes.
+summary: Go from an empty SvelteKit route to a static page with one interactive client island and one server island in about five minutes.
 related:
   - start/install
   - regions/client-islands
   - regions/server-islands
 ---
 
-This is the shortest path to a working page: plain server HTML, one island that hydrates, and one server island that fills in after the page loads. You need a SvelteKit app. If you don't have one, `npx sv create my-app` makes one.
+This guide is the fastest way to see ogygia in action: a plain server-rendered page, one interactive island that hydrates on the client, and one server island that fills in after the page loads. You'll need a SvelteKit app to start with (if you don't have one handy, run `npx sv create my-app`).
 
 ## 1. Add ogygia
 
-If you already followed [Install](/docs/start/install), skip to step 2. Otherwise, install the package and give your coding agent the ogygia skill, then ask it to wire ogygia into the app. It adds the Vite plugin and the server handle, and writes the two hook files. [Install](/docs/start/install#install-the-package) explains each change, if you'd rather make them by hand.
+If you already completed [Install](/docs/start/install), jump straight to step 2. Otherwise, install `ogygia`, copy its agent skill into your repo, and ask your coding agent to wire ogygia into the app. That sets up the Vite plugin, the server handle, and both hook files. If you'd rather make those edits by hand, [Install](/docs/start/install#manual-install) walks through each one.
 
 ::: code-group
 
@@ -29,11 +29,11 @@ cp node_modules/ogygia/skill/SKILL.md .claude/skills/ogygia/
 
 :::
 
-## 2. Turn off Kit's client
+## 2. Turn off SvelteKit's client
 
-To try it, set `csr = false` in one section's `+layout.ts`. Now no route in that section ships Kit's client, and each of its pages is plain server HTML until you mark something. The rest of your app stays as it is.
+Start by setting `csr = false` in a `+layout.ts` for one section of your app. Every route under that layout now ships as plain server HTML without SvelteKit's client runtime, while the rest of your app keeps working exactly as before.
 
-In a new app with nothing to keep, you can put it in the root `+layout.ts` instead and cover every route. In an existing app, move one route at a time, as [Install](/docs/start/install#one-route) explains.
+In a brand-new app, you can put this in the root `+layout.ts` to cover every route right away. In an existing app, it's better to migrate one route at a time, as explained in [Install](/docs/start/install#incremental-adoption).
 
 ```ts title=src/routes/demo/+layout.ts
 export const csr = false;
@@ -41,7 +41,7 @@ export const csr = false;
 
 ## 3. Write a normal component
 
-Nothing in this component is specific to ogygia.
+There's nothing ogygia-specific about the component itself. Write it like any regular Svelte 5 component:
 
 ```svelte title=src/lib/Counter.svelte
 <script>
@@ -54,9 +54,9 @@ Nothing in this component is specific to ogygia.
 
 ## 4. Mark the import
 
-Add `with { wake: 'load' }` to the import. That attribute is the whole opt-in: `Counter` becomes an island, and everything else on the page stays static HTML.
+Add `with { wake: 'load' }` to the import statement. That single attribute is the entire opt-in: `Counter` becomes an island, while everything else on the page stays static HTML.
 
-Props work as usual, as long as they are data the server can serialize. A function can't be a prop, because it can't travel to the browser. [Pass data into an island](/docs/regions/client-islands#props) lists what crosses.
+Props work just like usual, as long as the server can serialize them. Functions can't be passed as props because they can't be serialized across the server-to-browser boundary. See [Pass data into an island](/docs/regions/client-islands#props) for the full list of supported types.
 
 ```svelte title=src/routes/demo/+page.svelte
 <script>
@@ -71,9 +71,9 @@ Props work as usual, as long as they are data the server can serialize. A functi
 <Counter start={3} />
 ```
 
-## 5. Run it and look
+## 5. Run it and inspect the output
 
-Start the dev server with `npm run dev` and open `/demo`. The button counts. The widget below is a real island on this page, marked `wake: 'load'` the same way. Its time stamp is written by an `$effect`, so it shows the moment the island woke:
+Start your dev server with `npm run dev` and open `/demo`. The button increments as expected. The widget below is a live island right here on this page, marked with `wake: 'load'` the exact same way. Its timestamp is populated inside an `$effect`, showing the moment hydration finished:
 
 <script>
   import LoadLive from '$lib/demos/LoadLive.svelte' with { wake: 'load' };
@@ -83,13 +83,13 @@ Start the dev server with `npm run dev` and open `/demo`. The button counts. The
   <LoadLive/>
 </div>
 
-Open the page source. The heading and paragraph are plain HTML. The button's HTML is there too, wrapped in an `<ogygia-region>` element, which is how the runtime finds the island. Turn JavaScript off and reload: the page looks the same, and only the button stops counting.
+Now view the page source. The heading and paragraph are plain HTML, and the button's markup is there too, wrapped inside an `<ogygia-region>` custom element so the runtime knows where the island lives. Try disabling JavaScript and reloading: the page still renders identically, and only the button stops counting.
 
 ## 6. Change when it wakes
 
-The word you give `wake` decides when the island's JavaScript loads and runs. Change it and nothing else about the page changes. Try `wake: 'interaction'`: the counter now loads no JavaScript until you hover, focus or click it, and that click still counts.
+The `wake` value controls when the island downloads and hydrates its JavaScript, without changing anything else on the page. Switch it to `wake: 'interaction'` and the counter ships zero JavaScript until you hover, focus, or click it. Even the very first click gets replayed, so it still counts.
 
-The other words are `'idle'`, `'visible'` and a media query. [Timing and nesting](/docs/regions/timing-nesting#schedules) explains each one.
+You can also wake islands on `'idle'`, `'visible'`, or a CSS media query. See [Timing and nesting](/docs/regions/timing-nesting#schedules) for every option.
 
 ```svelte title=src/routes/demo/+page.svelte
 <script>
@@ -106,9 +106,9 @@ The other words are `'idle'`, `'visible'` and a media query. [Timing and nesting
 
 ## 7. Add a server island
 
-Some parts depend on who is asking but don't need to be interactive, like a greeting. Mark that import `render: 'deferred'` and it becomes a server island: the page ships with a fallback, and the browser fetches the real HTML from the server after the page loads. It ships no JavaScript.
+Sometimes a piece of UI is personalized for the current visitor, like a greeting, but doesn't need any client-side interactivity. Mark that import with `render: 'deferred'` to turn it into a server island: the page initially ships with a fallback, and the browser fetches the rendered HTML from the server after load. No component JavaScript is sent to the client.
 
-`requestEvent()` gives the server island the request it renders for, so it can read `locals` or cookies. `Fallback` types the `ogygiaFallback` snippet you pass at the call site. [Server islands](/docs/regions/server-islands) covers both.
+Inside a server island, `requestEvent()` gives you access to the incoming request so you can read `locals` or cookies, and `Fallback` types the `ogygiaFallback` snippet passed from the parent. Check out [Server islands](/docs/regions/server-islands) for the full details.
 
 ```svelte title=src/lib/Greeting.svelte
 <script lang="ts">
@@ -143,7 +143,7 @@ Some parts depend on who is asking but don't need to be interactive, like a gree
 
 ## Where to go next
 
-- [Regions](/docs/regions/overview): the one idea behind islands, server islands, lakes and held regions.
-- [Client islands](/docs/regions/client-islands): what props can carry, boot islands, and named imports from a package.
-- [Data and remote functions](/docs/data-state/remote-functions): give an island a server to talk to.
-- [SPA router](/docs/app/spa-router): page changes with no reload, already on.
+- [Regions](/docs/regions/overview): the shared mental model behind client islands, server islands, lakes, and held regions.
+- [Client islands](/docs/regions/client-islands): supported prop types, boot islands, and importing islands from external packages.
+- [Data and remote functions](/docs/data-state/remote-functions): talking to the server from inside an island.
+- [SPA router](/docs/app/spa-router): smooth client-side navigation without full page reloads, enabled by default.

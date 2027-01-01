@@ -12,32 +12,35 @@ RunsOnce(inits) == inits <= 1
 \* failing) no longer keeps the failure: the next read loads it again". Nothing it keeps is a failure.
 NeverKept(kept) == kept # "failed"
 
-\* Live sources: "The collection subscribes on its first full read" ... "before it reads the source,
-\* so a change made during that read isn't missed." A first read out while it follows is subscribed.
+\* Live sources: "The collection opens its live subscription on the first full read" ... "*before*
+\* reading the initial snapshot, so changes occurring during that read are never missed." A first
+\* read out while it follows is subscribed.
 SubscribedFirst(reading, subscribed) == reading => subscribed
 
-\* "When live() throws, the connection has dropped" ... "is logged, and the collection subscribes
-\* again". Each drop is said; that each failed read again is said too is a code fact, not quoted.
+\* "If `live()` throws, the subscription is treated as dropped" ... "is logged, and the collection
+\* reconnects". Each drop is said; that each failed read again is said too is a code fact, not
+\* quoted.
 DropSaid(said, seen) == said = seen
 
-\* "It reads the whole source again each time, so nothing changed meanwhile is lost. It never gives
-\* up while the app runs." "so a change made during that read isn't missed." A collection that
-\* follows its source and is behind it catches up, unless it stops following.
+\* "On each reconnect, it re-reads the full source so no intermediate changes are lost, and it
+\* continues retrying as long as the process is running." "so changes occurring during that read are
+\* never missed." A collection that follows its source and is behind it catches up, unless it stops
+\* following.
 Behind(followed, cat, src) == followed /\ cat # src
 Caught(followed, cat, src) == ~followed \/ cat = src
 
-\* "It reads the whole source again each time, so nothing changed meanwhile is lost." The quote is
+\* "On each reconnect, it re-reads the full source so no intermediate changes are lost." The quote is
 \* about a reconnect; past a replaced collection it backs this only loosely. A catalog never goes
 \* back to an older version of the source than it holds.
 NeverBack(cat, next) == next >= cat
 
-\* "When the iterable ends, the collection stops following and keeps what it has." Once it ended, no
-\* retry waits and no connection is open.
+\* "If the async iterable completes normally, the collection stops listening and keeps its current
+\* state." Once it ended, no retry waits and no connection is open.
 EndStops(ended, retrying, open) == ended => ~retrying /\ ~open
 
-\* Dev reloading: "A collection whose module runs again is replaced: the old one closes its live
-\* subscription." A replaced collection holds no connection; that it holds no retry is a code fact,
-\* not quoted.
+\* Dev reloading: "When a collection module re-evaluates, its previous instance is replaced and any
+\* active live subscription on the old instance is closed." A replaced collection holds no
+\* connection; that it holds no retry is a code fact, not quoted.
 ClosesOnReplace(replaced, open, retrying) == replaced => ~open /\ ~retrying
 
 \* "Runs once before the first read." and "the next read loads it again": a read waiting on the

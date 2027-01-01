@@ -7,25 +7,27 @@ EXTENDS Prelude
 
 Control == "control"
 
-\* "A layer makes its members mutually exclusive: each visitor has one lane in each layer, and a lane
-\* belongs to at most one member." No visitor is in two members' lanes of one layer.
+\* "A layer enforces mutual exclusion by giving each visitor a single lane in the layer and letting
+\* each experiment claim a disjoint slice of lanes." No visitor is in two members' lanes of one
+\* layer.
 LayerExclusive(in_one, in_other) == ~(in_one /\ in_other)
 
 \* "Raising the last-declared treatment, or any treatment of a two-variant flag, moves visitors only
-\* from control into it", and "raising traffic adds visitors without moving anyone already in". Any
-\* other change that moves an assigned visitor is said with `flags_split_moved`. A visitor's arm after
-\* a ramp is the one before, or it left control for an arm the ramp raised, or the change was said.
+\* from control into it", and "increasing `traffic` admits new visitors without shifting anyone
+\* already assigned". Any other change that moves an assigned visitor is said with
+\* `flags_split_moved`. A visitor's arm after a ramp is the one before, or it left control for an arm
+\* the ramp raised, or the change was said.
 RampMonotone(before, after, into, said) ==
     said \/ before = after \/ (before = Control /\ after \in into)
 
-\* "Origin and the edge run the same code for pure flags, so they can't disagree: origin's own split
-\* calls the same `decidePure` the edge does." For a pure member, `decidePure` answers what the floor does, for every visitor.
+\* "Origin and edge cannot drift because both execute the exact same `decidePure` implementation."
+\* For a pure member, `decidePure` answers what the floor does, for every visitor.
 PureIsFloor(pure, floor) == pure = floor
 
-\* "Outside `[start, end)` a member reads its control", for every visitor.
+\* "Outside `[start, end)`, the member resolves to its control", for every visitor.
 ScheduleBounded(outside, got) == outside => got = Control
 
-\* "An `identity: 'user'` member hashes `sub`, which no edge sees, so it is never pure."
+\* "Because an `identity: 'user'` flag hashes `sub` (which an edge cannot read), it is never pure."
 PureExcludesUser(user, pure) == user => ~pure
 
 \* "One arm per person across browsers", and an anonymous visitor reads "control, by: 'no-identity'".
@@ -34,32 +36,32 @@ PureExcludesUser(user, pure) == user => ~pure
 UserAcrossBrowsers(person, got, without_browser) ==
     IF person THEN got = without_browser ELSE got = Control
 
-\* "The browser key is core's `og-vid`, always": "edge and origin agree by construction", whatever
-\* the app's `visitor` returns. Origin's arm for a request is the arm the edge decides from its
-\* `og-vid`.
+\* "The browser key is always core's `og-vid` cookie": "origin and edge always hash the same cookie
+\* with the same code and agree by construction", whatever the app's `visitor` returns. Origin's arm
+\* for a request is the arm the edge decides from its `og-vid`.
 KeyIsEdgeKey(origin, edge) == origin = edge
 
-\* "The edge and origin mint `og-vid` only under the one consent rule the page's `og-vary` header
-\* carries."
+\* "Because the consent rule travels in the page's `og-vary` header, the edge enforces the exact same
+\* rule as origin: it only mints `og-vid`."
 MintOnlyWithConsent(minted, rule_holds) == minted => rule_holds
 
-\* "An edge log record names `og-vid` only under that same rule."
+\* "only logs `og-vid` in CDN access logs when consent is present."
 LogOnlyWithConsent(logged, rule_holds) == logged => rule_holds
 
-\* "Once the consent cookie no longer says `yes`, a browser's `og-vid` is ignored at origin and at
-\* the edge, and hashed flags read control again." A browser id is a request's key only under the
-\* rule.
+\* "As soon as the consent cookie no longer equals `yes`, any existing `og-vid` is ignored at both
+\* origin and the edge, and hashed flags revert to control." A browser id is a request's key only
+\* under the rule.
 UseOnlyWithConsent(used, rule_holds) == used => rule_holds
 
-\* "The next origin response that reads a hashed flag deletes the `og-vid` the browser still
-\* sends", and deletes none otherwise.
+\* "The next origin response that reads a hashed flag clears the stale `og-vid` cookie", and deletes
+\* none otherwise.
 WithdrawnIdDeleted(sent, rule_holds, deleted) == deleted = (sent /\ ~rule_holds)
 
-\* "A holdout change also warns with `flags_split_moved` while an experiment in its scope is
-\* running."
+\* "Changing a holdout while an experiment in its scope is active also triggers `flags_split_moved`."
 HoldoutChangeWarned(running, said) == running => said
 
-\* "Split and traffic use independent salts, so ... their arm is drawn independently of the decision
-\* to let them in." Each arm with a weight is drawn among the visitors the experiment lets in.
+\* "Traffic and variant splits use independent salts ... variant assignment is statistically
+\* independent of admission." Each arm with a weight is drawn among the visitors the experiment lets
+\* in.
 TrafficIndependent(weighted, drawn) == weighted => drawn
 ====

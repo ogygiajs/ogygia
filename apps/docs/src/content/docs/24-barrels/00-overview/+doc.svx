@@ -1,15 +1,15 @@
 ---
 title: Barrels
-summary: '@ogygia/barrels rewrites barrel imports to the files they name while Vite transforms your code, so dev transforms only the modules a file uses and an island''s chunk holds only the components it imports.'
+summary: '@ogygia/barrels rewrites barrel imports into direct leaf imports during Vite transforms, so dev only processes modules a file actually uses and island chunks only include the components they import.'
 related:
   - barrels/rules
   - barrels/report
   - reference/performance
 ---
 
-A barrel is a module that only re-exports others: an `index.ts` beside forty components, or an `export * from` fan-out. Importing one name from it pulls in its whole graph. In dev, Vite transforms and serves every module behind it. In a build, the chunk graph follows it, and a package that isn't `sideEffects: false` keeps all of it. For an island, that can mean shipping the code of thirty components to use one.
+A barrel is a module whose only job is re-exporting from other files, such as an `index.ts` sitting in front of forty components or an `export * from` fan-out. Importing a single symbol from a barrel drags in its entire module graph. In dev, Vite ends up transforming and serving every file behind it. In production builds, chunk graphs follow the barrel, and any package not marked `sideEffects: false` retains all of it. For a client island, that can mean shipping thirty components just to render one.
 
-`barrels()` from `@ogygia/barrels/vite` fixes that at the source. While Vite transforms each file, it rewrites `import { Button } from '$lib/components'` to an import of the file that defines `Button`, before Svelte or ogygia see the file. The graph is then only the leaves the file uses.
+`barrels()` from `@ogygia/barrels/vite` eliminates that overhead at transform time. As Vite processes each file, it rewrites `import { Button } from '$lib/components'` directly into an import of the file that defines `Button`, before Svelte or ogygia sees the module. The resulting dependency graph contains only the leaf files actually used.
 
 ```ts title="what the build compiles"
 // you wrote:
@@ -20,11 +20,11 @@ import Button from '/…/src/lib/components/Button.svelte';
 import { Icon } from '/…/src/lib/components/icon.ts';
 ```
 
-## Installation {#install}
+## Installation
 
-Install the package and list its plugin beside `ogygia()`, before `sveltekit()`. Note the import path: the factory comes from the package root, not `/vite`.
+Install `@ogygia/barrels` and add `barrels()` next to `ogygia()`, before `sveltekit()`.
 
-Your own barrels need no listing. Every module in your workspace outside `node_modules` is a candidate, and `barrels()` decides from each barrel's code whether it's safe to go around ([Rules](/docs/barrels/rules)). `barrels(true)` is the same as `barrels()`. The old `ogygia({ barrels })` option is gone: it fails the build as an unknown option ([`option_unknown`](/e/option_unknown)), whose page names `barrels()`.
+You do not need to list your own workspace barrels. Every module outside `node_modules` is inspected automatically, and `barrels()` determines from each barrel's source whether bypassing it is safe ([Rules](/docs/barrels/rules)). Calling `barrels(true)` is equivalent to `barrels()`. The older `ogygia({ barrels })` option has been removed and now fails the build as an unknown option ([`option_unknown`](/e/option_unknown)), pointing you to `barrels()`.
 
 ```bash
 pnpm add @ogygia/barrels
@@ -43,28 +43,28 @@ export default defineConfig({
 
 ## What gets rewritten
 
-An import is rewritten when it names things a barrel re-exports, and the barrel is *pure*: every top-level statement is an import, a re-export, a type, or `export {}`. Each name then goes to the file that defines it, one import line per file:
+An import is rewritten whenever it pulls named bindings from a *pure* barrel, meaning every top-level statement in that barrel is an import, a re-export, a type declaration, or `export {}`. Each binding is routed straight to its defining file, grouped as one import statement per target file:
 
-- the local names stay as you wrote them, so the rest of the file doesn't change;
-- a name re-exported as a default (`export { default as Button } from './Button.svelte'`) becomes a default import;
-- `type` modifiers and import attributes are kept on every new line;
-- re-exports through several barrels are followed to the end;
-- once every name has moved, the barrel import is gone.
+- local binding names stay identical so the rest of your file does not change;
+- re-exported defaults (`export { default as Button } from './Button.svelte'`) become standard default imports;
+- `type` modifiers and import attributes are preserved on every rewritten line;
+- chains of nested barrels are followed all the way to the leaf file;
+- once every imported name has moved, the original barrel import is removed.
 
-Names the barrel can't place stay on it, in one import of their own, while the rest move.
+If a barrel contains some names that cannot be resolved to leaves, only those names stay on the barrel import while the rest are rewritten.
 
 ## What stays
 
-These imports are never rewritten:
+The following imports are left untouched:
 
-- *Region imports.* An import with region marks (`with { wake: 'load' }`), on a default or a named import, keeps its specifier, so the region means what it meant.
-- *`import * as ns`*, which takes the module whole by design.
-- *`import 'x'`*, which runs the module for its effects.
-- *`import type`*, which is erased anyway.
-- *Dynamic `import()`*.
-- *Dependencies* that you don't list in `packages` ([packages](/docs/barrels/rules#packages)).
+- *Region imports.* Any default or named import carrying region attributes (`with { wake: 'load' }`) keeps its original specifier so the region semantics remain intact.
+- *Namespace imports (`import * as ns`)*, which intentionally load the whole module.
+- *Side-effect imports (`import 'x'`)*, which exist solely to execute the module.
+- *Type-only imports (`import type`)*, which are stripped at compile time anyway.
+- *Dynamic `import()` calls*.
+- *Third-party dependencies* not explicitly enabled via `packages` ([packages](/docs/barrels/rules#packages)).
 
-And these names stay on their barrel: a name the barrel defines itself, a name two `export *` lines both give, and a name behind a module that can't be read (JSON, CommonJS, a `?raw` import).
+Individual bindings also stay on the barrel if they are declared directly inside the barrel, exported ambiguously by two `export *` statements, or backed by an unreadable module (such as JSON, CommonJS, or `?raw` imports).
 
 ```svelte title=src/routes/+page.svelte
 <script lang="ts">
@@ -85,20 +85,20 @@ And these names stay on their barrel: a name the barrel defines itself, a name t
 
 ## Dev and build
 
-`barrels()` runs in dev and in the build, on every file outside `node_modules` that's a script (`.js`, `.ts`, `.jsx`, `.tsx`, and their `.m`/`.c` forms), a `.svelte` component or a `.svelte.ts` module. In a component it reads the `<script>` blocks only. In dev it watches each barrel it went around, so an edit to the barrel still updates the files that imported through it.
+`barrels()` runs in both dev and production builds across every file outside `node_modules` that is a script (`.js`, `.ts`, `.jsx`, `.tsx`, plus `.m`/`.c` variants), a `.svelte` component, or a `.svelte.ts` module. Inside `.svelte` files, it only inspects `<script>` blocks. During dev, it watches every bypassed barrel so editing a barrel still triggers updates for every file that imported through it.
 
-At the end of each build leg, it prints a short report of what it moved ([Build report](/docs/barrels/report)). The devtools use the same pass to say why an island still imports a barrel whole.
+At the end of each build leg, it logs a concise summary of what it rewrote ([Build report](/docs/barrels/report)). Devtools also uses the same analyzer to explain why an island still imports a barrel whole.
 
-## Integrations {#with-others}
+## Integrations
 
-- *[Devtools](/docs/devtools/overview).* The `island-barrel` finding names a barrel an island still imports whole. With `barrels()` listed, it also says why the pass left it and the fix ([Page findings](/docs/devtools/dock/page-findings#code)).
-- *[Client islands](/docs/regions/client-islands#named-and-barrel-imports).* A region marked on a barrel import stays as written; import the region from its own file if you want its barrel gone too.
-- *[Performance](/docs/reference/performance#less-js).* Cutting barrel imports is one of the settings that ship less JavaScript.
+- *[Devtools](/docs/devtools/overview).* The `island-barrel` finding flags any barrel an island still imports whole. When `barrels()` is enabled, the finding also explains why the pass skipped that barrel and how to resolve it ([Page findings](/docs/devtools/dock/page-findings#code-and-files)).
+- *[Client islands](/docs/regions/client-islands#package-and-barrel-imports).* Imports marked with region attributes stay as written; import the component directly from its leaf file if you want to bypass its barrel as well.
+- *[Performance](/docs/reference/performance#less-javascript).* Eliminating barrel imports is one of the primary ways to shrink client JavaScript.
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
-| [Rules](/docs/barrels/rules) | Pure and impure barrels, `force`, `keep`, `packages`, `followPackages`, `importers`, and how names match. |
-| [Build report](/docs/barrels/report) | The end-of-build report, `report`, `debug`, skipped components, and why a barrel stayed. |
-| [`@ogygia/barrels/vite`](/docs/barrels/api/barrels) | The generated API reference for `barrels()` and its options. |
+| [Rules](/docs/barrels/rules) | Pure vs. impure barrels, `force`, `keep`, `packages`, `followPackages`, `importers`, and matcher syntax. |
+| [Build report](/docs/barrels/report) | End-of-build summaries, `report`, `debug`, skipped components, and reasons a barrel stayed intact. |
+| [`@ogygia/barrels/vite`](/docs/barrels/api/barrels) | Generated API reference for `barrels()` and its options. |
