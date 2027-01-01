@@ -105,6 +105,8 @@ describe.skipIf(!ready)('found: ${o.name}', () => {
 		process.env.SIM_APP = APP;
 		const { run } = await import('../../src/cli.ts');
 		const res = await run(SEED, PLAN.actions.length, Infinity, undefined, PLAN);
+		// (say here what else the run must still do for its bug: a seed's run moves as the simulator grows)
+		expect(res.missed, 'the case it is for: each element the plan names is still there').toEqual([]);
 		expect(
 			res.broken.filter((b) => signature(b) === ${JSON.stringify(o.signature)})
 		).toEqual([]);

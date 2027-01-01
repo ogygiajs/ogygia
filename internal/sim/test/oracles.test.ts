@@ -239,6 +239,27 @@ describe('normalize', () => {
 		expect(page('<style data-og-stand-ins>:where(og-as){display:inline}</style>')).toBe(page(''));
 	});
 
+	it('reads a region sheet linked to its built file as the same sheet inlined: a router or hole answer links it, a full load inlines it (#3324)', async () => {
+		const { Window } = await import('happy-dom');
+		const page = (head: string) => {
+			const w = new Window({ url: 'https://app.test/p' });
+			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
+			return normalize(w.document as unknown as Document);
+		};
+		const inlined = (href: string, css = 'b{color:red}') =>
+			`<style data-ogygia-region-css="${href}" data-og-owner="o1">${css}</style>`;
+		const linked = (href: string) =>
+			`<link data-og-owner="o1" data-ogygia-region-css="" href="${href}" rel="stylesheet">`;
+		const A = '/_app/immutable/assets/og-region.A.css';
+		expect(page(linked(A))).toBe(page(inlined(A)));
+		expect(page(linked(`https://app.test${A}`))).toBe(page(inlined(A)));
+		// another file, or another owner: still told apart
+		expect(page(linked('/_app/immutable/assets/og-region.B.css'))).not.toBe(page(inlined(A)));
+		expect(page(linked(A).replace('o1', 'o2'))).not.toBe(page(inlined(A)));
+		// a sheet twice is not the sheet once
+		expect(page(linked(A) + inlined(A))).not.toBe(page(inlined(A)));
+	});
+
 	it('tells a head with a shadow sheet twice from one with it once, and a sheet of other text from its own (#2581)', async () => {
 		const { Window } = await import('happy-dom');
 		const page = (head: string) => {
@@ -264,7 +285,7 @@ describe('normalize', () => {
 			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
 			return normalize(w.document as unknown as Document);
 		};
-		type Ex = { from: string; url: string; render_cut?: string; fired?: string[] };
+		type Ex = { from: string; for?: string; url: string; render_cut?: string; fired?: string[] };
 		const world = (...exchanges: Ex[]) =>
 			({
 				network: {
@@ -342,6 +363,26 @@ describe('normalize', () => {
 			const before = world(load('shown'), hole('fresh', CANCELLED), load('fresh'));
 			expect(cut_sheets_out(before, url, sides, one, none)).toEqual([one, none]);
 			expect(cut_sheets_out(before, url, sides, owned, one)).toEqual([owned, one]);
+		});
+
+		it('counts a region answer a server fetched itself for the page, its hop cut short (#2712)', async () => {
+			const [none, one] = [await page(''), await page(sheet)];
+			const sides = ['shown', 'fresh'] as const;
+			// (a peer's region answer the server asked while rendering the fresh load: the peer's cut
+			// is recorded on the server's hop, which names the document it was for)
+			const hop = world(
+				load('shown'),
+				load('fresh'),
+				hole('server-0', { for: 'fresh', ...CANCELLED })
+			);
+			expect(cut_sheets_out(hop, url, sides, one, none)).toEqual([none, none]);
+			// a hop for another document: compared
+			const other = world(
+				load('shown'),
+				load('fresh'),
+				hole('server-0', { for: 'elsewhere', ...CANCELLED })
+			);
+			expect(cut_sheets_out(other, url, sides, one, none)).toEqual([one, none]);
 		});
 
 		it('known limit: a page the router shows again from its cache arrives at its last fetch, so a region answer cut for a page shown between counts for it', async () => {
