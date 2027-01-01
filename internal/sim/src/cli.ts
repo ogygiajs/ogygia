@@ -50,7 +50,8 @@ import {
 	worker_full,
 	type Heap
 } from './watchdog.ts';
-import type { RunOf } from '@ogygia/machine';
+import { backoffAfter, type RunOf } from '@ogygia/machine';
+import { region_rate_limited } from '../../../packages/core/src/policies.ts';
 import { fileURLToPath } from 'node:url';
 import { describe, act, next_action, ACTION_KINDS, type Action, type Mix } from './workload.ts';
 import { html_kept, html_sent } from './html.ts';
@@ -327,6 +328,20 @@ export interface Plan {
 	readonly idle?: boolean;
 }
 
+/** The longest a 429 can park what document `t` owes: its `Retry-After`, at most
+ *  `region_rate_limited`'s backoff, plus the half again at random the holes waiting with it add
+ *  (runtime/hole-retries.ts). */
+const TOLD_TO_WAIT_MS = backoffAfter(region_rate_limited, region_rate_limited.attempts, 0) * 1.5;
+
+/** Whether a server answered document `t` with a 429 that may still be asking it to wait: what the
+ *  page owes comes once that wait is over. An older 429 is no excuse. */
+function told_to_wait(world: World, t: Tab): boolean {
+	const since = world.loop.now - TOLD_TO_WAIT_MS;
+	return world.network.exchanges.some(
+		(e) => e.from === t.realm && e.status === 429 && e.at >= since
+	);
+}
+
 /** `a`, on a tab the world has (a shrunk plan may have dropped the action that opened its tab). */
 function on_a_tab(a: Action, tabs: number): Action {
 	return 'tab' in a && a.tab >= tabs ? { ...a, tab: a.tab % Math.max(1, tabs) } : a;
@@ -590,14 +605,17 @@ export async function run(
 			styled_regions(t, world)
 		];
 		/** Whether an action left the world at rest, and `t`'s document as the run's end judges it:
-		 *  on the network, and untouched by any fault or a deploy's missing files (the rollover's
-		 *  backoff: test/found/deploy-recovery-waits.test.ts), so nothing it owes waits on a retry's
-		 *  timer (a backoff the end waits out; most pages keep some timer set, so the end's own rule,
-		 *  none set, would judge almost no action). */
+		 *  on the network, untouched by any fault or a deploy's missing files (the rollover's
+		 *  backoff: test/found/deploy-recovery-waits.test.ts), and never told by a server to wait (a
+		 *  429: the islands endpoint's rate limit asks up to a minute, policies.ts
+		 *  `region_rate_limited`; test/found/rate-limited-holes-wait.test.ts), so nothing it owes
+		 *  waits on a retry's timer (a backoff the end waits out; most pages keep some timer set, so
+		 *  the end's own rule, none set, would judge almost no action). */
 		const resting = (t: Tab): boolean =>
 			world.at_rest() &&
 			world.network.online(t.name) &&
 			!faulted(world, t) &&
+			!told_to_wait(world, t) &&
 			!world.skewed_for(t.realm);
 		const first = world.tab(v);
 		await world.go(first, 'goto', '/');
