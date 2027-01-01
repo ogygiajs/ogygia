@@ -44,7 +44,8 @@
 		store: '#8b5cf6',
 		snippet: '#f59e0b',
 		region: '#38bdf8',
-		fn: '#ec4899'
+		fn: '#ec4899',
+		derived: '#84cc16'
 	};
 
 	const model = $derived.by(() => {
@@ -86,8 +87,8 @@
 
 {#if model.rows.length === 0}
 	<div class="muted">
-		no hub activity on this page. Visit a page with a wired class / store / held region (e.g.
-		<b>/transportable</b> or <b>/lab/wire</b>) — then reopen this tab.
+		no hub activity on this page. Visit a page where a wired class, a store or a held region crosses
+		into an island, then reopen this tab.
 	</div>
 {:else}
 	{#if model.shared > 0}

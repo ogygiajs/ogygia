@@ -54,6 +54,7 @@
 		if (r.kind === 'island' && r.rides)
 			return r.hydrated ? 'rides its parent' : 'cold (with its parent)';
 		if (r.kind === 'island') return r.hydrated ? 'hydrated' : 'cold';
+		if (r.kind === 'lake') return 'static';
 		return r.hydrated ? 'filled' : 'pending';
 	}
 	function toggle_pick() {

@@ -72,7 +72,7 @@ The lightweight request log runs quietly in the background even before anyone lo
 The profiler reads its secret from the `secret` plugin option or from `OGYGIA_PROFILER_SECRET` when it initializes on the first request (or first `/__profiler` visit with `onDemand`). The secret must be at least 16 bytes long. Behavior at `/__profiler` depends on what it finds:
 
 - *No secret:* Returns a plain-text `404` ("ogygia profiler is installed but disabled") that says to set `OGYGIA_PROFILER_SECRET` or `devtools({ profiler: { secret } })`.
-- *Secret shorter than 16 bytes:* Logs [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) on load, blocks all logins, `x-profiler-key`, and `x-profile` requests, and passes `/__profiler` through to your app (which typically renders your app's own 404 page, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)). If the profiler appears missing, send one request and check your server logs.
+- *Secret shorter than 16 bytes:* Logs [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) on load, blocks all logins, `x-profiler-key`, and `x-profile` requests, and answers `/__profiler` with a plain-text `404` ("ogygia profiler is installed but closed") that gives the secret's length and the 16 bytes it needs.
 - *16 bytes or more:* Displays the login page.
 
 Prefer `OGYGIA_PROFILER_SECRET` at runtime. Passing `secret` in `vite.config.ts` bakes it into the server bundle, which is only necessary on serverless platforms where runtime functions cannot read console environment variables ([Serverless hosts](#serverless-hosts)).
@@ -181,11 +181,11 @@ Every diagnostic message printed by the profiler uses a coded link under `/e/<co
 | [`devtools_profiler_runtime_unsupported`](/e/devtools_profiler_runtime_unsupported) | The runtime lacks `node:inspector`, `perf_hooks`, or `process.cpuUsage`; recordings are refused. |
 | [`devtools_profiler_background_stopped`](/e/devtools_profiler_background_stopped) | A background trap or sampling window failed, halting that loop. |
 | [`devtools_profiler_store_init_failed`](/e/devtools_profiler_store_init_failed) | The configured store's `init()` threw. Reports fall back to memory and the store is retried on the next operation. |
-| [`devtools_profiler_put_report_failed`](/e/devtools_profiler_put_report_failed) | Saving a report to the store failed. Logged only when `OGYGIA_PROFILER_DEBUG` is set ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 19). |
+| [`devtools_profiler_put_report_failed`](/e/devtools_profiler_put_report_failed) | Saving a report to the store failed. The report stays in memory. |
 | [`devtools_profiler_get_report_failed`](/e/devtools_profiler_get_report_failed) | Reading a report from the store failed, returning not found. Logged only with `OGYGIA_PROFILER_DEBUG`. |
 | [`devtools_profiler_upload_too_large`](/e/devtools_profiler_upload_too_large) | An uploaded or posted report decompressed past 256 MB; answered with `413`. |
 | [`devtools_profiler_sink_undelivered`](/e/devtools_profiler_sink_undelivered) | The site sink rejected a batch after all retries; those rows were dropped. |
 | [`devtools_profiler_alloc_sampling_unavailable`](/e/devtools_profiler_alloc_sampling_unavailable) | The runtime declined allocation sampling, so the report omits GC attribution. Logged only with `OGYGIA_PROFILER_DEBUG`. |
 | [`devtools_profiler_gc_attribution_failed`](/e/devtools_profiler_gc_attribution_failed) | Computing GC attribution threw an error. Logged only with `OGYGIA_PROFILER_DEBUG`. |
 
-Store write failures never abort a recording: the finished report remains in the instance's memory. Because write errors are silent by default, enable `OGYGIA_PROFILER_DEBUG` while wiring up a new store.
+Store write failures never abort a recording: the finished report remains in the instance's memory, and the failure is logged as `devtools_profiler_put_report_failed`.
