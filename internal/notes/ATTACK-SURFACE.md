@@ -7,7 +7,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-212 entries.
+209 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -126,9 +126,6 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/federation/src/serve.ts` | `serve_hole` | `headers.get('traceparent')` | 1 |
 | `packages/federation/src/serve.ts` | `serve_widget` | `headers.get('traceparent')` | 1 |
 | `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(CAP_HEADER)` | 1 |
-| `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(NONCE_HEADER)` | 1 |
-| `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(SIG_HEADER)` | 1 |
-| `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(TS_HEADER)` | 1 |
 | `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(USER_HEADER)` | 1 |
 | `packages/flags/src/instance.ts` | `#count` | `headers.get('x-ogygia-view')` | 2 |
 | `packages/flags/src/ofrep.ts` | `ofrep` | `headers.get('etag')` | 1 |
@@ -226,7 +223,7 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-154 entries.
+153 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -326,7 +323,6 @@ function cites an INVARIANTS.md section in its doc names that section beside the
 | `packages/federation/src/wire.ts` | `pin_graph` | `JSON.parse` | 1 |
 | `packages/federation/src/wire.ts` | `private_key` | `Buffer.from base64` | 1 |
 | `packages/federation/src/wire.ts` | `public_key` | `Buffer.from base64` | 1 |
-| `packages/federation/src/wire.ts` | `signature_bytes` | `Buffer.from base64` | 1 |
 | `packages/flags/src/overrides.ts` | `json_or_text` | `JSON.parse` | 1 |
 | `packages/flags/src/overrides.ts` | `verify_qa` | `Buffer.from base64url` | 1 |
 | `packages/flags/src/overrides.ts` | `verify_qa` | `JSON.parse` | 1 |
