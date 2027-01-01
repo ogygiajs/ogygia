@@ -1709,18 +1709,6 @@ export function hydrates_as_sent(tab: Tab, world?: World): Broken | null {
  *  only these is counted `known`, not failed. Each entry goes when its fix lands. */
 export const KNOWN_SAID: ReadonlyArray<{ issue: number; what: string; said: RegExp }> = [
 	{
-		issue: 1046,
-		what: "Svelte's async mode sends a guarded query with the value its {#if} rules out",
-		said: /^(unhandled: |error: OgygiaError: \[ogygia\] https:\/\/ogygiajs\.dev\/e\/region_rerender_failed\?[\s\S]* )\{"message":"Bad Request"\}$/
-	},
-	{
-		issue: 1079,
-		what: "Svelte's async mode reads a remote query's derived after its effect ended",
-		// (a plain Kit app warns it too; the stale read it warns of gave palaestra's PendingGreeting
-		// `undefined`, seeds 20257 and a plain Kit app's 124)
-		said: /svelte\.dev\/e\/derived_inert|^unhandled: TypeError: Cannot read properties of undefined \(reading 'greeting'\)/
-	},
-	{
 		issue: 1158,
 		what: 'a hole batch called off while its body comes rejects with nobody listening',
 		// (the reason the network gives a request its page called off: browser.ts `call_off`)
