@@ -112,6 +112,28 @@ it('a Workers KV put that lands while its page is evicted is taken out by the ev
 	expect(await b.get('k')).toBeNull();
 });
 
+it('a Workers KV evict whose second pass fails says postrender_evict_failed, and its first pass still evicted the page', async () => {
+	fake_timers();
+	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	const kv = fakeKv();
+	let lists = 0;
+	const b = cloudflareKv({
+		...kv,
+		async list(o) {
+			// the first pass lists; the second one, a lag later, is refused
+			if (++lists > 1) throw new Error('KV list refused');
+			return kv.list(o);
+		}
+	});
+	expect(await b.put('k', leaf, { ttl: 600_000, id: '/a', tags: [] })).toBe(true);
+	expect(await b.evict({ ids: ['/a'] })).toEqual(['/a']);
+	expect(await b.get('k')).toBeNull();
+	await vi.advanceTimersByTimeAsync(KV_LAG_MS + 1_000);
+	expect(lists).toBe(2);
+	expect(warn.mock.calls.flat().map(String).join('\n')).toContain('postrender_evict_failed');
+	warn.mockRestore();
+});
+
 const no_meta: MetaStore = {
 	get: async () => null,
 	put: async () => false,
