@@ -5,7 +5,9 @@ import {
 	cleanup_failed,
 	head_end,
 	late_failed,
+	next_open_or_close,
 	OG_LATE_ERROR,
+	OG_SLOT,
 	OgygiaError,
 	stream_note
 } from '@ogygia/core/internal/server';
@@ -204,8 +206,6 @@ export async function* late_region_chunks(
 	}
 }
 
-const SLOT_TAG_RE = /<og-late-slot\s[^>]*?data-og-slot="([^"]*)"[^>]*>|<\/og-late-slot>/g;
-
 /**
  * WHO OWNS EACH LATE SLOT'S WORK (#2972). A slot's content has a scope, and a slot that content
  * holds is owned by it, as the markup nests them. When a slot takes new content (a page's next
@@ -234,23 +234,30 @@ export class SlotOwners {
 
 	#scan(top: Scope, html: string): void {
 		const stack: Scope[] = [top];
-		for (const m of html.matchAll(SLOT_TAG_RE)) {
-			if (m[1] === undefined) {
+		for (let t = next_open_or_close(html, LATE_SLOT, 0); t !== null;) {
+			if ('close' in t) {
 				if (stack.length > 1) stack.pop();
+				t = next_open_or_close(html, LATE_SLOT, t.end);
 				continue;
 			}
-			const parent = stack[stack.length - 1];
-			this.#content.get(m[1])?.close();
-			const content = parent.child();
-			this.#owner.set(m[1], parent);
-			this.#content.set(m[1], content);
-			stack.push(content);
+			const id = t.tag.attr(OG_SLOT);
+			const next = t.tag.next;
+			if (id !== undefined) {
+				const parent = stack[stack.length - 1]!;
+				this.#content.get(id)?.close();
+				const content = parent.child();
+				this.#owner.set(id, parent);
+				this.#content.set(id, content);
+				stack.push(content);
+			}
+			t = next_open_or_close(html, LATE_SLOT, next);
 		}
 	}
 }
 
+const LATE_SLOT = 'og-late-slot';
 const late_slot_markup = (id: string, html: string): string =>
-	`<og-late-slot data-og-slot="${id}">${html}</og-late-slot>`;
+	`<${LATE_SLOT} ${OG_SLOT}="${id}">${html}</${LATE_SLOT}>`;
 
 /**
  * Every late chunk of the document, until nothing new registers. A chunk bakes its region as its
@@ -282,8 +289,8 @@ async function* race_chunks(
 	take: (() => ReadonlyArray<{ id: string; promise: Promise<unknown> }> | null) | null,
 	doc: string | undefined
 ): AsyncGenerator<LateChunk> {
-	const root = scope();
-	const owners = new SlotOwners(root, doc);
+	// @why the stream stopping (the visitor left) does not cancel a pending region: its failure is still said, as the design LateStream says (test: test/formal-late-stream.test.ts › the real streamed page takes every step of the design LateStream at the rig’s sizes, compared with the design after each)
+	const owners = new SlotOwners(scope(), doc);
 	const sources: AsyncGenerator<LateChunk>[] = [];
 	// oxlint-disable-next-line ogygia/no-promise-cache -- not a cache: each source's one pending next(), raced and replaced as each lands
 	const nexts = new Map<number, Promise<{ i: number; r: IteratorResult<LateChunk> }>>();
@@ -316,7 +323,6 @@ async function* race_chunks(
 			ask(i);
 		}
 	} finally {
-		root.close();
 		end_all(sources);
 	}
 }

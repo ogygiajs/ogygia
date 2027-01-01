@@ -12,6 +12,7 @@
 import { OG_LATE, OG_LATE_BOOT, OG_SLOT } from '../wire-markup.ts';
 import { warn } from '../messages/server.ts';
 import { DEV } from 'esm-env';
+import { code_link } from '../contract/message-link.ts';
 
 /** Says that a part of a streamed page failed after the page went out (`late_region_failed`, the
  *  error after it, in the server's log): its slot shows the visitor an error card in its place. */
@@ -42,6 +43,6 @@ const late_boot = (missing: string): string =>
  *  (`late_slot_missing`, #2972) as the runtime's lazy chunks say a code: its link. */
 export const LATE_BOOT_SCRIPT: string = late_boot(
 	DEV
-		? 'console.warn("[ogygia] https://ogygiajs.dev/e/late_slot_missing?slot="+encodeURIComponent(id));'
+		? `console.warn("[ogygia] ${code_link('late_slot_missing')}?slot="+encodeURIComponent(id));`
 		: ''
 );
