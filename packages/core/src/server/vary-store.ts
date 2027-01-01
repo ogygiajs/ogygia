@@ -114,7 +114,6 @@ const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
 const BULK_EVICT_MARK = 'og.ev.*';
-/** A doubt's key in the store's one bounded set: a resource's, or a tag's (#3214). */
 const resource_doubt = (rk: string): string => `r${rk}`;
 const tag_doubt = (tag: string): string => `t${tag}`;
 const evict_mark_of = (rk: string | null): string =>
@@ -455,8 +454,6 @@ class Store<E> implements VaryStore<E> {
 			this.#doubt(null, oldest.value);
 	}
 
-	/** Each doubt an evict of `sel` leaves when the backend does not confirm it: its resource's, or
-	 *  each of its tags' (#3214); null (a prefix, or everything): the store-wide doubt. */
 	#doubts_of(sel: EvictSel): readonly string[] | null {
 		if ('resource' in sel) return [resource_doubt(resource_key(sel.resource))];
 		if ('tags' in sel) return sel.tags.map(tag_doubt);
