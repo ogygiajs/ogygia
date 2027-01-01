@@ -457,9 +457,7 @@
 						<p>
 							A command sends back the updated region in the same response, so the region on the
 							page updates without a second fetch.
-							<a href="/docs/regions/live-regions#command-repaints"
-								>Repaint after a command →</a
-							>
+							<a href="/docs/regions/live-regions#command-repaints">Repaint after a command →</a>
 						</p>
 					</li>
 					<li>
