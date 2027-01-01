@@ -20,7 +20,7 @@ const SSR: Record<string, { head: string; body: string }> = JSON.parse(
 	from_b64(inject('region_hydrate_cases_b64'))
 );
 
-const lived: Array<{ html?: string }> = [];
+const lived: Array<{ html?: string; module?: string }> = [];
 let proto: { applyLive?: unknown } | null = null;
 beforeAll(() => {
 	if (!customElements.get('ogygia-region'))
@@ -28,7 +28,7 @@ beforeAll(() => {
 	proto = customElements.get('ogygia-region')!.prototype as { applyLive?: unknown };
 	Object.defineProperty(proto, 'applyLive', {
 		configurable: true,
-		value(v: { html?: string }) {
+		value(v: { html?: string; module?: string }) {
 			lived.push(v);
 		}
 	});
@@ -71,5 +71,51 @@ test('a baked held value that changes before its first effect hands the served v
 	expect(target.querySelector('ogygia-region')).toBe(served);
 	expect(served!.innerHTML).toBe('<b>baked</b>');
 	expect(lived.map((v) => v.html)).toEqual(['<b>baked</b>', '<b>new</b>']);
+	await unmount(app);
+});
+
+/** The case's server HTML, hydrated with its own regions; `before` runs before the first effects. */
+function hydrate_case(
+	name: string,
+	before: (app: { set(next: Record<string, unknown>[]): void }) => void
+) {
+	const [, regions, place] = HYDRATE_CASES.find(([n]) => n === name)!;
+	runtime_session.kit_page = true;
+	const target = document.body.appendChild(document.createElement('div'));
+	target.innerHTML = SSR[name].body;
+	const app = hydrate(RegionUnderSet as unknown as Component<Record<string, unknown>>, {
+		target,
+		props: { setup: place_setup(place), regions: regions() }
+	}) as { set(next: Record<string, unknown>[]): void };
+	before(app);
+	flushSync();
+	return app;
+}
+
+test('an interactive baked held value whose module changes before its first effect hands only the new module', async () => {
+	const app = hydrate_case('held baked interactive value on a csr=true page', (app) =>
+		app.set([
+			region_props({
+				of: {
+					[REGION_BRAND]: true,
+					kind: 'deferred',
+					id: 'held-a',
+					props: { h: 1 },
+					url: '/__ogygia__?id=held-a',
+					module: '/islands/other.js',
+					hydrate: 'load',
+					html: '<b>other</b>'
+				},
+				__baked: true
+			})
+		])
+	);
+	expect(lived.map((v) => v.module)).toEqual(['/islands/other.js']);
+	await unmount(app);
+});
+
+test('a baked held region removed before its first effect hands no value', async () => {
+	const app = hydrate_case(CASE, (app) => app.set([]));
+	expect(lived).toEqual([]);
 	await unmount(app);
 });

@@ -1,5 +1,19 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`held baked interactive value on a csr=true page 1`] = `
+"{
+ "server_head": "<!--<id1>--><!--<id2>--><script type=\\"module\\" data-ogygia-runtime src=\\"/og-runtime.js\\" onerror=\\"console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')\\"></script><!----><!---->",
+ "head_gone": [
+  "<!--<id1>-->"
+ ],
+ "server_body": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live data-og-baked><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
+ "body_after": "<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style=\\"display:contents\\" live=\\"\\" data-og-baked=\\"\\"><b>baked</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->",
+ "kept_body": true,
+ "kept_head": false,
+ "said": []
+}"
+`;
+
 exports[`held baked value on a csr=true page 1`] = `
 "{
  "server_head": "<!--<id1>--><!--<id2>--><script type=\\"module\\" data-ogygia-runtime src=\\"/og-runtime.js\\" onerror=\\"console.error('[ogygia] https://ogygiajs.dev/e/runtime_load_failed')\\"></script><!----><!---->",
