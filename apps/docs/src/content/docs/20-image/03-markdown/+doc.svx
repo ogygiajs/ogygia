@@ -1,13 +1,13 @@
 ---
 title: Markdown images
-summary: 'With @ogygia/content, ![alt](./photo.jpg) in a post renders through <Img>, and a frontmatter line like cover: ./cover.jpg becomes an image descriptor your schema can check, while a JSON collection looks its images up with a glob.'
+summary: 'With @ogygia/content, ![alt](./photo.jpg) in markdown renders through <Img>, frontmatter paths like cover: ./cover.jpg become image descriptors for your schema, and JSON collections look up images via a glob.'
 related:
   - content/markdown
   - content/collections
   - image/show
 ---
 
-A post is mostly words, but most posts have a few pictures and a cover. With both plugins listed, the pictures in a markdown file render through `<Img>` with no import and no component in the post, and a cover named in the frontmatter becomes a descriptor you can render anywhere.
+Most posts are mainly text, along with a few inline photos and a cover image. When both `@ogygia/content` and `@ogygia/image` are enabled, local images in markdown render through `<Img>` with no imports or component boilerplate in the post, and cover paths in frontmatter turn into descriptors you can render anywhere.
 
 ```md title=src/content/blog/harbor/+post.md
 ---
@@ -20,9 +20,9 @@ cover: ./cover.jpg
 
 ## Setup
 
-List `content({ markdown })` and `image()` together. The image plugin offers the content plugin a markdown step, and the content plugin runs it on every `.md` and `.svx` file. There's nothing else to set up. [Publish content](/docs/content/overview#install) covers the content plugin's own setup (its `svelte.config.js` lines and types).
+Add `content({ markdown })` and `image()` to your Vite plugins. The image plugin registers a markdown transform with the content plugin, which runs it on every `.md` and `.svx` file automatically. For the content plugin's own configuration (`svelte.config.js` and types), see [Publish content](/docs/content/overview#install).
 
-Declare a `prose` preset for body images; without one, each image is as wide as itself.
+Define a `prose` preset to size body images consistently; without one, each image defaults to its natural width.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -52,15 +52,15 @@ export default defineConfig({
 
 ## Body images {#body}
 
-A local image in markdown, `![alt](./photo.jpg)`, renders through `<Img>`. Its text becomes `alt`, and its title, if it has one, becomes the `<img>`'s `title`.
+A local image in markdown, `![alt](./photo.jpg)`, compiles to `<Img>`. Its alt text maps to `alt`, and an optional title becomes the `<img>`'s `title` attribute.
 
-- *Paths are relative to the post*, like an import. `../other-post/diagram.png` reaches into another folder. A name with spaces or accents works written as it is (`![](<./my photo.jpg>)`) or URL-encoded (`./my%20photo.jpg`). An escape that doesn't decode to UTF-8 fails with [`image_path_malformed`](/e/image_path_malformed).
-- *A missing file fails the build* with [`image_not_found`](/e/image_not_found), naming the post and the path. The file must sit under `src/` like any image ([Keep images under `src/`](/docs/image/show#src)).
-- *The `prose` preset* is how every body image is shown, when you declare one. Without it, `image({ markdown: { width } })` gives the prose column's width in CSS pixels. Leave both out and each image is as wide as itself.
-- *Remote images on a listed host* (`image({ remote: { hosts } })`) render through `<Img>` like local ones ([Images from other hosts](/docs/image/remote#build)). Any other remote image, and a site-absolute one (`/images/x.png`, served from `static/`), stays a plain `<img>`.
-- *An HTML `<img>` that names a local file* fails the build with [`image_markdown_html`](/e/image_markdown_html): it's copied as text, so its relative path would point at nothing once served. Write it as `![alt](./photo.jpg)`.
+- *Paths are relative to the post*, just like imports. Relative paths like `../other-post/diagram.png` can reach into neighboring folders. Filenames with spaces or accents work either in angle brackets (`![](<./my photo.jpg>)`) or URL-encoded (`./my%20photo.jpg`). An escape sequence that does not decode to valid UTF-8 fails the build with [`image_path_malformed`](/e/image_path_malformed).
+- *Missing files fail the build* with [`image_not_found`](/e/image_not_found), pointing to the exact post and path. Images must live under `src/` like any other asset ([Keep images under `src/`](/docs/image/show#src)).
+- *The `prose` preset* styles every body image whenever it is defined. If you do not define `prose`, `image({ markdown: { width } })` sets the prose column width in CSS pixels. Omitting both leaves each image at its natural width.
+- *Remote images on allowed hosts* (`image({ remote: { hosts } })`) also render through `<Img>` ([Images from other hosts](/docs/image/remote#build)). Unlisted remote URLs and site-absolute paths (such as `/images/x.png` from `static/`) remain plain `<img>` tags.
+- *Raw HTML `<img>` tags pointing to local files* fail the build with [`image_markdown_html`](/e/image_markdown_html), because raw HTML is copied verbatim and relative paths would break once served. Use markdown syntax (`![alt](./photo.jpg)`) instead.
 
-The extensions read are `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`, `.gif`, `.svg`, `.tif` and `.tiff`.
+Supported extensions are `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`, `.gif`, `.svg`, `.tif`, and `.tiff`.
 
 ```md title=src/content/blog/harbor/+post.md
 ---
@@ -78,21 +78,21 @@ title: A walk to the harbor
 
 ### Swapped image elements {#overrides}
 
-With `content({ markdown: { overrides } })` and a site's `components.img` ([Swap how markdown elements render](/docs/content/sites/shell#overrides)), the image step runs first. A local image or one on a listed host renders through `<Img>`, so your `img` component never sees it. Only the images that stay plain `<img>` (unlisted hosts, site-absolute paths) reach your component.
+If you customize markdown elements with `content({ markdown: { overrides } })` or a site's `components.img` ([Swap how markdown elements render](/docs/content/sites/shell#overrides)), the image transform runs first. Local images and images on allowed remote hosts compile to `<Img>` before overrides see them, so only plain `<img>` tags (unlisted remote hosts and site-absolute paths) reach your custom `img` component.
 
 ### Markdown from a string {#string}
 
-`import.meta.og.md(text)` renders markdown from a string, which has no file to resolve a path against. A local image there fails the build with [`image_markdown_no_file`](/e/image_markdown_no_file). Use a site-absolute or remote URL there, put the image in the component with `<Img>`, or move the markdown into a `.md` file.
+`import.meta.og.md(text)` compiles inline markdown strings, which have no source file to resolve relative paths against. Including a local image fails the build with [`image_markdown_no_file`](/e/image_markdown_no_file). Use a site-absolute or remote URL, render the image in the component with `<Img>`, or move the markdown into a `.md` file.
 
 ### Static posts {#region}
 
-A `.md` post with a local image, or one on a listed host, renders a component, so it's compiled as a Svelte component, not kept as static HTML. With [`content({ markdown: { region: true } })`](/docs/content/api/config#markdown), such a post leaves the static path; a post whose images all stay plain `<img>` tags still takes it.
+Because a `.md` post containing a local image or an allowed remote image renders `<Img>`, it is compiled as a Svelte component rather than kept on the static HTML fast path. Under [`content({ markdown: { region: true } })`](/docs/content/api/config#markdown), those posts leave the static path, while posts whose images all remain plain `<img>` tags stay on it.
 
 ## Animated images {#animated}
 
-An animated GIF or WebP in a post usually looks best narrower than a photo. `image({ markdown: { animated } })` names the preset a moving image takes instead of `prose`. Its width and `sizes` reach the `srcset`, so the browser downloads the narrow file, and on a prerendered page the build makes only that preset's files. Still images keep the `prose` preset.
+Animated GIFs and WebPs in a post often work better at a smaller width than full-column photos. Set `image({ markdown: { animated } })` to the name of a preset that moving images should use instead of `prose`. Its width and `sizes` carry into the `srcset`, so browsers download smaller files and prerendered builds only generate that preset's variants. Still images continue using `prose`.
 
-The name must be a preset you declare, or the build fails with [`image_option_invalid`](/e/image_option_invalid). In a component, read `of.animated` and pick the preset yourself ([Less motion](/docs/image/twins#motion)).
+The named preset must exist in `presets`, or the build fails with [`image_option_invalid`](/e/image_option_invalid). Inside Svelte components, check `of.animated` to switch presets manually ([Less motion](/docs/image/twins#motion)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -119,7 +119,7 @@ export default defineConfig({
 
 ## Opting out {#off}
 
-`image({ markdown: false })` leaves markdown alone: images stay plain `<img>` tags, frontmatter paths stay strings, and every post can take the static path again. Components still use `<Img>` as usual.
+Pass `image({ markdown: false })` to leave markdown untouched. Images stay plain `<img>` tags, frontmatter paths remain strings, and posts can stay on the static HTML path, while `<Img>` still works normally in Svelte components.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -140,11 +140,11 @@ export default defineConfig({
 
 ## Frontmatter images {#frontmatter}
 
-A frontmatter value that starts with `./` or `../` and ends in an image extension becomes a descriptor at build, wherever it sits: a nested object or a list works too. A missing file fails the build with [`image_not_found`](/e/image_not_found). A URL on a host `image({ remote: { hosts } })` lists (`cover: https://images.example.com/c.jpg`) becomes a descriptor too, fetched at build.
+Any frontmatter string that begins with `./` or `../` and ends with an image extension is converted into a descriptor at build time, even inside nested objects or arrays. A missing file fails the build with [`image_not_found`](/e/image_not_found). URLs on hosts listed in `image({ remote: { hosts } })` (such as `cover: https://images.example.com/c.jpg`) are also fetched at build time and converted into descriptors.
 
-A listed host's URL doesn't need an image extension: any `http(s)` URL on that host is fetched as an image, so `source: https://images.example.com/post.pdf` fails the build with [`image_remote_failed`](/e/image_remote_failed) ("not an image"). Keep other links to that host out of frontmatter, or on another host ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+Note that URLs on an allowed host do not require an image extension: any `http(s)` URL on that host is fetched as an image, so a non-image link like `source: https://images.example.com/post.pdf` fails the build with [`image_remote_failed`](/e/image_remote_failed) ("not an image"). Keep non-image links to that host out of frontmatter or host them separately ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 
-Other strings stay strings: `images/share.png`, `diagram.png` and a URL on an unlisted host are left alone.
+All other strings, including bare paths like `images/share.png` or `diagram.png` and URLs on unlisted hosts, remain plain strings.
 
 ```md title=src/content/blog/harbor/+post.md
 ---
@@ -161,9 +161,9 @@ author:
 
 ### Check it in the schema {#schema}
 
-In the collection's schema, accept the descriptor with `isImage`, a check that a value is a descriptor: `v.custom<ImageDescriptor>(isImage)` with valibot, `z.custom<ImageDescriptor>(isImage)` with zod. A value that's still a string (a path without `./` or `../`) fails the check, so a typo shows up as a schema error.
+Validate frontmatter descriptors in your collection schema using `isImage`: `v.custom<ImageDescriptor>(isImage)` in Valibot, or `z.custom<ImageDescriptor>(isImage)` in Zod. If a path was written without `./` or `../` and stayed a plain string, the schema check rejects it immediately as a validation error.
 
-Define the collection in a `.server.ts` file, like every collection ([Define the collection in a server module](/docs/content/collections#define)), so its posts never reach a browser bundle.
+Define the collection in a `.server.ts` module ([Define the collection in a server module](/docs/content/collections#define)) so post content never leaks into client bundles.
 
 ```ts title=src/lib/blog.server.ts
 import { content } from '@ogygia/content';
@@ -186,9 +186,9 @@ export const blog = content({
 
 ### Render the cover {#cover}
 
-Load the post in `+page.server.ts`. A descriptor is plain data, and an awaited body is HTML the server already rendered, so both cross to the page. A body crossing from a load needs ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook).
+Load the post in `+page.server.ts`. Because a descriptor is plain data and an awaited `post.body` is server-rendered HTML, both serialize cleanly to the page. Passing a rendered body from a `load` function requires ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook).
 
-The images in the body survive that: they're the server's `<Img>` markup, files and all.
+Images inside the post body come through intact as server-rendered `<Img>` markup with all their generated URLs.
 
 ```ts title=src/routes/blog/[slug]/+page.server.ts
 import { error } from '@sveltejs/kit';
@@ -216,9 +216,9 @@ export async function load({ params }) {
 
 ## JSON collections {#json}
 
-Only markdown frontmatter turns a path into a descriptor. A JSON collection (`import.meta.og.loader.json`, a CMS) keeps its strings as they are, so `"cover": "acme.png"` stays a string. Read the folder of images once with a glob beside the collection, and look each one up by its name.
+Automatic path-to-descriptor conversion only runs on markdown frontmatter. A JSON collection (`import.meta.og.loader.json` or a CMS loader) keeps string fields like `"cover": "acme.png"` as strings. To turn them into descriptors, load the image folder once with `import.meta.og.image.glob()` next to the collection and look each entry up by filename.
 
-The glob's keys are the paths as the pattern writes them, relative to the file. Every file it matches is a source, and published like any image under `src/`, whether an entry names it or not. The schema field stays `v.string()`.
+The glob's keys match the paths written in the pattern, relative to the calling file. Every matched file is treated as a source asset and published like any other image under `src/`, whether an entry references it or not. The schema field stays `v.string()`.
 
 ```ts title=src/lib/work.server.ts
 import { content } from '@ogygia/content';
@@ -245,7 +245,7 @@ export function cover(name: string): ImageDescriptor {
 }
 ```
 
-Look the cover up in the server load. The descriptor is plain data, so it crosses to the page.
+Resolve the cover descriptor inside `+page.server.ts`. Since descriptors are plain data, they pass straight through to the page.
 
 ```ts title=src/routes/work/+page.server.ts
 import { cover, work } from '$lib/work.server';
@@ -276,9 +276,9 @@ export async function load() {
 
 ### A path relative to the entry's own folder {#beside}
 
-When each entry sits in its own folder with its image (`src/content/talks/<kind>/<talk>/+detail.json` next to `image.png`, written `"cover": "./image.png"`), give each entry its folder as its id, and join the path to it.
+When each JSON entry lives in its own folder alongside its image (such as `src/content/talks/<kind>/<talk>/+detail.json` next to `image.png`, referenced as `"cover": "./image.png"`), use the entry's folder path as its ID and resolve the relative path against it.
 
-The entry `meetup/00-intro` names `"./image.png"`, which is the glob's key `../content/talks/meetup/00-intro/image.png`. The load maps each entry as above, with `cover: beside(r.id, r.data.cover)`. A `../` path that leaves the entry folders needs a wider glob (`../content/talks/**/*.{png,jpg}`).
+For example, the entry `meetup/00-intro` referencing `"./image.png"` resolves to the glob key `../content/talks/meetup/00-intro/image.png`. In your `load` function, map each entry with `cover: beside(r.id, r.data.cover)`. If an entry uses `../` to reference an image outside its own folder, widen the glob accordingly (for example, `../content/talks/**/*.{png,jpg}`).
 
 ```ts title=src/lib/talks.server.ts
 import { content } from '@ogygia/content';

@@ -1,13 +1,13 @@
 ---
 title: Absolute URLs
-summary: An og:image tag or an RSS feed needs an absolute URL in a format every reader shows. Make the URL that <Img> or getImage() gives you absolute against the page's URL, set Kit's prerender origin, and ask for JPEG or PNG.
+summary: Social meta tags and RSS feeds require absolute URLs in widely supported formats. Resolve the URL from <Img> or getImage() against page.url, configure Kit's prerender origin, and request JPEG or PNG.
 related:
   - image/cards
   - image/files
   - content/sites/emit
 ---
 
-`<Img>` and `getImage()` give root-relative URLs (`/_app/immutable/og/…`), which is right for a page. A crawler that reads your `og:image`, or a feed reader that shows a post's images, needs the whole address, and most of them only show PNG and JPEG. Three things make that work: `new URL(src, page.url)`, a real `kit.prerender.origin`, and a share-friendly format.
+`<Img>` and `getImage()` return root-relative URLs (`/_app/immutable/og/…`), which is ideal for HTML pages. Social crawlers reading `og:image` and RSS feed readers, however, expect full absolute URLs, and most only display PNG or JPEG. Making that work takes three pieces: resolving with `new URL(src, page.url)`, setting a real `kit.prerender.origin`, and requesting a widely supported format.
 
 ```svelte title=src/routes/blog/[slug]/+page.svelte
 <script lang="ts">
@@ -32,9 +32,9 @@ related:
 
 ## Usage {#absolute}
 
-Make the URL absolute against the page's URL with `new URL(src, page.url)`. That works on a live page and on a prerendered one alike, with one setting.
+Resolve the root-relative path against `page.url` using `new URL(src, page.url)`. That works identically on both live and prerendered pages with a single configuration setting.
 
-While a page prerenders, `page.url` names Kit's prerender origin, which defaults to `http://sveltekit-prerender`. Set `kit.prerender.origin` to your site's origin. With Kit's default, the build can't know where the file will be, and fails with [`image_mark_left`](/e/image_mark_left). A URL changed any other way (escaped, or encoded into a share link's query string) fails the same way: encode it in the browser, not in the page. [Image URLs on a prerendered page](/docs/image/files#mark) explains why.
+During prerendering, `page.url` uses SvelteKit's `kit.prerender.origin`, which defaults to `http://sveltekit-prerender`. Set `kit.prerender.origin` to your production origin; if you leave the default, the build cannot determine the final URL and fails with [`image_mark_left`](/e/image_mark_left). Modifying a prerendered image URL in other ways (such as escaping it or URL-encoding it into a share link query string) triggers the same error, so perform query-string encoding in the browser rather than during SSR. See [Image URLs on a prerendered page](/docs/image/files#mark) for the underlying reason.
 
 ```js title=svelte.config.js
 import adapter from '@sveltejs/adapter-static';
@@ -49,9 +49,9 @@ export default {
 
 ## Share formats {#share-format}
 
-Link previews show PNG and JPEG; most show no AVIF or WebP. A [share card's](/docs/image/cards) `src` is already a PNG. For anything else, name the format: `getImage(of, { formats: ['jpeg'] })`, or a preset with `formats`. Use `['jpeg']` for a photo and `['png']` for an image with transparency: JPEG has no alpha, so transparent areas take whatever color the hidden pixels hold, usually black. An animated image is always animated WebP, whatever `formats` says, so pick a still image for a share tag.
+Most link previews only support PNG and JPEG, ignoring AVIF and WebP. A [share card's](/docs/image/cards) `src` is already a PNG. For regular images, specify the format explicitly with `getImage(of, { formats: ['jpeg'] })` or via a preset. Use `['jpeg']` for photographs and `['png']` for images with transparency (JPEG drops alpha channels, filling transparent regions with whatever hidden pixel colors are underneath, usually black). Animated images always output animated WebP regardless of `formats`, so pick a still image for social metadata.
 
-In dev, a page whose `og:image` or `twitter:image` names an AVIF or WebP file says [`image_share_format`](/e/image_share_format).
+In development, if a page's `og:image` or `twitter:image` points to an AVIF or WebP file, ogygia logs [`image_share_format`](/e/image_share_format).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -78,9 +78,9 @@ export default defineConfig({
 
 ## RSS feeds {#feed}
 
-A feed is a prerendered `+server.ts`. Awaiting a post's `body` renders it, and its `html` is the post as HTML. Make its image URLs absolute against the request's URL, and give each item its cover as an enclosure. On a live server the same code names the signed URLs at the request's origin.
+An RSS feed is typically a prerendered `+server.ts` endpoint. Awaiting a post's `body` renders it to HTML (`body.html`), where you can rewrite image `src` and `srcset` attributes against the request URL and attach each post's cover as an `<enclosure>`. On a live server, the same handler produces signed URLs resolved against the request origin.
 
-The enclosure's type follows the file's format: `formats: ['jpeg']` names a JPEG, but an animated cover is always animated WebP, so read the type from the file's extension. Its `length` is `0`, which RSS readers take as "not known": the file may not be made yet when the feed renders. Link the feed from a layout (`<link rel="alternate" type="application/rss+xml" href="/feed.xml">`) so Kit's crawler prerenders it. A [site](/docs/content/sites/emit) can emit a feed for you.
+Derive the enclosure's MIME type from the generated file's extension rather than assuming JPEG, because an animated cover always outputs animated WebP even when `formats: ['jpeg']` is requested. Set `length="0"`, which RSS readers interpret as unknown size, since the file may not be written to disk yet while the feed renders. Link the feed from a layout (`<link rel="alternate" type="application/rss+xml" href="/feed.xml">`) so SvelteKit's crawler discovers and prerenders it. If you use a [content site](/docs/content/sites/emit), it can generate a feed for you automatically.
 
 ```ts title=src/routes/feed.xml/+server.ts
 import { getImage } from '@ogygia/image';

@@ -1,13 +1,13 @@
 ---
 title: Bake
-summary: '@ogygia/bake adds import.meta.og.bake(fn), which runs a function at build time and writes its result into the module as a constant, even in browser code. Imports that only fed the function are dropped, so its server-only dependencies never ship.'
+summary: '@ogygia/bake adds import.meta.og.bake(fn), evaluating a function at build time and inlining its result as a module constant. Imports used only by baked functions are stripped, keeping server-only dependencies out of browser bundles.'
 related:
   - bake/functions
   - bake/values
   - macros/overview
 ---
 
-Some values are expensive to compute and never change between requests: a nav tree built from a corpus, a config put together from several files, a feed's payload. `import.meta.og.bake(fn)` computes them once, when you build. It runs `fn`, serializes the result, and rewrites the call to that value. At runtime there's no function and no work left, only the answer.
+Some values are expensive to compute yet never change between deploys: a navigation tree built from a content corpus, a configuration merged from several files, or a precomputed lookup table. `import.meta.og.bake(fn)` computes them once at build time. It executes `fn`, serializes the return value, and replaces the call site with that constant. At runtime, neither the function nor its computation remains, only the finished value.
 
 ```ts title=src/lib/nav.ts
 import { buildNav } from '$lib/server/nav-builder';
@@ -18,13 +18,13 @@ export const nav = +++ import.meta.og
 // becomes, at build: export const nav = { items: [ … the computed tree … ] };
 ```
 
-The import of `$lib/server/nav-builder` is gone from the output too, because only the baked function used it. So `src/lib/nav.ts` can be imported by an island, and the nav builder's own dependencies never reach the browser.
+The import of `$lib/server/nav-builder` is also removed from the compiled module because only the baked function used it. That means client islands can safely import `src/lib/nav.ts` without pulling server-only dependencies into the browser bundle.
 
 ## Installation {#setup}
 
-Install the package, list its plugin beside `ogygia()`, before `sveltekit()`, and add its types. The plugin takes no options, and it's imported from the package root, not `/vite`.
+Install `@ogygia/bake`, add `bake()` next to `ogygia()` before `sveltekit()`, and reference its ambient types. Note that `bake` is exported from the package root rather than a `/vite` subpath and takes no options.
 
-Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin), which names the package and the plugin.
+If you call `import.meta.og.bake()` without registering the plugin, the build fails with [`macro_needs_plugin`](/e/macro_needs_plugin), naming the package and plugin to add.
 
 ```bash
 pnpm add @ogygia/bake
@@ -43,9 +43,9 @@ export default defineConfig({
 
 ## Types
 
-`@ogygia/bake/types` declares `import.meta.og.bake` for TypeScript. Reference it next to `ogygia/types` in a `.d.ts` file under `src`, with no `import` or `export` in that file, so the declaration merges into the global one.
+`@ogygia/bake/types` declares `import.meta.og.bake` for TypeScript. Reference it alongside `ogygia/types` in a `.d.ts` file under `src` (with no top-level `import` or `export` statements so it stays a global ambient declaration).
 
-The macro is typed `bake<T>(fn: () => T | Promise<T>): T`: an async function's result is typed as the value it resolves to, because the build awaits it.
+The macro signature is `bake<T>(fn: () => T | Promise<T>): T`: async functions resolve to their awaited type `T`, because the build awaits them before inlining the result.
 
 ```ts title=src/ogygia.d.ts
 /// <reference types="ogygia/types" />
@@ -54,35 +54,35 @@ The macro is typed `bake<T>(fn: () => T | Promise<T>): T`: an async function's r
 
 ## How it works {#how}
 
-At build time, the plugin finds each `import.meta.og.bake(…)` call by parsing the module, not by searching its text, so the same words in a comment or a string are left alone. Then for each module:
+During transformation, the plugin parses each module to locate `import.meta.og.bake(…)` calls (so occurrences inside comments or strings are ignored). For each module containing calls:
 
-1. It writes a small entry that holds the imports the baked functions use and the functions themselves.
-2. It bundles that entry with Vite, in Node mode. Your `$lib` and other aliases resolve, and npm packages are bundled in. Only `node:` modules stay outside.
-3. It runs the bundle and awaits every function, in the order they appear.
-4. It serializes each result with [devalue](https://github.com/sveltejs/devalue) and writes it in place of its call.
-5. It removes each import that only fed a baked function.
+1. It generates a temporary entry containing the module's referenced imports and each baked function.
+2. It bundles that entry with Vite targeting Node, resolving `$lib` and other aliases and bundling npm packages while keeping `node:` built-ins external.
+3. It executes the bundle and awaits every baked function in source order.
+4. It serializes each return value with [devalue](https://github.com/sveltejs/devalue) and splices it in place of the macro call.
+5. It removes any import that was only referenced inside baked functions.
 
-It runs after every other macro, since `fn` may use code those rewrite. In dev it runs too, and an edit to any of your own modules the bake bundled runs it again. Nothing is cached between runs: a bake that reads a file or the clock reads it again each time the module is transformed.
+`bake()` runs after other ogygia macros so `fn` can consume code rewritten by them. It also runs in development and re-evaluates whenever one of your local modules imported by the bake changes. Results are not cached between runs, so a bake reading a file or the current time re-reads it every time the module is transformed.
 
-The bundle is written for the run into `node_modules/.ogygia`, ogygia's build cache, and deleted when it finishes.
+Temporary execution bundles are written to `node_modules/.ogygia` (ogygia's build cache) and deleted as soon as evaluation finishes.
 
 ## Use cases {#where}
 
-`bake` is the general form of what the [loaders](/docs/content/macros/loaders) do for content and what [`code`](/docs/content/macros/code) and [`md`](/docs/content/macros/md) do for snippets (those three come with [`@ogygia/content`](/docs/content/overview)): settle at build time what can't change between requests, and ship only the result.
+`bake` is the general-purpose counterpart to what [loaders](/docs/content/macros/loaders) do for content collections and what [`code`](/docs/content/macros/code) and [`md`](/docs/content/macros/md) do for snippets in [`@ogygia/content`](/docs/content/overview): resolve static work at build time and ship only the output.
 
-Reach for it when the value is the same for every visitor until the next deploy: a nav tree, a list of locales, a parsed config, a lookup table built from a large file. Data that changes between deploys belongs in a `load` or a [remote function](/docs/data-state/remote-functions).
+Use it whenever a value stays constant across all visitors until the next deploy, such as navigation trees, locale lists, parsed configs, or lookup tables derived from large files. Data that changes between deploys belongs in a SvelteKit `load` function or a [remote function](/docs/data-state/remote-functions).
 
 ## Package contents {#map}
 
 | Page | What it covers |
 | --- | --- |
-| [Baked functions](/docs/bake/functions) | What a baked function can use, where calls work, dropped imports, and the build errors. |
-| [Serialization](/docs/bake/values) | Which values a result can hold, and what fails the build. |
-| [`@ogygia/bake`](/docs/bake/api/bake) | The generated API reference for the plugin. |
+| [Baked functions](/docs/bake/functions) | What a baked function can access, where calls are allowed, dropped imports, and build errors. |
+| [Serialization](/docs/bake/values) | Supported return types and values that fail serialization. |
+| [`@ogygia/bake`](/docs/bake/api/bake) | Generated API reference for the plugin. |
 
 ## Moved sections {#moved}
 
-These sections used to be on this page, when it was Macros' Build-time values page. Each now lives on Baked functions:
+These sections previously lived on this page when it was part of Macros. They now live on Baked functions:
 
 - <a id="contract" href="/docs/bake/functions#rules">Rules</a>, in Baked functions
 - <a id="dropped-imports" href="/docs/bake/functions#dropped-imports">Dropped imports</a>, in Baked functions

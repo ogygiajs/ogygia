@@ -1,25 +1,25 @@
 ---
 title: Build report
-summary: At the end of each build leg barrels() prints what it moved and which barrels it went around most. debug prints every rewrite, a component that can't be parsed is named, and the devtools say why a barrel an island still imports was left.
+summary: After each build leg, barrels() summarizes how many imports it rewrote and which barrels were bypassed most. Enable debug to log every rewrite, watch for unparsable components, and inspect devtools findings for barrels that remained intact.
 related:
   - barrels/rules
   - barrels/overview
   - devtools/dock/page-findings
 ---
 
-You want to know the pass did something, and where it didn't. `barrels()` says so in three places: a report at the end of each build, a line per rewrite when you ask for it, and the devtools' findings.
+To verify what `barrels()` rewrote and spot any barrels it skipped, you have three sources of feedback: an end-of-build summary, optional per-rewrite debug logs, and devtools findings.
 
 ## Report
 
-At the end of each build leg (Kit builds the client, then the server), `barrels()` prints a report: how many files it rewrote out of how many it read, how many barrel imports and names moved, how many barrels it went around, and the time from the first transform to the last. Then the barrels it went around most, by names moved, with how many files imported through each.
+After each build leg (client, then server), `barrels()` prints a summary showing how many files were rewritten out of the total inspected, how many barrel imports and individual names moved to leaf files, how many barrels were bypassed, and the elapsed time from first to last transform. Underneath, it ranks the most frequently bypassed barrels by total names moved, along with the number of importing files.
 
-`report` sets how much of it prints:
+Configure verbosity with the `report` option:
 
-- `true` (the default): the eight biggest barrels, and a count of the rest;
-- `'all'`: every barrel;
-- `false`: nothing.
+- `true` (default): shows the top eight barrels plus a count of any remaining ones;
+- `'all'`: lists every bypassed barrel;
+- `false`: disables the report.
 
-Dev prints no report.
+No summary is printed during dev.
 
 ```text
 barrels: 41 of 212 files rewritten — 96 barrel imports → leaves (143 names), 3 barrels bypassed, 1.84 s first to last transform
@@ -28,11 +28,11 @@ barrels: 41 of 212 files rewritten — 96 barrel imports → leaves (143 names),
     4 names  packages/ui/src/index.ts  ← 2 importers
 ```
 
-When nothing needed rewriting, it says that in one line ([`barrels_report_none`](/e/barrels_report_none)). The report itself is [`barrels_report`](/e/barrels_report). Paths are relative to the workspace root.
+If no imports needed rewriting, it prints a single line ([`barrels_report_none`](/e/barrels_report_none)). The standard summary uses [`barrels_report`](/e/barrels_report). All reported paths are relative to the workspace root.
 
 ## debug
 
-`debug: true` prints each rewrite as it happens, in dev and in the build: the file, the names, the barrel they came through and the files they go to now ([`barrels_rewrite`](/e/barrels_rewrite)).
+Setting `debug: true` logs every individual rewrite as it happens in both dev and builds, showing the source file, rewritten names, original barrel, and destination leaf files ([`barrels_rewrite`](/e/barrels_rewrite)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -51,22 +51,22 @@ export default defineConfig({
 
 ## Skipped components
 
-A `.svelte` file the Svelte parser can't read keeps every import it has, so its island ships each barrel whole. `barrels()` warns once per file with [`barrels_component_skipped`](/e/barrels_component_skipped), naming the parser's error and where, and every report lists the skipped components. The Svelte compiler reports the syntax error itself; fix it and the imports are rewritten.
+If a `.svelte` file cannot be parsed by the Svelte parser, its imports are left untouched, which causes its island to ship any barrel imports whole. `barrels()` logs [`barrels_component_skipped`](/e/barrels_component_skipped) once per unparsable file with the parser error and location, and lists skipped components in the build report. Fix the syntax error reported by the Svelte compiler so `barrels()` can rewrite the file.
 
 ## Why a barrel stayed
 
-The [devtools](/docs/devtools/overview) raise `island-barrel` when an island still imports a barrel whole. With `barrels()` listed, the finding also quotes why the pass left that barrel, and the fix for each reason:
+[Devtools](/docs/devtools/overview) emits an `island-barrel` finding whenever an island still imports a barrel whole. With `barrels()` enabled, the finding also reports the exact reason the barrel was not bypassed and how to address it:
 
 | Reason | Why | Fix |
 | --- | --- | --- |
-| impure | It runs code of its own besides its re-exports. | Move that code into a module of its own, or list the barrel in [`force`](/docs/barrels/rules#force). |
-| kept | [`keep`](/docs/barrels/rules#keep) lists it. | Take it out of `keep`. |
-| outside the project | It's a package, and `packages` doesn't list it. | List it in [`packages`](/docs/barrels/rules#packages). |
-| opaque | It re-exports from a module that can't be read. | Import those names from their own files. |
-| own | The names are defined in the barrel itself. | Move them into files of their own. |
-| ambiguous | Two `export *` lines give the same name. | Export the name from one place only. |
-| pinned | An import of it marks a region, and a region import stays as written. | Import the region from its own file. |
-| namespace | It's imported whole (`import * as`). | Import the names the island uses. |
-| unparsable | A component that imports it couldn't be parsed. | Fix the component the build log names. |
+| impure | The barrel executes top-level code besides re-exports. | Move that code into its own module, or list the barrel in [`force`](/docs/barrels/rules#force). |
+| kept | The barrel matches [`keep`](/docs/barrels/rules#keep). | Remove it from `keep`. |
+| outside the project | It is an npm package not listed in `packages`. | Add it to [`packages`](/docs/barrels/rules#packages). |
+| opaque | It re-exports from a module the analyzer cannot inspect. | Import those symbols directly from their defining files. |
+| own | The symbols are defined inside the barrel itself. | Extract them into their own modules. |
+| ambiguous | Two `export *` statements export the same name. | Export that name from a single place. |
+| pinned | The import carries region attributes, which are never rewritten. | Import the region component directly from its leaf file. |
+| namespace | The barrel is imported as a namespace (`import * as`). | Switch to named imports for the bindings the island uses. |
+| unparsable | A component importing the barrel failed to parse. | Fix the syntax error flagged in the build log. |
 
-Without `barrels()`, the finding suggests adding it. See [Page findings](/docs/devtools/dock/page-findings#code) and the profiler's [Findings](/docs/devtools/profiler/findings).
+When `barrels()` is not installed, the finding recommends adding it. See [Page findings](/docs/devtools/dock/page-findings#code) and the profiler's [Findings](/docs/devtools/profiler/findings).
