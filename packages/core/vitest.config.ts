@@ -492,8 +492,8 @@ export default defineConfig({
 	},
 	test: {
 		...TEST_TIMEOUTS,
-		// @why expect.poll and expect.element give up after 1 s by default, shorter than a dev-mode module load on a loaded runner running the full suite (test: test/browser/region-left-mid-wake.test.ts › a region taken out while it waits for its hydrate turn never comes alive)
-		expect: { poll: { timeout: 5_000 } },
+		// @why expect.poll and expect.element wait for an event and end as soon as it comes, so their default time only catches a hang: a dev-mode module load, a first navigation or a history step on a loaded runner running the full suite took more than 1 s, then more than 5 s (test: test/browser/poll-default.test.ts › a wait with no time of its own (expect.poll) gives up only at a hang: it still sees what lands after six seconds (#3263))
+		expect: { poll: { timeout: 20_000 } },
 		projects: [
 			{
 				extends: true,
