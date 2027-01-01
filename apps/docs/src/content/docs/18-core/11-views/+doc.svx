@@ -1,17 +1,17 @@
 ---
 title: Views
-summary: 'Which responses a visitor actually saw, so a plugin that counts exposures counts the right ones. Core decides it for every page, router answer and server island origin serves, and for every edge hit, read from the CDN''s logs. It''s off unless a plugin asks for it.'
+summary: 'Track which responses a visitor actually saw so exposure-counting plugins record accurate metrics. Core evaluates views for origin-served pages, router answers, server islands, and CDN edge hits, and stays completely off unless a plugin subscribes.'
 related:
   - core/request-model
   - core/vary-store
   - core/build
 ---
 
-An experiment should count a visitor as exposed once they've seen the variant. The server picking one isn't enough. A prefetch the visitor never opened, a request they left before it loaded, a crawler and the page store's own refresh aren't views. And a page an edge served from its cache is a view that origin never hears about.
+An experiment should only record an exposure when a visitor actually sees the variant. Merely evaluating a flag on the server is not enough: prefetches that the visitor never opens, aborted requests, crawlers, and background page-store refreshes are not real views, while cached CDN hits are real views that origin never sees directly.
 
-Core works this out once, for every plugin. At the end of each request it decides whether the response was a *view*. If it was, it hands each vary owner that keeps views its own varies that the request read.
+Core centralizes view detection for every plugin. At the end of each request, it determines whether the response qualifies as a *view* and, if so, notifies each vary owner that implements `viewed` with the owner's varies read during that request.
 
-Nothing here runs unless an owner in `vary.owners` has a `viewed` hook. An app without one gets every response as before.
+Everything on this page stays inactive unless at least one owner in `vary.owners` defines a `viewed` hook. Apps without one see zero behavior or overhead change.
 
 ```ts title=src/server.ts
 import {
@@ -34,7 +34,7 @@ export const marketVary = ownerHandle(owner);
 
 ## View ids
 
-A page's server islands are fetched after it loads, each in its own request. To tie them to the page view they belong to, the browser needs a name for what it's showing. A plugin turns that on at build time with `b.views()` in its `build`. The runtime then mints a *view id* when the page boots and again on each router navigation, and sends it as `x-ogygia-view` on the server island and router answer fetches it makes. The server hands it to `viewed` as `view.id`. With no plugin asking, all of it folds out of the build, and the runtime is the same bytes as before.
+Server islands are fetched in separate requests after the initial page loads. To correlate those follow-up requests with the page view they belong to, the browser needs an identifier for the current view. A plugin opts in at build time by calling `b.views()` inside `build(b)`. The runtime then generates a *view id* at boot and on each router navigation, sending it in the `x-ogygia-view` header on server island and router answer fetches. The server exposes it to `viewed` as `view.id`. If no plugin calls `b.views()`, all view-ID code is folded out of the runtime bundle.
 
 ```ts title=src/vite.ts
 import {
@@ -53,71 +53,71 @@ export function market(): OgygiaPlugin {
 }
 ```
 
-The view id is never in the HTML or in a server island's signed URL. The browser sends its own, so two visitors served one stored page never share one.
+View IDs are never embedded in HTML or in signed server island URLs. Because each browser generates and sends its own ID, two visitors receiving the same cached page never share a view ID.
 
 ## Which answers are views
 
-Core decides with one table, `VIEW`, at the end of the request, from what the request was and how it ended. A request is a view when all of these hold:
+At the end of each request, core consults a single decision table, `VIEW`, based on the request type and how it completed. A request counts as a view when all of the following are true:
 
-- it's a document, a router answer (a navigation's fetch of the next page), a server island or a fragment, and not a data request, a remote function call, a page lookup or a sub-request;
-- it's a `GET`, answered `2xx` or `304`;
-- its purpose isn't a history restore or the page store's own warm request (`x-ogygia-purpose: history` or `warm`);
-- its body wasn't cancelled, so the visitor didn't leave before it ended;
-- the visitor isn't a crawler or monitor (`bot: true` from the app's [`visitor`](/docs/core/request-model#the-visitor)).
+- It is a document, a router answer (a navigation fetch for the next page), a server island, or a fragment, rather than a data request, remote function call, internal page lookup, or sub-request.
+- It is a `GET` request returning a `2xx` or `304` status.
+- Its purpose is neither a history restore nor a page store warming request (`x-ogygia-purpose: history` or `warm`).
+- Its response body was not cancelled (meaning the visitor did not disconnect before completion).
+- The visitor is not flagged as a crawler or monitor (`bot: true` from the app's [`visitor`](/docs/core/request-model#the-visitor) callback).
 
-A prefetch, by the router (`x-ogygia-purpose: prefetch`) or by the browser's own speculation (`Sec-Purpose: prefetch`), is a view with `prefetch: true`, so an owner can count it once the visitor opens the page. A crawler or monitor is bucketed like anyone, and its views are never exposures.
+Prefetches triggered by the router (`x-ogygia-purpose: prefetch`) or browser speculation (`Sec-Purpose: prefetch`) are delivered as views with `prefetch: true`, allowing owners to defer counting until the visitor actually navigates to the page. Crawlers and monitors are still bucketed normally, but their requests never produce exposures.
 
 ## What an owner is told
 
-`viewed(view, varies)` gets the owner's own varies that the request read, each with its value (`null` for a per-visitor one), and the view:
+`viewed(view, varies)` receives the owner's own varies read by the request (mapped to their values, or `null` for per-visitor varies) along with the `view` descriptor:
 
 | Field | Meaning |
 | --- | --- |
-| `kind` | `'document'`, `'answer'`, `'hole'` or `'fragment'`. |
-| `prefetch` | A prefetch made it. |
-| `status` | The status the visitor got. A `200` whose etag the browser had is a `304`. |
-| `path` | The request's path. |
-| `served` | `'render'`, `'store'` (the page store answered from a stored copy) or `'edge'` (an edge hit, from the CDN's logs). |
-| `id` | The browser's view id, when views are on, or an edge hit's record id. |
-| `at` | When the request came, in epoch ms. |
-| `request` | The request the view is of. An owner looks up its decisions for the request's chain with it ([Request chains](/docs/core/request-model#request-chains)). |
+| `kind` | `'document'`, `'answer'`, `'hole'`, or `'fragment'`. |
+| `prefetch` | `true` if triggered by a prefetch. |
+| `status` | Final status delivered to the visitor (a `200` whose ETag matched the browser's is reported as `304`). |
+| `path` | Request pathname. |
+| `served` | `'render'`, `'store'` (served from the page store), or `'edge'` (a CDN hit ingested from logs). |
+| `id` | Browser view ID when views are enabled, or the log record ID for an edge hit. |
+| `at` | Request timestamp in epoch ms. |
+| `request` | The request associated with the view, which owners can use to look up chain-level decisions ([Request chains](/docs/core/request-model#request-chains)). |
 
-Core calls `viewed` at the request's end, after the body's last chunk, so it sees every read the request made. A read in a late region counts, and so does one in a later part of a streamed page. If `viewed` throws, the server warns with [`plugin_hook_failed`](/e/plugin_hook_failed) once.
+Core invokes `viewed` after the final body chunk finishes, ensuring every read across the entire request (including late regions and streamed chunks) is captured. If `viewed` throws, the server warns once with [`plugin_hook_failed`](/e/plugin_hook_failed).
 
-A request is exposed once, whether the edge or origin served it. On a page store hit, the request records the varies of the stored copy, so the owner is told the same varies the render read.
+Each request is counted once regardless of whether origin, the page store, or the edge served it. On a page store hit, core replays the stored copy's varies onto the request so owners receive the exact varies that produced the page.
 
 ## Server islands
 
-A server island's request is a view of its own, and it reads the page's varies again: if the page read `hero`, the hole reads it too. To keep the page's exposure from being counted twice, the island's signed URL carries `seen`, the names of the varies the page had read when it made that URL. A hole counts only the varies its page didn't, so a name in its `seen` isn't counted again. In a batch, the holes' `seen` names are left out together.
+Because each server island loads in its own request, it often re-reads varies that the host page already read (such as a `hero` flag). To avoid double-counting exposures, the server island's signed URL carries a `seen` parameter listing the vary names already read by the page when the URL was minted. The server island skips counting any vary present in `seen` (and in batched requests, `seen` names are excluded across the batch).
 
-`seen` is only written when an owner keeps views and the page had read a keyed vary by then, so an app without views mints the same URLs as before.
+`seen` is only appended when at least one owner tracks views and the page has already read a keyed vary, so apps without views mint identical URLs as before.
 
-When the hole can't know what the page counted, it counts the name again, because counting an exposure twice is better than losing one. That happens for:
+Whenever a server island cannot be certain whether the host page counted a vary, it errs on the side of counting it rather than silently dropping an exposure. This happens for:
 
-- a name the page read after it made the hole's URL, in a late region or a later part of a streamed page;
-- a name past `seen`'s 512 bytes (`SEEN_MAX_BYTES`), which keep the URL short.
+- Varies read by the host page after the island's URL was minted, such as in a late region or streamed tail.
+- Vary names that exceed `seen`'s 512-byte budget (`SEEN_MAX_BYTES`), which keeps signed URLs compact.
 
 ## Edge hits
 
-An edge hit never reaches origin, so the CDN's log is the only record of it. The page store's log receiver reads the CDN's logs and hands each delivery's records to `app.views.ingest(records, { lost })`, a call in the same process. The ingest has no endpoint, so no request can reach it, and edge hits come only from the CDN's logs.
+Requests served directly from a CDN edge never reach origin, making CDN logs the only record of those views. A page store's log receiver parses CDN log deliveries and passes the records in-process to `app.views.ingest(records, { lost })`. There is no public HTTP endpoint for ingestion, so edge hits can only enter through trusted CDN log streams.
 
-A record is an `EdgeHit`. It holds the path, `page` or `hole`, the purpose headers, the status, the `og-key` the edge stored under (when the CDN logs it), whether the cache answered (`hit`, `stale`) or origin did (`origin`), the logged `og-vid` and `og-a` cookies, the user agent, the hit's time and id, and the host.
+Each record is an `EdgeHit` containing the path, kind (`page` or `hole`), purpose headers, status, the `og-key` header (when logged by the CDN), cache status (`hit`, `stale`, or `origin`), logged `og-vid` and `og-a` cookies, user agent, timestamp, record ID, and host.
 
-The ingest doesn't trust anything a record says about a variant. It builds a request from the record's cookies and user agent, and decides the view with the same table. Then it finds the record's varies, from its `og-key` or by walking the page store when it has none, and asks each owner for each value again. An edge hit whose log record is delivered is exposed once, with only the varies origin recomputed equal. `ingest` returns how many exposures it produced.
+Ingestion never blindly trusts variant claims in a log record. Instead, it reconstructs a synthetic request from the logged cookies and user agent, evaluates the same `VIEW` decision table, identifies the relevant varies (from `og-key` or by walking the page store when `og-key` is absent), and recomputes each vary through its owner. A delivered edge hit produces an exposure once, including only varies whose recomputed values match origin. `ingest` returns the number of exposures produced.
 
 | Record | What the ingest does |
 | --- | --- |
-| Origin answered it (`cache: 'origin'`) | Skips it, since origin counted it when it served it. |
-| Its id was seen in the last hour (`VIEW_ID_WINDOW_MS`, at most `VIEW_IDS_MAX`, 100,000 ids, in one process) | Skips it, so a delivery the CDN retried isn't counted again. |
-| The CDN dropped it | Counts it. The receiver passes the count as `lost`, and the server warns with [`view_record_lost`](/e/view_record_lost) once per run of such deliveries, so a loss never shows up as a silent zero. |
-| Its `og-a` was cut to fit the CDN's record size | Warns with [`view_record_truncated`](/e/view_record_truncated) and skips it. |
-| Its key names varies no owner has, or not the ones the page store's tree has | Warns with [`view_key_mismatch`](/e/view_key_mismatch). That's expected for a while after a deploy that changed the page's varies. |
-| It has no `og-key`, for a path the page store has no node for | Warns with [`view_unwalkable`](/e/view_unwalkable). |
+| Served by origin (`cache: 'origin'`) | Skips it, since origin already counted it live. |
+| Record ID seen within the last hour (`VIEW_ID_WINDOW_MS`, up to `VIEW_IDS_MAX` = 100,000 IDs per process) | Skips it to deduplicate retried CDN log deliveries. |
+| Dropped by the CDN | Tracks loss via the `lost` count passed by the receiver, warning once per run with [`view_record_lost`](/e/view_record_lost) so missing telemetry never looks like zero traffic. |
+| `og-a` truncated to fit CDN log limits | Logs [`view_record_truncated`](/e/view_record_truncated) and skips the record. |
+| `og-key` references unknown varies or disagrees with the page store's tree | Logs [`view_key_mismatch`](/e/view_key_mismatch) (expected briefly after deploys that change a page's varies). |
+| Missing `og-key` for a path with no node in the page store | Logs [`view_unwalkable`](/e/view_unwalkable). |
 
-The CDN's own lookups are subrequests of the edge function, and the receiver drops them. A CDN subrequest is never a view.
+Internal CDN lookups are subrequests of the edge function and are filtered out by the receiver; they never count as views.
 
 ## Limits
 
-- Core doesn't mark any request as a `'fragment'` yet, so a federation peer's fragment request counts as a document.
-- A server island fetched before the runtime boots, by the head script that starts the page's first fetches, sends no view id, so its view has no `id`.
-- The view id isn't sent on Kit's own remote function fetches, which are never views.
+- Core does not yet tag requests as `'fragment'`, so federated peer fragment requests are currently reported as `'document'`.
+- Server islands initiated by the inline head script before the browser runtime boots do not carry `x-ogygia-view`, so their views have no `id`.
+- SvelteKit's remote function fetches never carry a view ID and are never counted as views.

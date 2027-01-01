@@ -1,13 +1,13 @@
 ---
 title: Page load
-summary: ogygia.page() returns the page load as the browser measured it, with its web vitals, each island's wake, the main thread and the Page tab's findings, so a test can hold a page to a budget.
+summary: ogygia.page() captures browser-measured page load telemetry including web vitals, per-island wake timings, main-thread activity, and Page tab findings so tests can enforce performance budgets.
 related:
   - testing/matchers
   - devtools/dock/page-load
   - devtools/dock/page-findings
 ---
 
-`ogygia.page()` returns what the dock's [Page tab](/docs/devtools/dock/page-load) shows for the page in front of the test: the web vitals, each island from the start of its wake to the moment it could respond, the render-blocking files, the bytes by type, the main thread's long tasks and CPU, and the findings. You call it after `page.goto`, and hold the report to a budget or to no findings.
+`ogygia.page()` returns the same telemetry displayed in the dock's [Page tab](/docs/devtools/dock/page-load) for the currently loaded page: web vitals, each island's timeline from wake trigger to hydration completion, render-blocking resources, transfer and decoded bytes by type, main-thread long tasks and CPU samples, and diagnostic findings. Call it after `page.goto` and assert against a performance budget or check for findings.
 
 ```ts title=tests/home.spec.ts
 import { test, expect } from './fixtures';
@@ -33,9 +33,9 @@ test('the home page loads within budget', async ({
 
 ## Settling
 
-`page()`, `hydration()` and `record()` each wait for the page to settle before they measure: no island waking or hydrating, no island mounted, woke or hydrated for 300 ms, and the document fully loaded. They wait at most 10 seconds and then measure what's there, so a page that never settles still gets a report.
+Before capturing data, `page()`, `hydration()`, and `record()` automatically wait for the page to settle: the document must finish loading, no islands may be mid-wake or mid-hydration, and 300 ms must pass with no island mounting, waking, or hydrating. They cap this wait at 10 seconds before capturing whatever state is available, ensuring a page that never fully settles still produces a report.
 
-When your own steps need the same wait, for example before a screenshot or a click on an island, call `ogygia.settled()`. It takes `quiet` (how long no island may mount, wake or hydrate, default 300 ms) and `timeout` (default 10,000 ms), and resolves to `true` once the page settled or `false` if the timeout passed first. A woken island still downloading its code counts as waking, and a hole counts until it answered or finally failed.
+When your own test steps need the same synchronization (such as before taking a visual screenshot or clicking into a lazy island), call `ogygia.settled()`. It accepts `quiet` (the required idle window in ms, default `300`) and `timeout` (default `10_000`), resolving to `true` if the page settled or `false` if the timeout elapsed. Islands still downloading their chunks count as actively waking, and deferred server island holes count as active until they resolve or permanently fail.
 
 ```ts title=tests/carousel.spec.ts
 import { test, expect } from './fixtures';
@@ -57,26 +57,26 @@ test('the carousel is ready before its screenshot', async ({
 
 ## Report
 
-Every field of the report is plain JSON:
+Every field in the returned report is plain JSON:
 
 | Field | What it holds |
 | --- | --- |
 | `kind` | `'page'`. |
-| `url` | The path measured. |
-| `route` | The SvelteKit route id the server rendered (`/[lang]/about-us`), read from the document's `og-route` Server-Timing. Set on a build that lists the [dock](/docs/testing/setup#vite-plugin), for a browser with the switch on; `null` with `testing()` alone, on the dev server and before engine 3. |
-| `nav` | `{ to, t }` after an in-app navigation, else `null`. The report then covers only what happened since that navigation. |
-| `vitals` | Each measured vital as `{ key, label, value, rating }`: `ttfb`, `fcp`, `lcp`, `cls` and `inp`, each when the browser measured it. Times are in ms, and `rating` is `good`, `fair` or `poor`. |
-| `islands` | Each island that woke: `name`, `wake`, `t0` and `done` on the page's clock, `load_ms`, `queue_ms`, `hydrate_ms`, the `shift` and `longtask_ms` it caused, `early_ms` when a click beat it, `below_fold`, `cpu_ms`. |
-| `findings` | The Page tab's findings, each with `code`, `severity`, `message` and `names`, the islands it points at. |
-| `blocking` | Render-blocking files: `{ url, ms, bytes }`. |
-| `bytes` | Bytes by type: `{ type, count, transfer, size }`. |
-| `longtask_ms` | The total of the page load's long tasks. |
-| `cpu` | The main-thread sampler's summary, `{ busy_ms, by_kind, fns }`, or `null` when the browser couldn't sample, the app doesn't list the [dock](/docs/testing/setup#vite-plugin), the sampler is still recording (it runs for about 8 seconds after the load, longer, up to 20, while islands are still waking), or the page navigated since its load. `fns` keeps the `cpuFunctions` hottest (15 by default). |
-| `unmeasured` | What this browser can't measure, such as layout shifts or the CPU sampler in WebKit. A finding that needs one can't appear, whatever the page does. |
-| `self` | What ogygia's own measuring cost ([Measuring cost](/docs/testing/setup#measuring-cost)). |
-| `engine` | `{ version, lean }`, the engine that answered ([Engine versions](/docs/testing/setup#engine-versions)). |
+| `url` | The measured URL path. |
+| `route` | The SvelteKit route ID rendered by the server (such as `/[lang]/about-us`), read from the document's `og-route` `Server-Timing` header. Populated on builds with the [dock](/docs/testing/setup#vite-plugin) enabled and the devtools cookie active; `null` with `testing()` alone, on the dev server, or on engines older than version 3. |
+| `nav` | `{ to, t }` following an in-app SPA navigation, or `null` on a full document load. When non-null, the report covers only activity since that navigation. |
+| `vitals` | Measured web vitals as `{ key, label, value, rating }` entries for `ttfb`, `fcp`, `lcp`, `cls`, and `inp` (included when reported by the browser). Timings are in milliseconds, and `rating` is `good`, `fair`, or `poor`. |
+| `islands` | Every island that woke, with `name`, `wake`, `t0` and `done` on the page clock, `load_ms`, `queue_ms`, `hydrate_ms`, `shift` and `longtask_ms` attributed to it, `early_ms` when a user click arrived before hydration finished, `below_fold`, and `cpu_ms`. |
+| `findings` | Page tab findings, each containing `code`, `severity`, `message`, and `names` (the offending islands). |
+| `blocking` | Render-blocking resources as `{ url, ms, bytes }`. |
+| `bytes` | Resource weight grouped by type: `{ type, count, transfer, size }`. |
+| `longtask_ms` | Total duration of long tasks during page load. |
+| `cpu` | Main-thread CPU sampler summary (`{ busy_ms, by_kind, fns }`), or `null` when unsupported by the browser, when the [dock](/docs/testing/setup#vite-plugin) is not enabled, while the sampler is still running (roughly 8 seconds after load, or up to 20 seconds while islands are waking), or after an in-app navigation. `fns` retains the top `cpuFunctions` hottest functions (default 15). |
+| `unmeasured` | Capabilities unsupported by the current browser engine (such as layout shifts or CPU sampling in WebKit). Findings depending on an unmeasured metric will never fire. |
+| `self` | Measurement overhead incurred by ogygia itself ([Measuring cost](/docs/testing/setup#measuring-cost)). |
+| `engine` | `{ version, lean }` identifying the testing engine that produced the report ([Engine versions](/docs/testing/setup#engine-versions)). |
 
-The findings are the ones listed under [Page findings](/docs/devtools/dock/page-findings), with the same codes, so you can match or ignore one by its code. Three are worked out by the dock's tab only and never appear in `page()`: `island-files-uncached`, `css-unscoped` and `css-unmatched` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
+Finding codes match those documented in [Page findings](/docs/devtools/dock/page-findings), so you can filter or ignore them by code. Note that three findings are computed exclusively by the dock UI and never appear in `page()`: `island-files-uncached`, `css-unscoped`, and `css-unmatched` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 
 ```ts title=tests/islands.spec.ts
 import { test, expect } from './fixtures';
@@ -96,7 +96,7 @@ test('no island hydrates below the fold on load', async ({
 
 ## Budget lines
 
-`toMeetBudget()` reads these lines from a page report. A line you leave out isn't checked, and a line with nothing measured (no LCP in WebKit, say) fails rather than passes.
+`toMeetBudget()` supports the following keys for page reports. Any omitted key is skipped, while any specified key that was not measured by the browser (for example, LCP in WebKit) fails rather than passing silently.
 
 | Line | Passes when |
 | --- | --- |
@@ -104,15 +104,15 @@ test('no island hydrates below the fold on load', async ({
 | `fcp` | First Contentful Paint is at most this many ms. |
 | `cls` | Cumulative Layout Shift is at most this value. |
 | `inp` | Interaction to Next Paint is at most this many ms. |
-| `ttfb` | Time to first byte is at most this many ms. |
-| `longTaskMs` | The page load's long tasks add up to at most this many ms. |
-| `islandWakeMs` | The slowest island took at most this many ms from wake to ready (0 if none woke). |
+| `ttfb` | Time to First Byte is at most this many ms. |
+| `longTaskMs` | Total page-load long tasks are at most this many ms. |
+| `islandWakeMs` | The slowest island took at most this many ms from wake trigger to ready (`0` if no islands woke). |
 
-[Matchers and budgets](/docs/testing/matchers) has every line for every report.
+See [Matchers and budgets](/docs/testing/matchers) for the full list of budget keys across all report types.
 
 ## Browser support
 
-Chromium measures everything. Firefox and WebKit lack some timings, and `unmeasured` lists them, so an empty `findings` there means less. Run the budget checks that depend on layout shifts, long tasks or CPU in Chromium. [Browser support](/docs/devtools/dock/page-load#unmeasured) lists what each kind of timing feeds.
+Chromium supports every metric. Firefox and WebKit lack APIs for certain timings (listed in `unmeasured`), so an empty `findings` array in those browsers provides narrower coverage. Run budgets that rely on layout shifts, long tasks, or CPU sampling in Chromium. See [Browser support](/docs/devtools/dock/page-load#browser-support) for the full compatibility matrix.
 
 ```ts title=tests/vitals.spec.ts
 import { test, expect } from './fixtures';

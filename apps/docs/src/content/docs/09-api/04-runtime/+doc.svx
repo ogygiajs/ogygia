@@ -1,8 +1,8 @@
 ---
 title: ogygia/runtime
-summary: The client runtime surface.
+summary: Internal client runtime API imported by compiler-generated code.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+Generated automatically from the package's `.d.ts` declarations on every build so the signatures, descriptions, and examples below always stay in sync with the source.
 
 > MODULE: ogygia/runtime

@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/flags'
-summary: defineFlags(), defineAdapter(), the built-in adapters stored(), overrides() and carried(), and the types for flags, decisions and events.
+summary: Core server API for @ogygia/flags, including defineFlags(), defineAdapter(), the built-in stored(), overrides(), and carried() adapters, plus types for flags, decisions, and events.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Feature flags](/docs/flags/overview) explains how the pieces fit.
+Generated directly from the package's `.d.ts` files on every build so signatures, descriptions, and examples stay in sync with the source. See [Feature flags](/docs/flags/overview) for how the pieces fit together.
 
 > MODULE: @ogygia/flags

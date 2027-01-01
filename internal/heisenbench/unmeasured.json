@@ -625,10 +625,6 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/rewrite/src/pass.ts > late_owners",
-			"reason": "once per streamed document, at its end: one walk of the head sheets it sent, linear in their owners; test/rewrite.test.ts › sheet owners (#2582) runs it"
-		},
-		{
 			"id": "packages/rewrite/src/pass.ts > late_owners > filter:0~19c985",
 			"reason": "one sheet's owners against the ones its tag named; test/rewrite.test.ts › sheet owners (#2582) runs it"
 		},
@@ -7109,10 +7105,6 @@
 			"reason": "rules tier only ($rules), folded out of production: hands the head deny list to the rules once per boot, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/morph.ts > carry_shadows",
-			"reason": "browser only: copies one open shadow root onto a morph's fresh copy (the unit tests' DOM shim has no shadow roots); proven in packages/core/test/browser/page-dsd-parse.test.ts and apps/palaestra/e2e/router-dsd.spec.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/morph.ts > copy_attribute",
 			"reason": "constant work: one setAttribute per changed attribute, a cloned attribute node only when the engine refuses the name; the morph benches run its fast path, and packages/core/test/browser/morph-attribute-names.test.ts proves the fallback"
 		},
@@ -12009,10 +12001,6 @@
 			"reason": "a test seam, dev and rules builds only: counts a slot's place back in as it is released, constant work per slot"
 		},
 		{
-			"id": "packages/core/src/runtime/lakes.ts > keeps_copy",
-			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth; proven in packages/core/test/browser/lake-copy-holes.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/lakes.ts > keep_hole_answer",
 			"reason": "browser only: for each lake around a hole, one query of its kept copy's addressed regions and a clone of the hole's answer per match: lakes around the hole times regions in each copy; proven in packages/core/test/browser/lake-copy-holes.test.ts"
 		},
@@ -12105,10 +12093,6 @@
 			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
 		},
 		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > served_mark",
-			"reason": "server render of a baked held value: one address and an optional version joined, constant work; test/region-parts.test.ts runs it"
-		},
-		{
 			"id": "packages/core/src/region-parts/live-value.svelte.ts > served_paint",
 			"reason": "browser only, once per hydrated baked held element: one attribute parsed and one store lookup; test/browser/live-baked-served-order.test.ts runs it"
 		},
@@ -12198,23 +12182,23 @@
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry",
-			"reason": "the evict's second pass, per key its first pass reached: reads the key's entry from Workers KV and deletes it and its index keys; its input is the KV namespace, which does not clone or replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "the evict's second pass, per key its first pass reached: reads the key's entry from Workers KV and deletes it and its index keys; its input is the KV namespace, which does not clone or replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry > map:0~adcf77",
-			"reason": "the index keys of an entry the second pass drops: one key name per tag, constant work each; runs only when the entry that landed carries tags; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "the index keys of an entry the second pass drops: one key name per tag, constant work each; runs only when the entry that landed carries tags; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry > map:0~cbf763",
-			"reason": "one Workers KV delete per index key of an entry the second pass drops; its input is the KV namespace, which does not clone; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "one Workers KV delete per index key of an entry the second pass drops; its input is the KV namespace, which does not clone; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1",
-			"reason": "the evict's second pass, scheduled once per evict after KV_LAG_MS (KV's read lag) on the backend's scope; a timer callback with no replayable input; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "the evict's second pass, scheduled once per evict after KV_LAG_MS (KV's read lag) on the backend's scope; a timer callback with no replayable input; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1 > again",
-			"reason": "the evict's second pass itself: the first pass again over the same prefixes, then a drop per key it reached; reads and writes Workers KV, which does not replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "the evict's second pass itself: the first pass again over the same prefixes, then a drop per key it reached; reads and writes Workers KV, which does not replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1 > catch:0~645194",
@@ -15541,10 +15525,6 @@
 			"reason": "a ticket's deadline: closes its scope at twice COMMIT_TIMEOUT_MS, so it fires only on a hung backend; proven in packages/core/test/vary-store.test.ts (a commit against a backend that never answers)"
 		},
 		{
-			"id": "packages/core/src/server/vary-store.ts > Store > #doubt",
-			"reason": "runs only on an evict the backend refused or did not finish in time (its input is the store itself, which does not clone); bounded by VARY_DOUBTS_MAX: one map write, and past the cap one sweep of at most VARY_DOUBTS_MAX entries as the oldest folds into the store-wide doubt; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
-		},
-		{
 			"id": "packages/core/src/server/vary-store.ts > Store > #evict > catch:0~f88e94",
 			"reason": "a refused backend evict: keeps its error and answers STALE, so the evict records a doubt (see Store > #doubt) and is still told, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
 		},
@@ -15647,6 +15627,22 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
 			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
+		},
+		{
+			"id": "packages/core/src/runtime/closed-roots.ts > note_closed_host",
+			"reason": "dev only, folded out of production: one WeakSet add (a DOM element, not cloneable), constant work; proven in packages/core/test/browser/lake-copy-restored-roots.test.ts (#3154)"
+		},
+		{
+			"id": "packages/core/src/runtime/lakes.ts > answer_copy",
+			"reason": "browser only: one attribute read and one closest() per region answer, linear in the region's depth, then one copy of the answer when a lake keeps it, linear in its nodes; proven in packages/core/test/browser/lake-copy-holes.test.ts and lake-copy-shadow-roots.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/shadow-copy.ts > carry_shadow",
+			"reason": "browser only: copies one open shadow root onto a fresh copy of its host (the unit tests' DOM shim has no shadow roots); proven in packages/core/test/browser/page-dsd-parse.test.ts, lake-copy-shadow-roots.test.ts, lake-copy-restored-roots.test.ts and apps/palaestra/e2e/router-dsd.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/shadow-copy.ts > placed_copy",
+			"reason": "browser only: the copy the restorer's __og_carry makes of each child of a restored root it moves to a placed copy, constant work besides that copy; proven in packages/rewrite/test/browser/handoff.test.ts and packages/core/test/browser/lake-copy-restored-roots.test.ts"
 		}
 	]
 }

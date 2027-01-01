@@ -38,20 +38,20 @@ PublicKeyedVariesOnProof(url_keyed) == ~url_keyed
 \* source hash is not origin's.
 StaleShapeCostsOnly(hash_held) == hash_held
 
-\* Proposed: "Once a page's evict answered and its second purge landed, no edge holds a copy of it
-\* from before the change, under any key." After the second purge, every copy is the new version.
+\* Proposed: "Once an eviction completes and its second purge finishes, no edge holds a pre-change
+\* copy of that page under any key." After the second purge, every copy is the new version.
 EdgePurgeReachesVariants(settled, all_new) == settled => all_new
 
-\* Proposed: "The edge is purged only after origin evicted, so a refill never reads origin's old
-\* copy back into a purged edge." No purge lands before origin's evict.
+\* Proposed: "Edge purges run only after origin has evicted its copy, so a cache refill can never
+\* pull stale origin data back into a freshly purged edge." No purge lands before origin's evict.
 PurgeAfterEvict(purged, evicted) == purged => evicted
 
 \* Proposed: "An answer that carries the edge's new `og-vid` cookie is never stored: the cookie is
 \* added on the way out." No edge copy carries a `Set-Cookie`.
 MintNeverCached(cookie_kept) == ~cookie_kept
 
-\* Proposed: "Origin persists nothing for an `og-vid` the edge minted: the visitor's first answer
-\* writes no state of its own." No state was persisted for an edge-minted id.
+\* Proposed: "Origin persists no state for an edge-minted `og-vid`, so a visitor's first response
+\* writes nothing of its own." No state was persisted for an edge-minted id.
 EdgeMintNotPersisted(persisted) == ~persisted
 
 \* Proposed: "With no page changing, a visitor who asks again is served by the edge within two

@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/postrender/cloudflare'
-summary: 'cloudflare() is the Cloudflare origin half, with its grant headers, tag purge and zone check.'
+summary: 'API reference for cloudflare(), the Cloudflare origin target handling grant headers, tag purges, and zone configuration checks.'
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Cloudflare](/docs/postrender/cdns/cloudflare) has the setup.
+This reference is generated from the package's `.d.ts` files on every build, so all signatures, descriptions, and examples match the source. See [Cloudflare](/docs/postrender/cdns/cloudflare) for setup instructions.
 
 > MODULE: @ogygia/postrender/cloudflare
