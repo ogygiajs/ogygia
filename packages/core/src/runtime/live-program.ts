@@ -67,6 +67,7 @@ export type LiveLink = {
 	use_code_sheets: typeof import('./region-sheets.ts').use_code_sheets;
 	init_shadow_registries: typeof import('./html-sink.ts').init_shadow_registries;
 	vouch_remote_answer: typeof import('./html-sink.ts').vouch_remote_answer;
+	noscript_ready: typeof import('./html-sink.ts').noscript_ready;
 	frameAddress: typeof import('../frame.ts').frameAddress;
 	older_by: typeof import('../frame.ts').older_by;
 	island_entry_of: typeof import('./entry-locations.ts').island_entry_of;
@@ -199,7 +200,12 @@ export async function apply_live(
 	paint.$go('painting');
 	const painting = paint.epoch;
 	st.ready = true;
-	const answer = link.region_fragment(link.vouch_remote_answer(desc.html));
+	const html = link.vouch_remote_answer(desc.html);
+	const scan = link.noscript_ready(html);
+	if (scan) {
+		$await(turn.wait(scan));
+	}
+	const answer = link.region_fragment(html);
 	// stylesheet before paint — an interactive held region has CSS too (no FOUC). (STALE: the
 	// region left the page meanwhile; another tick took over: it paints)
 	$await(turn.wait(answer.ready));
@@ -283,6 +289,10 @@ async function morph_live(
 	const paint = link.paint(el);
 	paint.$go('painting');
 	const painting = paint.epoch;
+	const scan = link.noscript_ready(html);
+	if (scan) {
+		$await(turn.wait(scan));
+	}
 	const answer = link.region_fragment(html);
 	$await(turn.wait(answer.ready));
 	if (paint.epoch !== painting) return;
