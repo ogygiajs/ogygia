@@ -976,6 +976,18 @@ export const WARNINGS = {
 			leaks into \`page.data\`). Copy the value into the island's own \`$state\` and change that.
 		`
 	},
+	late_slot_missing: {
+		text: (a: { slot: string }): string => prose`
+			a streamed late chunk for slot "${a.slot}" came after its slot left the page; it was dropped.
+		`,
+		details: (): string => prose`
+			Dev only. A streamed page sends a late region's content after the page, as a chunk for its
+			slot. The slot was gone when the chunk came: the part of the page that held it was replaced
+			(its error card, or the page's next part), so the chunk had nowhere to go. The server
+			cancels a late region whose slot it replaced, so this points at a page that replaced the slot
+			some other way.
+		`
+	},
 	island_on_kit_page: {
 		text: (a: { entry: string }): string => prose`
 			island "${a.entry}" is on a csr=true page; Kit hydrates it, so the island directive is

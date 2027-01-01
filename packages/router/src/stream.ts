@@ -176,23 +176,81 @@ const error_card = (said: string): string =>
  *  that resolves first streams first. A rejection, or a value that cannot bake, becomes that slot's
  *  error card; the others are unaffected (per-slot isolation, the same law as mounts). */
 export async function* late_region_chunks(
-	list: ReadonlyArray<{ id: string; promise: Promise<unknown> }>
+	list: ReadonlyArray<{ id: string; promise: Promise<unknown> }>,
+	owner_of?: (id: string) => Scope
 ): AsyncGenerator<LateChunk> {
+	type Settled = { id: string; html: string; card?: true } | { id: string; dropped: true };
 	const pending = new Map(
-		list.map(({ id, promise }) => [
-			id,
-			promise.then(bake_yield).then(
-				(html): { id: string; html: string; card?: true } => ({ id, html }),
-				(e: unknown) => ({ id, html: error_card_html(e), card: true as const })
-			)
-		])
+		list.map(({ id, promise }) => {
+			const owner = owner_of?.(id);
+			const work = owner ? owner.task(() => promise) : promise;
+			return [
+				id,
+				work
+					.then((v) => (v === STALE ? null : bake_yield(v)))
+					.then(
+						(html): Settled => (html === null ? { id, dropped: true } : { id, html }),
+						(e: unknown): Settled => ({ id, html: error_card_html(e), card: true })
+					)
+			];
+		})
 	);
 	while (pending.size) {
-		const { id, html, card } = await Promise.race(pending.values());
-		pending.delete(id);
+		const settled = await Promise.race(pending.values());
+		pending.delete(settled.id);
+		if ('dropped' in settled) continue;
+		const { id, html, card } = settled;
 		yield card ? { slot: id, html, card } : { slot: id, html };
 	}
 }
+
+const SLOT_TAG_RE = /<og-late-slot\s[^>]*?data-og-slot="([^"]*)"[^>]*>|<\/og-late-slot>/g;
+
+/**
+ * WHO OWNS EACH LATE SLOT'S WORK (#2972). A slot's content has a scope, and a slot that content
+ * holds is owned by it, as the markup nests them. When a slot takes new content (a page's next
+ * yield, its error card, a late region's answer), the old content's scope closes: the late regions
+ * it held are cancelled and never sent, since the client would drop their chunks with their slots.
+ */
+export class SlotOwners {
+	readonly #root: Scope;
+	readonly #content = new Map<string, Scope>();
+	readonly #owner = new Map<string, Scope>();
+
+	constructor(root: Scope, doc: string | undefined) {
+		this.#root = root;
+		if (doc !== undefined) this.#scan(root, doc);
+	}
+
+	/** The scope a slot's work runs under: the content that holds it, else the document's. */
+	owner(id: string): Scope {
+		return this.#owner.get(id) ?? this.#root;
+	}
+
+	/** Slot `id` took `html`: what its old content held is cancelled. */
+	placed(id: string, html: string): void {
+		this.#scan(this.owner(id), late_slot_markup(id, html));
+	}
+
+	#scan(top: Scope, html: string): void {
+		const stack: Scope[] = [top];
+		for (const m of html.matchAll(SLOT_TAG_RE)) {
+			if (m[1] === undefined) {
+				if (stack.length > 1) stack.pop();
+				continue;
+			}
+			const parent = stack[stack.length - 1];
+			this.#content.get(m[1])?.close();
+			const content = parent.child();
+			this.#owner.set(m[1], parent);
+			this.#content.set(m[1], content);
+			stack.push(content);
+		}
+	}
+}
+
+const late_slot_markup = (id: string, html: string): string =>
+	`<og-late-slot data-og-slot="${id}">${html}</og-late-slot>`;
 
 /**
  * Every late chunk of the document, until nothing new registers. A chunk bakes its region as its
@@ -205,23 +263,27 @@ export async function* late_region_chunks(
  * asked of any, and every next still out is one a race holds, so its rejection is heard.
  */
 export function until_drained(
-	first: AsyncGenerator<LateChunk>,
-	take: () => ReadonlyArray<{ id: string; promise: Promise<unknown> }> | null
+	first: AsyncGenerator<LateChunk> | null,
+	take: () => ReadonlyArray<{ id: string; promise: Promise<unknown> }> | null,
+	doc?: string
 ): AsyncGenerator<LateChunk> {
-	return race_chunks([first], take);
+	return race_chunks(first ? [first] : [], take, doc);
 }
 
 /** Interleave chunk sources by READINESS (a page generator + the late-region pool run together;
  *  whichever has a chunk ready streams next). Ends when every source ends. A source is asked for
  *  its next chunk only once its last one was taken, as in `until_drained`. */
 export function merge_chunks(...sources: AsyncGenerator<LateChunk>[]): AsyncGenerator<LateChunk> {
-	return race_chunks(sources, null);
+	return race_chunks(sources, null, undefined);
 }
 
 async function* race_chunks(
 	first: readonly AsyncGenerator<LateChunk>[],
-	take: (() => ReadonlyArray<{ id: string; promise: Promise<unknown> }> | null) | null
+	take: (() => ReadonlyArray<{ id: string; promise: Promise<unknown> }> | null) | null,
+	doc: string | undefined
 ): AsyncGenerator<LateChunk> {
+	const root = scope();
+	const owners = new SlotOwners(root, doc);
 	const sources: AsyncGenerator<LateChunk>[] = [];
 	// oxlint-disable-next-line ogygia/no-promise-cache -- not a cache: each source's one pending next(), raced and replaced as each lands
 	const nexts = new Map<number, Promise<{ i: number; r: IteratorResult<LateChunk> }>>();
@@ -233,9 +295,10 @@ async function* race_chunks(
 	};
 	const take_more = () => {
 		const more = take?.();
-		if (more?.length) ask(sources.push(late_region_chunks(more)) - 1);
+		if (more?.length) ask(sources.push(late_region_chunks(more, (id) => owners.owner(id))) - 1);
 	};
 	for (const source of first) ask(sources.push(source) - 1);
+	take_more();
 	try {
 		for (;;) {
 			if (nexts.size === 0) {
@@ -247,11 +310,13 @@ async function* race_chunks(
 				nexts.delete(i);
 				continue;
 			}
+			owners.placed(r.value.slot, r.value.html);
 			yield r.value;
 			take_more();
 			ask(i);
 		}
 	} finally {
+		root.close();
 		end_all(sources);
 	}
 }
