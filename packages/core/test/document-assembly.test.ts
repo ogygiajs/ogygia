@@ -11,7 +11,7 @@ import { assemble, locate, rope } from '../src/server/document-assembly.ts';
 import { fc } from '@ogygia/config/sim';
 import { patch } from './_patch.ts';
 import { html_has_kit_bootstrap } from '../src/server/html-scan.ts';
-import { body_end, read_body, templates_open } from '../src/markup-walk.ts';
+import { body_end, head_end, read_body, templates_open } from '../src/markup-walk.ts';
 
 const doc = (body: string, head = '<title>t</title>') =>
 	`<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
@@ -61,20 +61,29 @@ describe('locate', () => {
 		expect(body_end(walked)).toBe(walked.lastIndexOf('</body>'));
 	});
 
-	it('known limit (#2566): a </template> the browser does not read as an end tag (in a comment, script text, an attribute, a textarea, a bogus comment) closes the count, so a </body> in the still-open template is taken for the end', () => {
-		// A page whose markup never spells `</template` outside a tag is read from a regex count
-		// alone; the tokenizer walk (about 18 ms per MB) runs only when that count says a template
-		// is open.
+	it('a </template> the browser does not read as an end tag (in a comment, script text, an attribute, a textarea, a noscript, a plaintext, a bogus comment) leaves the template open, so a </body> in it is not the end (#2566)', () => {
 		for (const inner of [
 			'<!-- </template> -->',
 			'<script>a="</template>"</script>',
 			'<div title="</template>">',
 			'<textarea></template></textarea>',
+			'<noscript></template></noscript>',
+			'<plaintext></template>',
 			'<? </template> >'
 		]) {
 			const page = `<body><template>${inner}</body>`;
-			expect(locate(page).body_end, inner).toBe(page.indexOf('</body>'));
+			expect(locate(page).body_end, inner).toBe(-1);
+			expect(templates_open(page, 0), inner).toBe(1);
 		}
+	});
+
+	it('a </head> in a head <template> is not the end of the head, nor one in a template in a template (#2647)', () => {
+		const once = '<head><template></head></template></head><body>';
+		expect(head_end(once)).toBe(34);
+		const twice = '<head><template><template></head></template></head></template></head><body>';
+		expect(head_end(twice)).toBe(twice.lastIndexOf('</head>'));
+		const commented = '<head><template><!-- </template> --></head></template></head><body>';
+		expect(head_end(commented)).toBe(commented.lastIndexOf('</head>'));
 	});
 
 	it('known limit: a chunk is read as if it starts in the body, so a cut inside script text, a comment, an attribute or raw text lets a <template spelled there hide the real end (Kit gives transformPageChunk a whole page as one chunk)', () => {
