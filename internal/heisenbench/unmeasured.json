@@ -1,6 +1,38 @@
 {
 	"exempt": [
 		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > holds",
+			"reason": "browser only: does the live run still hold the tick this wake started for, two field reads, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > tick_of",
+			"reason": "browser only: the live run's pending tick, one field read, constant work; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #sleep",
+			"reason": "browser only: a held region's island let go by the live program: tells the unmount and moves the wake machine to cold, constant work; proven in packages/core/test/browser/held-region-code-online-retry.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live",
+			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > catch:0~670aab",
+			"reason": "browser only, an error path: a live region's Kit wait failed because Kit cannot start (once per page at most), constant work; proven in apps/palaestra/e2e/kit-boot-failed.spec.ts (#820)"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > defer:0~086a3d",
+			"reason": "browser only: the live visit's cleanup: tells the unmount and disposes the island when the visit ends, constant work besides the island's own dispose; proven in packages/core/test/browser/held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > hydrate_live:4~bb4cf7",
+			"reason": "browser only: the live feature (./live-program.ts, installed by live.ts), over a live region element and its tick, constant work per tick besides the morph and the island's own render; proven in packages/core/test/browser/live-region.test.ts and held-region-tick-owns-wake.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/live-program.ts > wake_live > ours",
+			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/closed-roots.ts > note_closed_host",
 			"reason": "dev only, folded out of production: one WeakSet add (a DOM element, not cloneable), constant work; proven in packages/core/test/browser/lake-copy-restored-roots.test.ts (#3154)"
 		},
