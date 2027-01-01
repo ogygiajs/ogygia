@@ -11,9 +11,9 @@ EXTENDS Prelude
 \* publishes and did not fail ran its end, without a failure, before.
 EndsBeforePublish(published, failed, ended_ok) == (published /\ ~failed) => ended_ok
 
-\* The image files docs: "Once the files exist, the build removes the mark from every prerendered
-\* file." "A file that can't be made fails the build" ... "rather than ship a page with a missing
-\* image". A page published with a mark in it is a page with missing images: only a build that
+\* The image files docs: "Once all variants are written, the build strips the marker from every
+\* prerendered output file." "Encoding errors fail the build" ... "rather than shipping broken
+\* images". A page published with a mark in it is a page with missing images: only a build that
 \* fails publishes one.
 ShipsNoMissing(published, marked, failed) == (published /\ marked) => failed
 

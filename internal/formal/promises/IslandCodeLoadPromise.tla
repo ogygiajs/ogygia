@@ -8,13 +8,14 @@ EXTENDS Prelude
 \* automatically retries against the current build's manifest before reporting a failure." The loader, `import_entry`: "the
 \* CURRENT build's location" when its own failed. An island runs another build's file only once its
 \* own file failed and a map of the builds named that file for it: never unasked, never one no map
-\* named. This wins over the SPA router docs' "runs its own build's code throughout", which says
+\* named. This wins over the SPA router docs' "runs its own build's code end-to-end", which says
 \* which build a page navigates on, not where an island whose own file failed recovers.
 OtherBuildOnlyNamed(other, named) == other => named
 
 \* The client islands docs: "After a deploy, ogygia automatically retries against the current build's
-\* manifest before reporting a failure." The SPA router docs: "If they're gone, each island reads" the build's map "and
-\* wakes on the current build's code". A file gone after a deploy fails no island on its own: an
+\* manifest before reporting a failure." The SPA router docs: "If those old assets are gone, each
+\* island reads" the build's map "and wakes using the current build's code". A file gone after a
+\* deploy fails no island on its own: an
 \* island's load fails only when a download, a dependency or the map failed it (no answer, a
 \* dependency's failure, an unreadable map, or a map a cache kept from before the deploy).
 FailsOnlyWhenHurt(failed, hurt) == failed => hurt

@@ -34,9 +34,9 @@ ExpiredReplaced(refused) == ~refused
 \* one value vector by tickets capped under one walk are no more than the cap lets run.
 WritesBounded(writes, cap) == writes <= cap
 
-\* "Nodes are write-once and leaves are keyed by every value" ... "a put the backend knows it did
-\* not write needs none" A commit writes no entry over a valid one of another kind, and evicts
-\* only when a put of its own may have landed.
+\* "Nodes are write-once and leaves are keyed by every value" ... "Write failed cleanly ... and
+\* definitely did not land ... Logs a warning without re-evicting" A commit writes no entry over a
+\* valid one of another kind, and evicts only when a put of its own may have landed.
 NoCascade(cascaded) == ~cascaded
 
 \* "Writes nothing when an evict reached its resource since the ticket was made" A request that
@@ -48,7 +48,8 @@ NoGraftAfterClear(old_served, old_kept, quiet) == ~old_served /\ (quiet => ~old_
 \* outcome before its puts resolved.
 SettledAfterPuts(early) == ~early
 
-\* "a streamed page's stored copy is keyed on every read, after the first yield included"
+\* "The stored copy is keyed on every vary read across the entire render, including reads inside
+\* deferred chunks."
 StreamedLeafHasAllReads(missing) == ~missing
 
 \* "Joiners are released when the headers leave" No joiner waits on a flight whose opener's
@@ -65,8 +66,8 @@ CutNeverKept(kept) == ~kept
 \* "a commit issues no backend call once its task has ended"
 CommitFenced(late) == ~late
 
-\* "If a commit ends without proving it stored a fresh page, because it timed out or a read or a
-\* write failed, the server warns"
+\* "If a commit finishes without proving that a fresh copy was stored (due to a timeout or backend
+\* error), the server warns"
 UnprovedSaid(unsaid) == ~unsaid
 
 \* "valid checks now < expires on every read, on every backend" and "every freshness age counts
