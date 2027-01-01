@@ -382,6 +382,10 @@ export type VaryEntry<E> =
 			/** `written + ttl`, the put's own cap (a `changesAt` included); valid checks now <
 			 *  expires on every read, on every backend. */
 			expires: number;
+			/** The tags the leaf was put under (its page's and its varies'), so a tag clear the
+			 *  backend refused hides only the leaves it covers (#3214). Absent: a leaf written before
+			 *  leaves carried their tags, which any such clear hides. */
+			tags?: readonly string[];
 	  };
 
 export interface PutOptions {

@@ -59,7 +59,7 @@ export function plan<E>(
 			}) as PlannedPut<E>
 		);
 	}
-	const leaf_tags = [...tags];
+	const leaf_tags: string[] = [...tags];
 	for (const [name] of varies) leaf_tags.push(vary_tag(name));
 	out.push(
 		Object.freeze({
@@ -72,7 +72,8 @@ export function plan<E>(
 				host,
 				read,
 				written: at,
-				expires: at + t
+				expires: at + t,
+				tags: Object.freeze(leaf_tags)
 			}),
 			o: Object.freeze({ ttl: t, id, tags: Object.freeze(leaf_tags), ifOlderThan: started })
 		}) as PlannedPut<E>

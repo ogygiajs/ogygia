@@ -1285,6 +1285,57 @@ describe('an evict the backend did not confirm', () => {
 		]);
 	});
 
+	it('a tag clear the backend refused hides the pages that carry that tag, and still serves a page tagged only with another (#3214)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await ticket(await t.get(visit('a'))).settle('tagged a', reads('a'), ['ta']);
+		await ticket(await t.get(visit('b'))).settle('tagged b', reads('b'), ['tb']);
+		tick();
+		a.mode.evict = 'refuse';
+		await t.store.evict({ tags: ['ta'] }).catch(() => {});
+		a.mode.evict = 'ok';
+		expect([
+			is_hit(await t.get(visit('a')), 'tagged a'),
+			is_hit(await t.get(visit('b')), 'tagged b')
+		]).toEqual([false, true]);
+	});
+
+	it('a tag clear the backend refused hides a page stored without its tags (written before entries carried them), whatever its tags were (#3214)', async () => {
+		const a = answering();
+		const untagged: VaryBackend<string> = {
+			...a.backend,
+			get: async (k) => {
+				const e = await a.backend.get(k);
+				if (e === null || e.kind !== 'leaf') return e;
+				const { tags: _, ...old } = e as typeof e & { tags?: unknown };
+				return old as typeof e;
+			}
+		};
+		const t = store({ backend: untagged });
+		await ticket(await t.get(visit('b'))).settle('tagged b', reads('b'), ['tb']);
+		tick();
+		a.mode.evict = 'refuse';
+		await t.store.evict({ tags: ['ta'] }).catch(() => {});
+		a.mode.evict = 'ok';
+		expect(is_hit(await t.get(visit('b')), 'tagged b')).toBe(false);
+	});
+
+	it('a tag clear the backend confirms after one it refused serves that tag’s pages stored after it again (#3214)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await ticket(await t.get(visit('a'))).settle('before', reads('a'), ['ta']);
+		tick();
+		a.mode.evict = 'refuse';
+		await t.store.evict({ tags: ['ta'] }).catch(() => {});
+		a.mode.evict = 'ok';
+		tick();
+		await t.store.evict({ tags: ['ta'] });
+		tick();
+		const after = await t.get(visit('a'));
+		if (!is_hit(after, 'before')) await ticket(after).settle('after', reads('a'), ['ta']);
+		expect(await t.get(visit('a'))).toEqual({ hit: 'after', walk: [['f', 'a']] });
+	});
+
 	it('an evict whose backend call never answers settles within 2 s, and a GET after it is not served the page from before it (#3200, #3202)', async () => {
 		const a = answering();
 		const t = store({ backend: a.backend });
