@@ -3442,7 +3442,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > claim",
-			"reason": "browser only (a live head and its links): one pass over the head's children per island file loaded and per read of the page's head while a listed URL waits, claiming the unowned listed ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-watch.test.ts run it in three engines (#3068)"
+			"reason": "browser only (a live head and its regions): gathers the URLs the files of the regions on the page list, once per read of the page's head, and hands them to #claim; packages/core/test/browser/region-sheets-claim.test.ts and nav-code-sheet-kept.test.ts run it in three engines (#3068)"
 		},
 		{
 			"id": "packages/core/src/runtime/region-sheets.ts > listed_sheets",
@@ -11585,10 +11585,6 @@
 			"reason": "makes one empty map, once per process: the hash of each inlined sheet by href"
 		},
 		{
-			"id": "packages/core/src/server/inline-styles.ts > shared:0~8c1cc5 > make",
-			"reason": "makes one empty WeakMap, once per process: the inlined sheets noted per request"
-		},
-		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > region_visible_empty > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -11654,26 +11650,6 @@
 		},
 		{
 			"id": "packages/core/src/server/hole-view.ts > stranger_event > asked",
-			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
-		},
-		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > delete",
-			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
-		},
-		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > get",
-			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
-		},
-		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > getAll",
-			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
-		},
-		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > serialize",
-			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
-		},
-		{
-			"id": "packages/core/src/server/hole-view.ts > stranger_event > cookies > set",
 			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
 		},
 		{
@@ -11965,20 +11941,8 @@
 			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move and its owner's word on a stuck file; proven in packages/core/test/import-again.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_html > after_refresh_failed:1~8260b4",
-			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/lakes.ts > after_refresh_failed",
 			"reason": "browser only, failure path: a lake whose refresh failed settles and wakes the regions that waited on it (one machine move, one DOM walk); proven in packages/core/test/browser/lake-swr-remount.test.ts"
-		},
-		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c",
-			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
-		},
-		{
-			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~01d22c > untrack:0~eb7e87",
-			"reason": "browser only: reads the value a hydrated live element was served with; test/browser/live-baked-changed-before-effect.test.ts runs it"
 		},
 		{
 			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > #hand",
@@ -15389,10 +15353,6 @@
 			"reason": "runs only on an evict the backend refused or did not finish in time (its input is the store itself, which does not clone); bounded by VARY_DOUBTS_MAX: one map write, and past the cap one sweep of at most VARY_DOUBTS_MAX entries as the oldest folds into the store-wide doubt; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
 		},
 		{
-			"id": "packages/core/src/server/vary-store.ts > Store > #evict > catch:0~7179ca",
-			"reason": "a refused backend evict: records a doubt (see Store > #doubt) and rethrows, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
-		},
-		{
 			"id": "packages/core/src/server/vary-store.ts > Store > #evict > timeout:0~061b33",
 			"reason": "an evict's deadline: closes its scope at evict_deadline, so it fires only on a backend that has not finished, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
 		},
@@ -15491,6 +15451,190 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
 			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unsettled > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > noscript_text_mark",
+			"reason": "browser, once per parse whose markup holds a noscript: one case-blind test of the markup per name tried, almost always one (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > stage:1~1eb5cb > build > task:0~3b3829",
+			"reason": "browser only, once per soft refresh whose page holds a noscript: hands the noscript scan's load to the refresh's task (a live promise, not cloneable), constant work (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > noscript_ready",
+			"reason": "browser, once per parse: a regex test, and the scan's load the first time a parse holds a noscript (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > parse_data_script",
+			"reason": "browser, once per recorded hole sidecar: one innerHTML into an inert template (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run > then:0~61cab5",
+			"reason": "the noscript scan's load, once per page: keeps the loaded module (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > write_noscript_text",
+			"reason": "browser, once per parse of a noscript: the DOM writes around raw_tags and noscript_marked, which the markup bench counts (#2523)"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > noscript_scan_unloaded > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > import_again:0~c17c55",
+			"reason": "the noscript scan's dynamic import, once per page that parses a noscript: a module load, no work of its own (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > trustedPlainFlights:0~7da14b > run",
+			"reason": "the noscript scan's load, once per page: a module load handed to the flight (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > find_marked",
+			"reason": "browser, once per parse of a noscript (twice when one turns out svg or math): one selector query over the parsed tree and each template in it (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > reads_raw",
+			"reason": "browser, once per document whose parse holds a noscript in a declarative shadow root: one tiny template parse, then a WeakMap read (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > write_unsafe > inert",
+			"reason": "browser, once per parse of a page holding both a noscript and a declarative shadow root: the innerHTML write the noscript scan judges with (#2523)"
+		},
+		{
+			"id": "packages/core/src/runtime/noscript-text.ts > map:0~2af2b5",
+			"reason": "module load, once: builds the fixed close regexes for eight raw-text names"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > late_owners",
+			"reason": "once per streamed document, at its end: one walk of the head sheets it sent, linear in their owners; test/rewrite.test.ts › sheet owners (#2582) runs it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > late_owners > filter:0~19c985",
+			"reason": "one sheet's owners against the ones its tag named; test/rewrite.test.ts › sheet owners (#2582) runs it"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #secure",
+			"reason": "a few string compares on the request URL per profiler cookie write, constant work; a private method of a live class (not replayable); test/profiler-cookie-secure.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/region-endpoint-url.ts > RegionEndpointForeign > constructor",
+			"reason": "browser only, failure path: an error value for an endpoint on another origin, one super call, constant work; proven in packages/core/test/browser/hole-fetch-gates.test.ts (#3103)"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_preprocess_order > text",
+			"reason": "a message's one line for the thrown error, built once when the svelte config lists a script or style preprocessor before markdown's"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_preprocess_order > details",
+			"reason": "a message's docs paragraph: constant prose, read by the docs build and the error page"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > check_preprocess_order",
+			"reason": "config time, once per build: reads vite-plugin-svelte's resolved options (a live plugin object, not cloneable) and walks the few preprocessor groups; test/content-preprocess-order.test.ts runs it"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > check_preprocess_order > find:0~ce293e",
+			"reason": "one plugin name compare per Vite plugin, once per build"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > check_preprocess_order > findIndex:0~5fd995",
+			"reason": "one group name compare per preprocessor group, once per build"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > reads_page_app_module",
+			"reason": "one prefix test against three page-free module names, constant work; test/island-marks-missed.test.ts runs it through the walk and the backstop"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > reads_page_app_module > some:0~0cff08",
+			"reason": "two string compares, constant work"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > is_kit_redirect_page",
+			"reason": "build end, once per prerendered file that holds the mark: a prefix compare and one search for a short needle; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/server/inline-styles.ts > shared:0~994c11 > make",
+			"reason": "makes one empty WeakMap, once per process: the inlined sheets noted per request"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > delete",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > get",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > getAll",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > serialize",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/server/hole-view.ts > stranger_event > visitor_cookies > set",
+			"reason": "only a public hole request runs it, once, beside a whole server render, over a live request a replay cannot rebuild; packages/core/test/hole-public-cache.test.ts runs the hole"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > CodeSheets > #claim",
+			"reason": "browser only (a live head and its links): one pass over the head's children per island file loaded and per read of the page's head, claiming the unowned listed ones (constant work each); packages/core/test/browser/nav-code-sheet-late.test.ts and region-sheets-claim.test.ts run it in three engines (#3068)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #fetch_failed > after_refresh_failed:1~8260b4",
+			"reason": "browser only, refusal path: the lakes' callback to wake the regions a lake holds when its refresh cannot be asked; proven in packages/core/test/browser/lake-swr-remount.test.ts"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > LiveValue > adopt_region:2~718118",
+			"reason": "browser only: hands a held live value to its element after hydration; test/browser/region-client.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > served_mark",
+			"reason": "server render of a baked held value: one address and an optional version joined, constant work; test/region-parts.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/region-parts/live-value.svelte.ts > served_paint",
+			"reason": "browser only, once per hydrated baked held element: one attribute parsed and one store lookup; test/browser/live-baked-served-order.test.ts runs it"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry",
+			"reason": "the evict's second pass, per key its first pass reached: reads the key's entry from Workers KV and deletes it and its index keys; its input is the KV namespace, which does not clone or replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry > map:0~adcf77",
+			"reason": "the index keys of an entry the second pass drops: one key name per tag, constant work each; runs only when the entry that landed carries tags; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry > map:0~cbf763",
+			"reason": "one Workers KV delete per index key of an entry the second pass drops; its input is the KV namespace, which does not clone; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1",
+			"reason": "the evict's second pass, scheduled once per evict after KV_LAG_MS (KV's read lag) on the backend's scope; a timer callback with no replayable input; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1 > again",
+			"reason": "the evict's second pass itself: the first pass again over the same prefixes, then a drop per key it reached; reads and writes Workers KV, which does not replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1 > catch:0~645194",
+			"reason": "only when Workers KV fails the second pass: says postrender_evict_failed, constant work; the first pass already answered the evict"
+		},
+		{
+			"id": "packages/core/src/server/vary-store.ts > Store > #evict > catch:0~f88e94",
+			"reason": "a refused backend evict: keeps its error and answers STALE, so the evict records a doubt (see Store > #doubt) and is still told, constant work; proven in packages/core/test/vary-store.test.ts (an evict the backend did not confirm; the seeded run)"
 		}
 	]
 }

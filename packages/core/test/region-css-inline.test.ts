@@ -14,6 +14,7 @@ import { head_owner_attr, region_css_tag } from '../src/server/region-css.ts';
 import { set_island_css, set_inline_css } from './_stubs/server.region-deps.ts';
 import { set_request_event_stub } from './_stubs/server.request-event.ts';
 import { region_props } from './_region-settings.ts';
+import { seal_inline_styles } from '../src/server/inline-styles.ts';
 
 const region = Region as unknown as Component<Record<string, unknown>>;
 const ENTRY = '/islands/tiny.js';
@@ -80,6 +81,18 @@ describe('region_css_tag', () => {
 		);
 		expect(region_css_tag('/b.css', '/b.css?v="1"&x=<')).toContain(
 			'href="/b.css?v=&quot;1&quot;&amp;x=&lt;"'
+		);
+	});
+});
+
+describe('region_css_tag after the page policy went out (#2738)', () => {
+	it('a kept sheet written once the request is sealed links to its built file', () => {
+		set_inline_css({ [TINY_CSS]: '.t{color:red}' });
+		const request = new Request('https://app.test/late');
+		set_request_event_stub(() => ({ request }));
+		seal_inline_styles(request);
+		expect(region_css_tag(TINY_CSS, `/base${TINY_CSS}`)).toBe(
+			'<link rel="stylesheet" href="/base/islands/tiny.css" data-ogygia-region-css>'
 		);
 	});
 });

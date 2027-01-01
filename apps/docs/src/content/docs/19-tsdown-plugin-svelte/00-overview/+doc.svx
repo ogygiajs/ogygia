@@ -1,13 +1,13 @@
 ---
 title: tsdown plugin
-summary: A tsdown plugin that ships a library's Svelte components the way svelte-package does, inside the same build as its TypeScript. Components ship uncompiled, with TypeScript removed from the script and the template, a .svelte.d.ts beside each, and plain CSS copied.
+summary: A tsdown plugin that packages a library's Svelte components like svelte-package inside the same build as its TypeScript. Components ship uncompiled with TypeScript stripped from both script and template, a .svelte.d.ts beside each component, and plain CSS copied along.
 related:
   - tsdown-plugin-svelte/options
   - tsdown-plugin-svelte/rolldown
   - reference/packaging
 ---
 
-A Svelte component library usually has two builds: [tsdown](https://tsdown.dev) or another bundler for its TypeScript, and `svelte-package` for its components. `@ogygia/tsdown-plugin-svelte` folds the second into the first. Your `.ts` goes through tsdown as usual, and your `.svelte` components ship beside it in the same run:
+Svelte component libraries typically maintain two separate builds: [tsdown](https://tsdown.dev) (or another bundler) for TypeScript modules, and `svelte-package` for Svelte components. `@ogygia/tsdown-plugin-svelte` folds the second step into the first. Your `.ts` files run through tsdown as usual, and your `.svelte` components ship alongside them in a single pass:
 
 | In `src/` | In `dist/` | By |
 | --- | --- | --- |
@@ -16,32 +16,32 @@ A Svelte component library usually has two builds: [tsdown](https://tsdown.dev) 
 |  | `Button.svelte.d.ts`, its typed props | this plugin |
 | `theme.css` | `theme.css`, copied | this plugin |
 
-It works for any Svelte library, not only ones used in ogygia apps: nothing ogygia-specific ends up in what you ship. ogygia's own packages are built with it.
+The plugin works for any Svelte library, not just packages built for ogygia apps: nothing ogygia-specific ends up in your published output, and ogygia's own packages are built with it.
 
-- *Components ship uncompiled.* Each `.svelte` file lands in `dist` at the same path, as source. Your users' own Svelte compiles it, so your library never pins them to the Svelte version you built with.
-- *TypeScript everywhere, plain JS shipped.* TypeScript is removed from the `<script>` and from the template, so `{item as Row}`, `{user!.name}` and `{#snippet row(item: Row)}` are all fine. Your users need no TypeScript setup.
-- *Typed props.* A `.svelte.d.ts` is generated beside every component with svelte2tsx, the engine `svelte-package` uses.
-- *Careful stripping.* Types are found with Svelte's own parser, not with patterns, so a string or a comment that only looks like a type is left alone.
-- *Imports that resolve.* A component's `./util.ts` import becomes `./util.js`, the built module beside it.
-- *Styles come along.* Plain `.css` files under `src` are copied as they are.
+- *Components ship uncompiled.* Each `.svelte` file lands in `dist` at its original relative path as source. Consumers compile it with their own Svelte compiler, so your library never pins them to the Svelte version you built with.
+- *Author in TypeScript, ship plain JavaScript.* TypeScript syntax is stripped from both `<script>` blocks and templates, so `{item as Row}`, `{user!.name}`, and `{#snippet row(item: Row)}` all work cleanly without requiring consumers to configure TypeScript.
+- *Typed props.* A `.svelte.d.ts` declaration file is generated beside every component using `svelte2tsx`, the same engine `svelte-package` uses.
+- *AST-based stripping.* Types are located with Svelte's own parser rather than regular expressions, so strings and comments that happen to look like TypeScript syntax are never touched.
+- *Working relative imports.* Relative `./util.ts` imports inside components are rewritten to `./util.js` so they resolve to the built modules beside them.
+- *Styles included.* Plain `.css` files under `src` are copied straight through to `dist`.
 
-## Installation {#install}
+## Installation
 
 ```bash
 pnpm add -D @ogygia/tsdown-plugin-svelte
 ```
 
-It needs `tsdown` 0.15 or newer and `svelte` 5.40 or newer. For the defaults, also install:
+The plugin requires `tsdown` 0.15 or newer and `svelte` 5.40 or newer. To use the default options, also install:
 
 ```bash
 pnpm add -D svelte2tsx typescript @sveltejs/vite-plugin-svelte
 ```
 
-`svelte2tsx` and `typescript` generate the `.svelte.d.ts` types, with your package's `tsconfig.json`, which the build then needs. svelte2tsx needs the classic TypeScript compiler, `typescript` 5 or 6, not the native port. Skip all of this with `dts: false`. `@sveltejs/vite-plugin-svelte` provides the default preprocessor; skip it by passing your own `preprocess` ([Options](/docs/tsdown-plugin-svelte/options)).
+`svelte2tsx` and `typescript` generate `.svelte.d.ts` declarations using your package's `tsconfig.json`. Note that `svelte2tsx` requires the classic TypeScript compiler (`typescript` 5 or 6), not the native port. You can skip those two dependencies by setting `dts: false`. `@sveltejs/vite-plugin-svelte` supplies the default preprocessor; you can omit it if you pass a custom `preprocess` option ([Options](/docs/tsdown-plugin-svelte/options)).
 
-## First config {#a-first-config}
+## First config
 
-List `svelte()` in tsdown's `plugins`:
+Add `svelte()` to tsdown's `plugins` array:
 
 ```ts title=tsdown.config.ts
 import { defineConfig } from 'tsdown';
@@ -57,15 +57,15 @@ export default defineConfig({
 });
 ```
 
-- `unbundle: true` keeps one output file per source file, so `import Button from './Button.svelte'` in your `.ts` still points at the shipped component, and a component's `./util.ts` import finds `./util.js`.
-- `fixedExtension: false` makes tsdown write `.js` in a `"type": "module"` package. Without it, recent tsdown versions (0.23 does) write `.mjs`, while the plugin points a component's `./util.ts` import at `./util.js`, a file that isn't there. See [Limits](#limits).
-- `deps.neverBundle` keeps the shipped components, and Svelte, out of your JavaScript.
+- `unbundle: true` preserves one output file per source file so `import Button from './Button.svelte'` in your TypeScript still points to the shipped component, and a component's `./util.ts` import resolves to `./util.js`.
+- `fixedExtension: false` tells tsdown to emit `.js` files in a `"type": "module"` package. Without it, recent tsdown versions (such as 0.23) emit `.mjs`, while the plugin rewrites component `./util.ts` imports to `./util.js`, leaving broken imports. See [Limits](#limits).
+- `deps.neverBundle` keeps both `svelte` and your `.svelte` components external to your compiled JavaScript.
 
-The examples on these pages use tsdown 0.23's option names.
+All examples in this section use tsdown 0.23 option names.
 
 ## package.json exports
 
-Expose the components to Svelte-aware tools with the `svelte` export condition:
+Expose your components to Svelte-aware tooling with the `svelte` export condition:
 
 ```json title=package.json
 {
@@ -86,35 +86,35 @@ Expose the components to Svelte-aware tools with the `svelte` export condition:
 }
 ```
 
-## How it works {#how}
+## How it works
 
-The plugin does its work in two build hooks, so tsdown stays in charge of your `.ts` files and their declarations. At `buildStart` it preprocesses each component, removes the TypeScript left in its template, and emits it as a build asset, with each `.css` file beside it. At `writeBundle` it generates the components' types with svelte2tsx and copies only the `.svelte.d.ts` files next to them. [How it works](/docs/tsdown-plugin-svelte/how-it-works) goes step by step.
+The plugin hooks into two build lifecycle phases so tsdown stays responsible for your `.ts` modules and their declarations. During `buildStart`, it preprocesses every component, strips any remaining TypeScript from its template, and emits both the component and any `.css` files as build assets. During `writeBundle`, it runs `svelte2tsx` to generate component declarations and copies only the `.svelte.d.ts` files next to their components. See [How it works](/docs/tsdown-plugin-svelte/how-it-works) for a step-by-step breakdown.
 
-## Integrations {#with-others}
+## Integrations
 
-A component library built this way is already in the shape an ogygia app needs. The app imports `my-lib/Button.svelte` with its own `wake` mark, and its build turns the component into a region; your package ships nothing for that. [Packaging](/docs/reference/packaging) covers the rest, including `ogygia.files` for marks that belong on your side.
+A component library packaged this way works out of the box with ogygia apps. Consuming apps can import `my-lib/Button.svelte` with their own `wake` attribute and let their build turn it into a region, with no extra ogygia setup required in your library. See [Packaging](/docs/reference/packaging) for additional details, including `ogygia.files` when your package declares marks of its own.
 
 ## Limits
 
-- *`.mjs` output.* The plugin always rewrites a component's relative `./x.ts` imports to `./x.js`. When tsdown writes `.mjs`, its default on recent versions, those imports point at files that don't exist, and the build doesn't say so. Set `fixedExtension: false` in a `"type": "module"` package, as above, or `outExtensions: () => ({ js: '.js', dts: '.d.ts' })` ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 1).
-- *Rune modules.* A `.svelte.ts` module such as `counter.svelte.ts` is TypeScript, so tsdown builds it, with its runes left as they are, to `counter.svelte.js`. List it in `entry` (the `src/**/*.ts` glob does). The plugin doesn't touch it.
-- *Every component under `src`.* The plugin ships every `.svelte` and `.css` file under `src`, test fixtures included. Keep files that shouldn't ship outside `src`, or point `src` at a narrower folder.
-- *A tsconfig.* With types on, the package needs a `tsconfig.json` (or a `jsconfig.json`) in `src` or a folder above it, normally at `root`. Without one the build fails with `Failed to locate tsconfig or jsconfig` ([Types](/docs/tsdown-plugin-svelte/options#dts-and-tsconfig), [#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 15).
-- *No compiled output.* It ships components as source for your users' Svelte to compile. To compile `.svelte` files into an app, use `@sveltejs/vite-plugin-svelte` or `rollup-plugin-svelte`.
+- *`.mjs` output.* The plugin always rewrites relative `./x.ts` imports inside components to `./x.js`. If tsdown emits `.mjs` files (the default in recent versions), those imports will point to missing files without a build error. Set `fixedExtension: false` in a `"type": "module"` package as shown above, or configure `outExtensions: () => ({ js: '.js', dts: '.d.ts' })` ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 1).
+- *Rune modules.* A `.svelte.ts` file like `counter.svelte.ts` is handled directly by tsdown, which emits `counter.svelte.js` with runes preserved. Make sure it matches `entry` (which `src/**/*.ts` covers); the plugin leaves it alone.
+- *All files under `src` ship.* Every `.svelte` and `.css` file under `src` is emitted, including test fixtures. Keep non-shipped fixtures outside `src` or point the `src` option at a narrower directory.
+- *`tsconfig.json` required for types.* When `dts` is enabled, the package must have a `tsconfig.json` (or `jsconfig.json`) in `src` or an ancestor directory (usually `root`), otherwise the build fails with `Failed to locate tsconfig or jsconfig` ([Types](/docs/tsdown-plugin-svelte/options#types), [#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 15).
+- *Source output only.* This plugin ships uncompiled Svelte source for consumers to compile. If you want to compile `.svelte` components into an application bundle, use `@sveltejs/vite-plugin-svelte` or `rollup-plugin-svelte`.
 
-## Package contents {#map}
+## Package contents
 
 | Page | What it covers |
 | --- | --- |
-| [Options](/docs/tsdown-plugin-svelte/options) | Every option of `svelte()` with its default, preprocessors, types, and monorepos. |
-| [Rolldown](/docs/tsdown-plugin-svelte/rolldown) | The same plugin in a plain rolldown build. |
-| [How it works](/docs/tsdown-plugin-svelte/how-it-works) | The four steps of a build, and the files it writes and removes. |
-| [Markup stripping](/docs/tsdown-plugin-svelte/strip-markup-ts) | `strip_markup_ts` and `js_specifiers`, for tools that ship Svelte source another way. |
-| [API](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte) | The generated reference. |
+| [Options](/docs/tsdown-plugin-svelte/options) | Every option of `svelte()` with its default, preprocessors, types, and monorepo setup. |
+| [Rolldown](/docs/tsdown-plugin-svelte/rolldown) | Using the same plugin directly inside a plain rolldown build. |
+| [How it works](/docs/tsdown-plugin-svelte/how-it-works) | The four stages of a build, plus the temporary files it creates and cleans up. |
+| [Markup stripping](/docs/tsdown-plugin-svelte/strip-markup-ts) | `strip_markup_ts` and `js_specifiers` for custom build tools shipping Svelte source. |
+| [API](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte) | The generated API reference. |
 
-## Moved sections {#moved}
+## Moved sections
 
-These sections of this page moved to new addresses:
+These sections of this page moved to new anchors:
 
-- <a id="where-to-go-next" href="#map">Next steps</a>, now Package contents
-- <a id="with-ogygia" href="#with-others">ogygia</a>, now Integrations
+- <a id="where-to-go-next" href="#package-contents">Next steps</a>, now Package contents
+- <a id="with-ogygia" href="#integrations">ogygia</a>, now Integrations

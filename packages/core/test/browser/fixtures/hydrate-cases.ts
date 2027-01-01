@@ -101,6 +101,16 @@ export const HYDRATE_CASES: Case[] = (
 			() => [{ of: deferred({ html: '<b>baked</b>' }), __baked: true }],
 			{ csr: true }
 		],
+		[
+			'held baked interactive value on a csr=true page',
+			() => [
+				{
+					of: deferred({ html: '<b>baked</b>', module: '/islands/held.js', hydrate: 'load' }),
+					__baked: true
+				}
+			],
+			{ csr: true }
+		],
 		['island nested in an island', () => [{ ...ISLAND, idle: true }], { nested: true }],
 		['hole nested in an island', () => [HOLE], { nested: true }],
 		[

@@ -6,3 +6,5 @@
 <InlineCssHole>
 	{#snippet ogygiaFallback()}<p data-inline-css-fallback>loading…</p>{/snippet}
 </InlineCssHole>
+
+<a href="/region-css-csp/self" data-to-csp-styled>a page whose island sheet is kept</a>

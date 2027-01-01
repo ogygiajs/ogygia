@@ -2,7 +2,7 @@ import type { BootLink } from './boot-link.ts';
 import type { ViewLink } from './view-id.ts';
 import type { L_VIEW } from './boot-link-index.ts';
 
-const VIEW_PLACE: typeof L_VIEW = 68;
+const VIEW_PLACE: typeof L_VIEW = 69;
 
 let link: BootLink | null = null;
 

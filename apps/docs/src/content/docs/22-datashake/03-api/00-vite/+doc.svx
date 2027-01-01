@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/datashake/vite'
-summary: The datashake() plugin, listed beside ogygia() in vite.config.
+summary: API reference for the datashake() Vite plugin.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+This reference is generated from the package's `.d.ts` files on every build, so signatures, descriptions, and examples always stay in sync with the source.
 
 > MODULE: @ogygia/datashake/vite

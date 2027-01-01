@@ -6,7 +6,7 @@ import { preprocess, extensions } from '@ogygia/content/vite';
 const config = {
 	// Markdown content (`.svx`) so the content-css spec can exercise the content-body CSS path.
 	extensions: extensions(),
-	preprocess: [vitePreprocess(), ...preprocess()],
+	preprocess: [...preprocess(), vitePreprocess()],
 	compilerOptions: {
 		experimental: { async: true }
 	},

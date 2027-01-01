@@ -1,27 +1,27 @@
 ---
 title: Reads
-summary: The page.data reads datashake() can pin to a key, the helpers it follows, the branches it knows run only on the server, and every read that ships all of page.data.
+summary: Which page.data reads datashake() can pin to top-level keys, how it follows helper functions, which server-only branches it ignores, and which patterns ship all of page.data.
 related:
   - datashake/report
   - datashake/overview
   - data-state/page-data
 ---
 
-The build reads each module that imports the page store (`page` from `$app/state`, or `page` from `$app/stores`, read as `$page`) once, for the top-level `page.data` keys it reaches. When it's sure, the module is pinned to those keys. When it isn't, the module ships all of `page.data`, with a reason. It never guesses in the other direction: a key a module might read is never left out.
+During the build, `datashake()` inspects every module that imports `page` from `$app/state` or `$app/stores` (read as `$page`) to collect the top-level `page.data` keys it accesses. When the analysis can account for every read statically, the module is pinned to those keys. Whenever there is any ambiguity, it falls back conservatively and ships all of `page.data` along with a diagnostic reason. It never drops a key that a module might actually read.
 
 ## Pinned reads
 
-These name their keys, in a `<script>`, a `.svelte.ts` module or the component's markup:
+The analyzer pins all of these patterns across `<script>` blocks, `.svelte.ts` modules, and template markup:
 
-- `page.data.user`, `page.data?.user`, `$page.data.user`;
-- `page.data['user']`, with a string literal;
-- `const { user, cart } = page.data` (and `= page.data || {}`);
-- nested reads such as `page.data.post.title`, which pin the top-level key, `post`;
-- the same through an alias of the page: `const p = page`, `const p = get(page)`, `derived(page, ($p) => $p.data.user)`, or `derived([a, page], ([$a, $p]) => …)`;
-- the same in every template construct: `{#if}`, `{#each}`, `{#await}`, `{@const}`, attributes, `bind:`, handlers and snippets;
-- TypeScript wrappers around the page or `page.data` (`as`, `!`, `satisfies`, parentheses).
+- `page.data.user`, `page.data?.user`, and `$page.data.user`;
+- bracket access with a string literal, such as `page.data['user']`;
+- destructuring `const { user, cart } = page.data` (including `= page.data || {}`);
+- nested reads like `page.data.post.title`, which pin the top-level key `post`;
+- aliases of `page`, including `const p = page`, `const p = get(page)`, `derived(page, ($p) => $p.data.user)`, and `derived([a, page], ([$a, $p]) => …)`;
+- template constructs of all kinds: `{#if}`, `{#each}`, `{#await}`, `{@const}`, element attributes, `bind:`, event handlers, and snippets;
+- TypeScript expressions wrapping `page` or `page.data` (`as`, `!`, `satisfies`, and parentheses).
 
-Reads of `page.url`, `params`, `route`, `status`, `error`, `form` and `state` pin no `page.data` key at all. So does `Object.keys(page)`, which reads names only.
+Reading `page.url`, `params`, `route`, `status`, `error`, `form`, or `state` pins no `page.data` keys. Calling `Object.keys(page)` does not pin any `page.data` keys either, since it only reads property names on `page` itself.
 
 ```svelte title=src/lib/Cart.svelte
 <script lang="ts">
@@ -37,11 +37,11 @@ Reads of `page.url`, `params`, `route`, `status`, `error`, `form` and `state` pi
 
 ## Helpers
 
-A module that hands the page to a function of its own is followed into that function: its parameter is the page inside it.
+If a module passes `page` to a local helper function defined in the same file, the analyzer tracks that parameter as `page` inside the helper body.
 
-A function imported from another module is followed one level deep. The build resolves the import, reads the function it names, and folds in what that function reads of its parameter. It looks through up to three re-exports on the way, an `export *` included; a helper four or more re-exports away ships all of `page.data` ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). A helper that hands the page on to yet another function, isn't a plain function, or can't be found ships all of `page.data` for the module that called it.
+For helpers imported from another module, the analyzer follows the call one level deep: it resolves the import, inspects the helper's body, and merges whatever keys that helper reads from its parameter. It can trace through up to three re-exports (including `export *`); a helper behind four or more re-exports falls back to shipping all of `page.data` ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). Passing `page` onward to a second helper, calling something that is not a plain function, or referencing an unresolvable import also falls back to shipping all of `page.data`.
 
-The parameter must be a plain name. A helper that destructures it (`function localeOf({ data })`) ships all of `page.data`. Take the page as `p` and read `p.data.locale` inside, as below.
+The helper parameter must be a simple identifier. Destructuring the parameter (such as `function localeOf({ data })`) ships all of `page.data`. Accept `p` as a plain parameter and access `p.data.locale` inside the function instead:
 
 ```ts title=src/lib/locale.ts
 import type { Page } from '@sveltejs/kit';
@@ -67,25 +67,25 @@ export function localeOf(p: Page): string {
 
 ## Server-only branches
 
-The seed is for the browser, so a read the browser can never run doesn't count. A read under `typeof window === 'undefined'`, `import.meta.env.SSR` or `import.meta.env?.SSR` is the server's, and ships nothing. The `else` of such a test, and `typeof window !== 'undefined'`, count as usual.
+Because the page seed is only sent to the browser, reads guarded by server-only checks are ignored. Accesses inside `typeof window === 'undefined'`, `import.meta.env.SSR`, or `import.meta.env?.SSR` do not add keys to the seed. The corresponding `else` branch and `typeof window !== 'undefined'` are analyzed as normal client reads.
 
 ## Whole reads
 
-Each of these ships all of `page.data` for the island, with the reason in the [build report](/docs/datashake/report):
+Any of the following patterns causes an island to ship all of `page.data`, with the exact reason printed in the [build report](/docs/datashake/report):
 
-- `page.data` used bare: passed to a function, returned, spread (`{ ...page.data }`), stored, compared or put in an array;
-- `page.data[key]` with a key that isn't a string literal;
-- destructuring `page.data` with a rest (`...rest`) or a computed key;
-- `page.data` spread into a component's or an element's attributes;
-- the data object aliased (`const d = page.data`) or destructured off the page (`const { data } = page`), even when only `d.user` is read after;
-- the whole page passed to a function the build can't follow, or that hands it on;
-- the page passed to a function whose parameter is destructured (`({ data }) => …`);
-- any other field read off the page (`page.foo`);
-- `page.subscribe(…)`, `getStores()`, or `derived(page, …)` with a callback it can't read;
-- the page store imported as a namespace, with `import()`, or re-exported;
-- a function given the page that reads `arguments`.
+- using `page.data` directly as a value: passing it to a function, returning it, spreading it (`{ ...page.data }`), storing it, comparing it, or placing it in an array;
+- dynamic bracket access `page.data[key]` where `key` is not a string literal;
+- destructuring `page.data` with a rest element (`...rest`) or a computed property name;
+- spreading `page.data` onto a component or HTML element;
+- aliasing `page.data` (`const d = page.data`) or destructuring `data` off `page` (`const { data } = page`), even if you only access `d.user` afterward;
+- passing the whole `page` object to an unfollowable helper or a helper that passes it further;
+- passing `page` to a function with a destructured parameter (`({ data }) => …`);
+- reading an unknown property directly off `page` (`page.foo`);
+- calling `page.subscribe(…)`, `getStores()`, or `derived(page, …)` with a callback the analyzer cannot inspect;
+- importing `$app/state` or `$app/stores` as a namespace, loading it via dynamic `import()`, or re-exporting it;
+- accessing `arguments` inside a function that received `page`.
 
-The fix is always the same: read the keys you need by name. In the example, the first island ships everything; the second ships `title` and `tags`.
+The fix is always to read the specific keys you need by name. In the example below, the first version ships all of `page.data`, while the second ships only `title` and `tags`:
 
 ```svelte title=src/lib/Meta.svelte
 <script lang="ts">

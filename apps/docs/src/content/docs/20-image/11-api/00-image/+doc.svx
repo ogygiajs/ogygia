@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/image'
-summary: The Img component, getImage(), isImage(), remoteImage() and the image types.
+summary: API reference for the Img component, getImage(), isImage(), remoteImage(), and exported image types.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Options](/docs/image/options) explains every option, preset key and descriptor field in one place.
+This reference is generated from the package's `.d.ts` files on every build, so signatures, descriptions, and examples always stay in sync with the source. For a consolidated guide to every option, preset key, and descriptor field, see [Options](/docs/image/options).
 
 > MODULE: @ogygia/image

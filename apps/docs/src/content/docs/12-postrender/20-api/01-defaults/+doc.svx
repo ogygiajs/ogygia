@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/postrender/defaults'
-summary: 'Every default and fixed bound, one constant each, with its reason.'
+summary: 'API reference for every default value and fixed bound constant in @ogygia/postrender/defaults.'
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Defaults and bounds](/docs/postrender/reference/defaults) groups them.
+This reference is generated from the package's `.d.ts` files on every build, so all signatures, descriptions, and examples match the source. See [Defaults and bounds](/docs/postrender/reference/defaults) for the grouped overview and rationale.
 
 > MODULE: @ogygia/postrender/defaults
