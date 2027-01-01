@@ -33,7 +33,13 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const CLEAN_PACKAGES: ReadonlySet<string> = new Set(['core']);
 
 /** The packages whose components hold no `{@const}` tag (#3054). */
-export const CONST_FREE_PACKAGES: ReadonlySet<string> = new Set(['core']);
+export const CONST_FREE_PACKAGES: ReadonlySet<string> = new Set([
+	'content',
+	'core',
+	'devtools',
+	'image',
+	'router'
+]);
 
 export const CONST_TAG =
 	'a `{@const}` tag, which Svelte 5.63 deprecates (it warns in the app that compiles this component): read the value in the script, or where it is needed (#3054)';

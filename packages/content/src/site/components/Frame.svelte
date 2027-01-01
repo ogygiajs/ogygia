@@ -43,6 +43,10 @@ title), so components inside find the site without passing it down. Starts with 
 		children: Snippet;
 	} = $props();
 
+	const Header = $derived(header);
+	const Side = $derived(sidebar);
+	const Footer = $derived(footer);
+
 	// svelte-ignore state_referenced_locally
 	const the_base = base ?? mountBase(page.url, page.params.slug ?? '');
 	// svelte-ignore state_referenced_locally
@@ -66,16 +70,14 @@ title), so components inside find the site without passing it down. Starts with 
 
 <div class="og-shell">
 	<a class="og-skip" href="#og-main">Skip to content</a>
-	{#if header}
-		{@const H = header}
-		<header class="og-header"><H {site} /></header>
+	{#if Header}
+		<header class="og-header"><Header {site} /></header>
 	{/if}
 	<div class="og-frame">
-		{#if sidebar !== false && sidebar !== null}
+		{#if Side !== false && Side !== null}
 			<aside class="og-side">
-				{#if sidebar}
-					{@const S = sidebar}
-					<S {site} />
+				{#if Side}
+					<Side {site} />
 				{:else}
 					<Sidebar nav={tree} base={the_base} />
 				{/if}
@@ -83,8 +85,7 @@ title), so components inside find the site without passing it down. Starts with 
 		{/if}
 		<main class="og-main" id="og-main" tabindex="-1">{@render children()}</main>
 	</div>
-	{#if footer}
-		{@const F = footer}
-		<footer class="og-footer"><F {site} /></footer>
+	{#if Footer}
+		<footer class="og-footer"><Footer {site} /></footer>
 	{/if}
 </div>

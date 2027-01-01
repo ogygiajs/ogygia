@@ -14,9 +14,8 @@
 	let { chain, component: Page, props, data, fallback: Fallback }: Props = $props();
 </script>
 
-{#snippet nest(i: number)}
+{#snippet nest(i: number, Layout: AnyComponent = chain[i])}
 	{#if i < chain.length}
-		{@const Layout = chain[i]}
 		<Layout {data}>{@render nest(i + 1)}</Layout>
 	{:else if Fallback}
 		<Page {...props}>
