@@ -229,7 +229,16 @@ export class SlotOwners {
 
 	/** Slot `id` took `html`: what its old content held is cancelled. */
 	placed(id: string, html: string): void {
-		this.#scan(this.owner(id), late_slot_markup(id, html));
+		this.#scan(this.#open(id, this.owner(id)), html);
+	}
+
+	/** Slot `id`, held by `parent`, takes new content: its old content's scope closes. */
+	#open(id: string, parent: Scope): Scope {
+		this.#content.get(id)?.close();
+		const content = parent.child();
+		this.#owner.set(id, parent);
+		this.#content.set(id, content);
+		return content;
 	}
 
 	#scan(top: Scope, html: string): void {
@@ -242,22 +251,13 @@ export class SlotOwners {
 			}
 			const id = t.tag.attr(OG_SLOT);
 			const next = t.tag.next;
-			if (id !== undefined) {
-				const parent = stack[stack.length - 1]!;
-				this.#content.get(id)?.close();
-				const content = parent.child();
-				this.#owner.set(id, parent);
-				this.#content.set(id, content);
-				stack.push(content);
-			}
+			if (id !== undefined) stack.push(this.#open(id, stack[stack.length - 1]!));
 			t = next_open_or_close(html, LATE_SLOT, next);
 		}
 	}
 }
 
 const LATE_SLOT = 'og-late-slot';
-const late_slot_markup = (id: string, html: string): string =>
-	`<${LATE_SLOT} ${OG_SLOT}="${id}">${html}</${LATE_SLOT}>`;
 
 /**
  * Every late chunk of the document, until nothing new registers. A chunk bakes its region as its
