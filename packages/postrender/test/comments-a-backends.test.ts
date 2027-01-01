@@ -92,7 +92,7 @@ it('a Workers KV put writes its index keys before its entry, and an index key an
 it('a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, once KV’s read lag has passed (#3277)', async () => {
 	fake_timers();
 	const kv = fakeKv();
-	let raced: Promise<boolean> | null = null;
+	let raced = null as Promise<boolean> | null;
 	const b = cloudflareKv({
 		...kv,
 		async delete(key) {
