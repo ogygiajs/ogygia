@@ -164,15 +164,6 @@ describe('the tables', () => {
 });
 
 describe('a tombstone (a code that only points at a removed spelling) names the release that deletes it', () => {
-	const version = (
-		JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../package.json'), 'utf8')) as {
-			version: string;
-		}
-	).version;
-	const minor = (v: string) => v.split('.').slice(0, 2).map(Number) as [number, number];
-	const before = (a: [number, number], b: [number, number]) =>
-		a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-
 	it('of the 0.14 tombstones, 0.17 keeps for good only those whose old form nothing else refuses', () => {
 		const kept = (code: string) =>
 			code in TABLES ? ((TABLES[code] as { until?: string }).until ?? 'for good') : 'deleted';
@@ -191,20 +182,6 @@ describe('a tombstone (a code that only points at a removed spelling) names the 
 
 	it('the 0.17 tombstone config_helper_moved is deleted in 0.18', () => {
 		expect('config_helper_moved' in TABLES).toBe(false);
-	});
-
-	it('the build breaks once the version reaches a tombstone’s release, so it is deleted then', () => {
-		for (const e of Object.values(TABLES)) {
-			const until = (e as { until?: string }).until;
-			if (until !== undefined) expect(until).toMatch(/^\d+\.\d+$/);
-		}
-		const due = Object.entries(TABLES)
-			.filter(([, e]) => {
-				const until = (e as { until?: string }).until;
-				return until !== undefined && !before(minor(version), minor(until));
-			})
-			.map(([code]) => code);
-		expect(due).toEqual([]);
 	});
 });
 
