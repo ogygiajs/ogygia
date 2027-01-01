@@ -1,15 +1,15 @@
 ---
 title: Introduction
-summary: ogygia adds islands to SvelteKit, so a page ships as server HTML without Kit's client and only the components you mark load JavaScript. This page explains the idea and maps every feature to its page.
+summary: ogygia brings islands architecture to SvelteKit. Pages ship as server-rendered HTML without SvelteKit's client runtime, and only the components you mark load JavaScript.
 related:
   - start/quickstart
   - start/install
   - regions/overview
 ---
 
-Most pages in a SvelteKit app are content with a few interactive parts: a cart button, a search box, a menu. Kit still sends its whole client to the browser and hydrates the entire component tree, so a page that needs JavaScript for one widget pays for all of it.
+Most pages in a SvelteKit app are mostly static content with a few interactive pieces: a cart button, a search box, a dropdown menu. By default, SvelteKit ships its full client runtime and hydrates the entire component tree—so a page that only needs JavaScript for one widget still pays for all of it.
 
-ogygia is an islands architecture for SvelteKit that removes that cost. You turn off Kit's client for a route, and the page ships as plain server HTML. Then you mark the imports that should be interactive, and only those components load JavaScript, when the page needs them. It runs on stock SvelteKit and Svelte, with no patches to either.
+ogygia brings islands architecture to SvelteKit without patching SvelteKit or Svelte. Turn off SvelteKit's client runtime for a route, and the page ships as plain server-rendered HTML. Mark the specific component imports that need interactivity, and only those components load JavaScript—when they actually need it.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -22,7 +22,7 @@ ogygia is an islands architecture for SvelteKit that removes that cost. You turn
 <Cart />
 ```
 
-The heading ships no JavaScript. `Cart` renders on the server like any component, and its code loads only when it scrolls into view. The counter below is a real island on this page, marked `wake: 'load'`, and the text around it is static HTML:
+Here, the heading ships no JavaScript. `Cart` still renders on the server like any normal Svelte component, and its client code loads only when it scrolls into view. The counter below is a live island on this page (`wake: 'load'`), while everything around it is static HTML:
 
 <script>
   import Counter from '$lib/demos/Counter.svelte' with { wake: 'load' };
@@ -34,27 +34,27 @@ The heading ships no JavaScript. `Cart` renders on the server like any component
 
 ## Use cases {#when-ogygia-fits}
 
-ogygia fits pages that are mostly content with small interactive parts: marketing pages, docs, blogs, storefronts, dashboards built from tiles. If a page is one large interactive application, a normal Kit page with `csr = true` is the simpler tool.
+ogygia is a good fit for content-heavy pages with targeted interactivity: marketing sites, docs, blogs, storefronts, and tile-based dashboards. If a page is a single large, highly interactive application, a standard SvelteKit route with `csr = true` is the simpler choice.
 
-You don't have to choose for the whole app. ogygia works route by route, so a content route can drop Kit's client while an app-like route next to it keeps it. [Install](/docs/start/install) shows how to adopt it one route at a time.
+You don't have to commit the whole app. ogygia works route by route, so content pages can drop SvelteKit's client runtime while app-like routes right next to them keep it. See [Install](/docs/start/install) for adopting it incrementally.
 
-What you keep:
+What stays the same:
 
-- *Ordinary Svelte.* An island is a normal component. The import attribute is the only new syntax.
-- *SvelteKit.* Server loads, form actions and remote functions work as usual, and islands read `page.data`.
-- *Server HTML first.* Every region starts as HTML from the server. [What every region promises](/docs/regions/overview#what-every-region-promises) says how each kind does it.
+- *Standard Svelte.* An island is just a normal Svelte component—the import attribute is the only new syntax.
+- *Standard SvelteKit.* Server `load` functions, form actions, and remote functions work as usual, and islands can read `page.data`.
+- *Server HTML first.* Every region starts as HTML rendered on the server. See [What every region promises](/docs/regions/overview#what-every-region-promises) for the guarantees of each kind.
 
 ## How it works {#how-a-page-works}
 
-A normal Kit page starts the Kit client, which hydrates the whole tree. With `csr = false`, Kit sends no client at all, and the page is only HTML.
+Normally, SvelteKit boots its client runtime and hydrates the entire page. Setting `csr = false` disables that runtime, leaving you with static server HTML.
 
-ogygia puts a small runtime in its place: a custom element, `<ogygia-region>`, which wraps each marked component in the server HTML. The runtime's boot script is 25.4 KB brotli-compressed with the [SPA router](/docs/app/spa-router), which is on by default, and 20.1 KB with `ogygia({ router: false })`. That's the script every page loads, without Svelte or your islands' own code. The code that hydrates an island (about 3 KB more) loads at the first wake.
+ogygia steps in with a lightweight runtime built around a custom element, `<ogygia-region>`, which wraps each marked component in the server HTML. Every page loads a small boot script—25.4 KB brotli with the [SPA router](/docs/app/spa-router) (enabled by default), or 20.1 KB with `ogygia({ router: false })`—without loading Svelte or any island code upfront. The hydration helper (~3 KB) loads on demand when the first island wakes.
 
-Features add their code only when your app uses them. With the router off, an app with server islands boots 29.3 KB, one with lakes 26.6 KB, and one with live regions (held regions that `query.live` sends) 30.0 KB. These numbers are the `SPA router`, `Static content`, `Deferred regions`, `Frozen regions` and `Live regions` profiles of `pnpm bundle-size`, and [Performance](/docs/reference/performance) has the rest.
+Extra features only add weight if your app uses them; see [Performance](/docs/reference/performance) for the full breakdown by feature.
 
-When an island's moment comes, the runtime loads that island's code and hydrates it in place, against the HTML that is already there. Nothing else on the page runs.
+When an island's wake trigger fires, the runtime fetches that island's bundle and hydrates it in place, reusing the server-rendered HTML. Nothing else on the page runs.
 
-In the example, the root layout turns Kit's client off for every route and places a search box that wakes on the first interaction.
+In the example below, the root layout disables SvelteKit's client runtime for every route and renders a search box that wakes on first interaction:
 
 ```ts title=src/routes/+layout.ts
 export const csr = false;
@@ -74,16 +74,16 @@ export const csr = false;
 
 ## Region kinds {#the-kinds-of-region}
 
-Every marked import becomes a *region*: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. You pick the rule with import attributes, or with `region()` for a held region. There are four kinds:
+Every marked import becomes a *region*—a section of the page with its own rules for where its HTML comes from and when its JavaScript runs. You choose the behavior with import attributes, or with `region()` for dynamic server-chosen components. There are four kinds:
 
-- a [client island](/docs/regions/client-islands) (`wake`) hydrates on a schedule;
-- a [server island](/docs/regions/server-islands) (`render: 'deferred'`) is a hole the server fills after the page loads;
-- a [lake](/docs/regions/lakes) (`wake: 'none'`) is static HTML inside an island;
-- a [held region](/docs/regions/held-regions) (`region()`) is a component the server picks at runtime.
+- [**Client island**](/docs/regions/client-islands) (`wake`): renders on the server and hydrates on a schedule.
+- [**Server island**](/docs/regions/server-islands) (`render: 'deferred'`): renders a fallback first, then fetches its HTML from the server after load.
+- [**Lake**](/docs/regions/lakes) (`wake: 'none'`): static server HTML nested inside an interactive island, shipping zero JS.
+- [**Held region**](/docs/regions/held-regions) (`region()`): a component selected by the server at runtime and passed as a value.
 
-Children and [snippets](/docs/regions/snippets) passed into an island cross as regions too.
+Children and [snippets](/docs/regions/snippets) passed into an island cross the boundary as regions, too.
 
-[Regions](/docs/regions/overview) compares them side by side, and [Timing and nesting](/docs/regions/timing-nesting) covers the schedules. The example places three: a menu that wakes at once, a greeting the server fills after the page loads, and a chart that wakes when it scrolls into view.
+[Regions](/docs/regions/overview) compares all four side by side, and [Timing and nesting](/docs/regions/timing-nesting) covers wake schedules and nesting rules. This example combines three: a menu that wakes immediately, a deferred greeting fetched from the server after load, and a chart that wakes when it enters the viewport:
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -103,61 +103,61 @@ Children and [snippets](/docs/regions/snippets) passed into an island cross as r
 
 ## Features {#everything-ogygia-can-do}
 
-The docs have one section per package. The switcher at the top of the sidebar moves between them. This section covers `ogygia`, the package every app installs.
+The docs are organized with one section per package—use the switcher at the top of the sidebar to jump between them. Everything in the first four groups below is included in the core `ogygia` package.
 
-*Regions* (`ogygia`):
+*Regions*:
 
-- [Client islands](/docs/regions/client-islands): mark an import, ship its JavaScript on a schedule. Includes boot islands, which run code with no UI.
-- [Server islands](/docs/regions/server-islands): holes filled from a signed endpoint, with fallbacks, caching, `requestEvent()` and `keepFallback()`.
-- [Lakes](/docs/regions/lakes): static HTML inside an island, and site chrome that stays static on `csr = true` pages.
-- [Held regions](/docs/regions/held-regions): `region()` and `<Region>`, for search results, feeds and server-driven UI.
-- [Live regions](/docs/regions/live-regions): live regions over `query.live`, repaints from a command's answer, and a header that refreshes.
-- [Snippets](/docs/regions/snippets): children and snippets passed into an island, and `region.snippet()`.
-- [Timing and nesting](/docs/regions/timing-nesting): every schedule, the click replay, how downloads are queued, and the rule for regions inside regions.
-- [DOM ownership](/docs/regions/dom-ownership): where a web component or a third-party widget can sit inside an island.
+- [Client islands](/docs/regions/client-islands): mark an import and hydrate it on a schedule, including boot islands that run code without rendering UI.
+- [Server islands](/docs/regions/server-islands): deferred holes filled from a signed endpoint, with fallbacks, caching, `requestEvent()`, and `keepFallback()`.
+- [Lakes](/docs/regions/lakes): static server HTML inside an island, or shared layout chrome that stays static even on `csr = true` routes.
+- [Held regions](/docs/regions/held-regions): `region()` and `<Region>` for search results, feeds, and server-driven UI.
+- [Live regions](/docs/regions/live-regions): regions that update over `query.live`, re-render from command responses, or refresh on demand.
+- [Snippets](/docs/regions/snippets): passing children and snippets across island boundaries, plus `region.snippet()`.
+- [Timing and nesting](/docs/regions/timing-nesting): wake triggers, click replay before hydration, download queuing, and nested region rules.
+- [DOM ownership](/docs/regions/dom-ownership): safely hosting web components or third-party widgets inside an island.
 
-*The app* (`ogygia`):
+*App features*:
 
-- [SPA router](/docs/app/spa-router): client navigation with no Kit client, prefetch, view transitions, kept layout chrome, lifecycle events and partial prerendering.
-- [Dashboards](/docs/app/dashboards): a recipe for tiles as islands sharing one filter object.
-- [Web components](/docs/app/web-components): web components that paint before their JavaScript loads.
+- [SPA router](/docs/app/spa-router): client-side navigation without SvelteKit's client runtime, with prefetching, view transitions, preserved layouts, lifecycle hooks, and partial prerendering.
+- [Dashboards](/docs/app/dashboards): a pattern for building dashboard tiles as independent islands that share filter state.
+- [Web components](/docs/app/web-components): custom elements that render on the server before their JavaScript loads.
 
-*Data and state* (`ogygia`):
+*Data and state*:
 
-- [Remote functions](/docs/data-state/remote-functions): Kit's `query`, `command` and `form` inside islands.
-- [State and context](/docs/data-state/state-context): one live object shared by many islands, context that reaches into islands, and state that survives navigation.
-- [Page data](/docs/data-state/page-data): `page.data` inside islands, and streamed promises.
-- [Serialization](/docs/data-state/boundary): what crosses into an island, and `import.meta.og.$` for functions.
+- [Remote functions](/docs/data-state/remote-functions): using SvelteKit's `query`, `command`, and `form` inside islands.
+- [State and context](/docs/data-state/state-context): shared reactive state across islands, Svelte context that crosses island boundaries, and state that persists across navigations.
+- [Page data](/docs/data-state/page-data): reading `page.data` and streamed promises inside islands.
+- [Serialization](/docs/data-state/boundary): what values can cross into an island, and `import.meta.og.$` for passing functions.
 
-*Build-time macros* (`ogygia`):
+*Build-time macros*:
 
-- [`import.meta.og`](/docs/macros/overview): values the build settles once. [`wire`](/docs/macros/wire) makes a class cross islands.
+- [`import.meta.og`](/docs/macros/overview): values evaluated once at build time. [`wire`](/docs/macros/wire) lets custom class instances serialize across island boundaries.
 
-*Other packages*, each installed on its own (see [Packages](/docs/start/packages)):
+*Optional packages* (installed separately; see [Packages](/docs/start/packages)):
 
-- [Content](/docs/content/overview): typed collections from markdown, JSON or a CMS, [blocks](/docs/content/blocks) for page-builder trees, and [docs sites](/docs/content/sites/site) with nav and search. These docs are built with it.
-- [Image](/docs/image/overview): responsive images, blur placeholders and [share cards](/docs/image/cards).
-- [Server router](/docs/router/overview): routes, layouts and endpoints as one typed table of values.
-- [Postrender](/docs/postrender/overview): pages stored whole on their first request and served as bytes, with [personal parts](/docs/postrender/personal-parts) that still render per visitor, until you [clear them](/docs/postrender/invalidate).
-- [Rewrite](/docs/rewrite/overview): your own pass over the HTML, such as a server render of [custom elements](/docs/rewrite/elements), that islands survive.
-- [Flags](/docs/flags/overview): kill switches, [rollouts](/docs/flags/recipes/rollout), [A/B tests](/docs/flags/experiments) and personalization, decided on the server and cached per variant, with [adapters](/docs/flags/adapters) for flag services, OpenFeature and OFREP.
-- [Federation](/docs/federation/overview): another team's app rendered into your pages, as [remote regions](/docs/federation/remote-regions) or a [mounted app](/docs/federation/mounts), over [signed calls](/docs/federation/keys), with [cross-app thaw](/docs/federation/thaw) for stored pages.
-- [Devtools](/docs/devtools/overview): the in-page [dock](/docs/devtools/dock/overview) and the [SSR profiler](/docs/devtools/profiler/overview). [Testing](/docs/testing/overview) turns the same measurements into test checks and [CI reports](/docs/testing/ci).
-- Build helpers: [Datashake](/docs/datashake/overview) ships only the `page.data` keys islands read; [Bake](/docs/bake/overview) runs a function at build time and ships its result, [Barrels](/docs/barrels/overview) rewrites barrel imports to the files they name, and [Jumpstart](/docs/jumpstart/overview) builds the server into a few files for a fast cold start.
-- [Core](/docs/core/overview): the shared base for plugin authors. [tsdown plugin](/docs/tsdown-plugin-svelte/overview) ships Svelte libraries from a tsdown build.
+- [Content](/docs/content/overview): typed collections from Markdown, JSON, or a CMS, [blocks](/docs/content/blocks) for page-builder trees, and [docs sites](/docs/content/sites/site) with navigation and search (these docs are built with it).
+- [Image](/docs/image/overview): responsive images, blur placeholders, and [social share cards](/docs/image/cards).
+- [Server router](/docs/router/overview): define routes, layouts, and endpoints in a single typed table.
+- [Postrender](/docs/postrender/overview): cache full rendered pages on first request and serve them directly, with [personal parts](/docs/postrender/personal-parts) rendered per visitor until you [invalidate](/docs/postrender/invalidate) the cache.
+- [Rewrite](/docs/rewrite/overview): run custom HTML transforms (such as SSR for [custom elements](/docs/rewrite/elements)) without breaking islands.
+- [Flags](/docs/flags/overview): feature flags, [rollouts](/docs/flags/recipes/rollout), [A/B tests](/docs/flags/experiments), and personalization evaluated on the server and cached per variant, with [adapters](/docs/flags/adapters) for flag providers, OpenFeature, and OFREP.
+- [Federation](/docs/federation/overview): render another team's app inside your pages as [remote regions](/docs/federation/remote-regions) or a [mounted app](/docs/federation/mounts) over [signed requests](/docs/federation/keys), including [cross-app hydration](/docs/federation/thaw) for cached pages.
+- [Devtools](/docs/devtools/overview): an in-page [inspector dock](/docs/devtools/dock/overview) and [SSR profiler](/docs/devtools/profiler/overview). [Testing](/docs/testing/overview) turns those same measurements into assertions and [CI reports](/docs/testing/ci).
+- Build helpers: [Datashake](/docs/datashake/overview) trims `page.data` down to the keys your islands actually read; [Bake](/docs/bake/overview) runs a function at build time and bundles its output; [Barrels](/docs/barrels/overview) rewrites barrel imports to direct file imports; and [Jumpstart](/docs/jumpstart/overview) bundles the server into a handful of files for faster cold starts.
+- [Core](/docs/core/overview): the shared foundation for plugin authors. [tsdown plugin](/docs/tsdown-plugin-svelte/overview) builds and ships Svelte libraries with `tsdown`.
 
 *Reference*:
 
-- [Constraints](/docs/reference/constraints): the rules for what crosses an island boundary, each with its fix.
-- [API and config](/docs/reference/api): every export, import attribute and `ogygia()` option.
-- [Glossary](/docs/reference/glossary), [Performance](/docs/reference/performance) and [Packaging](/docs/reference/packaging) (shipping islands in an npm package).
+- [Constraints](/docs/reference/constraints): what can and can't cross an island boundary, with fixes for each case.
+- [API and config](/docs/reference/api): every export, import attribute, and `ogygia()` option.
+- [Glossary](/docs/reference/glossary), [Performance](/docs/reference/performance), and [Packaging](/docs/reference/packaging) (publishing islands in an npm package).
 
 ## Next steps {#where-to-start}
 
-Read these in order. Each builds on the one before.
+If you're new to ogygia, read these in order:
 
-1. [Install](/docs/start/install): add the package, the Vite plugin and the server handle.
-2. [Quickstart](/docs/start/quickstart): build a static page with one island, then add a server island.
-3. [Packages](/docs/start/packages): what else you can install. Skim it, and come back when you need a feature.
-4. [Regions](/docs/regions/overview): the one idea behind every kind of region.
-5. [Client islands](/docs/regions/client-islands): what you'll write most.
+1. [Install](/docs/start/install): add the package, Vite plugin, and server handle.
+2. [Quickstart](/docs/start/quickstart): build a static page with a client island and a server island.
+3. [Packages](/docs/start/packages): see what else is in the ecosystem so you know what to reach for later.
+4. [Regions](/docs/regions/overview): learn the core mental model behind every region type.
+5. [Client islands](/docs/regions/client-islands): dive into the primitive you'll use most.
