@@ -1,8 +1,9 @@
-TagIndex, with the planted bug stale_kept: a render a clear by source ended while its put was out keeps its page stored once the put answers, instead of taking it back out
+TagIndex, with the planted bug stale_kept: a render a clear ended while its put was out keeps its page stored once the put answers, instead of evicting it again
 It breaks NotKept.
 
 1. It starts.
      rcall = "none"
+     byid = FALSE
      rcame = 0
      bph = "none"
      rstale = FALSE
@@ -18,7 +19,7 @@ It breaks NotKept.
      gets = 0
      idx = [t1 |-> FALSE, t2 |-> FALSE]
      ptag = <<"none", "none">>
-2. Miss.
+2. Get.
      rph: "idle"
        -> "render"
      rtag: "none"
@@ -30,6 +31,8 @@ It breaks NotKept.
        -> "sent"
      rph: "render"
        -> "put"
+     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
+       -> [tag |-> "t1", v |-> 0, via |-> "fresh", came |-> 0]
 4. Publish.
      rstale: FALSE
        -> TRUE
@@ -49,6 +52,8 @@ It breaks NotKept.
 6. Owed by.
      rcall: "sent"
        -> "half"
+     byid: FALSE
+       -> TRUE
      idx: [t1 |-> FALSE, t2 |-> FALSE]
        -> [t1 |-> TRUE, t2 |-> FALSE]
 7. Owed by.
@@ -65,8 +70,6 @@ It breaks NotKept.
        -> "idle"
      rtag: "t1"
        -> "none"
-     ans: [tag |-> "none", v |-> 0, via |-> "none", came |-> 0]
-       -> [tag |-> "t1", v |-> 0, via |-> "stored", came |-> 0]
 9. Owed by.
      pph: <<"landed", "idle">>
        -> <<"done", "idle">>

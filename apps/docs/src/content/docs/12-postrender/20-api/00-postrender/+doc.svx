@@ -1,0 +1,8 @@
+---
+title: '@ogygia/postrender'
+summary: 'postrender(), mtls(), the in-process backends memory() and tiered(), defineBackend(), defineEdge(), and every type the store, its options, traces, evicts and edge targets have.'
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [The page store](/docs/postrender/overview) explains how the pieces fit.
+
+> MODULE: @ogygia/postrender

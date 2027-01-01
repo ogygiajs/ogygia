@@ -115,11 +115,12 @@ export const BUILD_ERRORS = {
 
 	kit_config_not_literal: {
 		text: (a: { file: string; key: string }): string =>
-			`${a.file}: \`config.${a.key}\` must be a literal (true, false, a number, a string or null) — ogygia reads it at build time.`,
+			`${a.file}: \`config.${a.key}\` must be a literal (true, false, a number, a string, null, or an object or array of those) — ogygia reads it at build time.`,
 		details: (): string => prose`
 			ogygia reads some keys of a route's \`export const config\` while it builds, from the
-			source. This one is an expression (a variable, a call), which only has a value when the
-			app runs. Write the value itself: \`true\`, \`false\`, a number, a string or \`null\`.
+			source. This one is an expression (a variable, a call, a spread), which only has a value
+			when the app runs. Write the value itself: \`true\`, \`false\`, a number, a string,
+			\`null\`, or an object or array written out of those.
 		`
 	},
 	island_graph_late: {
@@ -616,6 +617,18 @@ export const BUILD_ERRORS = {
 			This one is not a list of strings.
 		`
 	},
+	package_route_config_not_array: {
+		text: (a: { package: string; got: string }): string => prose`
+			${a.package}: \`"ogygia": { "routeConfig": […] }\` must be an array of keys of a
+			route's \`export const config\`, got ${a.got}.
+		`,
+		details: (): string => prose`
+			A package with no Vite plugin claims the keys it reads inside a route's
+			\`export const config\` with \`ogygia.routeConfig\` in its \`package.json\`, such as
+			\`["postrender"]\`. This one is not a list of strings. Fix the package's manifest, or
+			tell its author.
+		`
+	},
 	package_files_escapes: {
 		text: (a: { package: string; entry: string }): string =>
 			`${a.package}: ogygia.files entry '${a.entry}' escapes the package.`,
@@ -785,8 +798,9 @@ export const BUILD_ERRORS = {
 		text: (a: { plugin: string; key: string }): string =>
 			`plugin \`${a.plugin}\`: route config key \`${a.key}\` must be a camelCase identifier.`,
 		details: (): string => prose`
-			A plugin claimed a key of a route's \`export const config\` that is not a camelCase name.
-			Use one such as \`postrender\`.
+			A plugin (or a package, in its manifest's \`ogygia.routeConfig\`) claimed a key of a
+			route's \`export const config\` that is not a camelCase name. Use one such as
+			\`postrender\`.
 		`
 	},
 	route_config_key_claimed: {
@@ -1259,9 +1273,10 @@ const WARNED = {
 		text: (a: { package: string; plugin: string; file: string }): string =>
 			`${a.file} imports ${a.package}, but its plugin \`${a.plugin}\` is not listed beside ogygia() in vite.config — its build half does not run.`,
 		details: (): string => prose`
-			This package has a part that runs in the build (for \`@ogygia/flags\`: the flag inventory,
-			\`node_modules/.ogygia/flags-manifest.json\`, and the server half that tells each request
-			which flags it read). That part runs only when the package's plugin is listed. Add it beside
+			This package has a part that runs in the build (for \`@ogygia/flags\`: the module that loads
+			every declaring module, so each instance knows the whole catalog from the first request, and
+			the inventory, \`node_modules/.ogygia/flags-inventory.json\`). That part runs only when the
+			package's plugin is listed. Add it beside
 			\`ogygia()\` in vite.config \`plugins\`, before \`sveltekit()\`. Said once per build.
 		`
 	}

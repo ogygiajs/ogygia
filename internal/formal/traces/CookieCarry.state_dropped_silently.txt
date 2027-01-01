@@ -1,0 +1,29 @@
+CookieCarry, with the planted bug state_dropped_silently: an owner whose state changed after the answer persisted it drops the change without a word, so a sticky change a late region made is lost unseen
+It breaks StateAfterAnswerSaid.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     said = FALSE
+     plines = <<>>
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     late = 0
+     calls = 0
+     owned = 0
+     later = {}
+2. Answer.
+     answers: 0
+       -> 1
+     last: [kind |-> "none"]
+       -> [kind |-> "answer"]
+     calls: 0
+       -> 1
+3. Change.
+     last: [kind |-> "answer"]
+       -> [kind |-> "change"]
+     late: 0
+       -> 1
+     owned: 0
+       -> 1

@@ -1,8 +1,9 @@
 /**
  * ROUTE CONFIG — the keys a plugin reads inside Kit's own `config` page option
- * (`export const config = { postrender: false }` in a `+page.ts`). Kit takes anything inside
+ * (`export const config = { postrender: { keep: false } }` in a `+page.ts`). Kit takes anything inside
  * `config`, so nothing is stripped and no plugin invents an export in Kit's files. A plugin claims
- * its keys once (`b.routeConfig(key)`); the compiler reads each page's merged `config` at build time
+ * its keys once (`b.routeConfig(key)`, or `ogygia.routeConfig` in the manifest of a package with no
+ * Vite plugin); the compiler reads each page's merged `config` at build time
  * the way Kit merges it (layouts root → leaf, then the page; at each level the server module, then
  * the universal one; later wins, top level only) and bakes the claimed keys.
  *
@@ -15,7 +16,8 @@
  *
  * One global slot: dist entries and plugin packages must share the registry.
  */
-import { slot as shared } from '@ogygia/machine';
+import { say, slot as shared } from '@ogygia/machine';
+import { warn } from '../messages/server.ts';
 
 /** A route's merged `config`, as far as the claimed keys go. */
 export type RouteConfig = Readonly<Record<string, unknown>>;
@@ -27,16 +29,18 @@ interface RoutesSlot {
 	routers: Map<string, RouteConfigMatcher>;
 	/** route id (group-stripped) → the claimed keys of its merged config, for every Kit page route */
 	pages: Map<string, RouteConfig>;
+	claimed: ReadonlySet<string> | null;
 }
 /** The app's route tables, one per process across every copy of this module (the slot): one
  *  matcher per `routes()` key (a re-run replaces its own) and one config per page route. */
 class RoutesTables implements RoutesSlot {
 	readonly routers = new Map<string, RouteConfigMatcher>();
 	pages = new Map<string, RouteConfig>();
+	claimed: ReadonlySet<string> | null = null;
 }
 const slot = shared<RoutesSlot>({
 	name: 'ogygia.route-config',
-	version: 1,
+	version: 2,
 	make: () => new RoutesTables()
 });
 
@@ -47,16 +51,24 @@ export function register_route_config(key: string, matcher: RouteConfigMatcher):
 	slot.routers.set(key, matcher);
 }
 
-/** Core only (hooks.ts): the Kit pages' merged config, baked by the compiler. */
-export function set_page_route_config(pages: Record<string, RouteConfig>): void {
+/** Core only (hooks.ts): the Kit pages' merged config, baked by the compiler, and the keys it was
+ *  read for (`claimed`; absent: not known). */
+export function set_page_route_config(
+	pages: Record<string, RouteConfig>,
+	claimed?: readonly string[]
+): void {
 	slot.pages = new Map(Object.entries(pages));
+	slot.claimed = claimed ? new Set(claimed) : null;
 }
 
 /** Tests only. */
 export function clear_route_config(): void {
 	slot.routers.clear();
 	slot.pages.clear();
+	slot.claimed = null;
 }
+
+const unclaimed_said = say();
 
 /** Kit's `(group)` segments dropped from a `route.id` (the compiler keys pages the same way). */
 function strip_route_groups(id: string): string {
@@ -79,5 +91,9 @@ export function route_config(
 		if (config !== undefined) return config[key];
 	}
 	if (route_id == null) return undefined;
+	if (slot.claimed && !slot.claimed.has(key)) {
+		unclaimed_said.once(key, () => warn('route_config_key_unclaimed', { key, route: route_id }));
+		return undefined;
+	}
 	return slot.pages.get(strip_route_groups(route_id))?.[key];
 }

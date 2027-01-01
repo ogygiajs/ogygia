@@ -81,7 +81,7 @@ export default defineServer({
 
 ### `request`
 
-`request(ctx)` runs on every request that reaches ogygia's handle: pages, endpoints, data requests, remote function calls, and the region endpoint that server islands and live regions fetch from. It runs before ogygia decides which of those it is, so whatever it sets up is there for all of them. `@ogygia/flags` decides a request's flags here. The first plugin to return a `Response` answers the request.
+`request(ctx)` runs on every request that reaches ogygia's handle: pages, endpoints, data requests, remote function calls, and the region endpoint that server islands and live regions fetch from. It runs before ogygia decides which of those it is, so whatever it sets up is there for all of them. The first plugin to return a `Response` answers the request.
 
 ### `page`
 
@@ -94,6 +94,8 @@ The first plugin to return a `Response` answers, and Kit, the loads and Svelte n
 `response(ctx, res)` gets the response Kit resolved, before it streams out. Each plugin sees what the one before it left. Return nothing to keep it, or a new `Response` to replace it. A replaced response is final: it goes out as the plugins leave it, without the streamed tail that ogygia adds for load promises, so replace a page only with a copy that's complete. `ctx.facts.streamed` says whether the page has such a tail.
 
 `res` is Kit's own response, so its headers can be set in place, as the first example does. A response that came from `fetch()` has headers you can't change: make a new `Response` around its body instead.
+
+When the app opts into the [request model](/docs/core/request-model), core writes the cache headers itself, after the last plugin's `response` stage, on whatever response the plugins left. It also asks each vary owner for the cookies its state needs. So a plugin doesn't set `cache-control`. It puts what it allows in `ctx.facts.grant`, and core decides ([Caching](/docs/core/caching)). Core records the app's own `cache-control` before the first plugin's `response` runs.
 
 ### `done`
 

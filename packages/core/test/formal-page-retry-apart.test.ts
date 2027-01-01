@@ -12,6 +12,7 @@ import {
 beforeAll(rig_setup);
 afterAll(rig_teardown);
 
+// @why it takes 0.8 s alone, but the island code load forks took 1222 s on a loaded CI runner against 88 s alone (#3247), and the other rigs of the job have this limit (test: test/formal-page-retry-apart.test.ts › each planted bug not in today, walked along, the code is told apart from)
 it('each planted bug not in today, walked along, the code is told apart from', async () => {
 	const missed: string[] = [];
 	for (const bug of told()) {
@@ -19,4 +20,4 @@ it('each planted bug not in today, walked along, the code is told apart from', a
 		if ((await walks(plan, true)).length === 0) missed.push(bug);
 	}
 	expect(missed, 'planted bugs the code walked along without differing').toEqual([]);
-});
+}, 1_200_000);

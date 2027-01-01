@@ -8,7 +8,7 @@ It breaks Settles.
      answer = "none"
      dom = "out"
      again = FALSE
-     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
      addr = "a1"
      bound = FALSE
      shown = [visit |-> 0, addr |-> "none"]
@@ -40,8 +40,8 @@ It breaks Settles.
 5. Fires.
      current: 0
        -> 1
-     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
-       -> <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     fetch: <<[state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
      bound: FALSE
        -> TRUE
      hole: "armed"
@@ -51,30 +51,30 @@ It breaks Settles.
        -> 2
      again: FALSE
        -> TRUE
-     fetch: <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
-       -> <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
+     fetch: <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
      addr: "a1"
        -> "a2"
 7. Remints.
      current: 2
        -> 3
-     fetch: <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE]>>
-       -> <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
+     fetch: <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
      addr: "a2"
        -> "a1"
 8. Owed by.
      current: 3
        -> 0
-     fetch: <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
-       -> <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
+     fetch: <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
      tries: 0
        -> 1
      hole: "fetching"
        -> "retrying"
 9. Owed by.
-     fetch: <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
-       -> <<[state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
+     fetch: <<[state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
 10. Owed by.
-     fetch: <<[state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
-       -> <<[state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE], [state |-> "landed", visit |-> 2, addr |-> "a2", beaten |-> FALSE], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE]>>
+     fetch: <<[state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a2", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
+       -> <<[state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "landed", visit |-> 2, addr |-> "a2", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
 Then nothing more happens, for ever.

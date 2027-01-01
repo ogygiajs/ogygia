@@ -31,12 +31,24 @@
 \* `foreign-key`) is asked once more (`region_other_build`, #1752), which this design leaves out. A
 \* hole's failure, once final, is told (a coded message and `holeFailed`); a fetch called off tells
 \* nothing.
+\*
+\* Views (packages/core/src/server/view.ts, the runtime's view id): the page is a stored copy,
+\* rendered for another visitor, so whatever its HTML holds every visitor it is served to holds
+\* alike. Its hole's capability carries `seen`, the varies the page had read by its mint
+\* (`DocReads`), and no view id. Each fetch sends the browser's own view id (`x-ogygia-view`, minted
+\* by the runtime at boot) and the capability; a fetch the server answered (an answer or a kept
+\* fallback) is a view, and it counts the varies the hole's render read (`HoleReads`) less `seen`.
 EXTENDS Prelude, Planted
 
 CONSTANTS Addresses, MaxVisits, MaxFetches, MaxTries, MaxArrivals
 
 Fetches == 1..MaxFetches
 Kinds == {"answered", "kept"}
+
+\* The varies the page read before its hole's capability was minted, and those the hole's render
+\* reads.
+DocReads == {"page"}
+HoleReads == {"page", "hole"}
 
 Hole == INSTANCE Machine_core_region_machines_hole WITH state <- "idle", stopped <- FALSE
 Answer == INSTANCE Machine_core_region_machines_hole_answer WITH state <- "none", stopped <- FALSE
@@ -56,7 +68,11 @@ AnswerMay(to) == to \in Answer!Steps[answer]
 \* away from is an older call's (holes.md 5.8): its fetch here still owes an answer.
 AnsweredHere == answer # "none" /\ shown.addr = addr
 
-Unborn == [state |-> "unborn", addr |-> "none", visit |-> 0, beaten |-> FALSE]
+\* A fetch: its state, the address and lifetime it is for, whether another answer landed at its
+\* address since it asked, the view id it sends (`browser`: the browser's own; `page`: one the
+\* stored page carries), and the `seen` its capability carries.
+Unborn == [state |-> "unborn", addr |-> "none", visit |-> 0, beaten |-> FALSE, view |-> "browser",
+           seen |-> DocReads]
 Started == {f \in Fetches : fetch[f].state # "unborn"}
 First == CHOOSE a \in Addresses : TRUE
 
@@ -109,8 +125,10 @@ CanAsk == Cardinality(Started) < MaxFetches
 Asks(a, v) ==
     /\ CanAsk
     /\ LET f == Cardinality(Started) + 1 IN
-       /\ fetch' = [fetch EXCEPT ![f] = [state |-> "out", addr |-> a, visit |-> v,
-                                          beaten |-> FALSE]]
+       /\ fetch' = [fetch EXCEPT ![f] =
+                       [state |-> "out", addr |-> a, visit |-> v, beaten |-> FALSE,
+                        view |-> IF Bug("view_in_capability") THEN "page" ELSE "browser",
+                        seen |-> IF Bug("seen_dropped") THEN {} ELSE DocReads]]
        /\ current' = f
 
 \* The app puts the hole on the page: a new lifetime. With no answer up, its schedule is armed;
@@ -331,6 +349,11 @@ LeftAtRest == P!LeftAtRest(dom = "out", hole = "idle")
 FailureTold == P!FailureTold(hole = "failed", told)
 FailsOnlyUnanswered == P!FailsOnlyUnanswered(hole = "failed", AnsweredHere)
 ToldOnlyItsOwn == [][P!ToldOnlyItsOwn(~told /\ told', hole' = "failed")]_vars
+\* What the server counts of a fetch it answered as a view: the view id it sent, and the hole's
+\* reads less the `seen` its capability carried.
+ViewPerVisitor == \A f \in Fetches : fetch[f].state # "unborn" => P!ViewPerVisitor(fetch[f].view = "page")
+SeenDedupes ==
+    \A f \in Fetches : fetch[f].state # "unborn" => P!SeenDedupes(HoleReads \ fetch[f].seen, DocReads)
 Settles == ~P!Settles(dom = "in" /\ hole \in {"fetching", "retrying"})
                ~> P!Settles(dom = "in" /\ hole \in {"fetching", "retrying"})
 ====

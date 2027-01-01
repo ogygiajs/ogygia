@@ -1,0 +1,42 @@
+EdgeWalk, with the planted bug refill_after_purge: the edge is purged once, so a refill that read the old page before the evict and landed after the purge stays
+It breaks EdgePurgeReachesVariants.
+
+1. It starts.
+     bad = {}
+     node = "none"
+     persisted = FALSE
+     honoured = FALSE
+     h = 1
+     purged = 0
+     fill = [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     ev = "none"
+     edge = ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+     cookied = FALSE
+     trips = 0
+     urlkeyed = FALSE
+     seeker = "a"
+     seek = "idle"
+2. Ask.
+     node: "none"
+       -> "x1"
+     fill: [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+       -> [x |-> 1, v |-> "A", kv |-> "A", kx |-> 1, ver |-> 0, on |-> TRUE, store |-> TRUE, at |-> "pre", teach |-> 1, mint |-> FALSE]
+3. Change.
+     ev: "none"
+       -> "owed"
+4. Owed by.
+     purged: 0
+       -> 1
+     ev: "owed"
+       -> "lag"
+5. Owed by.
+     fill: [x |-> 1, v |-> "A", kv |-> "A", kx |-> 1, ver |-> 0, on |-> TRUE, store |-> TRUE, at |-> "pre", teach |-> 1, mint |-> FALSE]
+       -> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     edge: ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+       -> ([val |-> "A", x |-> 1] :> [x |-> 1, v |-> "A", kv |-> "A", kx |-> 1, ver |-> 0, kind |-> "leaf"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+6. Owed by.
+     ev: "lag"
+       -> "settling"
+7. Owed by.
+     ev: "settling"
+       -> "done"

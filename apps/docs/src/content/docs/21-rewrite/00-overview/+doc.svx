@@ -60,18 +60,17 @@ It takes one of two shapes:
 
 Both run on pages and on region answers (the HTML a server island or a lake fetches), so a web component inside a hole renders too. Several rewrites run in the order you list them, on one marking of the HTML ([Multiple rewrites](/docs/rewrite/page#multiple-rewrites)).
 
-With [postrender](/docs/postrender/overview), list `postrender.handle()` first, then your rewrites, then `ogygia.handle()` ([Combining packages](/docs/start/packages#several-packages-in-one-app)).
+With [postrender](/docs/postrender/overview), list your rewrites before `ogygia.handle()` as usual, and pass the store to `ogygia.handle({ postrender: store })` ([Combining packages](/docs/start/packages#several-packages-in-one-app)).
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
-import { postrender } from '@ogygia/postrender';
+import { store } from '$lib/server/postrender';
 import { components } from '$lib/server/components';
 
 export const handle = sequence(
-  postrender.handle(),
   +++components+++,
-  ogygia.handle()
+  ogygia.handle({ postrender: store })
 );
 ```
 
@@ -89,7 +88,7 @@ The old `ogygia.handle({ transform })` option is gone: passing it fails with [`h
 
 ## Integrations {#with-others}
 
-- *[Postrender](/docs/postrender/overview).* List `postrender.handle()` first, then your rewrites, then `ogygia.handle()`, as in [Server handle](#server-handle).
+- *[Postrender](/docs/postrender/overview).* List your rewrites, then `ogygia.handle({ postrender: store })`, as in [Server handle](#server-handle).
 - *[Web components](/docs/app/web-components).* A web component that paints before its JavaScript loads, and where one can sit inside an island ([DOM ownership](/docs/regions/dom-ownership)).
 
 ## Package contents {#map}

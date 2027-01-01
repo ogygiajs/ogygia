@@ -1,6 +1,6 @@
-// The island sourcemap pass: a generated wrapper has no source anywhere, so its map is dropped (Vite
-// skips injecting sources for empty mappings and warns about none); an island entry's map points at
-// the full virtual id and carries the generated source, so devtools show it and Vite reads no disk.
+// The island sourcemap pass: a generated wrapper's code has no source, so its map is well formed
+// (version 3) with no positions; an island entry's map points at the full virtual id and carries the
+// generated source, so devtools show it and Vite reads no disk.
 import { describe, expect, it } from 'vitest';
 import { island_sourcemaps_plugin } from '../src/vite/sourcemaps.ts';
 import { Program } from '../src/program.ts';
@@ -30,10 +30,10 @@ describe('island_sourcemaps_plugin', () => {
 		expect(run('/app/src/A.svelte', { mappings: 'AAAA', sources: ['A.svelte'] })).toBeNull();
 	});
 
-	it("drops a wrapper's map", () => {
+	it('a wrapper sends a well-formed map (version 3, no positions)', () => {
 		expect(run(`${WRAPPER}?x`, { mappings: 'AAAA', sources: ['abc.svelte'] })).toEqual({
 			code: 'code',
-			map: { mappings: '' }
+			map: { version: 3, sources: [WRAPPER], names: [], mappings: '' }
 		});
 	});
 

@@ -1,0 +1,61 @@
+---
+title: Wire formats
+summary: 'Every header, cookie, key and record that passes between a browser, an edge half and origin, and who writes and reads each.'
+related:
+  - postrender/edges
+  - postrender/reference/defaults
+---
+
+If you're reading a CDN log, writing your own edge half or just wondering what a header means, this page has it. Each format is written and read by one function in `@ogygia/postrender/edge`. Origin, the emulator and every edge half share those functions, so they agree byte for byte.
+
+A browser never sends or sees an `og-*` header. An edge half deletes every inbound `og-*` header before it does anything else, and strips them from every answer on the way out.
+
+## Edge to origin
+
+| Header | Holds |
+| --- | --- |
+| `og-key` | The key the edge looked up ([grammar](/docs/postrender/edges#key)). Read only on a proved connection. |
+| `og-rid` | The request's id, which its log record carries; origin remembers proved misses by it for the [log gap](/docs/postrender/views#gap). Read only on a proved connection. |
+| `og-strip` | The edge's strip list, so origin can see a conflict with `vary.query`. |
+| `x-ogygia-purpose: warm` | An edge's background refresh. It never counts as a view. |
+
+## Origin to edge
+
+| Header | Holds |
+| --- | --- |
+| `og-chain` | Every node origin looked up for this page, root first, each with the key it's filed under, then `leaf`. A `put` edge learns its nodes from this. |
+| `og-bypass` | The root's bypass cookies (owners' QA overrides). |
+| `og-key-granted` | The key origin granted the copy under. A copy served under another key is served `no-store` and logged as [`postrender_edge_key_ignored`](/e/postrender_edge_key_ignored). |
+| `og-tags` | Cloudflare: the copy's tags. |
+| `og-edge-cache` | Cloudflare: `ttl=,swr=,sie=,until=,read=`. The Worker ages the copy from `read`. |
+| `edge-control`, `edge-cache-tag` | Akamai: `max-age=N[, dca=esi]` and the tags. |
+| your `tagHeader` | CloudFront: the tags. |
+| `Vary: og-key` | On every proved public answer, so a cache keyed by URL alone never keeps it for every key. |
+
+Origin answers a node read with `204` and no body. The headers carry the answer. `og-node` and `og-vary` give the next vary, as an RFC 8941 item with its sources and source hash. `og-leaf: 1` means the lookup is complete, and `og-node: unknown` means origin has no such node.
+
+## Origin to browser
+
+| Header or cookie | Holds |
+| --- | --- |
+| `x-ogygia-postrender` | What the store did ([Debugging](/docs/postrender/debug#header)). Always in dev; in production with `header: true`. |
+| `og-vid` | The browser id, minted by the edge (or origin) under the handle's `vid` rule. An answer that sets it is never stored. |
+| `og-fresh` | Set after a clearing write. It holds up to eight resource hashes, `.`-joined, is `HttpOnly`, and lives as long as the slowest purge's latency plus five seconds. The edge goes around its cache for a resource it names. |
+
+The browser's copy is `private, max-age=0`.
+
+## Inside origin
+
+| Header | Holds |
+| --- | --- |
+| `x-ogygia-refresh` | `REFRESH_HEADER`. A process puts its own token on a refresh it makes, so only that refresh renders past a copy it serves stale. |
+
+## The log record
+
+An edge half writes one line per visitor request. It starts with `og1`, followed by `&`-joined, URL-encoded fields. The fields are the request id, `page` or `hole`, the cache result where the half knows it, how many lookups it took, `og-vid`, the request's `Sec-Purpose`, `og-a` when the lookup used it, the key and an error. On Cloudflare it also has the hole count, path, status, user agent and time.
+
+A line never exceeds the CDN's `LOG_RECORD_BYTES`. To fit, the user agent is clipped first. Then `key`, `purpose` and `og-a` are dropped in that order, and dropping `purpose` or `og-a` marks the line `t=1`. A path over `LOG_PATH_CHARS` is cut and also marks it `t=1`. The id, `og-vid` and the kind are never dropped. `logRecord` writes a line and `parseLogRecord` reads one.
+
+## KeyValueStore keys
+
+CloudFront's KeyValueStore holds `<app>.b`, which points at the current build, and `<app>.n.<build8>.…`, the nodes of each build. `build8` is an eight-character hash of the build id.

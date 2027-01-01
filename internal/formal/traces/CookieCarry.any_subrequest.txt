@@ -4,9 +4,14 @@ It breaks OwnOnly.
 1. It starts.
      made = <<>>
      lines = {}
+     said = FALSE
+     plines = <<>>
      answers = 0
      rec = <<>>
      last = [kind |-> "none"]
+     late = 0
+     calls = 0
+     owned = 0
      later = {}
 2. Write.
      made: <<>>
@@ -22,3 +27,5 @@ It breaks OwnOnly.
        -> 1
      last: [f |-> "root", kind |-> "write", n |-> "a", d |-> "host", s |-> "foreign", own |-> FALSE, after |-> FALSE, refused |-> FALSE]
        -> [kind |-> "answer"]
+     calls: 0
+       -> 1

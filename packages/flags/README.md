@@ -1,45 +1,75 @@
 # @ogygia/flags
 
-Feature flags and A/B tests for [ogygia](https://ogygiajs.dev). A kill switch, a rollout, a targeting rule and an A/B/n test are one primitive, `flag()`. It is decided on the server during SSR, so the chosen variant is simply what renders: no flicker, no client SDK, no JS for the decision.
-
-## Install
-
-```bash
-pnpm add @ogygia/flags
-```
+Feature flags, experiments and data-driven assignments for [ogygia](https://ogygiajs.dev). Every
+decision is made on the server. A read notes each member as a vary in the request's read set, so
+stores and edges key pages by the variant, never by the visitor. Sticky assignments are recorded
+once, at the answer, in one signed cookie (`og-a`). Exposures are counted at the view. The browser
+gets plain values and no JavaScript.
 
 ```ts
 // vite.config.ts
-import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { flags } from '@ogygia/flags/vite';
-import { defineConfig } from 'vite';
 
-export default defineConfig({
-	plugins: [ogygia(), flags(), sveltekit()]
+export default { plugins: [ogygia(), flags() /* , sveltekit() */] };
+```
+
+```ts
+// src/lib/server/flags.ts
+import { defineFlags, overrides, carried, stored } from '@ogygia/flags';
+import { env } from '$env/dynamic/private';
+
+export const flags = defineFlags({
+	id: 'main',
+	adapters: [
+		overrides({ secret: [env.FLAGS_SECRET] }),
+		carried(),
+		stored({ secret: [env.FLAGS_SECRET] })
+	]
 });
-```
 
-## Use
+export const newSearch = flags.flag('new-search', 10, { sticky: true });
+const home = flags.layer('home', { lanes: 100 });
+export const hero = home.experiment('hero', { variants: { control: 50, bold: 50 }, lanes: [0, 40] });
+```
 
 ```ts
-import { flag, decide } from '@ogygia/flags';
+// src/hooks.server.ts
+import { handle as ogygia } from 'ogygia/server';
+import { flags } from '$lib/server/flags';
 
-export const checkout = flag('new-checkout');               // kill switch
-export const hero = flag('hero', { control: 80, bold: 20 }); // weighted variants
-
-hero(c); // 'control' | 'bold', sticky per visitor
+export const handle = ogygia({ vary: { owners: [flags.owner] } });
 ```
-
-A native `flag()` works without the plugin. The plugin primes a `decide({ source })` (OpenFeature, OFREP, or your own function) one time per request, and drains the `exposure` sink at the end of each request. OpenFeature lives at `@ogygia/flags/openfeature`.
-
-`@ogygia/flags/inventory` lists every flag of an app from a Node script, for cleanup and CI. `flagInventory(root)` gives each flag's call sites, and the flags the last build had that the source no longer has (`stale`):
 
 ```ts
-import { flagInventory } from '@ogygia/flags/inventory';
+// src/routes/+page.server.ts
+import { flags, hero, newSearch } from '$lib/server/flags';
 
-const { names, stale } = await flagInventory('.');
-if (stale.length) console.warn(`gone since the last build: ${stale.join(', ')}`);
+export const load = async (event) => {
+	const { hero: h, newSearch: search } = await flags.read(event, { hero, newSearch });
+	return { hero: h, search };
+};
 ```
 
-Docs: [@ogygia/flags](https://ogygiajs.dev/docs/flags/overview), with the full [Flags & experiments](https://ogygiajs.dev/docs/flags/guide) guide.
+## What it gives
+
+- **Members.** `flags.flag(name)` (a vendor decides, off by default), `flag(name, pct)` (a
+  rollout), `flag(name, target)` (a function), `flag(name, weights, { rule })` (variants),
+  `flags.experiment(name, spec)` (traffic, eligibility, schedule, metrics), `flags.layer(name)`
+  (mutually exclusive lanes), `flags.namespace(ns)`, `flags.assignment(spec)` (a per-request member
+  from data, such as a CMS test), `flag.withValue`, `flag.pick(map)` and `flag.force(variant)`.
+- **One read.** `flags.read(event, members)` returns frozen values; `flags.decisions` returns each
+  decision; `flags.explain` adds each decision's trail (QA and dev only).
+- **Adapters** with capabilities: `decide`, `context`, `record`, `track`, `catalog`, `changes`.
+  Built-ins: `overrides()`, `carried()`, `stored()`. `@ogygia/flags/openfeature` and
+  `@ogygia/flags/ofrep` connect a vendor.
+- **Pure decisions** an edge can make itself: `@ogygia/flags/pure` (`decidePure`, `readEntry`, and
+  their source text).
+- **Testing**: `@ogygia/flags/testing` (`testRequest`, `signedFor`, `fakeAdapter`,
+  `adapterContract`, `checkCatalogs`, `checkSplit`, `splitOf`).
+
+Every message prints with its page at `https://ogygiajs.dev/e/<code>`.
+
+## License
+
+MIT

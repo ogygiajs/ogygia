@@ -72,6 +72,14 @@ export const render: Policy = /* @__PURE__ */ policy({
 	deadline: RENDER_MS
 });
 
+/** A vary store's evict mark write: three tries within 2 s. */
+export const vary_mark: Policy = /* @__PURE__ */ policy({
+	attempts: 3,
+	backoff: [50, 250],
+	jitter: 0.2,
+	deadline: 2_000
+});
+
 /** A batch stream of holes: given up when it sends no bytes for longer than its server may take for
  *  one part (#214, #2371): the page lookup's deadline, then the render's, which starts after it,
  *  and 2 s for the network. The server sends a hole's part only once it has
@@ -111,4 +119,14 @@ export const page_facts: Policy = /* @__PURE__ */ policy({
 	backoff: 0,
 	jitter: 0,
 	deadline: PAGE_FACTS_MS
+});
+
+/** A vary store's backend evict: one try, given 2 s (a post's answer and a clear wait on it); the
+ *  whole evict, its marks included, is given up at `evict_deadline`, and one not confirmed by then
+ *  doubts as a refused one does. */
+export const vary_evict: Policy = /* @__PURE__ */ policy({
+	attempts: 1,
+	backoff: 0,
+	jitter: 0,
+	deadline: 2_000
 });

@@ -1,0 +1,42 @@
+StoredAssignment, with the planted bug revision_ignored: a stored entry decides at any revision, so a member whose revision moved keeps every visitor in the arm it gave before
+It breaks RevisionOwn.
+
+1. It starts.
+     ld = "idle"
+     mods = [A |-> "unrun", B |-> "unrun"]
+     ck = [sig |-> 1, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     now = 0
+     pend = FALSE
+     mlist = {}
+     settled = {}
+     rv = [a |-> 1, b |-> 1]
+     last = [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+     waits = FALSE
+     gen = 1
+     wt = "none"
+2. Revise.
+     rv: [a |-> 1, b |-> 1]
+       -> [a |-> 1, b |-> 2]
+3. Load.
+     ld: "idle"
+       -> "loading"
+     pend: FALSE
+       -> TRUE
+     mlist: {}
+       -> {"A", "B"}
+4. Owed by.
+     mods: [A |-> "unrun", B |-> "unrun"]
+       -> [A |-> "done", B |-> "unrun"]
+5. Owed by.
+     mods: [A |-> "done", B |-> "unrun"]
+       -> [A |-> "done", B |-> "done"]
+6. Owed by.
+     ld: "loading"
+       -> "complete"
+7. Request.
+     ck: [sig |-> 1, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+       -> [sig |-> 1, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 2, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     pend: TRUE
+       -> FALSE
+     last: [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+       -> [v |-> "treat", kind |-> "request", n |-> "b", used |-> TRUE, fit |-> FALSE, listed |-> TRUE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]

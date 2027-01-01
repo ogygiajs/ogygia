@@ -1,0 +1,26 @@
+View, with the planted bug bot_exposed: the ingest does not ask the app's visitor whether a record is a crawler's, so bots' edge hits become exposures
+It breaks BotNotExposed.
+
+1. It starts.
+     made = {}
+     rids = "none"
+     reqs = <<>>
+     said = 0
+     log = {}
+     exp = {}
+     losses = 0
+     got = {}
+2. Edge.
+     made: {}
+       -> {[r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> TRUE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> TRUE, hole |-> "none"]}
+     reqs: <<>>
+       -> <<[cache |-> "hit", key |-> "right", bot |-> TRUE, hole |-> "none", via |-> "edge"]>>
+     log: {}
+       -> {[r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> TRUE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> TRUE, hole |-> "none"]}
+3. Deliver.
+     log: {[r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> TRUE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> TRUE, hole |-> "none"]}
+       -> {}
+     exp: {}
+       -> {[r |-> 1, part |-> "page", via |-> "log", id |-> <<"l", 1, "page">>, right |-> TRUE]}
+     got: {}
+       -> {[r |-> 1, part |-> "page", cache |-> "hit", key |-> "right", bot |-> TRUE, hole |-> "none"], [r |-> 1, part |-> "sub", cache |-> "hit", key |-> "right", bot |-> TRUE, hole |-> "none"]}

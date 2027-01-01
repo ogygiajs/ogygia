@@ -21,19 +21,17 @@ It breaks AtMostMax.
        -> <<"loading", "loading", "idle">>
      held: 1
        -> 2
-4. Gives up.
+4. Asks.
+     line: <<>>
+       -> <<3>>
+     look: <<"loading", "loading", "idle">>
+       -> <<"loading", "loading", "waiting">>
+5. Gives up.
      aborted: <<FALSE, FALSE, FALSE>>
        -> <<TRUE, FALSE, FALSE>>
      load: <<"running", "running", "none">>
-       -> <<"given_up", "running", "none">>
-     look: <<"loading", "loading", "idle">>
-       -> <<"gave_up", "loading", "idle">>
-     held: 2
-       -> 1
-5. Asks.
-     load: <<"given_up", "running", "none">>
        -> <<"given_up", "running", "running">>
-     look: <<"gave_up", "loading", "idle">>
+     line: <<3>>
+       -> <<>>
+     look: <<"loading", "loading", "waiting">>
        -> <<"gave_up", "loading", "loading">>
-     held: 1
-       -> 2

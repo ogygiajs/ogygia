@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-	note_visitor_read,
+	note_vary,
 	observe_reads,
 	open_reads,
 	ReadSet,
-	set_open_reads
+	set_listed_reads,
+	set_open_reads,
+	set_vary_keyed
 } from '../src/plugin/reads.ts';
 
 afterEach(() => set_open_reads(null));
@@ -14,8 +16,8 @@ describe('read sets', () => {
 		const page = new ReadSet();
 		const hole = new ReadSet(page);
 		const inner = new ReadSet(hole);
-		page.visitor('flag:hero');
-		inner.visitor('cookie:session');
+		page.vary('flag:hero');
+		inner.vary('cookie:session');
 		expect(inner.perVisitor).toBe('cookie:session');
 		expect(hole.perVisitor).toBe('cookie:session');
 		expect(page.perVisitor).toBe('flag:hero');
@@ -31,13 +33,13 @@ describe('read sets', () => {
 
 	it("a read with no work running lands in the request's set; under work, in both", () => {
 		const request = new ReadSet();
-		note_visitor_read(request, 'header:authorization');
+		note_vary(request, 'header:authorization');
 		expect(request.perVisitor).toBe('header:authorization');
 
 		const other = new ReadSet();
 		const work = new ReadSet();
 		set_open_reads(() => work);
-		note_visitor_read(other, 'cookie:x');
+		note_vary(other, 'cookie:x');
 		expect(work.perVisitor).toBe('cookie:x');
 		expect(other.perVisitor).toBe('cookie:x');
 	});
@@ -99,5 +101,76 @@ describe('an identity header a proxy adds is a personal read (a render that read
 			event.request.headers.get(name);
 		const _all = [...event.request.headers];
 		expect(reads.perVisitor).toBeNull();
+	});
+});
+
+describe('cookies and headers the app lists in vary', () => {
+	const listed = (said: string[]) => ({
+		cookie: (name: string) => name === 'theme',
+		header: (name: string) => name === 'x-region',
+		inert: (name: string) => name.startsWith('_ga'),
+		inert_read: (name: string) => said.push(name)
+	});
+	const event_with = (cookies: Record<string, string>, headers: Record<string, string> = {}) => ({
+		request: new Request('https://app.test/', { headers }),
+		url: new URL('https://app.test/'),
+		cookies: {
+			get: (name: string) => cookies[name],
+			getAll: () => Object.entries(cookies).map(([name, value]) => ({ name, value }))
+		},
+		locals: {},
+		getClientAddress: () => '198.51.100.4'
+	});
+	afterEach(() => {
+		set_listed_reads(null);
+		set_vary_keyed(null);
+	});
+
+	it('a listed cookie read is a vary with its value, and an absent one reads as empty', () => {
+		set_listed_reads(listed([]));
+		set_vary_keyed((name) => name === 'cookie:theme');
+		const event = event_with({ theme: 'dark' });
+		const reads = new ReadSet();
+		observe_reads(event as never, reads);
+		event.cookies.get('theme');
+		expect([...reads.varies]).toEqual([['cookie:theme', 'dark']]);
+		expect(reads.perVisitor).toBeNull();
+		const absent = event_with({});
+		const absent_reads = new ReadSet();
+		observe_reads(absent as never, absent_reads);
+		absent.cookies.get('theme');
+		expect([...absent_reads.varies]).toEqual([['cookie:theme', '']]);
+		expect(absent_reads.perVisitor).toBeNull();
+	});
+
+	it('a listed header read is a vary with its value', () => {
+		set_listed_reads(listed([]));
+		set_vary_keyed((name) => name === 'header:x-region');
+		const event = event_with({}, { 'x-region': 'eu' });
+		const reads = new ReadSet();
+		observe_reads(event as never, reads);
+		event.request.headers.get('x-region');
+		expect(reads.varies.get('header:x-region')).toBe('eu');
+		expect(reads.perVisitor).toBeNull();
+	});
+
+	it('a read of an inert cookie is said, and still varies per visitor', () => {
+		const said: string[] = [];
+		set_listed_reads(listed(said));
+		const event = event_with({ _ga: '1' });
+		const reads = new ReadSet();
+		observe_reads(event as never, reads);
+		event.cookies.get('_ga');
+		expect(said).toEqual(['_ga']);
+		expect(reads.perVisitor).toBe('cookie:_ga');
+	});
+
+	it('without a listing, every cookie read varies per visitor, as before', () => {
+		const event = event_with({ theme: 'dark' });
+		const reads = new ReadSet();
+		observe_reads(event as never, reads);
+		event.cookies.get('theme');
+		expect(reads.perVisitor).toBe('cookie:theme');
+		expect(reads.varies.get('cookie:theme')).toBeNull();
 	});
 });

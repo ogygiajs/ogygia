@@ -140,7 +140,7 @@ class Rig {
 			call.gate = gate;
 			signal?.addEventListener('abort', () => gate.reject(signal.reason), { once: true });
 			const o = await gate.promise;
-			if (o === 'personal') open_reads()?.visitor('cookie:who');
+			if (o === 'personal') open_reads()?.vary('cookie:who');
 			if (o === 'throws') throw this.errors.get(c);
 			if (o === 'null') return null;
 			return this.html.of(c, o === 'over');
