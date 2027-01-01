@@ -99,6 +99,8 @@ So use each URL as `<Img>` or `getImage()` gives it, or make it absolute with `n
 
 Under `vite build --watch` on SvelteKit 3, a rebuild prerenders straight from Kit's watcher, after every plugin hook, so its pages can only name files a build already made. A page that names a new one stops the rebuild with [`image_watch_rebuild`](/e/image_watch_rebuild): run `vite build` again, or `warm` the image. [Build bookkeeping messages](/docs/image/options#build-notes) lists the rest of the watch-mode messages.
 
+On SvelteKit 2 only, a build another plugin fails can still publish marked pages. Kit 2 prerenders in the server build's `writeBundle` and runs the adapter in `closeBundle`. The build removes the mark in a `writeBundle` too, so if another plugin's `writeBundle` fails between Kit's and the image plugin's, the mark is never removed, but Vite still closes the bundle and Kit's adapter writes the pages with their image URLs still on the mark's host. The build exits with an error: don't deploy its output. Under `vite build --watch`, a later rebuild that fails to compile can publish those pages again, until a rebuild succeeds. No plugin hears of another plugin's failed write, so this needs a change in Rolldown, Vite or Kit 2 ([#2249](https://github.com/ogygiajs/ogygia/issues/2249)). SvelteKit 3 is not affected.
+
 ## Warming with `warm` {#warm}
 
 A prerendered page needs nothing more: the build makes every file it shows. A page rendered on a live server asks on its first visit, and that visitor waits while the files are made. `warm` makes a preset's files at build instead.
