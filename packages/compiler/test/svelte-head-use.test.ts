@@ -70,9 +70,7 @@ describe("a module uses Svelte's head by its binding, never by its text", () => 
 
 	test("a dynamic import of Svelte's client runtime is a use (what it reads off it is not followed)", () => {
 		expect(
-			uses_svelte_head(
-				"import('svelte/internal/client').then((m) => m.head('x', () => {}));"
-			)
+			uses_svelte_head("import('svelte/internal/client').then((m) => m.head('x', () => {}));")
 		).toBe(true);
 	});
 
