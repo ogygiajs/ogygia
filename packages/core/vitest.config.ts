@@ -35,6 +35,7 @@ type Frame = Awaited<ReturnType<BrowserCommandContext['frame']>>;
  * - `hold_downloads(path)`: every request for it waits, unanswered, as on a slow network. A
  *   stylesheet still loading, for real.
  * - `keep_downloads(path)` lifts either, and sends the held requests on.
+ * - `held_downloads(path)`: how many requests `hold_downloads(path)` holds now.
  *
  * Test files run one after another in one browser page, each in its own frame, and a run keeps the
  * earlier files' frames, all named `vitest-iframe`. So a route touches only the requests of the
@@ -62,6 +63,10 @@ class TestNetwork {
 		mine.set(path, { matches: (url) => url.pathname.endsWith(path), ...rule });
 		if (before) await send_on(before);
 		await this.#route(ctx);
+	}
+
+	async held(ctx: BrowserCommandContext, path: string): Promise<number> {
+		return this.#rules.get(await test_frame(ctx))?.get(path)?.held?.length ?? 0;
 	}
 
 	async lift(ctx: BrowserCommandContext, path: string): Promise<void> {
@@ -160,6 +165,7 @@ const drop_downloads: BrowserCommand<[path: string, times: number]> = (ctx, path
 const hold_downloads: BrowserCommand<[path: string]> = (ctx, path) =>
 	network.set(ctx, path, { left: 0, held: [] });
 const keep_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.lift(ctx, path);
+const held_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.held(ctx, path);
 
 /** A formal rig's plan (internal/formal/src/rigs.ts): with no `bug`, its design's graph at the rig's
  *  sizes with `today` planted and walks over every step; with one, the walks to the steps it adds. */
@@ -271,6 +277,110 @@ function formal_rig_entries(): Plugin {
 					await rig_gate(${JSON.stringify(name)}).promise;
 					rig_called('module');
 					export { default } from '/test/browser/fixtures/RigProbe.svelte';
+				`);
+			});
+		}
+	};
+}
+
+/**
+ * Island files whose body breaks mid-download (#3179), each re-exporting the Counter fixture:
+ * `/@broken-body/<name>.js`, or a build's pair, the identity `/@broken-body/ogygia/og-region.<name>.js`
+ * located by `/@broken-body/ogygia.json` (the current build's map) at
+ * `/@broken-body/immutable/og-region.<name>.B0dy.js`. A file's first download sends the head (200,
+ * the whole length) and part of the body, then holds the socket until `break_body(name)` destroys
+ * it: the network failing mid-body, after the browser heard a response. Every later download (a
+ * fresh-URL retry) and every `HEAD` is whole. A real socket, so each engine's module map and
+ * resource timing see what a visitor's would.
+ */
+const BROKEN_BODY = /^\/@broken-body\/(?:immutable\/og-region\.([\w-]+)\.B0dy|([\w-]+))\.js$/;
+const BROKEN_BODY_MAP = '/@broken-body/ogygia.json';
+const BROKEN_BODY_CODE = dedent`
+	export { default } from '/test/browser/fixtures/Counter.svelte';
+	/*${'.'.repeat(8192)}*/
+`;
+/** Each name's first download, held: its response, until the test breaks it. */
+const BROKEN_BODY_HELD = new Map<string, import('node:http').ServerResponse | null>();
+/** Whether the first download of `name` is out, its head and part of its body sent. */
+const broken_body_held: BrowserCommand<[name: string]> = (_ctx, name) =>
+	BROKEN_BODY_HELD.get(name) != null;
+/** Destroys the held socket of `name`'s first download: its body breaks. */
+const break_body: BrowserCommand<[name: string]> = (_ctx, name) => {
+	BROKEN_BODY_HELD.get(name)?.socket?.destroy();
+	BROKEN_BODY_HELD.set(name, null);
+};
+function broken_bodies(): Plugin {
+	return {
+		name: 'broken-bodies',
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const path = new URL(req.url ?? '/', 'http://x').pathname;
+				if (path === BROKEN_BODY_MAP) {
+					const map: Record<string, string> = {};
+					for (const name of BROKEN_BODY_HELD.keys())
+						map[`./ogygia/og-region.${name}.js`] = `./immutable/og-region.${name}.B0dy.js`;
+					return res.setHeader('content-type', 'application/json').end(JSON.stringify(map));
+				}
+				const found = BROKEN_BODY.exec(path);
+				const name = found?.[1] ?? found?.[2];
+				if (name === undefined) return next();
+				res.setHeader('cache-control', 'no-store');
+				res.setHeader('content-type', 'text/javascript');
+				res.setHeader('content-length', String(Buffer.byteLength(BROKEN_BODY_CODE)));
+				if (req.method === 'HEAD') return res.end();
+				if (BROKEN_BODY_HELD.has(name)) return res.end(BROKEN_BODY_CODE);
+				BROKEN_BODY_HELD.set(name, res);
+				res.on('close', () => {
+					if (BROKEN_BODY_HELD.get(name) === res) BROKEN_BODY_HELD.set(name, null);
+				});
+				res.writeHead(200);
+				res.write(BROKEN_BODY_CODE.slice(0, BROKEN_BODY_CODE.length / 2));
+			});
+		}
+	};
+}
+
+/**
+ * An island whose page outlived its build (#3180): the identity `/@moved/ogygia/og-region.<name>.js`,
+ * its old file `/@moved/immutable/og-region.<name>.Old.js` still answered with a 200 that cannot
+ * run, and `/@moved/ogygia.json` (the current build's map) naming the new file
+ * `/@moved/immutable/og-region.<name>.New.js`, which re-exports the Counter fixture. The old file
+ * imports `/@moved/gone.js`, which the deploy took (a 404); a name that starts with `html` gets
+ * the host's fallback page instead, HTML with a 200.
+ */
+const MOVED = /^\/@moved\/immutable\/og-region\.([\w-]+)\.(Old|New)\.js$/;
+const MOVED_MAP = '/@moved/ogygia.json';
+/** The names whose old file the page asked for: each one the current map names. */
+const MOVED_ASKED = new Set<string>();
+function moved_builds(): Plugin {
+	return {
+		name: 'moved-builds',
+		configureServer(server) {
+			server.middlewares.use((req, res, next) => {
+				const path = new URL(req.url ?? '/', 'http://x').pathname;
+				if (path === '/@moved/gone.js') return res.writeHead(404).end();
+				if (path === MOVED_MAP) {
+					const map: Record<string, string> = {};
+					for (const name of MOVED_ASKED)
+						map[`./ogygia/og-region.${name}.js`] = `./immutable/og-region.${name}.New.js`;
+					return res.setHeader('content-type', 'application/json').end(JSON.stringify(map));
+				}
+				const [, name, build] = MOVED.exec(path) ?? [];
+				if (name === undefined) return next();
+				res.setHeader('cache-control', 'no-store');
+				if (build === 'New') {
+					res.setHeader('content-type', 'text/javascript');
+					return res.end(`export { default } from '/test/browser/fixtures/Counter.svelte';`);
+				}
+				MOVED_ASKED.add(name);
+				if (name.startsWith('html')) {
+					res.setHeader('content-type', 'text/html');
+					return res.end('<!doctype html><title>app</title><p>app shell</p>');
+				}
+				res.setHeader('content-type', 'text/javascript');
+				res.end(dedent`
+					import '/@moved/gone.js';
+					export { default } from '/test/browser/fixtures/Counter.svelte';
 				`);
 			});
 		}
@@ -392,7 +502,7 @@ export default defineConfig({
 				extends: true,
 				// each lazy loader's own file, as an app's build hands it over (the ogygia plugin
 				// always carries it): a dropped download is asked for again there
-				plugins: [svelte(), lazy_files(), formal_rig_entries()],
+				plugins: [svelte(), lazy_files(), formal_rig_entries(), broken_bodies(), moved_builds()],
 				test: {
 					name: 'browser',
 					include: ['test/browser/**/*.test.ts'],
@@ -415,7 +525,11 @@ export default defineConfig({
 							formal_rig_clean,
 							formal_rig_say,
 							formal_rig_requested,
-							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
+							broken_body_held,
+							break_body,
+							...(playwright_run()
+								? { drop_downloads, hold_downloads, keep_downloads, held_downloads }
+								: {})
 						}
 					}
 				}

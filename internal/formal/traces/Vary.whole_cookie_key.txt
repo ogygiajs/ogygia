@@ -1,0 +1,21 @@
+Vary, with the planted bug whole_cookie_key: the flag is carried by the whole `og-a` cookie, so an edge splits visitors who share the arm by every unrelated entry they hold
+It breaks CarrierExact.
+
+1. It starts.
+     reqs = <<>>
+     listed = {}
+     reg = [at |-> "none", owners |-> 0]
+     fc = "none"
+     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
+     listq = FALSE
+2. Wire.
+     reg: [at |-> "none", owners |-> 0]
+       -> [at |-> "made", owners |-> 1]
+     fc: "none"
+       -> "whole"
+3. Arrive.
+     reqs: <<>>
+       -> <<[hero |-> "a", other |-> "a", lq |-> FALSE, resq |-> FALSE, ek |-> <<"a", "a">>]>>
+4. Arrive.
+     reqs: <<[hero |-> "a", other |-> "a", lq |-> FALSE, resq |-> FALSE, ek |-> <<"a", "a">>]>>
+       -> <<[hero |-> "a", other |-> "a", lq |-> FALSE, resq |-> FALSE, ek |-> <<"a", "a">>], [hero |-> "a", other |-> "b", lq |-> FALSE, resq |-> FALSE, ek |-> <<"a", "b">>]>>

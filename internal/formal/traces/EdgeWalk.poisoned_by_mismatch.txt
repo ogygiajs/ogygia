@@ -1,0 +1,33 @@
+EdgeWalk, with the planted bug poisoned_by_mismatch: origin grants an answer whose key names another value than the one it decided, so the edge stores origin's page under a key that names another value (an adversary's node or a forged entry)
+It breaks EdgeNeverWrongLeaf.
+
+1. It starts.
+     bad = {}
+     node = "none"
+     persisted = FALSE
+     honoured = FALSE
+     h = 1
+     purged = 0
+     fill = [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     ev = "none"
+     edge = ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+     cookied = FALSE
+     trips = 0
+     urlkeyed = FALSE
+     seeker = "a"
+     seek = "idle"
+2. Node is.
+     node: "none"
+       -> "forged"
+3. Ask.
+     bad: {}
+       -> {"value"}
+     fill: [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+       -> [x |-> 1, v |-> "A", kv |-> "B", kx |-> 1, ver |-> 0, on |-> TRUE, store |-> TRUE, at |-> "pre", teach |-> 1, mint |-> FALSE]
+4. Owed by.
+     node: "forged"
+       -> "x1"
+     fill: [x |-> 1, v |-> "A", kv |-> "B", kx |-> 1, ver |-> 0, on |-> TRUE, store |-> TRUE, at |-> "pre", teach |-> 1, mint |-> FALSE]
+       -> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, on |-> FALSE, store |-> FALSE, at |-> "none", teach |-> 0, mint |-> FALSE]
+     edge: ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])
+       -> ([val |-> "A", x |-> 1] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "A", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"] @@ [val |-> "B", x |-> 1] :> [x |-> 1, v |-> "A", kv |-> "B", kx |-> 1, ver |-> 0, kind |-> "leaf"] @@ [val |-> "B", x |-> 2] :> [x |-> 0, v |-> "-", kv |-> "-", kx |-> 0, ver |-> 0, kind |-> "none"])

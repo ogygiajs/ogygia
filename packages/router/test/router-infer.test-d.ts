@@ -109,7 +109,8 @@ const _e3 = client.post('/posts', { body: { wrong: true } });
 // THE KEY TYPES A PAGE'S LOAD AND ACTIONS the same way: strict `c.params`, bare or wrapped, top
 // level, under nested layouts, behind `when()`; the load's return still reaches `$infer` as is.
 import { load, action, type Load } from '../src/index.ts';
-const pick = { __ogpick: () => C };
+import { readable } from '@ogygia/core/server';
+const pick = readable(() => C);
 const keyedPages = routes({
 	'/kp/[id]': page(C, {
 		load: (c) => {
@@ -245,3 +246,8 @@ expect_type<Equal<Params<'/[[lang]]/docs'>, { lang?: string }>>(true);
 expect_type<Equal<Params<'/files/[...rest]'>, { rest: string }>>(true);
 expect_type<Equal<Params<'/report/[id].json'>, { id: string }>>(true);
 expect_type<Equal<Params<'/about'>, {}>>(true);
+
+// A router with layouts is a `Router`: what takes any router (federation's `expose`) takes it.
+// (`Router`'s own table, `RouteTable`, has no route of its own: its string index is no endpoint.)
+import type { Router } from '../src/index.ts';
+expect_type<typeof app extends Router ? true : false>(true);

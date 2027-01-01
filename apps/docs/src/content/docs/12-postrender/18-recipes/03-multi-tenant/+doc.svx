@@ -1,0 +1,44 @@
+---
+title: Many hosts
+summary: 'Serve many tenant hosts from one app: each host''s pages are their own resources, evicted one host at a time, with a shared backend and CDN zone.'
+related:
+  - postrender/invalidate
+  - postrender/what-gets-stored
+---
+
+Your app serves `a.example.com`, `b.example.com` and a custom domain per tenant. You want each tenant's pages kept apart, and you want to clear one tenant without touching the others. You get the first part for free. Every page the store keeps includes its host, so two tenants' `/` are two pages, at origin and at the edge.
+
+## Evict one tenant
+
+```ts title=src/routes/api/tenant-published/+server.ts
+import { error } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
+import { store } from '$lib/server/postrender';
+import type { RequestHandler } from './$types';
+
+export const POST: RequestHandler = async ({ request }) => {
+  if (request.headers.get('authorization') !== `Bearer ${env.ADMIN_TOKEN}`) error(401);
+  const { host, path } = (await request.json()) as { host: string; path?: string };
+  await store.evict(path ? { path, host } : { host });
+  return new Response(null, { status: 204 });
+};
+```
+
+`{ host }` evicts every page of one tenant, and `{ path, host }` evicts one page on one tenant. A `{ path }` without `host` reaches that path on every tenant.
+
+At the edge, `{ host }` is purged by the host tag. That tag is optional, so a page with many tags may lose it. That copy then lives at most `cutTtl` (60 seconds) at the edge ([Tags](/docs/postrender/edges#tags)).
+
+## Data per tenant
+
+Key each source on the tenant, so one tenant's publish doesn't reach another's pages.
+
+```ts title=src/lib/server/cms.ts
+export const getPage = import.meta.og.source(
+  async (q: { tenant: string; slug: string }) => loadPage(q.tenant, q.slug),
+  { key: (q) => `${q.tenant}:${q.slug}` }
+);
+```
+
+## Several apps, one backend
+
+Two separate apps that share a Valkey, a bus or a CDN zone need different `name`s. The `name` scopes `evict('all')`, the bus channel and the KeyValueStore keys. Two apps with one name log [`postrender_name_clash`](/e/postrender_name_clash).

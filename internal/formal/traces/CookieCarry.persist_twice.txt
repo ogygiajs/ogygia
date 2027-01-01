@@ -1,0 +1,22 @@
+CookieCarry, with the planted bug persist_twice: an answer asks an owner to persist twice (once in the plugin's stage, once in `owned()`), so its state line is sent twice and `og-a` is signed twice
+It breaks PersistOnce.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     said = FALSE
+     plines = <<>>
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     late = 0
+     calls = 0
+     owned = 0
+     later = {}
+2. Answer.
+     answers: 0
+       -> 1
+     last: [kind |-> "none"]
+       -> [kind |-> "answer"]
+     calls: 0
+       -> 2

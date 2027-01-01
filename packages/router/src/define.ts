@@ -1,20 +1,13 @@
 import type { Component } from 'svelte';
 import { flights, STALE, type Flights } from '@ogygia/machine';
 import type { RouteConfig } from '@ogygia/core/plugin';
+import type { Readable } from '@ogygia/core/server';
 import { request_scope } from '@ogygia/core/internal/server';
 import type { Ctx } from './ctx.ts';
 import type { Params } from './view.ts';
 import type { StandardSchemaV1 } from './view.ts';
 
 import type { InferOutput } from './view.ts';
-
-/** A per-request component chooser for `page()` — what `flag.pick({ … })` returns
- *  (`page(hero.pick({ control: A, bold: B }))`). Branded, not a bare function, because Svelte 5
- *  components ARE functions. Structural: the flags package builds the same shape without importing
- *  the router. */
-export interface ComponentPick {
-	__ogpick: (c: { request: Request; url: URL }) => unknown;
-}
 
 /** TYPE helper for a load written outside its table. Check it with `satisfies`, which types `c` (and
  *  `c.params`) and keeps the load's own return type, the data `$infer` reads:
@@ -202,10 +195,10 @@ export interface PageDef<
 	KeyParams = LooseParams
 > {
 	readonly __ogkind: 'page';
-	/** The page component, a per-request `ComponentPick` (`page(flag.pick({...}))`), or a
-	 *  STREAMED page (`page(async function* (c, data) { … })` — see {@link StreamSlot});
-	 *  the dispatcher resolves it with the ctx. */
-	readonly component: AnyComponent | ComponentPick | StreamSlot;
+	/** The page slot: a component, a {@link Readable} of one read for the request
+	 *  (`page(hero.pick({ … }))`), or a STREAMED page (`page(async function* (c, data) { … })`, see
+	 *  {@link StreamSlot}). The dispatcher reads it with the ctx, after the loads. */
+	readonly component: PageSlot;
 	readonly load: LoadDef | undefined;
 	readonly actions: Record<string, ActionDef> | undefined;
 	readonly params_schema?: StandardSchemaV1;
@@ -255,15 +248,12 @@ export interface PageHtmlView {
 	status?: number;
 }
 
-/** THE page-slot primitive: a branded per-request resolver, run AFTER the branch's loads —
- *  returns the component to render, or a {@link PageHtmlView}. Everything else is sugar over
- *  this ONE shape: a bare component is the constant resolver, `experiment().pick()` is the
- *  single-arg public face (it ignores `data`), and `mount()` resolves its wire document out of
- *  `data` into an html view. Branded (not a bare function) because Svelte 5 components ARE
- *  functions. */
-export interface PageSlotResolver {
-	__ogpick: (c: Ctx, data: Record<string, unknown>) => unknown;
-}
+/** What a page slot gives for a request: a component, or a {@link PageHtmlView}. */
+export type PageView = AnyComponent | PageHtmlView;
+
+/** A page slot: a component, a `Readable` of one (read with the request's ctx, after the loads),
+ *  or a streamed page. */
+export type PageSlot = AnyComponent | Readable<PageView> | StreamSlot;
 
 /** A STREAMED page slot: `page(async function* (c, data) { yield fast; yield await slow; })`.
  *  The first yield flushes with the document; later yields ride the SAME response as template
@@ -274,7 +264,7 @@ export type StreamSlot = (c: never, data: never) => AsyncGenerator<unknown, unkn
 /** `page(Component)` / `page(Component, { params?, search?, load?, actions? })`. The second arg mirrors
  *  +page.server.ts; `params`/`search` are input schemas (typed into `c` + `$infer`), `load`/`actions`
  *  are behaviors (wrappers or bare typed functions — see {@link Load} / {@link Action}). The
- *  component slot also takes a `flag.pick()`, a {@link PageSlotResolver}, or a streamed-page
+ *  slot also takes a {@link Readable} of a component (a flag's `pick()`), or a streamed-page
  *  generator ({@link StreamSlot}).
  *
  *  Inside a table, `c.params` in `load` and `actions` is the KEY's: `P` comes from the contextual
@@ -289,10 +279,7 @@ export function page<
 	P = LooseParams,
 	PS extends StandardSchemaV1 | undefined = undefined,
 	SS extends StandardSchemaV1 | undefined = undefined
->(
-	component: AnyComponent | ComponentPick | PageSlotResolver | StreamSlot,
-	server?: PageServer<PS, SS, Ld, A>
-): PageDef<readonly [], Ld, A, PS, SS, P> {
+>(component: PageSlot, server?: PageServer<PS, SS, Ld, A>): PageDef<readonly [], Ld, A, PS, SS, P> {
 	const actions = server?.actions
 		? Object.fromEntries(Object.entries(server.actions).map(([k, v]) => [k, to_action(v)]))
 		: undefined;

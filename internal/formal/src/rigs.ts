@@ -172,6 +172,41 @@ export function rig_clean_plans(name: string, bugs: readonly string[] = told(nam
 	});
 }
 
+/** Part `<i>/<n>` of a run, checked. */
+function part_of(part: string): [i: number, n: number] {
+	const [i, n] = part.split('/').map(Number) as [number, number];
+	if (!Number.isInteger(i) || !Number.isInteger(n) || i < 1 || i > n)
+		throw new Error(`formal: ${part} is no part of a run (<i>/<n>, 1 <= i <= n)`);
+	return [i, n];
+}
+
+/*
+ * A long rig's forks run in parts (e2e.yml's `formal-rig`, `OGYGIA_FORMAL_RIG_SHARD`), the parts
+ * together taking each walk. Where the time goes decides the cut: a rig whose parts spend it
+ * drawing the planted bugs' graphs takes a share of the bugs (`told_in_part`), so each part draws
+ * only its own; one whose parts spend it walking, where one bug's forks can be most of the walks,
+ * takes a share of the walks (`in_part`).
+ */
+
+/** The planted bugs whose forks part `<i>/<n>` walks: every `n`th of those `name`'s rig tells. */
+export function told_in_part(name: string, part: string): string[] {
+	const [i, n] = part_of(part);
+	return told(name).filter((_, j) => j % n === i - 1);
+}
+
+/** `plans` cut to part `<i>/<n>`: every `n`th of their walks, counted across them all (each walk
+ *  starts from the design's start). */
+export function in_part<P extends { readonly walks: number[][] }>(
+	plans: readonly P[],
+	part: string
+): P[] {
+	const [i, n] = part_of(part);
+	let at = 0;
+	return plans
+		.map((plan) => ({ ...plan, walks: plan.walks.filter(() => at++ % n === i - 1) }))
+		.filter((plan) => plan.walks.length > 0);
+}
+
 /** `g` cut down to what `walks` go through (a browser command sends it whole): its states, and no
  *  steps but those of the walks. */
 function trim(g: Graph, walks: number[][]): Graph & { walks: number[][] } {

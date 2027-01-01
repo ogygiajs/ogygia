@@ -153,9 +153,11 @@ first fetch is out shows the new address’s answer, not the old one`.
 3. The new answer paints. The old one, landing later, is for a call this hole no longer is: it never
    paints. Nor does a frame the old address handed before the re-mint and still queued, or still
    waiting for its sheets or `answerParsed`: it is STALE, the hole keeps what it showed, and
-   `answerPlaced` and `holeAnswered` are not told. Tests: › `an answer from its old address that
-   lands after a re-mint paints nothing and is not one for the new address: a refusal there leaves
-   it failed`, and › `an answer from its old address that lands after a re-mint, while the new
+   `answerPlaced` and `holeAnswered` are not told. Its page facts reach no page, and no region uses
+   its sheets: only an answer that paints is taken (`take_answer`; test:
+   `packages/core/test/browser/dropped-answer-facts.test.ts`). Tests: › `an answer from its old
+   address that lands after a re-mint paints nothing and is not one for the new address: a refusal
+   there leaves it failed`, and › `an answer from its old address that lands after a re-mint, while the new
    address waits to retry, does not call off that retry`.
 
 ### 5.9 A hole answered twice

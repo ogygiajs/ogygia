@@ -1,0 +1,32 @@
+StoredAssignment, with the planted bug catalog_waits_route_first: the members load has no bound, so a declaring module whose route ran first and awaits `catalog()` hangs the load and every request after it
+It breaks CatalogNeverHangs.
+
+1. It starts.
+     ld = "idle"
+     mods = [A |-> "unrun", B |-> "unrun"]
+     ck = [sig |-> 0, es |-> [x |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], a |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0], b |-> [on |-> TRUE, v |-> "treat", r |-> 1, wk |-> 0], p |-> [on |-> FALSE, v |-> "control", r |-> 1, wk |-> 0]]]
+     now = 0
+     pend = FALSE
+     mlist = {}
+     settled = {}
+     rv = [a |-> 1, b |-> 1]
+     last = [v |-> "control", kind |-> "none", n |-> "a", used |-> FALSE, fit |-> FALSE, listed |-> FALSE, cleaned |-> {}, ext |-> <<>>, org |-> <<>>, pf |-> "control", ps |-> "control"]
+     waits = TRUE
+     gen = 1
+     wt = "none"
+2. Load.
+     ld: "idle"
+       -> "loading"
+     pend: FALSE
+       -> TRUE
+     mlist: {}
+       -> {"A", "B"}
+3. Route first.
+     mods: [A |-> "unrun", B |-> "unrun"]
+       -> [A |-> "unrun", B |-> "evaluating"]
+     wt: "none"
+       -> "route"
+4. Owed by.
+     mods: [A |-> "unrun", B |-> "evaluating"]
+       -> [A |-> "done", B |-> "evaluating"]
+Then nothing more happens, for ever.

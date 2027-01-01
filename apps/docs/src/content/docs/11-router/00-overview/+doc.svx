@@ -102,7 +102,7 @@ The component is rendered on the server only. Mark an import inside it with `wak
 | [Routes and params](/docs/router/routes) | Table keys, `[param]`, `[[optional]]`, `[...rest]`, which route wins, `href()`, and gating a route with `when()`. |
 | [Pages and layouts](/docs/router/pages) | `page()`, `layout()`, nesting and breaking out, what a page component gets, islands on router pages, `config`. |
 | [Loading data](/docs/router/loads) | Loads, the data cascade, sharing a load without a waterfall, the table-wide load, and refreshing data. |
-| [Request context](/docs/router/context) | Every member of `c`, headers and cookies, `c.visitor`, `anonymousVisitor()`, and the `flags` option. |
+| [Request context](/docs/router/context) | Every member of `c`, headers and cookies, and `c.visitor`. |
 | [Form actions](/docs/router/forms) | `actions`, `fail()`, named actions, the `form` prop, and what works instead of `use:enhance`. |
 | [Endpoints](/docs/router/endpoints) | `{ GET, POST }` entries, verb wrappers, body schemas, what a handler can return, and `api<App>()`. |
 | [Error handling](/docs/router/errors) | `redirect()`, `error()`, error pages and which one renders, `miss`, and what every failure answers. |

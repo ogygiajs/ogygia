@@ -11,7 +11,14 @@ test("a Back and a Forward together, a guard cancelling, from the page's own ent
 	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('b idle');
 	history.pushState({ app: 1 }, '', path_of('y'));
 	history.back();
-	await expect.poll(() => seen.pops).toBe(1);
+	try {
+		await expect.poll(() => seen.pops).toBe(1);
+	} catch (cause) {
+		throw new Error(
+			`the browser never delivered the test's own Back (pops ${seen.pops}, history.length ${history.length}, navigation.currentEntry.index ${navigation.currentEntry?.index}, navigation.entries().length ${navigation.entries().length})`,
+			{ cause }
+		);
+	}
 	expect(seen.asked).toBe(0);
 	const returns = seen.returns;
 	history.back();

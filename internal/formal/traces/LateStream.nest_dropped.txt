@@ -8,6 +8,7 @@ It breaks Drained.
      src = <<"lr", "lr">>
      ys = 0
      lag = "none"
+     counted = [taken |-> FALSE, names |-> {}]
      pg = "running"
      asked = FALSE
      open = TRUE
@@ -24,6 +25,8 @@ It breaks Drained.
        -> TRUE
      src: <<"lr", "lr">>
        -> <<"lr", "n">>
+     counted: [taken |-> FALSE, names |-> {}]
+       -> [taken |-> TRUE, names |-> {<<"region", 1>>}]
      open: TRUE
        -> FALSE
      reg: <<"pending", "none">>

@@ -1,58 +1,51 @@
-FlagDecide, with the planted bug failure_hangs: a source that throws leaves its request priming for ever, so the request is never answered (#374)
+FlagDecide, with the planted bug failure_hangs: a vendor that throws leaves its read waiting for ever, so the request is never answered
 It leaves the design stuck.
 
 1. It starts.
      phase = "idle"
+     wrote = "none"
      reads = 0
-     second = "none"
-     said = <<>>
+     jar = [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
      sentv = "none"
      who = "none"
-     streaks = 0
+     viewed = FALSE
      ovr = "none"
-     recorded = "none"
-     open = FALSE
+     noted = 0
      asks = 0
+     valued = 0
      car = "none"
-     gates = 0
-     early = FALSE
-     prior = <<"none", "none">>
-     map = "unset"
-     anyearly = FALSE
+     kept = "none"
+     prior = [v |-> "none", who |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
+     ent = "none"
      sent = 0
-     unprimed = 0
-     marks = 0
+     past = FALSE
      got = "none"
+     waiting = FALSE
+     spent = FALSE
+     loaded = FALSE
      started = 0
-     held = FALSE
-     memo = "none"
+     memo = [v |-> "none", by |-> "none"]
      timer = "none"
      call = "none"
+     outside = FALSE
+     hold = FALSE
 2. Starts.
      phase: "idle"
-       -> "new"
+       -> "open"
      started: 0
        -> 1
-3. Primes.
-     phase: "new"
-       -> "priming"
+3. First read.
+     who: "none"
+       -> "k1"
      asks: 0
        -> 1
-     map: "unset"
-       -> "priming"
+     waiting: FALSE
+       -> TRUE
      timer: "none"
        -> "set"
      call: "none"
        -> "out"
 4. Owed by.
-     said: <<>>
-       -> <<<<1, "threw">>>>
-     streaks: 0
-       -> 1
-     open: FALSE
-       -> TRUE
-     held: FALSE
-       -> TRUE
      timer: "set"
        -> "cleared"
      call: "out"

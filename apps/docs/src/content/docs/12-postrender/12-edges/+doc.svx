@@ -1,0 +1,165 @@
+---
+title: Edges
+summary: Put a CDN in front of the page store, so pages are served from the edge near your visitors. Each CDN gets one function that runs at the edge and one target that runs at origin, and origin only lets the CDN keep a page when it can prove the request came through that function.
+related:
+  - postrender/how-it-works
+  - core/caching
+  - postrender/release-checklist
+---
+
+The page store saves renders, but every request still travels to your origin. With a CDN in front, a visitor in another country waits for that trip on every page. You'd like the CDN to keep pages too. A plain CDN keys on the URL, though, so it can't tell the two arms of an A/B test apart, or a page in `theme=dark` from one in `theme=light`. It would hand one visitor's copy to everyone.
+
+An *edge target* fixes that. It has two halves that work together:
+
+- the *edge half*, from `@ogygia/postrender/edge/<cdn>`, which you deploy to the CDN. It works out which copy this visitor should get, looks it up in the CDN's cache, and forwards misses to origin.
+- the *origin half*, from `@ogygia/postrender/<cdn>`, which you pass in `edges`. It tells the CDN which answers it may keep and for how long, purges pages when you evict them, and checks the CDN's settings.
+
+Here's the origin half for Cloudflare:
+
+```ts title=src/lib/server/postrender.ts
+import { +++mtls+++, postrender } from '@ogygia/postrender';
+import { cloudflare } from '@ogygia/postrender/cloudflare';
+import { valkey } from '@ogygia/postrender/valkey';
+import { env } from '$env/dynamic/private';
+import { client } from './valkey-client';
+
+export const store = postrender({
+  name: 'shop',
+  backend: valkey(client),
+  +++edges: [+++
+    cloudflare({
+      zoneId: env.CF_ZONE_ID,
+      apiToken: env.CF_PURGE_TOKEN,
+      plan: 'pro',
+      site: 'https://www.example.com',
+      origin: 'origin.example.com'
+    })
+  ],
+  +++edgeOrigin: mtls({ pins: [env.CF_AOP_PIN], via: 'socket' })+++
+});
+```
+
+You always need `edgeOrigin` with `edges`, in dev too. Without it the store throws [`postrender_edge_origin_open`](/e/postrender_edge_origin_open). You also need a shared backend or a `bus`, so an evict reaches every process ([Backends](/docs/postrender/stores#shared)).
+
+Each CDN has its own page with its edge half and settings: [Cloudflare](/docs/postrender/cdns/cloudflare), [CloudFront](/docs/postrender/cdns/cloudfront) and [Akamai](/docs/postrender/cdns/akamai).
+
+## Edge proof {#proof}
+
+The edge half tells origin which copy it's asking for in an `og-key` header. A visitor could send that header too, straight to origin, and ask origin to make some page public under a key of their choosing. So origin only trusts `og-key` on a request it knows came through the CDN.
+
+The CDN proves that with a client certificate on its connection to origin (mutual TLS). You give origin the SHA-256 of that certificate as a pin, and say how the certificate reaches your server:
+
+```ts
+mtls({ pins: ['3f…a1'], via: 'socket' });
+mtls({ pins: ['3f…a1'], via: { header: 'x-client-cert-sha256', format: 'sha256-hex' } });
+mtls({ pins: ['3f…a1'], via: { header: 'x-forwarded-client-cert', format: 'xfcc' } });
+```
+
+| `via` | Who checks the certificate |
+| --- | --- |
+| `'socket'` | Your server ends TLS itself and asks for client certificates. The adapter hands it the socket (`platform.req.socket` on Node). |
+| `{ header, format }` | A proxy you run checks the certificate, and always overwrites `header` with the leaf's SHA-256 (`'sha256-hex'`) or an `x-forwarded-client-cert` element (`'xfcc'`, read from its `Hash=`). Only use a header that a client can't get past the proxy. |
+
+A pin is 64 hex characters. Case and colons don't matter.
+
+When a request has no proof, origin ignores its `og-key` and `og-rid`, and any answer that depends on the visitor stays private. If that request carried `og-key`, the server logs [`postrender_edge_unproven`](/e/postrender_edge_unproven), at most once a minute. The trace's `edge.proof.why` tells you what failed: `no_tls`, `no_cert`, `unverified`, `unpinned` or `no_proxy_header`.
+
+No edge function, KV entry or variable holds a secret. The CDN keeps the certificate's private key in its own certificate store. Each target's check compares the certificate the CDN presents with your pins. It warns about a pin no CDN uses ([`postrender_edge_pin_unused`](/e/postrender_edge_pin_unused)) and about a pinned certificate within 30 days of expiry ([`postrender_edge_cert_expiring`](/e/postrender_edge_cert_expiring)). When you roll a certificate, add the new pin first.
+
+For local work, `@ogygia/postrender/testing` has `TEST_EDGE_CERT`. Its pin is never right in production.
+
+## The og-key header {#key}
+
+The edge half looks a page up under its URL plus the `og-key` header. Origin, the emulator and every edge half build and read that key the same way, with the helpers in `@ogygia/postrender/edge`. Here's the key for the home page in the `bold` arm of the `hero` flag:
+
+```txt
+l./home&flag%40main%3Ahero;xk3x=bold
+│ │     │                  │    └ the value
+│ │     │                  └ the source hash of the program that computed it
+│ │     └ the vary's name
+│ └ the resource, encoded
+└ l: a page lookup; n: a node read
+```
+
+- A page that read nothing per visitor has the key `l.<resource>`, so an edge that has never seen it can still serve it.
+- `!` (`NO_CACHE`) is the bypass key. Nothing is read or stored under it.
+- A key longer than `MAX_KEY_CHARS` (1,000) becomes `<kind>.~<sha256>`, which shows no values.
+
+On a miss the edge forwards `og-key` to origin. Origin reads it and checks two things. Every value the render depends on must be in it, with the value origin worked out itself. Each program hash must match this build. If either check fails, origin still serves the page but won't let the CDN keep it ([`key_not_covered`](/e/postrender_refused_key_not_covered)).
+
+If you're writing an edge half of your own, `edgeKey`, `resourceKey`, `parseKey`, `boundKey`, `walk` and `EGRESS` are exported for you.
+
+## Stripped parameters {#strip}
+
+The page store never keeps a request with a query parameter you didn't list in `vary.query`. Ad links add `utm_source` and `gclid` to most landing pages, so those pages would never be kept. Tell the edge half to delete those parameters before it looks the page up or forwards it:
+
+```ts
+strip: ['utm_*', 'gclid', 'fbclid'];
+```
+
+A name ending in `*` matches every parameter that starts with it. Only the names you list are deleted, so a search page's `?q=` stays and that page isn't kept.
+
+Don't strip a parameter you also list in `vary.query`. The edge would then look up `/list` for `/list?page=2`. Origin still keeps that page, but it won't let the CDN keep it ([`strip_conflict`](/e/postrender_refused_strip_conflict)), and it logs [`postrender_strip_conflict`](/e/postrender_strip_conflict).
+
+Stripping only happens at the edge. The Akamai edge half leaves tracking parameters out of the key but still forwards them. Origin doesn't keep such a miss, but the edge still serves later copies under the key without them.
+
+## Configuration check {#check}
+
+A wrong CDN setting can leak one visitor's page to another, so each target reads the CDN's own configuration before it trusts it. Its `check()` confirms that every path to origin runs the edge half, that the CDN uses your pinned certificate to reach origin, that the cache key includes `og-key`, and that logs record every request with no cookies.
+
+Until a target's check passes, pages are kept at origin and stay private at that CDN ([`edge_unchecked`](/e/postrender_refused_edge_unchecked)). The check runs again every six hours (`CHECK_INTERVAL_MS`).
+
+Each [CDN page](#cdns) lists what its check reads and what it can't. For the rest, [`store.probe()`](/docs/postrender/debug#probe) sends real requests through the CDN.
+
+## CDN capabilities {#cdns}
+
+| | [Cloudflare](/docs/postrender/cdns/cloudflare) | [CloudFront](/docs/postrender/cdns/cloudfront) | [Akamai](/docs/postrender/cdns/akamai) |
+| --- | --- | --- | --- |
+| Edge half | a Worker | two CloudFront Functions | an EdgeWorker |
+| Where nodes live | the Worker's own cache (`put`) | a KeyValueStore origin publishes to (`kv`) | cached sub-requests (`subrequest`) |
+| Lookup steps | 6 | 4 | 2, 4 or 10 by resource tier |
+| Freshness | the Worker ages copies from the read time | `cache-control` | `edge-control` |
+| Stale while revalidate | yes | no | no |
+| Stale if error | yes | yes | no |
+| Server island stitching | in the Worker, up to 4 holes | the browser | Akamai's ESI |
+| Tags per object | 1,000 | 50 | 128 |
+| Purge | 100 tags a call, at the plan's rate | 3,000 paths a call | 500 tags a call |
+| Prefix purge | no | yes (wildcard) | no |
+| Sets `og-vid` | yes | not yet (`CLOUDFRONT_MINTS`) | yes |
+| Views | Workers Trace Events | real-time logs | DataStream 2 |
+
+A [Workers Cache target](/docs/postrender/cdns/workers-cache) is designed but not shipped.
+
+## Tags {#tags}
+
+To purge the right copies, every copy the CDN keeps carries tags in the CDN's tag header. All tags use one alphabet that every CDN accepts (`[a-z0-9._~/-]`, up to 128 characters):
+
+| Tag | Names | Kind |
+| --- | --- | --- |
+| `og.r.<hash>` | the resource: a page with all its forms and listed-query variants | required |
+| `og.b.<hash>` | the build | required |
+| `og.o.<name>` | the app | required |
+| `og.v.<hash>` | each vary the page read | required |
+| `og.h.<hash>` | the host | optional |
+| `og.s.<hash>` | each source receipt | optional |
+| `og.p.<prefix>` | each path prefix, up to three segments | optional |
+
+Your tag budget is the smallest one across your `edges`, and `maxTags` can lower it. If a required tag doesn't fit, the page is kept at origin only ([`tags_over_budget`](/e/postrender_refused_tags_over_budget)). If optional tags don't fit, they're cut from the bottom of the table up, and the copy's edge lifetime drops to `cutTtl` (60 seconds). That way a copy a source evict can't reach goes stale no later than a purged one would.
+
+## Other CDNs {#define-edge}
+
+To support another CDN, write a target and pass it to `defineEdge(target)`, which checks its caps and returns it. A target is `{ name, caps, grant, purge, check?, publish?, list? }`:
+
+| Member | What it does |
+| --- | --- |
+| `caps` | How it reads nodes (`'put'`, `'subrequest'`, `'kv'` or `'none'`), its tag header and budget, its purge rate and latency, `maxFillMs`, freshness, stale windows, ESI and views. |
+| `grant(g)` | The response headers the CDN keeps a granted answer by. It never writes `cache-control`, which core's verdict writes. |
+| `purge(sel)` | Purges by `{ tags }`, or by `{ prefix, host }` when `caps.prefixPurge` is set. |
+| `check(proof)` | Reads the CDN's configuration and the certificates it presents. |
+| `publish(ops)`, `list(prefix)` | For a `kv` target, writes node batches and lists keys for the build sweep. |
+
+`maxFillMs` must be a true bound: the longest a fill that started before a purge can still be stored after it. Caps that can't be right throw [`postrender_edge_caps_invalid`](/e/postrender_edge_caps_invalid).
+
+If your CDN can't read anything at request time, set `nodes: 'none'`. It then serves only pages that read nothing per visitor, under `l.<resource>`, and pages that vary stay private there.
+
+Test your edge half with [`edgeConformance()`](/docs/postrender/testing#edge) from `@ogygia/postrender/testing`.

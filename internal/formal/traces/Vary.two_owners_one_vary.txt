@@ -1,0 +1,15 @@
+Vary, with the planted bug two_owners_one_vary: two owners that claim one prefix are both registered, so which one recomputes a vary depends on their order
+It breaks OwnerUnique.
+
+1. It starts.
+     reqs = <<>>
+     listed = {}
+     reg = [at |-> "none", owners |-> 0]
+     fc = "none"
+     last = [listed |-> TRUE, kind |-> "none", noted |-> FALSE, valued |-> FALSE, keyed |-> FALSE, recomputes |-> FALSE, carried |-> FALSE, qvary |-> FALSE, same |-> FALSE, reqread |-> FALSE, asked |-> "a", got |-> "a"]
+     listq = FALSE
+2. Wire.
+     reg: [at |-> "none", owners |-> 0]
+       -> [at |-> "made", owners |-> 2]
+     fc: "none"
+       -> "entry"

@@ -6,6 +6,7 @@ import { setProfilerStore } from '@ogygia/devtools/profiler/storage';
 import { SqliteStore } from '@ogygia/devtools/profiler/storage/sqlite';
 import { ds_ssr } from '$lib/hell/ds-ssr';
 import { scoped_render } from '$lib/restorelab/scoped-render';
+import { flags } from '$lib/flags.server';
 
 // DEMO: give the profiler a durable SQLite store so reports survive a restart and the sidebar's
 // shared list fills. Swap for new RedisStore(...) / new PostgresStore(process.env.DATABASE_URL) in a
@@ -93,9 +94,12 @@ export const handle = sequence(
 	process.env.LAB_NO_HANDLE
 		? ({ event, resolve }) => resolve(event)
 		: // (LAB_SHORT_SECRET: a secret under the floor, which only the dev server accepts: profiler-dev-open.spec.ts)
-			ogygiaHandle(
-				process.env.LAB_SHORT_SECRET ? { secret: process.env.LAB_SHORT_SECRET } : undefined
-			),
+			ogygiaHandle({
+				...(process.env.LAB_SHORT_SECRET ? { secret: process.env.LAB_SHORT_SECRET } : {}),
+				// (LAB_FLAGS_EXTERNAL: the lab's flags (/dev-flag) are a vary owner, for profiler-dev-open.spec.ts
+				// alone: the other labs' answers stay those of an app that opted into no request model)
+				...(process.env.LAB_FLAGS_EXTERNAL ? { vary: { owners: [flags.owner] } } : {})
+			}),
 	gap_inside,
 	corrupt_detector_region
 );

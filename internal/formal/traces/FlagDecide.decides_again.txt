@@ -1,87 +1,75 @@
-FlagDecide, with the planted bug decides_again: a later read of a request decides again instead of returning the first answer, so a read before priming and one after it disagree
+FlagDecide, with the planted bug decides_again: a later read of a chain decides again instead of returning the memo, so two reads of one chain disagree
 It breaks DecidesOnce.
 
 1. It starts.
      phase = "idle"
+     wrote = "none"
      reads = 0
-     second = "none"
-     said = <<>>
+     jar = [k1 |-> "none", k2 |-> "none", nobody |-> "none"]
      sentv = "none"
      who = "none"
-     streaks = 0
+     viewed = FALSE
      ovr = "none"
-     recorded = "none"
-     open = FALSE
+     noted = 0
      asks = 0
+     valued = 0
      car = "none"
-     gates = 0
-     early = FALSE
-     prior = <<"none", "none">>
-     map = "unset"
-     anyearly = FALSE
+     kept = "none"
+     prior = [v |-> "none", who |-> "none", world |-> <<FALSE, FALSE, FALSE>>]
+     ent = "none"
      sent = 0
-     unprimed = 0
-     marks = 0
+     past = FALSE
      got = "none"
+     waiting = FALSE
+     spent = FALSE
+     loaded = FALSE
      started = 0
-     held = FALSE
-     memo = "none"
+     memo = [v |-> "none", by |-> "none"]
      timer = "none"
      call = "none"
+     outside = FALSE
+     hold = FALSE
 2. Starts.
      phase: "idle"
-       -> "new"
+       -> "open"
      started: 0
        -> 1
-3. Reads.
-     reads: 0
-       -> 1
-     sentv: "none"
-       -> "control"
+3. First read.
      who: "none"
-       -> "vc"
-     recorded: "none"
-       -> "control"
-     gates: 0
-       -> 1
-     early: FALSE
-       -> TRUE
-     anyearly: FALSE
-       -> TRUE
-     sent: 0
-       -> 1
-     unprimed: 0
-       -> 1
-     marks: 0
-       -> 1
-     got: "none"
-       -> "control"
-     memo: "none"
-       -> "control"
-4. Primes.
-     phase: "new"
-       -> "priming"
+       -> "k1"
      asks: 0
        -> 1
-     map: "unset"
-       -> "priming"
+     waiting: FALSE
+       -> TRUE
      timer: "none"
        -> "set"
      call: "none"
        -> "out"
-5. Owed by.
-     phase: "priming"
-       -> "primed"
-     map: "priming"
-       -> "treat"
+4. Owed by.
+     reads: 0
+       -> 1
+     noted: 0
+       -> 1
+     valued: 0
+       -> 1
+     kept: "none"
+       -> "control"
+     got: "none"
+       -> "control"
+     waiting: TRUE
+       -> FALSE
+     memo: [v |-> "none", by |-> "none"]
+       -> [v |-> "control", by |-> "adapter"]
      timer: "set"
        -> "cleared"
      call: "out"
        -> "ended"
-6. Reads.
+5. Reads again.
      reads: 1
        -> 2
-     marks: 1
+     noted: 1
+       -> 2
+     valued: 1
        -> 2
      got: "control"
        -> "treat"

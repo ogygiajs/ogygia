@@ -277,10 +277,55 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, Least>>>> = 
 	ImageBuildEnd: { MaxBuilds: 2, MaxEdits: 1 },
 	ContentCollection: { MaxVisits: 2, MaxEdits: 1, MaxFaults: 1, MaxFails: 1 },
 	StoredPage: { MaxReqs: 2, MaxClears: 1 },
+	StreamedStore: {
+		MaxReqs: 3,
+		Cap: {
+			is: '2',
+			why: 'the cap is checked before a joiner enters the flight, so at 1 no request joins; at 2 one joins, and a third, at the cap, waits'
+		}
+	},
+	VaryTree: {
+		MaxReqs: 3,
+		Cap: {
+			is: '2',
+			why: 'the cap is checked before a joiner enters a flight, so at 1 no request ever joins; at 2 one joins and a third, at the cap, waits'
+		},
+		Ttl: {
+			is: '2',
+			why: 'two ticks: a render that took one tick is still stored, and its leaf read at its start ends a tick before one aged from its put'
+		},
+		MaxTime: 2,
+		Shares: {
+			is: 'TRUE',
+			why: 'a shared render (the region render cache) is checked beside the request-owned one; FALSE drops its mode'
+		}
+	},
 	TagIndex: { Tags: { whole: 2 }, MaxGets: 2, MaxPubs: 2 },
 	BatchStream: { MaxSlots: 2 },
 	LateStream: { MaxYields: 1, MaxRegions: 2 },
-	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2 },
+	CookieCarry: { Names: { whole: 2 }, MaxWrites: 2, MaxStates: 1 },
+	Vary: { MaxReqs: 2 },
+	Verdict: {},
+	EdgeWalk: {},
+	PageFresh: {},
+	KvsPublish: {},
+	View: { MaxReqs: 2 },
+	FirstVisitRace: { MaxReqs: 3, MaxReads: 2 },
+	BatchAsk: { MaxReads: 2 },
+	ExperimentFloor: {
+		Sites: {
+			by_name: 2,
+			why: 'the edge mints and logs a first visit; origin only mints'
+		}
+	},
+	StoredAssignment: {
+		Keys: 3,
+		Changes: {
+			by_name: 3,
+			why: 'a rotation, a revision and a week each change what a later request reads differently'
+		},
+		Awaits: 2
+	},
 	Navigation: { Pages: { whole: 2 }, MaxSteps: 4 },
 	RewriteScan: { MaxPieces: 9, MaxDepth: 4 },
 	SignedHop: {
@@ -1167,22 +1212,27 @@ function steps_text(m: Model, modules: Record<string, string>, steps: readonly S
 		`${STEPS_THERE} == ${all(steps, (s) => `PrintT(${key_of(steps, s)})`)}`,
 		`${STEPS_TAKEN} == ${all(steps, (s) => `(${enabled(s)} => PrintT(${key_of(steps, s)}))`)}`
 	];
-	const adds: string[] = [];
+	const reading = new Map<Step, string[]>();
 	for (const b of m.bugs) {
 		const read = steps_reading(names, steps, b.name);
 		if (read.length === 0) continue;
-		const as = planted_as(b.name);
-		lines.push(`${as} == INSTANCE ${m.name} WITH Bugs <- {"${b.name}"}`);
-		const bugged = (s: Step) => enabled({ ...s, owed: true }, as);
-		adds.push(
-			all(
-				read,
-				(s) =>
-					`((${bugged(s)} /\\ ~${enabled(s)}) => PrintT(<<${steps.indexOf(s)}, <<${s.args}>>, "${b.name}">>))`
-			)
-		);
+		lines.push(`${planted_as(b.name)} == INSTANCE ${m.name} WITH Bugs <- {"${b.name}"}`);
+		for (const s of read) reading.set(s, [...(reading.get(s) ?? []), b.name]);
 	}
-	lines.push(`${BUG_STEPS} == ${adds.length === 0 ? 'TRUE' : adds.join(' /\\ ')}`);
+	// Each step once, the design's own first: where it can be taken (most states), no planted one
+	// is evaluated.
+	const bugged = (s: Step, bug: string) =>
+		`(${enabled({ ...s, owed: true }, planted_as(bug))} => PrintT(<<${steps.indexOf(s)}, <<${s.args}>>, "${bug}">>))`;
+	lines.push(
+		`${BUG_STEPS} == ${all(
+			steps.filter((s) => reading.has(s)),
+			(s) =>
+				`(~${enabled(s)} => (${reading
+					.get(s)!
+					.map((bug) => bugged(s, bug))
+					.join(' /\\ ')}))`
+		)}`
+	);
 	return lines.join('\n');
 }
 

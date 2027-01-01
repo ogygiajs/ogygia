@@ -1,0 +1,67 @@
+---
+title: CMS publish webhook
+summary: 'Evict exactly the pages a CMS entry appears on when it is published, at origin and at every edge, with data sources and one webhook route.'
+related:
+  - postrender/invalidate
+  - postrender/freshness
+---
+
+Your site renders pages from a headless CMS. You want to keep pages for a day, but when an editor publishes an entry, it should show up everywhere within seconds. That includes pages that only show it in a sidebar.
+
+## Declare the loads as sources
+
+```ts title=src/lib/server/cms.ts
+import { env } from '$env/dynamic/private';
+
+export type Entry = { id: string; title: string; html: string };
+
+export const getEntry = import.meta.og.source(async (id: string): Promise<Entry> => {
+  const res = await fetch(`https://cms.example.com/entries/${id}`, {
+    headers: { authorization: `Bearer ${env.CMS_TOKEN}` }
+  });
+  return (await res.json()) as Entry;
+});
+```
+
+When a page calls `getEntry('promo')` while it renders, the store remembers the call and tags the stored copy with it, at origin and at the edge. Later you can find every page that used the entry.
+
+## Keep pages for a day
+
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+
+export const store = postrender({
+  name: 'site',
+  fresh: { ttl: 86_400, sie: 600 }
+});
+```
+
+The webhook below evicts by source the moment an entry is published, so a long `ttl` doesn't leave pages stale.
+
+## The webhook
+
+```ts title=src/routes/api/cms-published/+server.ts
+import { error } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
+import { getEntry } from '$lib/server/cms';
+import { store } from '$lib/server/postrender';
+import type { RequestHandler } from './$types';
+
+export const POST: RequestHandler = async ({ request }) => {
+  if (request.headers.get('x-webhook-secret') !== env.CMS_WEBHOOK_SECRET) error(401);
+  const { id } = (await request.json()) as { id: string };
+  const out = await store.evict({ source: getEntry, args: [id] });
+  // 202 asks the CMS to retry; the edge purge goes on from its own outbox either way
+  return new Response(null, { status: out.failed.length > 0 ? 202 : 204 });
+};
+```
+
+`evict` settles once origin has evicted. The edge is purged after that, from an outbox that retries for ten minutes. It's purged a second time once a fill that started before the purge can no longer land.
+
+## What a visitor sees
+
+- A page that showed the entry is rendered again on its next request, and stored.
+- A page that was rendering while the webhook ran isn't stored. The requests waiting for it render once more, together ([While a page renders](/docs/postrender/invalidate#while-rendering)).
+- An editor who published through a form post to the page itself sees their change at once, before the edge purge lands ([Read your own writes](/docs/postrender/freshness#read-your-writes)).
+
+If the CMS can send a list of changed entries, evict each one. If it can only tell you that something changed, use `evict('all')`.

@@ -1,133 +1,106 @@
 ---
 title: Postrender
-summary: '@ogygia/postrender stores a page''s rendered HTML on its first request, when its render read nothing personal, and serves the stored bytes to every later visitor until you clear it. Kit, your loads and Svelte don''t run on a hit, and server islands inside the page still render per visitor.'
+summary: '@ogygia/postrender keeps a rendered page and serves it to every visitor who would get the same page, at your server and at your CDN. When the content changes, you evict it everywhere at once.'
 related:
-  - postrender/what-gets-stored
-  - postrender/invalidate
-  - postrender/personal-parts
+  - postrender/how-it-works
+  - postrender/getting-started
+  - core/caching
 ---
 
-Many pages would be prerendered if their content didn't change after the build. A CMS page, a docs page or a product listing gets a new version when an editor publishes, so it renders on every request instead, and almost every one of those renders produces the same HTML.
+Most of your pages would be prerendered if their content never changed after the build. A CMS page, a product listing or a page under an A/B test can't be, so it renders on every request. Almost every one of those renders produces HTML that another visitor already got.
 
-Prerendering renders a page at build time. *Postrender* renders it at request time instead. The first request for a URL renders the page as usual. If that render read nothing personal (no cookie, no flag, no visitor's header), postrender stores the rendered HTML and serves the stored bytes to every later request for that URL. Kit, your loads and Svelte don't run on a hit. When the content changes, you clear the page, and the next request renders it again, once.
+Postrender keeps that HTML. The first request for a page renders it as usual. If the render read nothing that belongs to one visitor, the page store keeps the bytes and serves them to every later request that would render the same page. Kit, your loads and Svelte don't run on a hit. When the content changes, you evict the page, and the next request renders it again.
 
-So the cost of a page moves from one render per request to one render per change. Prerendering is the special case where the only change is a deploy.
+```ts title=src/lib/server/postrender.ts
+import { postrender } from '@ogygia/postrender';
+
+export const store = postrender();
+```
+
+```ts title=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+import { store } from '$lib/server/postrender';
+
+export const handle = ogygia.handle({ +++postrender: store+++ });
+```
 
 ```ts title=src/routes/api/publish/+server.ts
-import { postrender } from '@ogygia/postrender';
+import { store } from '$lib/server/postrender';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request }) => {
   const { path } = (await request.json()) as { path: string };
-  +++await postrender.invalidate(path)+++;
+  +++await store.evict({ path })+++;
   return new Response(null, { status: 204 });
 };
 ```
 
-With the package set up, that endpoint is all you add: every page that can be stored is stored, and a CMS webhook that posts the changed page's path clears it. A real webhook also checks a shared secret; [Invalidation](/docs/postrender/invalidate) shows one.
+That's the whole setup for one server process. Every page that can be kept is kept in memory, and a webhook evicts one when it changes. A real webhook also checks who's calling, and the [CMS webhook recipe](/docs/postrender/recipes/cms-webhook) shows how.
+
+A page under a test works too. If the render read the `hero` experiment, the store keeps one copy per arm. A CDN in front keeps the same copies and works out each visitor's arm itself, so every visitor gets their arm's page straight from the edge.
 
 ## Installation {#install}
 
-Install `@ogygia/postrender` with `@ogygia/datashake`, and list both plugins beside `ogygia()`, before `sveltekit()`. `postrender()` needs `datashake()`: with it, a [server island](/docs/regions/server-islands) whose code reads no `page.data` skips looking up its page, a lookup that would run the page's loads again on every fetch. Without it, the build fails with [`plugin_needs_plugin`](/e/plugin_needs_plugin), naming the line to add.
-
-`postrender()` takes two options. `ttl` is how many seconds a stored page lives at most (default 86400, one day; see [The TTL backstop](/docs/postrender/invalidate#ttl)). `default` says whether every page may be stored (`true`, the default) or only the routes that ask (`false`; see [Route config](/docs/postrender/choose)).
-
 ```bash
-pnpm add @ogygia/postrender @ogygia/datashake
+pnpm add @ogygia/postrender
 ```
 
-```ts title=vite.config.ts
-import { sveltekit } from '@sveltejs/kit/vite';
-import { ogygia } from 'ogygia/vite';
-import { postrender } from '@ogygia/postrender/vite';
-import { datashake } from '@ogygia/datashake/vite';
-import { defineConfig } from 'vite';
+There's no Vite plugin and nothing to add to `vite.config.ts`. You make the store once with `postrender({...})` in a server module and pass it to `ogygia.handle({ postrender })`. The store holds everything at run time: where pages are kept, which CDNs are in front, and how to prove a request came through them. [Getting started](/docs/postrender/getting-started) walks you through a first stored page, and [Edges](/docs/postrender/edges) puts a CDN in front.
 
-export default defineConfig({
-  plugins: [
-    ogygia(),
-    +++postrender()+++,
-    +++datashake()+++,
-    sveltekit()
-  ]
-});
-```
+## How it works {#how}
 
-## Server handle {#handle}
+Core already records every input a render reads, such as a listed cookie or header, the signed-in visitor or a flag. Each one is a *vary*. The page store uses that record to decide what to keep and how to find it again.
 
-`postrender.handle()` holds the live parts that can't go in the Vite config: the store the pages live in and the CDNs to purge. Put it *before* `ogygia.handle()` in `sequence()`, because a stored page is served from inside ogygia's handle, before anything renders, and the store has to be known by then.
+- A page that read no varies is kept as one copy. A page that read some is kept once per combination of their values. To find a copy, the store asks each vary's owner for this request's value. The path it follows from vary to vary is the *walk*, and the stored answer at the end of it is a *leaf*.
+- A render that read something only one visitor has, set a cookie, failed, or came from a request with credentials is *refused*. Its visitor gets it, nobody else does, and a code in the trace tells you why.
+- A kept page has a lifetime (`ttl`). It can be served stale while one refresh replaces it (`swr`) or while renders of it fail (`sie`).
+- A CDN in front runs the same lookup in a small function of its own, the *edge half*, and keeps only what origin *grants*. Origin grants a public copy only when it has checked the CDN's key and knows the request came through your CDN.
+- An evict reaches every copy: the backend, every other region and process, every CDN by tag (purged twice), and federated peers.
 
-With no arguments, pages go to a memory store inside the server process. For an app that runs on more than one instance, pass a shared store; [Stores and CDNs](/docs/postrender/stores) covers each one.
-
-Each setup mistake is named:
-
-- *The handle after ogygia's*, or outside the `sequence()`: in dev, every page request fails with an error that names the fix. In production the server warns once and still serves from the handle's store.
-- *No handle at all*: pages go to the memory store, and the server warns once with the line to paste.
-- *The handle without `postrender()` in the Vite config*: nothing is ever stored, and the server warns once ([`postrender_handle_unlisted`](/e/postrender_handle_unlisted)).
-
-```ts title=src/hooks.server.ts
-import { sequence } from '@sveltejs/kit/hooks';
-import * as ogygia from 'ogygia/server';
-import { postrender } from '@ogygia/postrender';
-
-export const handle = sequence(
-  +++postrender.handle()+++,
-  ogygia.handle()
-);
-```
-
-## First stored page {#see-it}
-
-Nothing is stored in dev, so your edits always show (see [Debugging](/docs/postrender/debug#dev)). Build the app and run it, then request a page twice. The `x-ogygia-postrender` header says what happened: `stored` on the request that rendered and stored the page, `hit` on every request served from the store.
-
-The first response also carries `cache-control: public, s-maxage=86400`, an `etag` and a `last-modified`, so a CDN in front can keep the page too. A page that read something personal gets no `x-ogygia-postrender` header and `cache-control: private, no-store` instead, unless your app set one. [What gets stored](/docs/postrender/what-gets-stored) lists every check.
-
-```bash
-pnpm build && pnpm preview
-curl -s -o /dev/null -D - http://localhost:4173/docs/intro | grep -i -e x-ogygia-postrender -e cache-control
-# cache-control: public, s-maxage=86400
-# x-ogygia-postrender: stored
-curl -s -o /dev/null -D - http://localhost:4173/docs/intro | grep -i x-ogygia-postrender
-# x-ogygia-postrender: hit
-```
-
-Use a `GET`, as above, not `curl -I`: a `HEAD` is answered from a stored copy but never stores one ([why](/docs/postrender/what-gets-stored#requests)).
+[How it works](/docs/postrender/how-it-works) has the full model and what the package promises.
 
 ## Comparison {#compare}
 
-All three keep a rendered page so it isn't rendered again. They differ in when the page is rendered, which pages qualify, and how a copy is cleared.
+Prerendering, a CDN rule and postrender all keep a rendered page so it isn't rendered again. They differ in when the page renders, which pages qualify, and how a copy goes away.
 
-*Prerendering* renders at build time. You list every page up front, and a change to any of them needs a new build. Postrender renders a page the first time someone asks for it, so it covers paths nobody knew at build time (every product, every CMS slug), and one page can be cleared and rendered again without a build.
-
-*A CDN cache* keeps whatever the origin sends, by URL and by the rules you set for the property. It can't see whether a render read a cookie, so a blanket rule that caches HTML can hand one visitor's page to everyone, and a cautious rule caches nothing. Postrender watches each render and decides per page: a page that read nothing personal is stored and sent with `public, s-maxage`, and one that did is sent with `private, no-store`. It also keeps its own copy at the origin, so a CDN miss is served from the store instead of a render, and it purges the CDN when you clear a page.
-
-Postrender doesn't replace a CDN. Put one in front and give postrender its purge credentials, and each page is cached at both: the CDN serves it close to the visitor, and postrender answers the CDN's misses and revalidations without rendering.
-
-|  | Prerendering | CDN cache | Postrender |
+|  | Prerendering | A CDN rule | Postrender |
 | --- | --- | --- | --- |
-| Rendered | at build | on a miss, at the origin | on the first request, then never until cleared |
+| Rendered | at build | on a miss, at origin | on the first request for each value of what it read |
 | Which pages | the ones you list | the ones your rules match | each page whose render read nothing personal |
-| A request with a cookie | rendered with no visitor | cached if your rules say so | never stored; served the shared copy if one exists |
-| Cleared by | a new build | the CDN's purge API, or TTL | `invalidate()`, `invalidateWhere()`, a source, a deploy |
-| Personal parts | server islands | none | server islands, live lakes, and stitching at origin or edge |
+| Keyed on | the URL | the URL, plus what you configure | the URL and the value of every vary the render read |
+| Under an A/B test | one arm for everyone | one visitor's arm for everyone, or nothing cached | one copy per arm, at origin and at the edge |
+| Removed by | a new build | the CDN's purge API, or its TTL | `evict()`, by path, source, vary, tag or build, at every tier |
+
+A CDN rule that caches HTML can't see what a render read. It either hands one visitor's page to everyone or caches nothing. The page store decides for each answer and tells the CDN exactly what it may keep. You keep your CDN, and it becomes safe to cache pages on.
 
 ## Package contents {#map}
 
 | Page | What it covers |
 | --- | --- |
-| [Route config](/docs/postrender/choose) | The `postrender` key in Kit's `config`, opting routes out or in, and route tables. |
-| [What gets stored](/docs/postrender/what-gets-stored) | Which requests use the store, the reads that keep a page per-request, the key, cookies, and what a stored page keeps. |
-| [Personalization](/docs/postrender/personal-parts) | Server islands, live lakes, and stitching a region in at your server or at an ESI CDN. |
-| [Invalidation](/docs/postrender/invalidate) | `invalidate()`, `invalidateWhere()`, data sources, posts, deploys and the TTL. |
-| [Stores and CDNs](/docs/postrender/stores) | The memory, Valkey, Upstash and Workers KV stores, the Akamai, CloudFront and Cloudflare edges, and failures. |
-| [Custom adapters](/docs/postrender/adapters) | The `PostrenderStore` and `EdgeAdapter` contracts, for a store or CDN that isn't built in. |
-| [Debugging](/docs/postrender/debug) | The `x-ogygia-postrender` header, why a page isn't stored, why a page is stale, and every message. |
-| [`@ogygia/postrender`](/docs/postrender/api/postrender) | The generated API reference. |
+| [How it works](/docs/postrender/how-it-works) | Resources, lookups, grants and refusals, freshness, edges and the edge proof. Also the guarantees and limits. |
+| [Getting started](/docs/postrender/getting-started) | One process, the memory backend, a first stored page and an evict. |
+| [Route policy](/docs/postrender/choose) | `config.postrender`, to keep a route, opt it in or out, allow credentials, and set its freshness and forms. |
+| [What gets stored](/docs/postrender/what-gets-stored) | Which requests use the store, the resource id, and every refusal code. |
+| [Freshness](/docs/postrender/freshness) | `ttl`, `swr`, `sie`, `changesAt`, refreshes and validators. |
+| [Invalidation](/docs/postrender/invalidate) | `evict()` and its selectors, sources, writes, deploys and regions. |
+| [Personalization](/docs/postrender/personal-parts) | Holes, stitching at origin, at the edge or in the browser, held regions and live lakes. |
+| [Streamed pages](/docs/postrender/streamed) | Keeping a page from its settled bytes. |
+| [Data, answers and remote queries](/docs/postrender/data-and-remote) | Kit's `__data.json`, router answers and remote `query` functions. |
+| [Backends](/docs/postrender/stores) | Where origin keeps pages: [memory and tiered](/docs/postrender/backends/memory), [Valkey](/docs/postrender/backends/valkey), [Upstash](/docs/postrender/backends/upstash), [Workers KV](/docs/postrender/backends/cloudflare-kv) or [your own](/docs/postrender/backends/custom). |
+| [Edges](/docs/postrender/edges) | The edge half, the key and the edge proof, for [Cloudflare](/docs/postrender/cdns/cloudflare), [CloudFront](/docs/postrender/cdns/cloudfront), [Akamai](/docs/postrender/cdns/akamai) and [Workers Cache](/docs/postrender/cdns/workers-cache). |
+| [Views from CDN logs](/docs/postrender/views) | `store.views()`, which counts edge hits from the CDN's own logs. |
+| [Debugging](/docs/postrender/debug) | The `x-ogygia-postrender` header, `explain`, `stats`, `probe` and traces. |
+| [Testing](/docs/postrender/testing) | The emulator, the conformance kits and the test certificate. |
+| [Reference](/docs/postrender/reference/options) | [Options](/docs/postrender/reference/options), [defaults](/docs/postrender/reference/defaults), [headers, cookies and tags](/docs/postrender/reference/wire) and [messages](/docs/postrender/reference/messages). |
+| Recipes | [CMS webhook](/docs/postrender/recipes/cms-webhook), [A/B test at the edge](/docs/postrender/recipes/ab-test-edge), [several regions](/docs/postrender/recipes/multi-region) and [several hosts](/docs/postrender/recipes/multi-tenant). |
+| [Release checklist](/docs/postrender/release-checklist) | What to check on a real CDN before a release, and every vendor fact that isn't verified yet. |
+| [API](/docs/postrender/api/postrender) | The generated reference for every entry. |
 
 ## Integrations {#with-others}
 
-- *[@ogygia/router](/docs/router/overview)* reads the same `postrender` key from a route table's `config`, at table, layout and page level. See [Set page options with config](/docs/router/pages#config).
-- *[@ogygia/flags](/docs/flags/overview)* marks every flag read as personal, so a page under an A/B test is never stored with one visitor's variant. The `flags()` plugin has to be listed for this.
-- *[@ogygia/federation](/docs/federation/overview)* carries clears across apps: a publish or a deploy on another team clears every stored page that baked its fragments ([cross-app thaw](/docs/federation/thaw)).
-- *[@ogygia/content](/docs/content/overview)* pages are usually the same for every visitor, so they store well. A CMS webhook clears the changed entry's path.
-- *[@ogygia/devtools](/docs/devtools/overview)*: the SSR profiler names a page that renders the same bytes on every request, with no personal reads, as one a cache or postrender could answer ([Slow patterns](/docs/devtools/profiler/slow-patterns#slow-patterns)). A browser with devtools switched on never gets a stored page; see [Bypass the store](/docs/postrender/debug#bypass).
+- *[Request model](/docs/core/request-model)*: the page store keys copies on the varies core records. Core's [verdict](/docs/core/caching) writes every cache header from the page store's grant, and the page store never writes `cache-control` itself.
+- *[Vary store](/docs/core/vary-store)*: a page is one resource in core's vary store. The vary store runs one render per copy at a time, and makes sure a render that started before an evict can't store its page after it.
+- *[@ogygia/flags](/docs/flags/overview)*: the store keys a copy on each flag the page read, so a page under a test is kept once per arm. The edge decides a pure flag the same way origin does, and `evict({ varies })` works as a kill switch ([A/B test at the edge](/docs/postrender/recipes/ab-test-edge)).
+- *[@ogygia/router](/docs/router/overview)*: a route table's `config.postrender` is read like Kit's ([Route policy](/docs/postrender/choose#router)), and router answers are one more form of the page ([Data and answers](/docs/postrender/data-and-remote)).
+- *[@ogygia/federation](/docs/federation/overview)*: an evict announces a thaw to peers, and a peer's thaw evicts here. A deploy's thaw asks the page store which build it saw last ([Cross-app thaw](/docs/federation/thaw)).
+- *[@ogygia/devtools](/docs/devtools/overview)*: a browser with devtools switched on never gets a stored page ([Bypassing the store](/docs/postrender/debug#bypass)).

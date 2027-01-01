@@ -1,0 +1,94 @@
+---
+title: How flags work
+summary: 'What happens to a flag read on its way from the browser, through a CDN, to your server and back: how the variant is chosen, what gets cached and why that is safe, what the package promises, and where its limits are.'
+related:
+  - flags/caching
+  - core/request-model
+  - core/caching
+---
+
+When a visitor is in an experiment, three things have to show the same variant: the page your server renders, the copy a CDN keeps for the next visitor, and the exposure your analytics counts. If any of them disagree, someone sees `bold` while your dashboard counts `control`.
+
+Flags avoids that by deciding from the request alone. The same cookies always give the same variant, so the server and the CDN reach the same answer without talking to each other. Each decision is also written into the response headers, so a cache knows which variant it stored, and it's only counted once the visitor actually saw the page.
+
+## The request flow
+
+Here's one request for a page whose load reads `hero`, with a page store at your server and an edge function at the CDN in front of it. Without an edge function, skip step 2. Without a page store, skip the lookup in step 3.
+
+1. *Browser.* The browser sends its cookies. Flags cares about three of them: core's browser id `og-vid`, the stored assignments `og-a`, and the QA cookie `og-exp`. On a first visit there are none.
+2. *Edge.* The edge function looks at the `og-vary` header on its last copy of the page. That header lists what the page read and how to find each value from a request. For `hero` it's a small program the edge runs on `og-vid` with `decidePure`, the same code your server runs. On a first visit the edge mints `og-vid` itself. It then looks up its cache by those values. A hit is served right away. A miss goes to your server, with a signed note of the values the edge looked up.
+3. *Origin.* The page store asks `flags.owner` which value `flag@main:hero` has for this request, then serves the copy stored for that value, or renders the page. During the render, the load calls `flags.read(event, { hero })`. That picks a variant, say `'bold'`, records that the render read `flag@main:hero` as `'bold'`, and returns `'bold'`.
+4. *Response headers.* While core builds the headers, it calls the instance's `persist`. That writes an `og-a` entry only for a sticky decision that can't be worked out again from `og-vid` alone. Then core writes `cache-control` from what the render read. The page is public only if the edge in front proved it looked up its cache by every one of those values, with the same values your server used.
+5. *View.* Once the response has ended, core decides whether it was a view. If it was, the instance sends one exposure for each flag the request read to every adapter with `track`. A hit the edge served never reaches your server, so it's counted later from the CDN's logs ([Views](/docs/core/views#edge-hits)).
+
+Nothing runs in the browser. `flags.read` returns plain frozen data, and if a browser bundle imports `@ogygia/flags`, it throws [`flags_imported_in_browser`](/e/flags_imported_in_browser).
+
+## Decision order
+
+A flag can get its variant from several places: a QA override, a vendor, a cookie, or the split you declared. Each read goes down this list, and the first step that answers wins: an override, a carried value, the schedule, each adapter that handles the flag in the order you list them, then the flag's own rules.
+
+1. *Override*: a variant forced with `?og-exp`, the `og-exp` cookie or a QA link ([QA overrides](/docs/flags/overrides)).
+2. *Carried value*: the value a federation shell signed into the request for this flag ([Federation](/docs/flags/federation)).
+3. *Schedule*: outside its `schedule`, a flag reads its control ([Schedules](/docs/flags/experiments#schedules)).
+4. *Adapters*, in the order of `adapters`: a vendor, your own decider, or `stored()`, which answers from `og-a` ([Adapters](/docs/flags/adapters)).
+5. *The flag's own rules*: what you declared, checked in this order: holdout, layer, eligibility, `target` or `rule`, traffic, and finally the split by weights or rollout.
+
+`overrides()` and `carried()` run first wherever you list them. A stored entry never answers for a held visitor. A variant the flag doesn't declare is ignored, so a typo never invents a bucket. The read moves on to the next adapter, and the server warns with [`flags_adapter_unknown_variant`](/e/flags_adapter_unknown_variant).
+
+The split hashes a key instead of rolling a random number. The same visitor lands in the same bucket on every request and every server. The key is core's browser id, unless the flag declares [`identity: 'user'`](/docs/flags/identity#identity-user). A visitor with no browser id gets the control of every hashed flag, with `by: 'no-identity'`.
+
+A flag is decided once for the request, and for any requests made on its behalf, such as a federation fragment ([Request chains](/docs/core/request-model#request-chains)). The first read decides, and every later read returns the same answer, so a page and a fragment inside it always agree. Each decision records which step answered in `by`; the [defaults reference](/docs/flags/reference/defaults#decided-by) lists every value.
+
+A read never rejects. A vendor that times out or throws gives no answer, and the read moves on down the list. The request's `budget` (400 ms by default) caps how long all vendors together may add to it. Once the budget is spent, no remote adapter is asked again in that request. `overrides`, `carried` and `stored` still answer, so a slow vendor never moves a visitor who already has a stored variant.
+
+## Keyed and per-visitor reads
+
+A cache can only share a page if it knows which variants the page was rendered with. So every read records the flag under a name made from the instance and the flag: `flag@main:hero` for `hero` on the instance `main`. Core calls this name a *vary*.
+
+When the value can be worked out again from the next request before rendering, the read records the value too. That's a *keyed* read. When it can't, like a QA override, it's a *per-visitor* read.
+
+A keyed read is what lets a page under a test be cached. The page store and the server island cache keep one copy per value. Before serving a copy, they ask the instance to work out the value for the request in hand, and pick the copy that matches. A per-visitor read means the render belongs to that visitor alone, and nothing keeps it for anyone else.
+
+| Decided by | Keyed? |
+| --- | --- |
+| A hash of the browser id or the user id: `weights`, `rollout`, `traffic`, `layer`, `holdout`, `schedule`, `no-identity` | Yes |
+| `rule`, `eligibility`, `default`, an adapter, `stored` | Yes: the instance runs the same order before a render |
+| `carried` | Yes, from the federation request |
+| An override, or anything on a request opened with `?og-as` | No: QA never reaches a cache |
+| A sticky [assignment](/docs/flags/traits#assignments) | Yes, once it's recorded in `og-a`. A first visit has no entry yet, so the page renders. |
+| A non-sticky assignment | No: its spec exists only during the render |
+
+## What is cached
+
+| Cache | What it keeps | Why it's safe |
+| --- | --- | --- |
+| The page store at your server | One copy of a page per value of each keyed flag it read | Before serving a copy, the store works out each value for the request and picks the copy stored for those values. |
+| The server island cache | One render per island, props and values | The same lookup, per island. |
+| An edge in front | One copy per value of the flags listed in `og-vary` that the edge can find | A copy is public only when the edge proved, on a connection with its client certificate, that it looked up its cache by every keyed value, with the values your server read ([Edge proof](/docs/core/caching#edge-proof)). |
+| The browser | Nothing fresh for a keyed public page | Core sends `max-age=0` on a keyed public answer. |
+
+An edge can only decide a flag on its own when the flag is *pure*: no vendor can answer it, its declaration has no function, and it buckets on the browser. For those, the edge runs `decidePure` over `og-vid`. A flag that isn't pure, such as one a vendor decides or one with a `rule`, can still be cached at your server, but an edge can't find its value, so a page that reads one is private at the edge. A flag only `request: false` adapters answer is different: it's the same for every visitor, so it doesn't make a page private at all. [Caching](/docs/flags/caching) has the details.
+
+The one cookie flags writes, `og-a`, holds only what an edge can't work out for itself: assignments, vendor decisions and other sticky decisions that aren't pure. A pure decision is never recorded, because its stickiness comes from `og-vid`. A response that writes `og-a` is `private, no-store`, since a response that sets a cookie can't be shared.
+
+## Guarantees
+
+- One visitor, one bucket. A decision depends only on the declaration, the key and the clock, and your server and the edge run the same code.
+- A flag is decided once per request, by the order above.
+- A cache shares a render only under a key that names every flag it read, with its value. An edge copy is public only when the edge proved that key.
+- `og-a` is written once, when the response headers are built, from what the request read. An assignment is recorded; a visitor kept out is not.
+- A view sends one exposure per flag it read, once its request ends, with the variant the read returned. A request is exposed once, whether the edge or origin served it.
+- A read never rejects, and every wait settles.
+
+The decision order, the experiment split, `og-a`, adapter batching and a browser's first requests are each checked by a formal model, with a rig over the real code (`FlagDecide`, `ExperimentFloor`, `StoredAssignment`, `BatchAsk`, `FirstVisitRace`).
+
+## Limits
+
+- A flag a vendor or a function decides is never decided at an edge. A page that reads one is private there, and a first visit to it reaches your server, unless every adapter that answers it says `request: false` and it has no split ([Flags the same for everyone](/docs/flags/caching#shared-flags)).
+- A page that reads an `identity: 'user'` flag is private at an edge.
+- A vendor kill switch reaches edge copies through a purge when the vendor pushes [`changes`](/docs/flags/adapters#changes), and otherwise when the copy expires. It doesn't reach a page the browser keeps privately until its `max-age` ends.
+- Kit's client-side navigations fetch `__data.json`, which is never a view. In an app on Kit's client router, every navigation after the first document goes uncounted unless you [track it](/docs/flags/exposures#what-is-counted).
+- An exposure counts what the server read, which may differ from what the browser showed. A flag read and never rendered is still exposed.
+- A sticky decision made after the response headers left can't be written, and core warns with [`state_after_answer`](/e/state_after_answer). Read before the stream starts.
+- Parallel first requests from one browser each mint an id and decide. The browser keeps the last cookies it gets ([Identity](/docs/flags/identity#first-visits)).
+- The sample-ratio check counts per process. For a check across all your servers, add up the `exposures` metric.

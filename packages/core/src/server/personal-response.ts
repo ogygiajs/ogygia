@@ -46,6 +46,16 @@ export function mark_cut(response: Response, cut: string | null): Response {
 	return response;
 }
 
+/** A streamed answer's own facts (`facts.streamed`), for a stream core does not make itself (the
+ *  server router's): `note_stream(request)` as its headers leave, `note_stream(request,
+ *  'stream_card')` when an error card goes out in it. A visitor who leaves cuts it as
+ *  `stream_left` (plugin/request-scope.ts). So `facts.cut === null` means the stream closed
+ *  whole. */
+export function note_stream(facts: RequestFacts, cut?: 'stream_card'): void {
+	facts.streamed = true;
+	if (cut !== undefined) cut_render(facts, cut);
+}
+
 /** Records what `pass` left undone in `facts.cut`, the first named, and says it to a simulated
  *  platform (`noted`, rules builds only) as it is first set; returns `facts.cut`. */
 export function cut_render(facts: RequestFacts, cut: string | null): string | null {

@@ -28,7 +28,7 @@ function event(url: string, cookies: Record<string, string> = {}) {
 		url: u,
 		request: new Request(u),
 		getClientAddress: () => '203.0.113.7',
-		cookies: { get: (name: string) => cookies[name] },
+		cookies: { get: (name: string) => cookies[name], getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,

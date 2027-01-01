@@ -12,6 +12,7 @@
 	 */
 	import { snapshot } from '@ogygia/core/events';
 	import { short_chunk, kb, region_name } from './regions.ts';
+	import { page_store_rows } from './page-store.ts';
 
 	interface Props {
 		tick?: number;
@@ -25,15 +26,16 @@
 		const renders = ev.filter((e) => e.name === 'server.region.rendered');
 		const seeds = ev.filter((e) => e.name === 'server.seed.injected');
 		const caps = ev.filter((e) => e.name === 'server.capability.minted');
+		const pages = page_store_rows(ev);
 		const propsBytes = renders.reduce((s, r) => s + (r.propsBytes || 0), 0);
 		const seedBytes = seeds.reduce((s, r) => s + (r.bytes || 0), 0);
-		return { renders, seeds, caps, propsBytes, seedBytes, total: propsBytes + seedBytes };
+		return { renders, seeds, caps, pages, propsBytes, seedBytes, total: propsBytes + seedBytes };
 	});
 </script>
 
 <h3>wire inspector — what the server shipped to this page</h3>
 
-{#if model.renders.length === 0 && model.seeds.length === 0 && model.caps.length === 0}
+{#if model.renders.length === 0 && model.seeds.length === 0 && model.caps.length === 0 && model.pages.length === 0}
 	<div class="muted">
 		no server crossings recorded — needs a devtools build (the handle's side-channel feeds this).
 	</div>
@@ -83,6 +85,36 @@
 							>{c.ttl ? c.ttl + ' s' : 'no-store'}</td
 						></tr
 					>
+				{/each}
+			</tbody>
+		</table>
+	{/if}
+
+	{#if model.pages.length}
+		<div class="sec">page store (what it holds for this page)</div>
+		<table>
+			<thead><tr><th>page</th><th>store</th><th>fresh</th><th>tags</th><th>edge key</th></tr></thead
+			>
+			<tbody>
+				{#each model.pages as p (p.url)}
+					<tr>
+						<td title={p.tree.join('\n') || 'no keys listed'}>
+							{p.url}
+							{#each p.walk as [name, value] (name)}
+								<span class="id">{name}={value ?? '?'}</span>
+							{/each}
+						</td>
+						<td>{p.outcome ?? '—'}{p.code ? ` (${p.code})` : ''}</td>
+						<td
+							>{p.fresh
+								? `${p.fresh.ttl} s` +
+									(p.fresh.swr ? ` +${p.fresh.swr} swr` : '') +
+									(p.fresh.sie ? ` +${p.fresh.sie} sie` : '')
+								: '—'}</td
+						>
+						<td title={p.tags.join('\n')}>{p.tags.length || '—'}</td>
+						<td>{p.edgeKey ?? '—'}</td>
+					</tr>
 				{/each}
 			</tbody>
 		</table>

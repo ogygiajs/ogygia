@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -148,6 +148,20 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/src/runtime/schedule.ts',
 		'packages/core/test/formal-hydrate-drain-rig.ts',
 		'packages/core/test/formal-hydrate-drain-apart.test.ts',
+		'packages/core/src/server/vary-store.ts',
+		'packages/core/src/server/vary-commit.ts',
+		'packages/core/test/formal-vary-tree-rig.ts',
+		'packages/core/test/formal-vary-tree-apart.test.ts',
+		'packages/core/src/plugin/owners.ts',
+		'packages/core/src/plugin/reads.ts',
+		'packages/core/src/server/request-model.ts',
+		'packages/core/src/server/verdict.ts',
+		'packages/core/src/server/view.ts',
+		'packages/core/src/server/islands-endpoint.ts',
+		'packages/core/test/formal-view-rig.ts',
+		'packages/core/test/formal-view-apart.test.ts',
+		'packages/core/test/formal-vary-rig.ts',
+		'packages/core/test/formal-verdict-apart.test.ts',
 		'packages/core/src/runtime/hole-retries.ts',
 		'packages/core/test/formal-page-retry-rig.ts',
 		'packages/core/test/formal-page-retry-apart.test.ts',
@@ -159,8 +173,20 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/core/src/server/page-facts.ts',
 		'packages/core/test/formal-page-lookup-rig.ts',
 		'packages/core/test/formal-page-lookup-apart.test.ts',
-		'packages/flags/src/index.ts',
-		'packages/flags/src/source-health.ts',
+		'packages/flags/src/session.ts',
+		'packages/flags/src/instance.ts',
+		'packages/flags/test/formal-batch-ask-rig.ts',
+		'packages/flags/test/formal-batch-ask-apart.test.ts',
+		'packages/flags/src/model.ts',
+		'packages/flags/src/pure-core.ts',
+		'packages/flags/src/pure.ts',
+		'packages/flags/src/stored.ts',
+		'packages/flags/src/overrides.ts',
+		'packages/flags/src/builtins.ts',
+		'packages/flags/src/testing.ts',
+		'packages/flags/test/formal-experiment-floor-rig.ts',
+		'packages/flags/test/formal-first-visit-race-rig.ts',
+		'packages/flags/test/formal-stored-assignment-forks.test.ts',
 		'packages/flags/test/formal-flag-decide-rig.ts',
 		'packages/flags/test/formal-flag-decide-apart.test.ts',
 		'packages/flags/vitest.config.ts',
@@ -173,14 +199,23 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/content/test/formal-content-collection-rig.ts',
 		'packages/content/test/formal-content-collection-apart.test.ts',
 		'packages/content/vitest.config.ts',
-		'packages/postrender/src/requests.ts',
-		'packages/postrender/src/types.ts',
+		'packages/postrender/src/edge/walk.ts',
+		'packages/postrender/src/kvs.ts',
+		'packages/postrender/src/edge/cloudflare-half.ts',
+		'packages/postrender/test/formal-edge-walk-rig.ts',
+		'packages/postrender/test/formal-page-fresh-rig.ts',
+		'packages/postrender/test/formal-page-fresh-apart.test.ts',
+		'packages/postrender/src/fresh.ts',
+		'packages/postrender/src/views.ts',
+		'packages/postrender/src/edge/record.ts',
+		'packages/postrender/test/formal-kvs-publish-apart.test.ts',
+		'packages/postrender/src/page-backend.ts',
 		'packages/postrender/test/formal-stored-page-rig.ts',
 		'packages/postrender/test/formal-stored-page-apart.test.ts',
-		'packages/postrender/src/adapters/valkey.ts',
-		'packages/postrender/src/adapters/tag-index.ts',
-		'packages/postrender/src/adapters/cloudflare-kv.ts',
-		'packages/postrender/test/lua-fake.ts',
+		'packages/postrender/src/backends/redis.ts',
+		'packages/postrender/src/backends/cloudflare-kv.ts',
+		'packages/postrender/test/redis-fake.ts',
+		'packages/postrender/test/formal-tag-index-forks.test.ts',
 		'packages/postrender/test/formal-tag-index-rig.ts',
 		'packages/postrender/test/formal-tag-index-apart.test.ts',
 		'packages/postrender/vitest.config.ts',
@@ -260,9 +295,9 @@ test('the formal rig job runs nightly and when the formal area, a rig, or the se
 		'packages/federation/test/formal-thaw-notices-rig.ts',
 		'packages/federation/test/formal-thaw-notices-apart.test.ts',
 		'packages/federation/test/formal-deploy-thaw-forks.test.ts',
+		'packages/postrender/src/deploy.ts',
+		'packages/postrender/src/postrender.ts',
 		'packages/federation/src/peer-probe.ts',
-		'packages/postrender/src/server.ts',
-		'packages/postrender/src/memory-store.ts',
 		'packages/federation/test/formal-peer-probe-rig.ts',
 		'packages/federation/test/formal-peer-endpoint-apart.test.ts',
 		'packages/federation/vitest.config.ts',
@@ -319,6 +354,76 @@ test('the formal rig waits for check, so check takes the runners first, and ci o
 	assert.ok(needs_of('ci-ok').includes('formal-rig'));
 });
 
+test('the vary tree rig runs in its own job whenever the formal rig runs, with no browser, and ci ok waits for it', () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const job_of = (name: string) => {
+		const at = yml.indexOf(`\n  ${name}:\n`);
+		assert.ok(at >= 0, `e2e.yml has a ${name} job`);
+		const end = yml.slice(at + 1).search(/\n\n {2}(#|[\w-]+:\n)/);
+		return yml.slice(at, end < 0 ? undefined : at + 1 + end);
+	};
+	const rig = job_of('formal-rig');
+	const vary = job_of('formal-vary-tree-rig');
+	assert.deepEqual(needs_of('formal-vary-tree-rig'), needs_of('formal-rig'));
+	const if_of = (job: string) => /\n {4}if: (.*)\n/.exec(job)?.[1];
+	assert.equal(if_of(vary), if_of(rig));
+	assert.ok(vary.includes('formal-vary-tree-forks.test.ts formal-vary-tree-apart.test.ts'));
+	assert.ok(!rig.includes('formal-vary-tree-'), 'the formal rig no longer walks the vary tree');
+	assert.ok(!vary.includes('playwright'), 'the vary tree rig needs no browser');
+	assert.ok(needs_of('ci-ok').includes('formal-vary-tree-rig'));
+});
+
+test('the formal rig runs in six parts, the last walking each design at its own sizes alone, and every core server rig runs in some part', () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  formal-rig:\n');
+	const rig = yml.slice(at, yml.indexOf('\n  formal-vary-tree-rig:\n', at));
+	assert.ok(rig.includes('shard: [1, 2, 3, 4, 5, 6]'));
+	assert.ok(rig.includes('name: formal rig (chromium ${{ matrix.shard }}/6)'));
+	for (const row of rig.match(/OGYGIA_FORMAL_RIG_SHARD: .*/g) ?? [])
+		assert.equal(row, 'OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/6');
+	for (const row of rig.match(/matrix\.shard == \d+/g) ?? [])
+		assert.ok(Number(row.slice('matrix.shard == '.length)) < 6, `${row} is not the last part`);
+	const dir = new URL('../../packages/core/test/', import.meta.url);
+	const files = readdirSync(dir).filter(
+		(f) => /^formal-.*-(forks|apart)\.test\.ts$/.test(f) && !f.startsWith('formal-vary-tree-')
+	);
+	assert.ok(files.length > 20);
+	for (const file of files)
+		assert.ok(rig.includes(file), `${file} runs in some part of the formal rig`);
+});
+
+test("ExperimentFloor's walks, forks and walks told apart run beside the vary tree rig, every bug in some part, and never in the flags' check", () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  formal-vary-tree-rig:\n');
+	const rig_at = yml.indexOf('\n  formal-rig:\n');
+	const vary = yml.slice(at, yml.indexOf('\n  size:\n', at));
+	const rig = yml.slice(rig_at, at);
+	const step = (job: string, run: string) => {
+		const i = job.indexOf(`run: pnpm exec vitest run ${run}\n`);
+		assert.ok(i >= 0, `a step runs ${run}`);
+		return job.slice(job.lastIndexOf('- name:', i), job.indexOf('\n\n', i));
+	};
+	const shares = step(
+		vary,
+		'formal-experiment-floor-forks.test.ts formal-experiment-floor-apart.test.ts'
+	);
+	assert.ok(!shares.includes('if:'), 'every part takes its share of the bugs');
+	assert.ok(shares.includes('OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4'));
+	assert.match(step(vary, 'formal-experiment-floor.test.ts'), /OGYGIA_FORMAL_RIG: '1'/);
+	assert.ok(!rig.includes('formal-experiment-floor'), 'the formal rig runs them no longer');
+	const config = readFileSync(
+		new URL('../../packages/flags/vitest.config.ts', import.meta.url),
+		'utf8'
+	);
+	const files = /const FORMAL_RIG_FILES = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
+	for (const file of ['', '-forks', '-apart']) {
+		assert.ok(
+			files.includes(`'test/formal-experiment-floor${file}.test.ts'`),
+			`check leaves out formal-experiment-floor${file}`
+		);
+	}
+});
+
 test("the formal models and the runner's tests run in CI side by side, ci ok waits for both, and a red formal job is never hidden by check's remembered pass", () => {
 	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
 	const plan = readFileSync(new URL('./ci-plan.ts', import.meta.url), 'utf8');
@@ -337,7 +442,6 @@ test("the formal models and the runner's tests run in CI side by side, ci ok wai
 	}
 	assert.match(models, /run: \|\n\s+pnpm run formal\n/);
 	assert.ok(!models.includes('--filter=ogygia-internal-formal'));
-	assert.match(runner, /run: pnpm exec turbo run check --filter=ogygia-internal-formal\n/);
 	assert.ok(!runner.includes('pnpm run formal'));
 	// the pass is remembered only by a job that waits for both, and only when both passed
 	assert.ok(needs_of('formal-pass').includes('formal'));
@@ -349,6 +453,40 @@ test("the formal models and the runner's tests run in CI side by side, ci ok wai
 	for (const job of ['formal', 'formal-runner', 'formal-pass']) {
 		assert.ok(needs_of('ci-ok').includes(job), `ci ok waits for ${job}`);
 	}
+});
+
+test("the formal runner's tests run in four shards, each with a step and a test limit that end a stall by name", () => {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf('\n  formal-runner:\n');
+	assert.ok(at >= 0, 'e2e.yml has a formal-runner job');
+	const job = yml.slice(at, yml.indexOf('\n\n  #', at + 1));
+	const shards = /\n {8}shard: \[([^\]]*)\]\n/
+		.exec(job)?.[1]
+		?.split(',')
+		.map((s) => Number(s.trim()));
+	assert.deepEqual(shards, [1, 2, 3, 4], 'the shards are 1 to 4, each on a runner of its own');
+	const job_minutes = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(job)?.[1]);
+	const command = /\n {10}(node --test [^\n]*)\n/.exec(job)?.[1];
+	const step_minutes = /\n {8}timeout-minutes: (\d+)$/.exec(job)?.[1];
+	assert.ok(command && step_minutes, 'the tests run in a step of their own, with its own limit');
+	assert.match(
+		job,
+		/while sleep \d+; do [^\n]*ps -eo /,
+		'a heartbeat shows what the runner is doing while a file runs'
+	);
+	assert.ok(
+		command.includes(`--test-shard=\${{ matrix.shard }}/${shards!.length}`),
+		'each shard takes its part of the files'
+	);
+	assert.ok(command.includes('test/*.test.ts'), 'the shards split every test file');
+	const limit = /--test-timeout=(\d+)/.exec(command)?.[1];
+	assert.ok(limit, 'a test that never ends fails by its name');
+	assert.ok(Number(limit) / 60_000 < Number(step_minutes), 'a test limit ends before its step');
+	assert.ok(Number(step_minutes) < job_minutes, 'the step ends before the job');
+	assert.ok(job_minutes < 30, 'a job that stalls is cancelled well before the old 30 minute cap');
+	assert.ok(command.includes('--test-reporter=spec'), 'each file shows as it ends');
+	assert.ok(!job.includes('turbo run check'), 'a turbo task shows nothing until it ends');
+	assert.ok(needs_of('ci-ok').includes('formal-runner'));
 });
 
 test('the anumana models run in CI on Node 26 whenever check runs, and ci ok waits for them', () => {

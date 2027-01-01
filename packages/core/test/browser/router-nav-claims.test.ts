@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Life } from '@ogygia/machine';
 import { commands } from 'vitest/browser';
 import { it_with_network_routes } from './_browsers.ts';
-import { in_head } from './_in-head.ts';
+import { end_time_hold, hold_time, in_head, release_download, release_time } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import type { NavLink } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
@@ -471,16 +471,21 @@ it_with_network_routes('the swap waits for a next-page sheet still loading', asy
 		head: `<link rel="stylesheet" href="${held}">`,
 		body: '<p id="next">next</p>'
 	};
+	// (the page's clock stopped: only the sheet can end the wait, never the router's 2 s cap)
+	hold_time();
 	try {
-		void r.navigate(new URL('/rn-sheet-wait', location.href));
-		await in_head(`link[href="${held}"]`);
-		await new Promise((resolve) => setTimeout(resolve, 400));
+		const went = r.navigate(new URL('/rn-sheet-wait', location.href));
+		const link = (await in_head(`link[href="${held}"]`)) as HTMLLinkElement;
 		expect(r.nav.now.kind).toBe('loading');
 		expect(document.getElementById('next')).toBe(null);
+		await release_download(link, () => commands.keep_downloads(held));
+		release_time();
+		await went;
 	} finally {
+		end_time_hold();
 		await commands.keep_downloads(held);
 	}
-	await expect.poll(() => r.nav.now.kind, { timeout: 5_000 }).toBe('idle');
+	expect(r.nav.now.kind).toBe('idle');
 	expect(document.getElementById('next')).not.toBe(null);
 });
 
