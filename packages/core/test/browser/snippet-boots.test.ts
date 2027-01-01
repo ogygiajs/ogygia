@@ -14,6 +14,12 @@ const island = (): Host => {
 };
 const later = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+// in <head> before the first boot: the page owns it
+const PAGE_META = document.createElement('meta');
+PAGE_META.name = 'snippet-head';
+PAGE_META.content = 'page';
+document.head.append(PAGE_META);
+
 afterEach(() => {
 	document.body.innerHTML = '';
 });
@@ -49,3 +55,21 @@ test(
 		expect(performance.now() - t0).toBeGreaterThanOrEqual(9_900);
 	}
 );
+
+test('a region taken out of the page while its snippets boot does not record what they put in <head> as its own (#2689)', async () => {
+	const host = island();
+	let boot!: () => void;
+	host[SNIPPET_BOOTS] = [new Promise<void>((r) => (boot = r))];
+	document.body.append(host);
+	bootDev();
+	// the wake took the snippet's boot: it now waits for it, noting what lands in <head>
+	await expect.poll(() => host[SNIPPET_BOOTS]?.length, { timeout: 5_000 }).toBe(0);
+	const copy = PAGE_META.cloneNode() as HTMLMetaElement;
+	document.head.append(copy);
+	host.remove();
+	await later(50);
+	boot();
+	await later(50);
+	expect(PAGE_META.isConnected).toBe(true);
+	copy.remove();
+});
