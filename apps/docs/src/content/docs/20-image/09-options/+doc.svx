@@ -242,7 +242,7 @@ Every message the package prints is a code with a page of its own. Errors stop t
 | [`image_card_css`](/e/image_card_css) | CSS satori can't draw (also on request). |
 | [`image_card_source`](/e/image_card_source) | An image a card names that it can't draw (also on request). |
 | [`image_unsettled`](/e/image_unsettled) | A file a prerendered page or a warmed preset names that the build couldn't make. |
-| [`image_mark_left`](/e/image_mark_left) | A prerendered image URL changed so the build can't find it, or made absolute at Kit's default origin. |
+| [`image_mark_left`](/e/image_mark_left) | A prerendered image URL changed so the build can't find it, made absolute at Kit's default origin, or used as a prerendered redirect's location. |
 | [`image_vercel_config`](/e/image_vercel_config) | adapter-vercel's `images` lacks or opens too much, or `vercel()` on another adapter. |
 | [`image_still_left_out`](/e/image_still_left_out) | Warning: the encoders can't make a moving image's still. |
 | [`image_remote_stale`](/e/image_remote_stale) | Warning: a remote image couldn't be asked again, so the build used its copy. |
