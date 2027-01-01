@@ -40,6 +40,8 @@ describe.skipIf(!ready)('found: a form left on a page as it navigates', () => {
 		process.env.SIM_APP = APP;
 		const { run } = await import('../../src/cli.ts');
 		const res = await run(SEED, PLAN.actions.length, Infinity, undefined, PLAN);
+		// (its steps name the link to /forms, then the link away from it)
+		expect(res.missed, 'the case it is for: a page with a form left by a link').toEqual([]);
 		expect(res.broken.filter((b) => signature(b) === '7a09309b1d')).toEqual([]);
 	}, 300_000);
 });
