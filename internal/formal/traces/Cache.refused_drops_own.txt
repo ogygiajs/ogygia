@@ -1,0 +1,30 @@
+Cache, with the planted bug refused_drops_own: a set refused for a newer value lets what its key held go
+It breaks SetsAnswered.
+
+1. It starts.
+     made = <<>>
+     ans = "none"
+     last = <<>>
+     uses = <<>>
+     held = <<>>
+     ended = FALSE
+2. Set.
+     made: <<>>
+       -> <<[k |-> 1, st |-> 1, pin |-> TRUE]>>
+     ans: "none"
+       -> "true"
+     uses: <<>>
+       -> <<1>>
+     held: <<>>
+       -> <<[v |-> 1, aged |-> FALSE]>>
+3. Set.
+     made: <<[k |-> 1, st |-> 1, pin |-> TRUE]>>
+       -> <<[k |-> 1, st |-> 1, pin |-> TRUE], [k |-> 1, st |-> 0, pin |-> TRUE]>>
+     ans: "true"
+       -> "false"
+     last: <<>>
+       -> <<[v |-> 1, why |-> "delete"]>>
+     uses: <<1>>
+       -> <<>>
+     held: <<[v |-> 1, aged |-> FALSE]>>
+       -> <<>>

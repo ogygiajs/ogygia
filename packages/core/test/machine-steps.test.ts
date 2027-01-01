@@ -22,6 +22,8 @@ const MACHINES: { graph: () => MachineGraph; taken: Record<string, string> }[] =
 			'idle -> fetching': '#fetch_html: a refresh, or a schedule that fires at once',
 			'armed -> idle': '#answered (an answer came another way), #server (nothing to fetch)',
 			'armed -> fetching': '#fetch_html: the schedule fired',
+			'armed -> failed':
+				'#fetch_failed, from #fetch_html: the schedule fired for an endpoint on another origin',
 			'fetching -> idle':
 				'#fetch_html (its answer), #bind (re-minted), #fetch_failed (an answer stands)',
 			'fetching -> retrying': '#fetch_failed: tries left, nothing on screen',

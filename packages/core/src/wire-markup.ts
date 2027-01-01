@@ -141,6 +141,7 @@ export type MarkKey =
 	| 'ogygiaGraphPreload'
 	| 'ogygiaHoles'
 	| 'ogygiaKeep'
+	| 'ogygiaNoscriptText'
 	| 'ogygiaNoKeep'
 	| 'ogygiaPage'
 	| 'ogygiaPageUnshipped'
@@ -162,6 +163,9 @@ export type MarkKey =
 export const OG_PREFIX = 'data-og-';
 /** Every `data-ogygia-*` name starts so: that namespace is ogygia's alone. */
 export const OGYGIA_PREFIX = 'data-ogygia-';
+/** On a held value's element the server painted (./region-parts/live-value.svelte.ts): the address
+ *  of the value it rendered, and `#` and its data version when it had one; empty for a value with
+ *  no address. */
 export const OG_BAKED = 'data-og-baked';
 /** On a region waiting on a visible wake that draws nothing, while the viewport watch has it
  *  (./runtime/blank.ts): the empty-region style gives it a box (./empty-region-style.ts). */
@@ -289,6 +293,8 @@ export const OGYGIA_GRAPH = 'data-ogygia-graph';
 export const OGYGIA_GRAPH_PRELOAD = 'data-ogygia-graph-preload';
 export const OGYGIA_HOLES = 'data-ogygia-holes';
 export const OGYGIA_KEEP = 'data-ogygia-keep';
+/** A `<noscript>`'s text, set aside while the runtime parses HTML with scripting off (runtime/html-sink.ts). */
+export const OGYGIA_NOSCRIPT_TEXT = 'data-ogygia-noscript-text';
 export const OGYGIA_NO_KEEP = 'data-ogygia-no-keep';
 export const OGYGIA_PAGE = 'data-ogygia-page';
 /** Rules builds: on the page seed, the `page.data` keys it leaves out (a JSON array). */
@@ -424,6 +430,7 @@ export const MARK: { readonly [K in MarkKey]: Mark } = {
 	ogygiaGraphPreload: { attr: OGYGIA_GRAPH_PRELOAD, by: 'page' },
 	ogygiaHoles: { attr: OGYGIA_HOLES, by: 'page' },
 	ogygiaKeep: { attr: OGYGIA_KEEP, by: 'page' },
+	ogygiaNoscriptText: { attr: OGYGIA_NOSCRIPT_TEXT, by: 'page' },
 	ogygiaNoKeep: { attr: OGYGIA_NO_KEEP, by: 'page' },
 	ogygiaPage: { attr: OGYGIA_PAGE, by: 'page' },
 	ogygiaPageUnshipped: { attr: OGYGIA_PAGE_UNSHIPPED, by: 'page' },

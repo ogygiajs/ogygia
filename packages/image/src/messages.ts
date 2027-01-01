@@ -101,9 +101,11 @@ export const IMAGE_ERRORS = {
 			absolute (\`new URL(laid.src, page.url)\` for an \`og:image\` or a feed) becomes the file at
 			Kit's prerender origin, which is what \`page.url\` names while a page prerenders: set
 			\`kit.prerender.origin\` to the site's origin (\`https://example.com\`), or the build cannot
-			know it. This URL was changed another way (escaped, or encoded into a query string), so the
-			build cannot find it. Write the URL as \`<Img>\` or \`getImage()\` gave it, or as an absolute
-			URL; encode it in the browser, not in the page.
+			know it. A URL changed another way (escaped, or encoded into a query string) cannot be
+			found. A prerendered redirect to an image URL cannot be mended either: Kit keeps its
+			location in the redirect list the adapter reads, which no plugin sees; link the image from a
+			page instead, or do not prerender the redirect. Write the URL as \`<Img>\` or
+			\`getImage()\` gave it, or as an absolute URL; encode it in the browser, not in the page.
 		`
 	},
 	image_watch_rebuild: {

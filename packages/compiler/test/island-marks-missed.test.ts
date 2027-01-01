@@ -167,6 +167,25 @@ describe('the client build checks the marks against what island code reached', (
 		);
 	});
 
+	test.each([
+		['forms', 'forms.js', true],
+		['navigation', 'navigation.js', true],
+		['stores', 'stores.js', true],
+		['state', 'state/index.js', true],
+		['environment', 'environment/index.js', false],
+		['paths', 'paths/index.js', false],
+		['env/public', 'env/public/index.js', false]
+	])(
+		"an island importing Kit's own $app/%s stops the build exactly when it reads the page",
+		(_, file, reads) => {
+			const { compiler, island, root } = app();
+			const kit = `${root}/node_modules/@sveltejs/kit/src/runtime/app/${file}`;
+			const check = () => compiler.check_island_marks(graph({ [island]: { imports: [kit] } }));
+			if (reads) expect(check).toThrow(/island_marks_missed[\s\S]*page/);
+			else expect(check).not.toThrow();
+		}
+	);
+
 	test('a build whose marks ship head and page checks nothing', () => {
 		const { compiler, island, root } = app(true);
 		compiler.program.runtime_marks.page = true;

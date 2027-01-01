@@ -71,7 +71,7 @@ export default defineConfig({
 
 ### The svelte config {#svelte-config}
 
-`preprocess()` returns the markdown preprocessor (or nothing, when markdown is off), and `extensions()` returns `['.svelte']` plus the markdown extensions. Neither takes options; both read what `content({ markdown })` set. Keep the rest of your config, such as your adapter, as it is. Kit has to load `svelte.config.js` after the plugin list is built, or they find nothing, and `content({ markdown })` then throws [`content_config_read_first`](/e/content_config_read_first).
+`preprocess()` returns the markdown preprocessor (or nothing, when markdown is off), and `extensions()` returns `['.svelte']` plus the markdown extensions. Neither takes options; both read what `content({ markdown })` set. Keep the rest of your config, such as your adapter, as it is. Kit has to load `svelte.config.js` after the plugin list is built, or they find nothing, and `content({ markdown })` then throws [`content_config_read_first`](/e/content_config_read_first). List `...preprocess()` before `vitePreprocess()`: Svelte runs each preprocessor in turn, so one listed first would read a code fence's `<script lang="ts">` or `<style lang="scss">` as code. A preprocessor with a script or style step listed before the markdown one stops the build with [`content_preprocess_order`](/e/content_preprocess_order).
 
 ```js title=svelte.config.js
 import adapter from '@sveltejs/adapter-auto';
@@ -80,7 +80,7 @@ import { preprocess, extensions } from '@ogygia/content/vite';
 
 export default {
   extensions: extensions(),
-  preprocess: [vitePreprocess(), ...preprocess()],
+  preprocess: [...preprocess(), vitePreprocess()],
   kit: { adapter: adapter() }
 };
 ```
