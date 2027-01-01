@@ -5561,6 +5561,26 @@
 			"reason": "a message's docs paragraph: constant prose, read by the docs build and the error page"
 		},
 		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_preprocess_order > text",
+			"reason": "a message's one line for the thrown error, built once when the svelte config lists a script or style preprocessor before markdown's"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_preprocess_order > details",
+			"reason": "a message's docs paragraph: constant prose, read by the docs build and the error page"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > check_preprocess_order",
+			"reason": "config time, once per build: reads vite-plugin-svelte's resolved options (a live plugin object, not cloneable) and walks the few preprocessor groups; test/content-preprocess-order.test.ts runs it"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > check_preprocess_order > find:0~ce293e",
+			"reason": "one plugin name compare per Vite plugin, once per build"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > check_preprocess_order > findIndex:0~5fd995",
+			"reason": "one group name compare per preprocessor group, once per build"
+		},
+		{
 			"id": "packages/devtools/src/devtools/session.ts > start_session > counting",
 			"reason": "browser only: the recording's console.error wrapper, one line counted (200 at most) and passed on, constant work per call; proven in packages/devtools/test/devtools-session-console.test.ts"
 		},

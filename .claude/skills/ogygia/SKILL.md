@@ -59,7 +59,7 @@ Marked on a component import: `import X from './X.svelte' with { … }`. A NAMED
 - `src/hooks.ts`: `export const transport = { ...ogygia.transport }` — needed only when a held region crosses the wire (remotes, live content).
 - `src/ogygia.d.ts`: `/// <reference types="ogygia/types" />` — or svelte-check flags `ogygia:*`. With content, add `/// <reference types="@ogygia/content/types" />` (the loader/code/md macro types).
 - **Features beyond regions are PLUGIN PACKAGES**, installed separately; each is a Vite plugin listed ONCE beside `ogygia()`: `plugins: [ogygia(), content(), flags(), federation(), router(), devtools(), sveltekit()]`, each factory from `'<package>/vite'` (`ogygia()` finds them there; one listed without `ogygia()` fails the build). `ogygia.handle()` runs every listed plugin's server half, the runtime boots its browser half. The page store is the exception: no Vite plugin, a value passed to the handle (`ogygia.handle({ postrender: store })`, see [Postrender](#postrender-the-page-store)). Packages: `@ogygia/content` (`content({ markdown, presets })`), `@ogygia/flags` (`flags()`, plus `flags.owner` in `ogygia.handle({ vary: { owners } })`), `@ogygia/postrender` (`postrender({ backend, edges, edgeOrigin })` from `'@ogygia/postrender'`, a server value), `@ogygia/federation` (`federation()`), `@ogygia/router` (`router()` — links the CSS of its pages), `@ogygia/devtools` (`devtools({ dock, profiler })`), plus `@ogygia/testing` (test helper, no plugin). All release at ogygia's version. A key `ogygia()` does not have (old ones like `plugins`, `content`, `freeze`, `devtools`, `regions` included) is a build error, `option_unknown`, that lists the keys it has.
-- Markdown: `plugins: [ogygia(), content({ markdown: {} }), sveltekit()]` in vite config; `extensions: extensions()` + `preprocess: [vitePreprocess(), ...preprocess()]` (both from `'@ogygia/content/vite'`) in **svelte.config.js** (never inline on `sveltekit()` — Kit would ignore svelte.config.js and hide them from svelte-check). No separate mdsvex plugin ever.
+- Markdown: `plugins: [ogygia(), content({ markdown: {} }), sveltekit()]` in vite config; `extensions: extensions()` + `preprocess: [...preprocess(), vitePreprocess()]` (both from `'@ogygia/content/vite'`) in **svelte.config.js** (never inline on `sveltekit()` — Kit would ignore svelte.config.js and hide them from svelte-check). No separate mdsvex plugin ever.
 - A server island (`render: 'deferred'`) that takes a loading snippet DECLARES it in its own props: `ogygiaFallback?: Snippet`. This is unavoidable ceremony — svelte-check/language-tools type the ORIGINAL source and ignore preprocessor output for diagnostics (probe-proven; do NOT attempt a preprocessor/type-rewrite workaround, it cannot work at this seam).
 - Production env: `ORIGIN` (server-island/command/form POSTs go through Kit CSRF), `OGYGIA_SECRET` (stable HMAC across deploys; required in practice for PPR so old static pages' holes keep verifying).
 - To wire an app, follow [Wire ogygia into an app](#wire-ogygia-into-an-app) below; for a docs site, [Scaffold a docs site](#scaffold-a-docs-site). An app gets this skill from its install: `node_modules/ogygia/skill/SKILL.md`, copied to `.claude/skills/ogygia/SKILL.md`.
@@ -88,7 +88,7 @@ export default defineConfig({
 });
 ```
 
-3. **The svelte config** (markdown only): `extensions()` and `preprocess()` from `'@ogygia/content/vite'`. Spread `...extensions()` into an `extensions` array that is there (or set `extensions: extensions()`), and keep the preprocessor that is there: `preprocess: [vitePreprocess(), ...preprocess()]`. The adapter is the app's own: keep its line. The file is `svelte.config.js`, or `svelte.config.ts` when the app has that one: make the same edits there, with its types. Done when both are spread in.
+3. **The svelte config** (markdown only): `extensions()` and `preprocess()` from `'@ogygia/content/vite'`. Spread `...extensions()` into an `extensions` array that is there (or set `extensions: extensions()`), and keep the preprocessor that is there: `preprocess: [...preprocess(), vitePreprocess()]`. The adapter is the app's own: keep its line. The file is `svelte.config.js`, or `svelte.config.ts` when the app has that one: make the same edits there, with its types. Done when both are spread in.
 
 ```js file=svelte.config.js
 import adapter from '@sveltejs/adapter-auto';
@@ -98,7 +98,7 @@ import { extensions, preprocess } from '@ogygia/content/vite';
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
 	extensions: extensions(),
-	preprocess: [vitePreprocess(), ...preprocess()],
+	preprocess: [...preprocess(), vitePreprocess()],
 	kit: { adapter: adapter() }
 };
 
@@ -148,7 +148,7 @@ import { extensions, preprocess } from '@ogygia/content/vite';
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
 	extensions: extensions(),
-	preprocess: [vitePreprocess(), ...preprocess()],
+	preprocess: [...preprocess(), vitePreprocess()],
 	compilerOptions: { experimental: { async: true } },
 	kit: { adapter: adapter(), experimental: { remoteFunctions: true } }
 };
