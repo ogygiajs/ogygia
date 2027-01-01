@@ -12190,23 +12190,23 @@
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry",
-			"reason": "the evict's second pass, per key its first pass reached: reads the key's entry from Workers KV and deletes it and its index keys; its input is the KV namespace, which does not clone or replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "the evict's second pass, per key its first pass reached: reads the key's entry from Workers KV and deletes it and its index keys; its input is the KV namespace, which does not clone or replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry > map:0~adcf77",
-			"reason": "the index keys of an entry the second pass drops: one key name per tag, constant work each; runs only when the entry that landed carries tags; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "the index keys of an entry the second pass drops: one key name per tag, constant work each; runs only when the entry that landed carries tags; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry > map:0~cbf763",
-			"reason": "one Workers KV delete per index key of an entry the second pass drops; its input is the KV namespace, which does not clone; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "one Workers KV delete per index key of an entry the second pass drops; its input is the KV namespace, which does not clone; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1",
-			"reason": "the evict's second pass, scheduled once per evict after KV_LAG_MS (KV's read lag) on the backend's scope; a timer callback with no replayable input; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "the evict's second pass, scheduled once per evict after KV_LAG_MS (KV's read lag) on the backend's scope; a timer callback with no replayable input; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1 > again",
-			"reason": "the evict's second pass itself: the first pass again over the same prefixes, then a drop per key it reached; reads and writes Workers KV, which does not replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+			"reason": "the evict's second pass itself: the first pass again over the same prefixes, then a drop per key it reached; reads and writes Workers KV, which does not replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict’s second pass, #3277)"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1 > catch:0~645194",
@@ -15635,6 +15635,10 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
 			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
+		},
+		{
+			"id": "packages/core/src/region-snippet.ts > make > thread_head > head:0~5a9bda > title:0~4eebb0",
+			"reason": "Svelte's title callback: its input is Svelte's server renderer, which does not clone; one push, constant work, once per live snippet with a title; proven in packages/core/test/region-snippet-title.test.ts (#2689)"
 		}
 	]
 }

@@ -55,8 +55,7 @@ export const DEVTOOLS_ERRORS = {
 	devtools_profiler_put_report_failed: {
 		text: (): string => 'store.putReport failed:',
 		details: (): string => prose`
-			Printed with \`OGYGIA_PROFILER_DEBUG\` set. The profiler's \`store\` failed to save a
-			report (the error follows the message). The report stays in memory, but is gone when the
+			The profiler's \`store\` failed to save a report (the error follows the message). The report stays in memory, but is gone when the
 			server restarts.
 		`
 	},

@@ -154,11 +154,14 @@ test.describe('the router off: a page refreshes its data in place', () => {
 		expect(errors).toEqual([]);
 	});
 
-	test.fixme('a waking snippet’s title takes the page title’s place (#2689)', async ({ page }) => {
+	test('a waking snippet’s head takes the page copy’s place: one title, one meta (#2689)', async ({
+		page
+	}) => {
 		expect(server, boot_error).toBeDefined();
 		await page.goto(`${BASE}/head-children`);
 		await expect(page.locator('ogygia-region:not([data-hydrated])')).toHaveCount(0);
 		await expect(page.locator('head title')).toHaveCount(1);
 		expect(await page.title()).toBe('Child head');
+		await expect(page.locator('head meta[name="child-head"]')).toHaveCount(1);
 	});
 });

@@ -88,7 +88,7 @@ When the plugin is included, behavior depends on the environment:
 | A build, for a visitor | Invisible. No launcher, no page measurements, and no server events in the HTML. The runtime still keeps its events in memory. | No secret: `/__profiler` returns a plain 404. A secret shorter than 16 bytes: the request passes through to your app. 16 bytes or more: protected by login. |
 | A build, in a browser that turned it on | The launcher appears, the dock code loads when you open it, and pages are measured from the start of each load. | Uses the same login. Once logged in, the dock's Profiler and Record tabs can talk to it. |
 
-Whenever `vite build` runs with the dock enabled, it prints [`devtools_on_in_build`](/e/devtools_on_in_build) once so a dock left on accidentally gets caught before shipping. Its advice (only including the plugin when `mode !== 'production'`) is the standard setup. If you intentionally keep the profiler in production, disable just the dock with `dock: mode !== 'production'` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 22). See [Profiler: login](/docs/devtools/profiler/production#login) for details on profiler authentication.
+Whenever `vite build` runs with the dock enabled, it prints [`devtools_on_in_build`](/e/devtools_on_in_build) once so a dock left on accidentally gets caught before shipping. Its advice (only including the plugin when `mode !== 'production'`) is the standard setup. If you intentionally keep the profiler in production, disable just the dock with `dock: mode !== 'production'`; the warning's details say so too. See [Profiler: login](/docs/devtools/profiler/production#login) for details on profiler authentication.
 
 ## First look
 
