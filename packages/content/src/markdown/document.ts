@@ -14,7 +14,7 @@ const EXPLICIT_ID = /^\{#([A-Za-z0-9_:-]+)\}$/;
 const WS_G = /\s+/g;
 const BRACE_OPEN_G = /\{/g;
 const BRACE_CLOSE_G = /\}/g;
-/** An `&` that starts no character reference: source text keeps the ones its author wrote. */
+// @why a character reference the author wrote, such as `&amp;` or `&#169;`, shows as its character in HTML, so only a bare `&` is escaped (test: test/markdown-overrides.test.ts › an entity written in an alt or a title shows as its character on)
 const LOOSE_AMP_G = /&(?!#\d{1,7};|#[xX][\da-fA-F]{1,6};|[A-Za-z][A-Za-z\d]{1,31};)/g;
 const LT_G = /</g;
 const PERMALINK_LABEL = `og-permalink-${random.uuid()}-`;
@@ -43,9 +43,6 @@ export function as_html_tag(markup: string): string {
 	return `{@html \`${markup.replace(TEMPLATE_SPECIAL_G, '\\$&')}\`}`;
 }
 
-/** Source text as inert markup: a bare `&` and `<` escaped, a character reference the author
- *  wrote kept as written, and braces as their references, so it shows as written and runs
- *  nothing. */
 function inert_text(text: string): string {
 	return escape_braces(text.replace(LOOSE_AMP_G, '&amp;').replace(LT_G, '&lt;'));
 }
@@ -152,8 +149,7 @@ function slot(node: NodeView, tag: string, alt: string | null): void {
 	if (code !== null) node.append('text', code);
 }
 
-/** A link's or image's title with its braces as their references: mdsvex writes it as written,
- *  and Svelte would run a `{…}` in it. */
+// @why mdsvex writes a title as written, and Svelte runs a `{…}` in an attribute (test: test/markdown-overrides.test.ts › braces in a title run nothing on)
 function inert_title(node: NodeView): void {
 	const title = node.attrs.title;
 	if (typeof title === 'string') node.attrs.title = escape_braces(title);
