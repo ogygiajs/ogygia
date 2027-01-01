@@ -277,6 +277,20 @@ export const CONTENT_BUILD_ERRORS = {
 			is built, or let \`sveltekit()\` load it.
 		`
 	},
+	content_preprocess_order: {
+		text: (a: { group: string }): string =>
+			`the svelte config lists the preprocessor '${a.group}' before the markdown preprocessor, so it reads markdown code fences as code: list \`...preprocess()\` first.`,
+		details: (): string => prose`
+			Svelte runs the svelte config's \`preprocess\` groups in order, each group's markup,
+			script and style steps before the next group starts. A group listed before the markdown
+			preprocessor (\`vitePreprocess()\`, most often) runs its script or style step on the raw
+			markdown, so a \`<style lang="scss">\` or \`<script lang="ts">\` that a code fence only
+			shows is compiled as if it were real: the build fails on a teaching snippet, or the page
+			shows the compiled text instead of what was written. List the markdown preprocessor first:
+			\`preprocess: [...preprocess(), vitePreprocess()]\`. The markdown file's own
+			\`<script>\` and \`<style>\` still go through \`vitePreprocess()\` after it.
+		`
+	},
 	content_markdown_extension_invalid: {
 		text: (a: { plugin: string }): string =>
 			`the Vite plugin '${a.plugin}' offers a markdown extension content cannot read.`,
