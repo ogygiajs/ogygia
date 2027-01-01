@@ -1,0 +1,20 @@
+CookieCarry, with the planted bug hit_skips_persist: a page store hit answers without asking the owners to persist, so a first visit served from the store never records the visitor's sticky arm
+It breaks PersistOnce.
+
+1. It starts.
+     made = <<>>
+     lines = {}
+     said = FALSE
+     plines = <<>>
+     answers = 0
+     rec = <<>>
+     last = [kind |-> "none"]
+     late = 0
+     calls = 0
+     owned = 0
+     later = {}
+2. Answer.
+     answers: 0
+       -> 1
+     last: [kind |-> "none"]
+       -> [kind |-> "answer"]

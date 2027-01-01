@@ -1,0 +1,18 @@
+KeyedRegistry, with the planted bug set_after_end: a set with an owner that already ended replaces what the key held, and nothing ever lets it go
+It breaks KeyHolds.
+
+1. It starts.
+     sets = <<>>
+     korder = <<>>
+     open = <<TRUE, TRUE>>
+     kv = <<0, 0>>
+2. End.
+     open: <<TRUE, TRUE>>
+       -> <<FALSE, TRUE>>
+3. Set.
+     sets: <<>>
+       -> <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> TRUE]>>
+     korder: <<>>
+       -> <<1>>
+     kv: <<0, 0>>
+       -> <<1, 0>>

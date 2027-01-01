@@ -89,6 +89,19 @@ bench(
 	}
 );
 
+// (an answer from a peer whose render read varies: each one's value, or null for per visitor)
+bench(
+	"a peer's answer that names the varies its render read, read as its document",
+	({ v }) => fragment_document(v) !== null,
+	{
+		setup: () => {
+			const reads: Record<string, string | null> = {};
+			for (let i = 0; i < 24; i++) reads[`flag@main:f${i}`] = i % 6 === 0 ? null : `v${i % 3}`;
+			return { v: { ...(answer(12, 40) as object), reads } };
+		}
+	}
+);
+
 bench(
 	'absolutize: a widget body with its island graph',
 	({ html }) => absolutize(html, ORIGIN).length,

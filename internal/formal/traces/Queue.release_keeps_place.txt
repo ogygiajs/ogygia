@@ -3,8 +3,11 @@ It leaves the design stuck.
 
 1. It starts.
      holding = 0
+     throws = <<FALSE, FALSE, FALSE>>
      line = <<>>
+     said = <<0, 0, 0>>
      pushed = <<>>
+     last = <<>>
      st = <<"new", "new", "new">>
      due = <<FALSE, FALSE, FALSE>>
      closed = FALSE

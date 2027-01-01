@@ -1,0 +1,53 @@
+Mailbox, with the planted bug throw_ends_drain: a queued handler that throws ends the drain, so the jobs queued after it never get the turn
+It breaks NothingStuck.
+
+1. It starts.
+     posted = <<>>
+     answer = <<"none", "none", "none">>
+     said = <<"none", "none", "none">>
+     pc = <<"new", "new", "new">>
+     waited = <<0, 0, 0>>
+     holder = 0
+     late = <<>>
+     queue = <<>>
+     started = <<>>
+     closed = FALSE
+     form = <<"post", "post", "post">>
+2. Post.
+     posted: <<>>
+       -> <<1>>
+     pc: <<"new", "new", "new">>
+       -> <<"running", "new", "new">>
+     holder: 0
+       -> 1
+     started: <<>>
+       -> <<1>>
+3. Post.
+     posted: <<1>>
+       -> <<1, 2>>
+     pc: <<"running", "new", "new">>
+       -> <<"running", "queued", "new">>
+     queue: <<>>
+       -> <<[h |-> 2, kind |-> "start"]>>
+     form: <<"post", "post", "post">>
+       -> <<"post", "throws", "post">>
+4. Post.
+     posted: <<1, 2>>
+       -> <<1, 2, 3>>
+     pc: <<"running", "queued", "new">>
+       -> <<"running", "queued", "queued">>
+     queue: <<[h |-> 2, kind |-> "start"]>>
+       -> <<[h |-> 2, kind |-> "start"], [h |-> 3, kind |-> "start"]>>
+5. Handler waits.
+     said: <<"none", "none", "none">>
+       -> <<"none", "reported", "none">>
+     pc: <<"running", "queued", "queued">>
+       -> <<"waiting", "threw", "queued">>
+     waited: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     holder: 1
+       -> 0
+     queue: <<[h |-> 2, kind |-> "start"], [h |-> 3, kind |-> "start"]>>
+       -> <<[h |-> 3, kind |-> "start"]>>
+     started: <<1>>
+       -> <<1, 2>>

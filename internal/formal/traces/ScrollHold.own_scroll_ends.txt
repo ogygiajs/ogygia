@@ -1,0 +1,27 @@
+ScrollHold, with the planted bug own_scroll_ends: the scroll the hold made itself on a page too short to reach the saved place is heard as the app's, and ends the hold before the page lays out
+It breaks EndsOnlyWhen.
+
+1. It starts.
+     room = 1
+     at = "clamp"
+     y = "clamp"
+     why = ""
+     open = TRUE
+     zero = FALSE
+     frame = FALSE
+     scrolled = TRUE
+     left = FALSE
+     visitor = FALSE
+     resized = FALSE
+     anchor = "off"
+     asleep = {"r1"}
+     rounds = 0
+2. Scroll.
+     why: ""
+       -> "scroll"
+     open: TRUE
+       -> FALSE
+     scrolled: TRUE
+       -> FALSE
+     anchor: "off"
+       -> "on"

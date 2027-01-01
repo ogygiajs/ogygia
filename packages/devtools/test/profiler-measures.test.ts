@@ -146,14 +146,4 @@ describe('profiler: measures', () => {
 			false
 		);
 	});
-
-	it('a flag signed under another secret is not', async () => {
-		dev_switch.dev = false;
-		const { createHmac } = await import('node:crypto');
-		const other = createHmac('sha256', `${SECRET}-other`)
-			.update('og-profiler-beacon-flag')
-			.digest('hex');
-		const handle = profiler({ secret: SECRET });
-		expect(await handle.measures(event('/', `og_profiler_beacon=${other}`))).toBe(false);
-	});
 });

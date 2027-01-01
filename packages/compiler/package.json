@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/compiler",
-	"version": "0.17.1",
+	"version": "0.19.4",
 	"description": "The compiler of ogygia (SSR islands for SvelteKit): the region transform, the build's link step and the Vite plugin",
 	"keywords": [
 		"compiler",
@@ -68,7 +68,7 @@
 	"scripts": {
 		"build": "node scripts/virtual-types.ts && tsdown",
 		"test": "vitest run",
-		"check": "tsc --noEmit && tsc -p test && vitest run",
+		"check": "tsrs --noEmit && tsrs -p test && vitest run",
 		"prepublishOnly": "pnpm run build && pnpm run verify:package",
 		"verify:package": "node ../core/scripts/verify-package.ts ."
 	},
@@ -76,9 +76,8 @@
 		"@jridgewell/remapping": "catalog:",
 		"@ogygia/machine": "workspace:^",
 		"devalue": "catalog:",
-		"estree-walker": "^3.0.3",
+		"estree-walker": "catalog:",
 		"magic-string": "catalog:",
-		"micromark": "catalog:",
 		"tinyglobby": "^0.2.17"
 	},
 	"devDependencies": {
@@ -88,14 +87,15 @@
 		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"@types/node": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"fast-check": "catalog:",
 		"jsdom": "catalog:",
 		"mdsvex": "catalog:",
+		"ogygia-internal-macros": "workspace:*",
 		"rolldown": "catalog:",
-		"sass-embedded": "^1.104.1",
+		"sass-embedded": "catalog:",
 		"svelte": "catalog:",
 		"tsdown": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:"

@@ -40,10 +40,10 @@ let { name, rows } = $props();
 
 ## Build steps
 
-1. **Preprocess.** At the start of the build, every `.svelte` file under `src` is run through your preprocessors, which turn its `<script lang="ts">` into JavaScript.
-2. **Strip the markup.** Svelte's parser reads the file once more, as TypeScript, and every type-only part of the template is cut out ([Markup stripping](/docs/tsdown-plugin-svelte/strip-markup-ts)). `lang="ts"` is removed from each script. A relative `./x.ts` import, static, dynamic or in a JSDoc `import()` type, becomes `./x.js`, the built module beside it, the way tsdown rewrites your `.ts` sources.
-3. **Emit.** The result is emitted as a build asset at the same path under `out`, and each `.css` file under `src` is emitted as it is. Emitted assets, unlike files written to disk, survive tsdown's `clean`.
-4. **Types.** After the bundle is written, svelte2tsx generates declarations for everything under `src` into a scratch folder, and only the `*.svelte.d.ts` files are copied next to the components, with the same `./x.ts` to `./x.js` rewrite. Declarations svelte2tsx makes for your `.ts` files are thrown away: those are tsdown's.
+1. *Preprocess.* At the start of the build, every `.svelte` file under `src` is run through your preprocessors, which turn its `<script lang="ts">` into JavaScript.
+2. *Strip the markup.* Svelte's parser reads the file once more, as TypeScript, and every type-only part of the template is cut out ([Markup stripping](/docs/tsdown-plugin-svelte/strip-markup-ts)). `lang="ts"` is removed from each script. A relative `./x.ts` import, static, dynamic or in a JSDoc `import()` type, becomes `./x.js`, the built module beside it, the way tsdown rewrites your `.ts` sources.
+3. *Emit.* The result is emitted as a build asset at the same path under `out`, and each `.css` file under `src` is emitted as it is. Emitted assets, unlike files written to disk, survive tsdown's `clean`.
+4. *Types.* After the bundle is written, svelte2tsx generates declarations for everything under `src` into a scratch folder, and only the `*.svelte.d.ts` files are copied next to the components, with the same `./x.ts` to `./x.js` rewrite. Declarations svelte2tsx makes for your `.ts` files are thrown away: those are tsdown's.
 
 What ships is a `.svelte` file with plain JavaScript in its script, no TypeScript in its template, and its styles as written. Your users' Svelte compiles it like any component in their own app.
 

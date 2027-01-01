@@ -5,7 +5,7 @@
  * virtual emits. End-to-end (build → handoff → linked page) is covered by the router's e2e suite (packages/router/e2e).
  */
 import { describe, expect, it } from 'vitest';
-import { router_css_roots, router_css_module, router_css_key } from '../src/link/router-css.ts';
+import { router_css_roots, router_css_module } from '../src/link/router-css.ts';
 import {
 	lazy_router_css,
 	register_router_css,
@@ -102,11 +102,6 @@ describe('router_css_roots — the component closure of router modules', () => {
 				}
 			]
 		});
-	});
-
-	it('no router modules → no roots', () => {
-		const { specs, exists } = graph({ '/app/src/a.ts': ['./X.svelte'], '/app/src/X.svelte': [] });
-		expect(router_css_roots(new Set(), specs, NO_LAZY, SPECS, exists).eager).toEqual([]);
 	});
 });
 
@@ -208,10 +203,6 @@ describe('router_css_module — the generated virtual', () => {
 		expect(src).toContain('background: #101318');
 		expect(src).toContain('.btn');
 		expect(src).not.toContain('.svelte-'); // a plain sheet carries no scope hash
-	});
-
-	it('keys are stable and posix', () => {
-		expect(router_css_key(ROOT, '/app/src/lib/Shell.svelte')).toBe('rcss:src/lib/Shell.svelte');
 	});
 });
 

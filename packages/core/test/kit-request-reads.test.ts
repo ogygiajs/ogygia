@@ -60,7 +60,7 @@ describe("what ogygia reads of Kit's live request", () => {
 		expect(kit_request_event()).toBeNull();
 		expect(requestEvent()).toBeNull();
 		expect(current_request()).toBeUndefined();
-		expect(kit_page_facts_tail()).toBe('');
+		expect(kit_page_facts_tail(null)).toBe('');
 		expect(() => record_ctx('k', 1)).not.toThrow();
 		expect(() => record_page({ data: {} }, false)).not.toThrow();
 	});

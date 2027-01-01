@@ -1,0 +1,35 @@
+Cache, with the planted bug mru_first: past `max` the most recently used goes first
+It breaks LeastRecentFirst.
+
+1. It starts.
+     made = <<>>
+     ans = "none"
+     last = <<>>
+     uses = <<>>
+     held = <<>>
+     ended = FALSE
+2. Set.
+     made: <<>>
+       -> <<[k |-> 2, st |-> 0, pin |-> FALSE]>>
+     ans: "none"
+       -> "true"
+     uses: <<>>
+       -> <<2>>
+     held: <<>>
+       -> <<[v |-> 1, aged |-> FALSE]>>
+3. Set.
+     made: <<[k |-> 2, st |-> 0, pin |-> FALSE]>>
+       -> <<[k |-> 2, st |-> 0, pin |-> FALSE], [k |-> 3, st |-> 0, pin |-> FALSE]>>
+     uses: <<2>>
+       -> <<2, 3>>
+     held: <<[v |-> 1, aged |-> FALSE]>>
+       -> <<[v |-> 1, aged |-> FALSE], [v |-> 2, aged |-> FALSE]>>
+4. Set.
+     made: <<[k |-> 2, st |-> 0, pin |-> FALSE], [k |-> 3, st |-> 0, pin |-> FALSE]>>
+       -> <<[k |-> 2, st |-> 0, pin |-> FALSE], [k |-> 3, st |-> 0, pin |-> FALSE], [k |-> 1, st |-> 0, pin |-> TRUE]>>
+     last: <<>>
+       -> <<[v |-> 2, why |-> "size"]>>
+     uses: <<2, 3>>
+       -> <<2, 1>>
+     held: <<[v |-> 1, aged |-> FALSE], [v |-> 2, aged |-> FALSE]>>
+       -> <<[v |-> 1, aged |-> FALSE], [v |-> 3, aged |-> FALSE]>>

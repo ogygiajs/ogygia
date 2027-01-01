@@ -60,6 +60,24 @@ function chunked(defs: (ElementRewrite | PageRewrite)[], event = event_of()) {
 }
 
 describe('element rewrites: what goes to render', () => {
+	it('a matched element written in upper case, with an upper-case attribute and end tag, goes to render, alone in its chunk or beside one in lower case, and by a list of names in any case (#2814)', async () => {
+		for (const [match, body] of [
+			['demo-', '<DEMO-CARD>a</DEMO-CARD>'],
+			['demo-', '<DEMO-CARD TITLE="t">a</DEMO-CARD>'],
+			['demo-', '<Demo-Card>a</Demo-Card><demo-card>b</demo-card>'],
+			[['DEMO-CARD'], '<demo-CARD>a</demo-CARD>']
+		] as const) {
+			const seen: RewriteElement[][] = [];
+			const { chunk, failed } = chunked([{ ...scoped(seen), match }]);
+			await chunk(doc(body));
+			expect(
+				seen.flat().map((el) => el.name),
+				body
+			).toEqual(body.includes('<demo-card>') ? ['demo-card', 'demo-card'] : ['demo-card']);
+			expect(failed, body).toEqual([]);
+		}
+	});
+
 	it('only the outermost match goes, with marks numbered from 0, and equal elements render once', async () => {
 		const seen: RewriteElement[][] = [];
 		const { chunk } = chunked([scoped(seen)]);
@@ -320,12 +338,21 @@ describe('element rewrites: what goes to render', () => {
 });
 
 describe('element rewrites: the restore', () => {
+	it('a page rewrite that saw </body> in an earlier chunk puts the restorer in the body slot of the whole page it sends at the end (#2548)', async () => {
+		const { chunk } = chunked([scoped(), { page: (html: string) => html }]);
+		const first = await chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+		expect(first).toEqual({ html: '', head: '', body: '' });
+		const last = await chunk('\n', { body: false, done: true });
+		expect(last.body).toBe(RESTORER_SCRIPT);
+		expect(last.html).not.toContain(RESTORER_SCRIPT);
+	});
+
 	it('the chunk that restored something carries the restorer before </body>; its sheets go to the head', async () => {
 		const { chunk } = chunked([scoped()]);
 		const out = await chunk(doc(island('<demo-card>a</demo-card>')));
 		expect(out.body).toBe(RESTORER_SCRIPT);
 		expect(out.head).toBe(
-			'<template data-og-head="demo-card.shadow"><style>b{color:red}</style></template>'
+			'<template data-og-head="demo-card.shadow" data-og-owner="f1"><style>b{color:red}</style></template>'
 		);
 		expect(out.html).toContain('og-shadow="demo-card.shadow"');
 	});
@@ -488,6 +515,17 @@ describe('element rewrites: the restore', () => {
 			}
 		}
 	);
+
+	it('a chunk that starts in the rest of an element whose start tag the last chunk cut and ends inside another says both split (#2815)', async () => {
+		const { chunk, failed } = chunked([scoped()]);
+		await chunk('<!doctype html><html><head></head><body><p><', { done: false });
+		await chunk('demo-a>a</demo-a><demo-b>b', { done: false });
+		await chunk('</demo-b></body></html>');
+		expect(failed.map((f) => `${f.code} ${f.name}`).sort()).toEqual([
+			'rewrite_element_split demo-a',
+			'rewrite_element_split demo-b'
+		]);
+	});
 
 	it('a host whose own root comes in the next chunk is said as split and left as written; the host in that root renders with its plan (#2544)', async () => {
 		const { chunk, failed } = chunked([scoped()]);
@@ -847,7 +885,7 @@ describe('element rewrites: failures cost only the element', () => {
 	it('rule_rewrite_outside_unplaced: something to write outside templates with no element it is for is said with the rule’s code, not dropped quietly', () => {
 		new Outside({ outside: '' } as never, {
 			spans: [],
-			split: null,
+			splits: [],
 			safe: true,
 			frees: [],
 			refused: []
@@ -869,11 +907,13 @@ describe('element rewrites: failures cost only the element', () => {
 			shadow: false,
 			template: false,
 			inert: false,
+			owner: '',
+			late: false,
 			failed: null
 		};
 		const outside = new Outside({ outside: '<meta name="w">' } as never, {
 			spans: [span],
-			split: null,
+			splits: [],
 			safe: true,
 			frees: [html.indexOf('</template>') + 11],
 			refused: []
@@ -999,7 +1039,7 @@ describe('sheet attributes', () => {
 		render: (els) => els.map((el) => ({ html: fake_scoped(el.html), sheets }) as RewriteResult)
 	});
 
-	it('are written on the sheet’s tag after its key, values escaped, on a page <style> and a shadow <template> alike', async () => {
+	it('are written on the sheet’s tag after its key and owner, values escaped, on a page <style> and a shadow <template> alike', async () => {
 		const { chunk, failed } = chunked([
 			with_sheets([
 				{ key: 'p', css: 'a{}', scope: 'page', attrs: { nonce: 'a"b&c', media: 'screen' } },
@@ -1009,9 +1049,11 @@ describe('sheet attributes', () => {
 		const out = await chunk(doc(island('<demo-card>a</demo-card>')));
 		expect(failed).toEqual([]);
 		expect(out.head).toContain(
-			'<style data-og-head="p" nonce="a&quot;b&amp;c" media="screen">a{}</style>'
+			'<style data-og-head="p" data-og-owner="f1" nonce="a&quot;b&amp;c" media="screen">a{}</style>'
 		);
-		expect(out.head).toContain('<template data-og-head="s" data-lib="x<y"><style>b{}</style>');
+		expect(out.head).toContain(
+			'<template data-og-head="s" data-og-owner="f1" data-lib="x<y"><style>b{}</style>'
+		);
 	});
 
 	it('the first sheet of a key wins, attributes and all', async () => {
@@ -1022,7 +1064,7 @@ describe('sheet attributes', () => {
 			])
 		]);
 		const out = await chunk(doc(island('<demo-card>a</demo-card>')));
-		expect(out.head).toBe('<style data-og-head="p" media="print">a{}</style>');
+		expect(out.head).toBe('<style data-og-head="p" data-og-owner="f1" media="print">a{}</style>');
 	});
 
 	for (const [attrs, reason] of [
@@ -1062,6 +1104,43 @@ describe('sheet attributes', () => {
 		expect(r.failed).toEqual([
 			{ name: 'demo-card', error: expect.stringContaining('cannot carry the attribute "onclick"') }
 		]);
+	});
+});
+
+describe('sheet owners (#2582)', () => {
+	const asks = (sheets: unknown): ElementRewrite => ({
+		match: 'demo-',
+		render: (els) => els.map((el) => ({ html: fake_scoped(el.html), sheets }) as RewriteResult)
+	});
+	const PAGE = { key: 'p', css: 'a{}', scope: 'page' as const };
+	const region = (fp: string, inner: string) =>
+		`<ogygia-region entry="./a.js" data-og-fp="${fp}">${inner}</ogygia-region>`;
+
+	it('a sheet only regions ask for names their outermost islands, so a navigation that keeps them keeps it', async () => {
+		const { chunk } = chunked([asks([PAGE, SHEET])]);
+		const out = await chunk(
+			doc(
+				region('f1', region('f9', '<demo-card>a</demo-card>')) +
+					region('f2', '<demo-card>b</demo-card>')
+			)
+		);
+		expect(out.head).toContain('<style data-og-head="p" data-og-owner="f1 f2">a{}</style>');
+		expect(out.head).toContain('<template data-og-head="demo-card.shadow" data-og-owner="f1 f2">');
+	});
+
+	it('a sheet the page asks for outside every region names no owner: the page owns it', async () => {
+		const { chunk } = chunked([asks([PAGE])]);
+		const out = await chunk(
+			doc(`${region('f1', '<demo-card>a</demo-card>')}<demo-card>b</demo-card>`)
+		);
+		expect(out.head).toContain('<style data-og-head="p">a{}</style>');
+		expect(out.head).not.toContain('data-og-owner');
+	});
+
+	it('a sheet attribute cannot name an owner itself', async () => {
+		const { chunk, failed } = chunked([asks([{ ...PAGE, attrs: { 'data-og-owner': 'f7' } }])]);
+		await chunk(doc(region('f1', '<demo-card>a</demo-card>')));
+		expect(failed.map((f) => f.code)).toEqual(['rewrite_element_failed']);
 	});
 });
 

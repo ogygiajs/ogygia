@@ -1,0 +1,19 @@
+BatchAsk, with the planted bug context_before_handles: a read resolves the adapter's context before asking whether the adapter handles its flag, so a flag no vendor decides waits on a CDP call
+It breaks HandlesFirst.
+
+1. It starts.
+     ctx = 0
+     cur = 1
+     bt = "idle"
+     out = 0
+     spentcall = FALSE
+     rd = <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     late = FALSE
+     calls = <<0, 0, 0, 0>>
+     ended = FALSE
+     budget = "unset"
+2. Read.
+     ctx: 0
+       -> 1
+     rd: <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "answered", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "floor"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>

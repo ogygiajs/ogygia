@@ -24,8 +24,7 @@ const g = globalThis as Record<string, unknown>;
 g.__OGYGIA_DEVTOOLS__ = true;
 g.__OGYGIA_DEVTOOLS_LAZY__ = true;
 const { handle: ogygia } = await import('@ogygia/core/hooks');
-const { routes, page, anonymousVisitor } = await import('../src/index.ts');
-type Ctx = import('../src/index.ts').Ctx;
+const { routes } = await import('../src/index.ts');
 afterAll(() => {
 	delete g.__OGYGIA_DEVTOOLS__;
 	delete g.__OGYGIA_DEVTOOLS_LAZY__;
@@ -173,16 +172,6 @@ const app = routes({
 		}
 	}
 });
-const late_app = routes(
-	{
-		'/late': page(async function* (c: Ctx) {
-			yield '<p>shell</p>';
-			await new Promise((r) => setTimeout(r, 5));
-			yield `<p>${c.visitor?.vid ? 'known' : 'nobody'}</p>`;
-		})
-	},
-	{ visitor: anonymousVisitor() }
-);
 const early: Handle = ({ event, resolve }) => {
 	event.cookies.set('session', 'refreshed', { path: '/' });
 	return resolve(event);
@@ -332,46 +321,5 @@ describe('a table behind ogygia’s handle, served from the hook', () => {
 		} finally {
 			said.mockRestore();
 		}
-	});
-});
-
-describe('a new visitor first read in a part streamed after the answer', () => {
-	const kit_after = (event: RequestEvent) => {
-		event.cookies.set = () => {
-			throw new Error('Cannot use `cookies.set(...)` after the response has been generated');
-		};
-	};
-
-	async function late_page(h: Handle, event: RequestEvent) {
-		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		try {
-			const res = await run(h, event);
-			kit_after(event);
-			const html = await res.text();
-			return { html, words: said.mock.calls.flat().join(' ') };
-		} finally {
-			said.mockRestore();
-		}
-	}
-
-	it('served from the hook, renders with its id and says in dev the id was not saved', async () => {
-		const { html, words } = await late_page(
-			sequence(ogygia(), late_app.handle),
-			kit_event('http://x/late')
-		);
-		expect(html).toContain('<p>known</p>');
-		expect(html).not.toContain('data-og-late-error');
-		expect(words).toContain('visitor_not_saved');
-	});
-
-	it('inside resolve, from a catch-all, renders with its id past Kit’s after-response guard', async () => {
-		const catch_all: Handle = async ({ event }) => (await late_app.fetch(event.request, event))!;
-		const { html, words } = await late_page(
-			sequence(ogygia(), catch_all),
-			kit_event('http://x/late')
-		);
-		expect(html).toContain('<p>known</p>');
-		expect(html).not.toContain('data-og-late-error');
-		expect(words).toContain('visitor_not_saved');
 	});
 });

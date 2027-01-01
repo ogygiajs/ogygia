@@ -16,8 +16,9 @@ const { code_url_or_refuse } = await import('../src/runtime/code-origins.ts');
 
 const failed = (url: string) =>
 	new TypeError(`Failed to fetch dynamically imported module: ${url}`);
-/** The timeline's entry for each URL (none: never landed). */
-const entries = new Map<string, number>();
+/** The timeline's entry for each URL (none: never landed; `undefined`: timed as WebKit does, a
+ *  response start and no status). */
+const entries = new Map<string, number | undefined>();
 
 beforeEach(() => {
 	vi.stubGlobal('location', new URL('https://shop.test/cart'));
@@ -25,9 +26,13 @@ beforeEach(() => {
 	entries.clear();
 	vi.spyOn(performance, 'getEntriesByName').mockImplementation(
 		(name) =>
-			(entries.has(name)
-				? [{ responseStatus: entries.get(name), responseStart: 1 }]
-				: []) as unknown as PerformanceEntryList
+			(!entries.has(name)
+				? []
+				: entries.get(name) === undefined
+					? [{ responseStart: 1 }]
+					: [
+							{ responseStatus: entries.get(name), responseStart: 1 }
+						]) as unknown as PerformanceEntryList
 	);
 });
 afterEach(() => {
@@ -57,6 +62,17 @@ describe('import_file', () => {
 		import_code.mockRejectedValue(error);
 		await expect(import_file(url)).rejects.toBe(error);
 		expect(import_code).toHaveBeenCalledTimes(1);
+	});
+
+	it('a failed download timed as WebKit does (a response start, no status) is the caller’s, as a 404 is: never asked for again, and no status asked of the server', async () => {
+		const url = code_url_or_refuse('https://shop.test/_app/immutable/chunks/webkit-came.js');
+		entries.set(url, undefined);
+		const fetched = vi.spyOn(globalThis, 'fetch');
+		const error = failed(url);
+		import_code.mockRejectedValue(error);
+		await expect(import_file(url)).rejects.toBe(error);
+		expect(import_code).toHaveBeenCalledTimes(1);
+		expect(fetched).not.toHaveBeenCalled();
 	});
 
 	it('a module that threw is not asked for again, and its caller hears at once', async () => {

@@ -1,0 +1,28 @@
+HydrateDrain, with the planted bug rest_first: a drain gives a turn out of the viewport while one in it waits
+It breaks ViewportFirst.
+
+1. It starts.
+     loading = <<FALSE, FALSE>>
+     on = <<TRUE, TRUE>>
+     waited = <<FALSE, FALSE>>
+     vis = <<"unknown", "unknown">>
+     drainer = "idle"
+     timer = FALSE
+     turn = <<"none", "none">>
+2. Asks.
+     drainer: "idle"
+       -> "queued"
+     turn: <<"none", "none">>
+       -> <<"queued", "none">>
+3. Asks.
+     turn: <<"queued", "none">>
+       -> <<"queued", "queued">>
+4. Seen.
+     vis: <<"unknown", "unknown">>
+       -> <<"in", "unknown">>
+5. Seen.
+     vis: <<"in", "unknown">>
+       -> <<"in", "out">>
+6. Owed by.
+     turn: <<"queued", "queued">>
+       -> <<"queued", "given">>

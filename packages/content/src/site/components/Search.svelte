@@ -1,12 +1,6 @@
 <script lang="ts" module>
-	import { flights, STALE } from '@ogygia/machine';
-	import { download, import_again } from '@ogygia/core/internal/instruments';
-
-	const palette = flights({
-		name: 'search palette',
-		run: import_again(() => import('./SearchPalette.svelte')),
-		retry: download
-	});
+	import { STALE } from '@ogygia/machine';
+	import { palette } from './palette-load.ts';
 </script>
 
 <!--

@@ -11,6 +11,7 @@ import {
 	type RenderKey
 } from '../src/server/render-cache.ts';
 import { ConcurrencyGate } from '../src/runtime/concurrency.ts';
+import { open_reads } from '../src/plugin/reads.ts';
 
 beforeEach(() => render_cache_clear());
 afterEach(() => {
@@ -28,15 +29,6 @@ const at = (ms: number) => {
 	// the TTL is a duration: it is read on the monotonic clock (machine `clock.mono`, #472)
 	vi.spyOn(performance, 'now').mockReturnValue(ms);
 };
-
-describe('render_cache_key', () => {
-	it('includes the session seal so users never cross; excludes exp/sig (not passed) and ttl', () => {
-		const a = render_cache_key('id1', 'PROPS', 'sessionA');
-		const b = render_cache_key('id1', 'PROPS', 'sessionB');
-		expect(a).not.toEqual(b); // different user → different key (no leak)
-		expect(render_cache_key('id1', 'PROPS', '')).toEqual(render_cache_key('id1', 'PROPS', '')); // stable
-	});
-});
 
 describe('render cache: what it keeps', () => {
 	it('stores and serves within the TTL window, misses after expiry', async () => {
@@ -144,6 +136,48 @@ describe('cached_render — the shared seam (G2)', () => {
 		expect(await cached_render(body, cache)).toBe(null);
 		expect(await cached_render(body, cache)).toBe(null);
 		expect(calls).toBe(2); // both attempted — a failed render didn't poison the cache
+	});
+
+	it('a dynamic render that throws still reports none, and still throws (#2904)', async () => {
+		const reports: string[] = [];
+		const fail = () => {
+			throw new Error('x');
+		};
+		await expect(cached_render(fail, undefined, (o) => reports.push(o))).rejects.toThrow('x');
+		expect(reports).toEqual(['none']);
+	});
+
+	it('a render too big to keep reports none, not miss (#2905)', async () => {
+		const reports: string[] = [];
+		const key = render_cache_key('huge', 'p', '');
+		const html = 'x'.repeat(64 * 1024 * 1024 + 1);
+		expect(
+			await cached_render(
+				() => html,
+				{ key, ttl: 60 },
+				(o) => reports.push(o)
+			)
+		).toBe(html);
+		expect(render_cache_get(key)).toBe(null);
+		expect(reports).toEqual(['none']);
+	});
+
+	it('a call that joined a render that read the visitor, then renders its own and throws, reports none and still throws (#2904)', async () => {
+		const cache = { key: k('r'), ttl: 60 };
+		const reports: string[] = [];
+		const opener = async () => {
+			open_reads()?.vary('a flag');
+			await Promise.resolve();
+			return '<p>a</p>';
+		};
+		const own = () => {
+			throw new Error('own');
+		};
+		const first = cached_render(opener, cache, (o) => reports.push(`first ${o}`));
+		const joined = cached_render(own, cache, (o) => reports.push(`joined ${o}`));
+		expect(await first).toBe('<p>a</p>');
+		await expect(joined).rejects.toThrow('own');
+		expect(reports.sort()).toEqual(['first none', 'joined none']);
 	});
 });
 

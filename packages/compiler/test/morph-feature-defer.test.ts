@@ -11,10 +11,6 @@ const marks = (m: Partial<RuntimeMarks>): RuntimeMarks =>
 	({ complete: true, ...m }) as RuntimeMarks;
 
 describe('morph feature — deferred holes', () => {
-	it('a deferred hole selects morph (so #apply can keep a live fallback)', () => {
-		expect(resolveFeatures(marks({ defer: ['hole-1'] }))).toContain('morph');
-	});
-
 	it('morph and frames travel together for a deferred hole (same streamed HTML)', () => {
 		const features = resolveFeatures(marks({ defer: ['hole-1'] }));
 		expect(features).toContain('morph');

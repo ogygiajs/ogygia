@@ -28,19 +28,22 @@ function remote_event(path = '/p/alpha'): RequestEvent {
 	} as unknown as RequestEvent;
 }
 
+const reads_on = (path: string): string[] =>
+	(server_rules.broken().find((b) => b.code === 'rule_hole_page_read_unpredicted')?.detail ?? '')
+		.split('; ')
+		.filter((read) => read.endsWith(` on ${path}`));
+
 describe('a render whose page look-up the build skipped', () => {
 	it('reads no page.data key, or a rule breaks naming the key and the page', async () => {
 		const event = remote_event();
 		await prepare_render_page(event, undefined, false);
 		const page = render_page({}, event)! as { data: Record<string, unknown> };
-		expect(server_rules.broken()).toEqual([]);
+		expect(reads_on('/p/alpha')).toEqual([]);
 		// (a thenable check is no read)
 		expect((page.data as { then?: unknown }).then).toBeUndefined();
 		expect(page.data.user).toBeUndefined();
 		await tick();
-		expect(server_rules.broken()).toEqual([
-			{ code: 'rule_hole_page_read_unpredicted', detail: 'page.data.user on /p/alpha' }
-		]);
+		expect(reads_on('/p/alpha')).toEqual(['page.data.user on /p/alpha']);
 	});
 
 	it('reads no page.params or page.route either (only the look-up gives them), or a rule breaks', async () => {

@@ -4,7 +4,7 @@
  * side by side after every action: the document at rest, the lifecycle and ogygia events each
  * document heard, the machine steps it took, the requests it made, and what it said. A difference
  * is a gap in the fake browser (fixed in the simulator, test first) or a bug the fake browser hid
- * (filed). internal/notes/dst.md "The differential".
+ * (filed).
  *
  *   node --experimental-vm-modules src/differ.ts [--app <dir>] [--from 1] [--runs 10] [--steps 8]
  *     [--browsers chromium,firefox,webkit] [--out <dir>] [--jobs 4]
@@ -21,7 +21,20 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { E2E_BUILD_ENV } from '@ogygia/tooling/e2e/build.ts';
 import type { Observed, Seen, TabSeen } from '@ogygia/tooling/e2e/sim-observe.ts';
+import { BUILD_IDS, SIM_SECRET } from './builds.ts';
+
+/** The env of the one build both sides play: the simulator's `.svelte-kit` and the browsers'
+ *  `.svelte-kit-e2e` differ only in where Kit writes them. It is the build a calm run reads
+ *  (`cli.ts`: the first build id) under the secret its servers hold, so every content hash, the
+ *  key a prerendered hole is signed with and what `Counter` renders as `data-build` read the same
+ *  on both. */
+export const PLAYED_BUILD_ENV: Readonly<Record<string, string>> = {
+	OGYGIA_RULES: '1',
+	VITE_SIM_BUILD: BUILD_IDS[0],
+	OGYGIA_SECRET: SIM_SECRET
+};
 
 /** One way the simulator's run and a browser's differ. */
 export interface Difference {
@@ -314,12 +327,16 @@ function main(): void {
 			}).status === 0;
 		// (`--reuse`: the simulator's runs already in `--out`, played in more browsers)
 		if (!process.argv.includes('--reuse')) {
-			console.log(`[differ] the simulator: ${runs} calm seeds from ${from}, ${steps} actions`);
+			console.log(`[differ] building ${basename(app)} for the simulator`);
+			if (!sh(app, 'node node_modules/vite/bin/vite.js build', PLAYED_BUILD_ENV))
+				failed.push(`the build the simulator plays on failed (differ.log)`);
+			else console.log(`[differ] the simulator: ${runs} calm seeds from ${from}, ${steps} actions`);
 			// (a seed's finding exits non-zero too: what was written is what counts, below)
 			if (
+				failed.length === 0 &&
 				!sh(
 					sim,
-					`nice -n 10 node --experimental-vm-modules --no-warnings src/cli.ts --app '${app}' --from ${from} --runs ${runs} --steps ${steps} --calm --no-replay --jobs ${jobs} --observe '${out}'`
+					`nice -n 10 node --experimental-vm-modules --no-warnings --import ../heisenbench/src/macro-hook.ts src/cli.ts --app '${app}' --from ${from} --runs ${runs} --steps ${steps} --calm --no-replay --jobs ${jobs} --observe '${out}'`
 				)
 			)
 				notes.push('the simulator exited non-zero (a finding, or a crash: differ.log)');
@@ -332,7 +349,18 @@ function main(): void {
 		if (plans.length === 0) failed.push(`the simulator wrote no plan (differ.log)`);
 		// (a generated app's spec serves its own rules build; the palaestra's the one on disk)
 		const generated = existsSync(join(app, 'src', 'lib', 'gen', 'plan.json'));
-		for (const b of browsers) {
+		// @why the browsers' server is the e2e build, in its own folder: the build in `.svelte-kit` is the simulator's
+		if (plans.length > 0) {
+			console.log(`[differ] building ${basename(app)} for the browsers`);
+			if (
+				!sh(app, 'node node_modules/vite/bin/vite.js build', {
+					...PLAYED_BUILD_ENV,
+					...E2E_BUILD_ENV
+				})
+			)
+				failed.push(`the build the browsers play on failed (differ.log)`);
+		}
+		for (const b of failed.length > 0 ? [] : browsers) {
 			console.log(`[differ] ${b}: ${plans.length} plans`);
 			const ok = sh(
 				app,
@@ -341,7 +369,7 @@ function main(): void {
 					SIM_PLANS: plans.join(','),
 					SIM_OBSERVE: out,
 					E2E_NO_BUILD: '1',
-					OGYGIA_SECRET: 'sim-secret',
+					OGYGIA_SECRET: SIM_SECRET,
 					PORT: String(arg('--port') ?? 3151)
 				}
 			);

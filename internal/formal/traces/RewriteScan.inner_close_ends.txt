@@ -1,0 +1,87 @@
+RewriteScan, with the planted bug inner_close_ends: any table's end ends the doubt, so a table closed inside a cell of the moved table ends it while the moved table is still open
+It breaks NeverSureAndWrong.
+
+1. It starts.
+     reads = FALSE
+     hdoubt = FALSE
+     moved = {}
+     hon = FALSE
+     said = [safe |-> FALSE, outside |-> TRUE]
+     written = 0
+     here = FALSE
+     comment = FALSE
+     open = <<>>
+     hosts = <<>>
+     unsent = FALSE
+     last = "none"
+     scom = FALSE
+     doubt = 0
+2. Table.
+     written: 0
+       -> 1
+     open: <<>>
+       -> <<"table">>
+     unsent: FALSE
+       -> TRUE
+     last: "none"
+       -> "table"
+3. Text.
+     moved: {}
+       -> {1}
+     written: 1
+       -> 2
+     last: "table"
+       -> "text"
+     doubt: 0
+       -> 1
+4. Cell.
+     written: 2
+       -> 3
+     open: <<"table">>
+       -> <<"table", "cell">>
+     last: "text"
+       -> "cell"
+5. Table.
+     written: 3
+       -> 4
+     open: <<"table", "cell">>
+       -> <<"table", "cell", "table">>
+     last: "cell"
+       -> "table"
+6. Table end.
+     written: 4
+       -> 5
+     open: <<"table", "cell", "table">>
+       -> <<"table", "cell">>
+     last: "table"
+       -> "table_end"
+     doubt: 1
+       -> 0
+7. Host.
+     reads: FALSE
+       -> TRUE
+     hon: FALSE
+       -> TRUE
+     written: 5
+       -> 6
+     here: FALSE
+       -> TRUE
+     open: <<"table", "cell">>
+       -> <<"table", "cell", "host">>
+     hosts: <<>>
+       -> <<[doubted |-> TRUE, hid |-> FALSE, cut |-> FALSE, closed |-> FALSE, out |-> ""]>>
+     last: "table_end"
+       -> "host"
+8. Host end.
+     hon: TRUE
+       -> FALSE
+     written: 6
+       -> 7
+     here: TRUE
+       -> FALSE
+     open: <<"table", "cell", "host">>
+       -> <<"table", "cell">>
+     hosts: <<[doubted |-> TRUE, hid |-> FALSE, cut |-> FALSE, closed |-> FALSE, out |-> ""]>>
+       -> <<[doubted |-> TRUE, hid |-> FALSE, cut |-> FALSE, closed |-> TRUE, out |-> "found"]>>
+     last: "host"
+       -> "host_end"

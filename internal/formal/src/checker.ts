@@ -28,9 +28,14 @@ export function read_modules(dirs: readonly string[]): Record<string, string> {
 	return out;
 }
 
-/** Checks the model `root` of `modules` under `config`. */
-export function run_check(root: string, modules: Record<string, string>, config: string): Checked {
+/** Checks the model `root` of `modules` under `config`; `print` hears what it prints (`PrintT`). */
+export function run_check(
+	root: string,
+	modules: Record<string, string>,
+	config: string,
+	print?: (line: string) => void
+): Checked {
 	const start = performance.now();
-	const { result, model } = check({ root, modules, config });
+	const { result, model } = check({ root, modules, config, ...(print ? { print } : {}) });
 	return { result, vars: model.vars.map((v) => v.name), ms: performance.now() - start };
 }

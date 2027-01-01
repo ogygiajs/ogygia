@@ -64,9 +64,7 @@ test('the releases page lists 0.13.0 with the packages released in it, however m
 	).toBeVisible();
 });
 
-test('the island folds all but the newest three versions, and expand all opens every one', async ({
-	page
-}) => {
+test('expand all opens every version and collapse all folds every one', async ({ page }) => {
 	await awake(page);
 	const cards = page.locator('details[data-release-version]');
 	const total = await cards.count();
@@ -90,11 +88,57 @@ test.describe('with JavaScript off', () => {
 		await expect(page).toHaveURL(/\/releases\/patch$/);
 		await expect(card(page, '0.12.3')).toBeVisible();
 		await expect(card(page, '0.13.0')).toHaveCount(0);
-		// every card is open: nothing to expand without JavaScript
-		const closed = await page.locator('details[data-release-version]:not([open])').count();
-		expect(closed).toBe(0);
+	});
+
+	test('the server folds all but the newest three versions, so the older notes are never laid out, and a folded one still opens (#2664)', async ({
+		page
+	}) => {
+		await page.goto(`${base}/releases`);
+		const cards = page.locator('details[data-release-version]');
+		const open = await cards.evaluateAll((all) => all.map((d) => (d as HTMLDetailsElement).open));
+		expect(open.length).toBeGreaterThan(6);
+		expect(open).toEqual(open.map((_, i) => i < 3));
+		const oldest = cards.last();
+		const notes_laid_out = () => oldest.locator('.body').evaluate((b) => b.checkVisibility());
+		expect(await notes_laid_out()).toBe(false);
+		await oldest.locator('summary').click();
+		await expect(oldest).toHaveAttribute('open');
+		expect(await notes_laid_out()).toBe(true);
+		await expect(page.getByRole('button', { name: 'Expand all' })).toHaveCount(0);
 	});
 });
+
+for (const js of [true, false])
+	test.describe(`with JavaScript ${js ? 'on' : 'off'}`, () => {
+		test.use({ javaScriptEnabled: js });
+		const shown_open = async (page: import('@playwright/test').Page, version: string) => {
+			const v = card(page, version);
+			await expect(v).toHaveAttribute('open');
+			await expect(v.locator('summary')).toBeInViewport();
+		};
+
+		test('a link to a folded version opens its card, with its summary on screen (#2664)', async ({
+			page,
+			browserName
+		}) => {
+			test.fixme(
+				!js && browserName === 'webkit',
+				'WebKit scrolls before it opens the card (#2670)'
+			);
+			await page.goto(`${base}/releases#v0.13.0`);
+			await shown_open(page, '0.13.0');
+		});
+
+		test('a versions rail link to a folded version opens its card, with its summary on screen', async ({
+			page
+		}) => {
+			if (js) await awake(page);
+			else await page.goto(`${base}/releases`);
+			await expect(card(page, '0.13.0')).not.toHaveAttribute('open');
+			await page.locator('aside.rail a[href="#v0.13.0"]').click();
+			await shown_open(page, '0.13.0');
+		});
+	});
 
 test('one package has its own page, with only its own releases', async ({ page }) => {
 	await page.goto(`${base}/releases/machine`);

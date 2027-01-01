@@ -10,6 +10,7 @@ import type { Heard } from '../src/browser.ts';
 import { waste, warned } from '../src/waste.ts';
 import { owed_text, rewrite_misses } from '../src/network.ts';
 import {
+	cut_sheets_out,
 	document_faulted,
 	fallback_stands,
 	faulted,
@@ -238,6 +239,128 @@ describe('normalize', () => {
 		expect(page('<style data-og-stand-ins>:where(og-as){display:inline}</style>')).toBe(page(''));
 	});
 
+	it('tells a head with a shadow sheet twice from one with it once, and a sheet of other text from its own (#2581)', async () => {
+		const { Window } = await import('happy-dom');
+		const page = (head: string) => {
+			const w = new Window();
+			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
+			return normalize(w.document as unknown as Document);
+		};
+		const sheet = (css: string) =>
+			`<template data-og-head="x-gen-box.shadow"><style>${css}</style></template>`;
+		expect(page(sheet('b{color:red}') + sheet('b{color:red}'))).not.toBe(
+			page(sheet('b{color:red}'))
+		);
+		expect(page(sheet('b{color:blue}'))).not.toBe(page(sheet('b{color:red}')));
+	});
+
+	describe('a shadow sheet a render cut short left out (gen 131, seed 1; gen 262, seeds 1, 5, 24)', () => {
+		const url = 'https://app.test/p4';
+		const sheet =
+			'<template data-og-head="x-gen-box.shadow"><style>b{color:red}</style></template>';
+		const page = async (head: string) => {
+			const { Window } = await import('happy-dom');
+			const w = new Window({ url });
+			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
+			return normalize(w.document as unknown as Document);
+		};
+		type Ex = { from: string; url: string; render_cut?: string; fired?: string[] };
+		const world = (...exchanges: Ex[]) =>
+			({
+				network: {
+					exchanges: exchanges.map((e, i) => ({ id: i, at: i, method: 'GET', ...e }))
+				}
+			}) as never;
+		const load = (from: string, more: Partial<Ex> = {}): Ex => ({ from, url, ...more });
+		const hole = (from: string, more: Partial<Ex> = {}): Ex => ({
+			from,
+			url: 'https://app.test/__ogygia__?id=a1',
+			...more
+		});
+		const CANCELLED = { render_cut: 'the request was cancelled' };
+
+		it('reads the cut the server recorded on the answer, never which fault fired', async () => {
+			const [none, one] = [await page(''), await page(sheet)];
+			const sides = ['shown', 'fresh'] as const;
+			expect(
+				cut_sheets_out(world(load('shown'), load('fresh', CANCELLED)), url, sides, one, none)
+			).toEqual([none, none]);
+			// a fault fired but no cut was recorded (a chunk split, a slow pass leave the render whole):
+			// compared
+			for (const fired of [['rewrite.chunk-split'], ['gen.reshape-slow'], ['rewrite.signal-fires']])
+				expect(
+					cut_sheets_out(world(load('shown'), load('fresh', { fired })), url, sides, one, none)
+				).toEqual([one, none]);
+		});
+
+		it('sets a sheet aside only where the side without it is the side that was cut', async () => {
+			const [none, one, two] = [await page(''), await page(sheet), await page(sheet + sheet)];
+			const sides = ['shown', 'fresh'] as const;
+			const fresh_cut = world(load('shown'), load('fresh', CANCELLED));
+			// the cut side has none: the whole side's sheet is set aside
+			expect(cut_sheets_out(fresh_cut, url, sides, one, none)).toEqual([none, none]);
+			// the whole side has none and the cut side has it: a sheet the whole render lost, found
+			expect(cut_sheets_out(fresh_cut, url, sides, none, one)).toEqual([none, one]);
+			// the whole side holds the sheet twice and the cut side none: one copy is set aside, the
+			// duplicate is found
+			expect(cut_sheets_out(fresh_cut, url, sides, two, none)).toEqual([one, none]);
+			// a sheet on both sides, cut short or not: compared
+			expect(cut_sheets_out(fresh_cut, url, sides, two, one)).toEqual([two, one]);
+		});
+
+		it('mirrored: where the shown side was cut, a sheet is set aside only when the shown side has none', async () => {
+			const [none, one, two] = [await page(''), await page(sheet), await page(sheet + sheet)];
+			const sides = ['shown', 'fresh'] as const;
+			const shown_cut = world(load('fresh'), load('shown', CANCELLED));
+			expect(cut_sheets_out(shown_cut, url, sides, none, one)).toEqual([none, none]);
+			// the cut side kept the sheet as the whole side did: no false failure
+			expect(cut_sheets_out(shown_cut, url, sides, one, one)).toEqual([one, one]);
+			// the cut side holds it once and the whole side twice: the duplicate is found
+			expect(cut_sheets_out(shown_cut, url, sides, one, two)).toEqual([one, two]);
+			// the whole side has none and the cut side has it: found
+			expect(cut_sheets_out(shown_cut, url, sides, one, none)).toEqual([one, none]);
+		});
+
+		it("counts the region answers the shown page was sent after its last load, and their owners' sheets", async () => {
+			const [none, one] = [await page(''), await page(sheet)];
+			const owned = await page(
+				'<template data-og-head="x-gen-box.shadow" data-og-owner="a1"><style>b{color:red}</style></template>'
+			);
+			const sides = ['shown', 'fresh'] as const;
+			const after = world(load('shown'), load('fresh'), hole('fresh', CANCELLED));
+			expect(cut_sheets_out(after, url, sides, owned, none)).toEqual([none, none]);
+			expect(cut_sheets_out(after, url, sides, owned, one)).toEqual([one, one]);
+			// a cut answer after the load that is no region answer (another page the router fetched):
+			// compared
+			const other = world(load('shown'), load('fresh'), {
+				from: 'fresh',
+				url: 'https://app.test/p5',
+				...CANCELLED
+			});
+			expect(cut_sheets_out(other, url, sides, one, none)).toEqual([one, none]);
+			// a region answer cut before the page's last load was another page's: compared
+			const before = world(load('shown'), hole('fresh', CANCELLED), load('fresh'));
+			expect(cut_sheets_out(before, url, sides, one, none)).toEqual([one, none]);
+			expect(cut_sheets_out(before, url, sides, owned, one)).toEqual([owned, one]);
+		});
+
+		it('known limit: a page the router shows again from its cache arrives at its last fetch, so a region answer cut for a page shown between counts for it', async () => {
+			const [none, one] = [await page(''), await page(sheet)];
+			// shown loads /p4, moves to /p5 (whose region answer is cut), then back to /p4 from the
+			// router's cache with no fetch of its own
+			const back = world(
+				load('fresh'),
+				load('shown'),
+				{ from: 'shown', url: 'https://app.test/p5' },
+				hole('shown', CANCELLED)
+			);
+			expect(cut_sheets_out(back, url, ['shown', 'fresh'] as const, none, one)).toEqual([
+				none,
+				none
+			]);
+		});
+	});
+
 	it("compares an app web component by its host alone: a server-owned one is the render's on a fresh load and restored in the router's answer (gen 262, seed 3)", async () => {
 		const { Window } = await import('happy-dom');
 		const page = (body: string) => {
@@ -320,16 +443,20 @@ ${ns.map(style).join('\n')}
 });
 
 describe('every region shows something', () => {
-	it("passes a region the app's empty component left empty, in its marked element", async () => {
+	/** `regions_show` on a page whose body is `body`, nothing faulted, in the simulator's viewport;
+	 *  `hidden`: the tab is behind another and its observers never had a frame. */
+	const shows = async (body: string, hidden = false) => {
 		const { Window } = await import('happy-dom');
-		const w = new Window({ url: 'https://app.test/p0' });
-		w.document.write(
-			'<html><body><div data-gen-empty><ogygia-region entry="e1"></ogygia-region></div><div><ogygia-region entry="e2"></ogygia-region></div></body></html>'
-		);
+		const w = new Window({ url: 'https://app.test/p0', width: 1280, height: 720 });
+		w.document.write(`<html><body>${body}</body></html>`);
 		const tab = {
 			realm: 'tab-1#1',
 			name: 'tab-1',
 			documents: 1,
+			hidden,
+			seen: new Set(),
+			framed: new Set(),
+			owes_frame: () => false,
 			page: { mainFrame: { url: 'https://app.test/p0', document: w.document } }
 		} as unknown as Parameters<typeof regions_show>[0];
 		const world = {
@@ -337,10 +464,59 @@ describe('every region shows something', () => {
 			network: { exchanges: [] },
 			skewed_for: () => false
 		} as unknown as Parameters<typeof regions_show>[1];
-		const found = regions_show(tab, world);
+		return regions_show(tab, world);
+	};
+	const fold = (px: number) => `<div style="height: ${px}px"></div>`;
+
+	it("passes a region the app's empty component left empty, in an element the gen app or the palaestra marks", async () => {
+		const found = await shows(
+			'<div data-sim-empty><ogygia-region entry="e1" data-hydrated=""></ogygia-region></div><div><ogygia-region entry="e2" data-hydrated=""></ogygia-region></div>'
+		);
 		expect(found?.oracle).toBe('empty-region');
 		expect(found?.detail).toContain('entry="e2"');
 		expect(found?.detail).not.toContain('entry="e1"');
+	});
+
+	// (#2744, #2746, #2747, #2755, #2756: the palaestra's /empty-region pages, in a tab behind or
+	// waiting on a press, now marked; seeds 1000075682, 1000077935)
+	it('passes a sleeping island its server drew nothing for only in an element marked empty by design', async () => {
+		const marked = (wake: string) =>
+			`<div data-sim-empty><ogygia-region entry="e1" wake="${wake}"><!----></ogygia-region></div>`;
+		expect(await shows(`${fold(1000)}${marked('visible')}`)).toBeNull();
+		expect(await shows(marked('visible'), true)).toBeNull();
+		expect(await shows(marked('interaction'))).toBeNull();
+	});
+
+	it('finds a sleeping island its server drew nothing for, with no mark, whether or not its wake should have fired', async () => {
+		const found = await shows(
+			[
+				// (in view in a shown tab: its `visible` wake was owed)
+				'<ogygia-region entry="e1" wake="visible"><!----></ogygia-region>',
+				// (owed at once)
+				'<ogygia-region entry="e2" wake="load"></ogygia-region>',
+				// (waiting on a press)
+				'<ogygia-region entry="e3" wake="interaction"><!----></ogygia-region>',
+				// (below the fold)
+				`${fold(1000)}<ogygia-region entry="e4" wake="visible"></ogygia-region>`
+			].join('')
+		);
+		expect(found?.oracle).toBe('empty-region');
+		expect(found?.detail.split('\n')).toHaveLength(4);
+	});
+
+	it("judges a hole by its `when`, never its island's `wake`", async () => {
+		const owed = '<ogygia-region render="defer" when="load" wake="interaction"></ogygia-region>';
+		expect((await shows(owed))?.oracle).toBe('empty-region');
+		const waits = '<ogygia-region render="defer" when="interaction" wake="load"></ogygia-region>';
+		expect(await shows(waits)).toBeNull();
+	});
+
+	it('passes a hole with no fallback while it waits for the viewport, and finds it empty once answered', async () => {
+		const found = await shows(
+			'<ogygia-region render="defer" when="visible"></ogygia-region><ogygia-region render="defer" when="visible" data-hydrated=""></ogygia-region>'
+		);
+		expect(found?.detail.split('\n')).toHaveLength(1);
+		expect(found?.detail).toContain('data-hydrated=""');
 	});
 
 	it('finds an empty peer region, answered or refused by another deployment: #937 and #1007 are fixed (gen 195, seed 31)', async () => {
@@ -1004,6 +1180,19 @@ describe('page rules', () => {
 		expect(page_rules(tab(broken), world(false))?.oracle).toBe('rules');
 	});
 
+	// (#2743, seed 1000075678: a changed byte in the page's HTML made `data-ogygia-empty-style` read
+	// `data-o ygia-empty-style`, so the rule found no empty-region style in a head ogygia wrote)
+	it("an empty-region style a changed byte unmarked is the network's, not the page's", () => {
+		const unmarked = [
+			{
+				code: 'rule_empty_region_style',
+				detail: '2 regions on a page with no empty-region style'
+			}
+		];
+		expect(page_rules(tab(unmarked), world(true))).toBeNull();
+		expect(page_rules(tab(unmarked), world(false))?.oracle).toBe('rules');
+	});
+
 	it('a changed byte excuses no other rule', () => {
 		const drift = [{ code: 'rule_address_bar_drift', detail: 'the address bar is /' }];
 		expect(page_rules(tab([...broken, ...drift]), world(true))?.detail).toBe(
@@ -1290,7 +1479,11 @@ describe("a reshaped page's text comes back as it was", () => {
 });
 
 describe('a rewrite renders every element it matches, and only the outermost', () => {
-	const judged = (misses: ReturnType<typeof rewrite_misses>, fired: string[] = []) => {
+	const judged = (
+		misses: ReturnType<typeof rewrite_misses>,
+		fired: string[] = [],
+		render_cut?: string
+	) => {
 		const tab = {
 			realm: 'tab-0#1',
 			name: 'tab-0',
@@ -1308,7 +1501,8 @@ describe('a rewrite renders every element it matches, and only the outermost', (
 						cut: false,
 						tampered: false,
 						rewrite_misses: misses,
-						fired
+						fired,
+						render_cut
 					}
 				]
 			}
@@ -1339,23 +1533,33 @@ describe('a rewrite renders every element it matches, and only the outermost', (
 		});
 	});
 
-	it("a page store's copy was rendered by an earlier request: an element it left unrendered is that request's to explain (gen 262, seed 11), one rendered inside it never is", () => {
-		expect(judged({ unrendered: ['x-gen-box'], inner: [], stored: true })).toBeNull();
+	it("a page store keeps only whole renders: an element its copy left unrendered is found, as any page's is (#2581, was gen 262, seed 11)", () => {
+		expect(judged({ unrendered: ['x-gen-box'], inner: [], stored: true })?.oracle).toBe(
+			'rewrite-rendered'
+		);
 		expect(judged({ unrendered: [], inner: ['x-gen-box'], stored: true })?.oracle).toBe(
 			'rewrite-rendered'
 		);
 	});
 
-	it('finds an element left unrendered with no rewrite point to explain it, and one rendered inside an unrendered one whatever fired', () => {
+	it('finds an element left unrendered unless the server recorded its render cut short, whatever fired (#2710), and one rendered inside an unrendered one always', () => {
 		const left = { unrendered: ['x-gen-box'], inner: [], stored: false };
 		expect(judged(left)?.oracle).toBe('rewrite-rendered');
-		expect(judged(left, ['rewrite.render-throws'])).toBeNull();
-		expect(judged(left, ['gen.reshape-throws'])).toBeNull();
-		expect(judged(left, ['hole.fetch-lost'])?.oracle).toBe('rewrite-rendered');
+		expect(judged(left, [], '<x-gen-box> rewrite_element_failed')).toBeNull();
+		for (const fired of [
+			['rewrite.render-throws'],
+			['gen.reshape-throws'],
+			['rewrite.chunk-split'],
+			['gen.reshape-slow'],
+			['hole.fetch-lost']
+		])
+			expect(judged(left, fired)?.oracle).toBe('rewrite-rendered');
 		expect(
-			judged({ unrendered: ['x-gen-box'], inner: ['x-gen-link'], stored: false }, [
-				'rewrite.chunk-split'
-			])?.oracle
+			judged(
+				{ unrendered: ['x-gen-box'], inner: ['x-gen-link'], stored: false },
+				[],
+				'the request was cancelled'
+			)?.oracle
 		).toBe('rewrite-rendered');
 		expect(judged(undefined)).toBeNull();
 	});

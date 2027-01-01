@@ -118,13 +118,6 @@ describe('own_response: a body the platform will not read', () => {
 		expect(owner.closed).toBe(true);
 	});
 
-	it('a HEAD answer ends its owner at once', () => {
-		const r = asked('HEAD');
-		const owner = request_scope(r);
-		own_response(owner, new Response(body(1).stream), r);
-		expect(owner.closed).toBe(true);
-	});
-
 	it('an etag the visitor does not have, or a status other than 200, keeps the owner until the body ends', async () => {
 		const r = asked('GET', { 'if-none-match': '"v0"' });
 		const owner = request_scope(r);

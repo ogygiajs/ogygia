@@ -32,10 +32,10 @@ In the example, a `Card` component wraps a library's `<x-card>`. On the server, 
 
 Write the host element in your Svelte markup as usual, as `Card` does above. Put the component's server output inside it with `{@html}`, and render nothing there in the browser.
 
-- **The host stays Svelte markup.** Its attributes, event handlers and `bind:this` are Svelte's, as on any element.
-- **The server output goes inside `{@html}`.** On the server, `renderCard()` returns the declarative shadow template. The browser's parser turns it into the host's shadow root, so nothing of it is left in the light DOM. Keep the output to that template alone: a node it leaves in the light DOM is one Svelte doesn't expect, and the island fails hydration.
-- **In the browser the `{@html}` is empty.** When the island hydrates, Svelte finds nothing to compare there. `browser` is a build-time constant, so the browser build drops the `renderCard()` call, and the renderer with it when its module has no side effects.
-- **The light DOM is Svelte's.** The `<p>` in the example is slotted into the shadow root like any other child, and it stays reactive.
+- *The host stays Svelte markup.* Its attributes, event handlers and `bind:this` are Svelte's, as on any element.
+- *The server output goes inside `{@html}`.* On the server, `renderCard()` returns the declarative shadow template. The browser's parser turns it into the host's shadow root, so nothing of it is left in the light DOM. Keep the output to that template alone: a node it leaves in the light DOM is one Svelte doesn't expect, and the island fails hydration.
+- *In the browser the `{@html}` is empty.* When the island hydrates, Svelte finds nothing to compare there. `browser` is a build-time constant, so the browser build drops the `renderCard()` call, and the renderer with it when its module has no side effects.
+- *The light DOM is Svelte's.* The `<p>` in the example is slotted into the shadow root like any other child, and it stays reactive.
 
 When the component's definition loads, it finds its server shadow root already there and adopts it instead of rendering again. How it does that is up to the library; see [Avoid the traps](#traps).
 
@@ -65,8 +65,8 @@ In the example, `src/app.html` loads the definitions, and a page uses `Card` as 
 
 The pattern fits a component when both of these are true:
 
-- **It renders into a shadow root.** Its server output is a declarative shadow template and nothing else.
-- **Its light DOM is Svelte's, or empty.** The host's children are what you wrote in Svelte, and the component only shows them through `<slot>`s. It doesn't add, move or remove children of its own.
+- *It renders into a shadow root.* Its server output is a declarative shadow template and nothing else.
+- *Its light DOM is Svelte's, or empty.* The host's children are what you wrote in Svelte, and the component only shows them through `<slot>`s. It doesn't add, move or remove children of its own.
 
 Most design-system components built on shadow DOM fit: buttons, cards, badges, icons, dialogs.
 
@@ -74,9 +74,9 @@ Most design-system components built on shadow DOM fit: buttons, cards, badges, i
 
 Use a [rewrite](/docs/rewrite/elements) with `rewrite()` for a component that does any of these:
 
-- **It renders into its light DOM.** A "scoped" component, or one with no shadow root, writes its markup next to your children. The server output leaves nodes in the light DOM, and Svelte's hydration trips on them.
-- **Its server render reads its children.** A carousel that counts its slides, or a list that sorts its items, needs the children while it renders. Inside `{@html}` the renderer runs before the children exist, so it sees none.
-- **It changes its light DOM when it upgrades.** A component that adds a backdrop, wraps its children or reorders them changes nodes Svelte's hydration reads. See [DOM ownership](/docs/regions/dom-ownership#conflicts).
+- *It renders into its light DOM.* A "scoped" component, or one with no shadow root, writes its markup next to your children. The server output leaves nodes in the light DOM, and Svelte's hydration trips on them.
+- *Its server render reads its children.* A carousel that counts its slides, or a list that sorts its items, needs the children while it renders. Inside `{@html}` the renderer runs before the children exist, so it sees none.
+- *It changes its light DOM when it upgrades.* A component that adds a backdrop, wraps its children or reorders them changes nodes Svelte's hydration reads. See [DOM ownership](/docs/regions/dom-ownership#conflicts).
 
 `rewrite()` runs after Svelte renders, sees each element whole, and in the browser puts back what hydration needs before anything hydrates. One site can use both: `{@html}` for the components that fit, `rewrite()` for the rest.
 

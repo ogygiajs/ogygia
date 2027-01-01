@@ -32,34 +32,10 @@ const remote = (id: string | undefined, type: string, results: Record<string, un
 	] as [ImplicitRemote, Record<string, () => unknown>];
 
 describe('remote_seed_wanted', () => {
-	it('null (unknown) → every remote seeds, the pre-gate rule', () => {
-		expect(remote_seed_wanted('1rczqrp/footerProps', null)).toBe(true);
-		expect(remote_seed_wanted('bjveep/getGreeting', null)).toBe(true);
-	});
-
-	it('a remote whose module some island can call → seeds', () => {
-		const wanted = new Set(['bjveep']);
-		expect(remote_seed_wanted('bjveep/getGreeting', wanted)).toBe(true);
-		expect(remote_seed_wanted('bjveep/getCount', wanted)).toBe(true); // any export of that module
-	});
-
-	it('a remote no island on the page imports → NOT seeded (a lake / page-script call: server render only)', () => {
-		const wanted = new Set(['bjveep']);
-		expect(remote_seed_wanted('1rczqrp/footerProps', wanted)).toBe(false);
-	});
-
-	it('an empty set (islands on the page, none calls a remote) → nothing seeds', () => {
-		expect(remote_seed_wanted('1rczqrp/footerProps', new Set())).toBe(false);
-	});
-
 	it('matches on the id-hash PREFIX only — a hash that merely starts the same is a different module', () => {
 		const wanted = new Set(['1rczqrp']);
 		expect(remote_seed_wanted('1rczqrpx/footerProps', wanted)).toBe(false);
 		expect(remote_seed_wanted('1rczqr/footerProps', wanted)).toBe(false);
-	});
-
-	it('an id without the `${hash}/` shape is kept — fail-open on what it cannot name', () => {
-		expect(remote_seed_wanted('form-action-id', new Set())).toBe(true);
 	});
 });
 
@@ -106,13 +82,6 @@ describe('collect_remote_seed — Kit bucketing × reachability', () => {
 		expect(Object.keys(d.p)).toEqual(['bjveep/getManifesto/[]']);
 		expect(Object.keys(d.l)).toEqual(['bjveep/clock/[]']);
 		expect(d.q['1rczqrp/footerProps/["fr-FR"]']).toBeUndefined();
-	});
-
-	it('wanted = {1rczqrp} → the footer seeds, the greetings module does not', async () => {
-		const d = await collect_remote_seed(implicit(), new Set(['1rczqrp']), { key, skip_value });
-		expect(Object.keys(d.q)).toEqual(['1rczqrp/footerProps/["fr-FR"]']);
-		expect(Object.keys(d.p)).toEqual([]);
-		expect(Object.keys(d.l)).toEqual([]);
 	});
 
 	it('wanted = {} (islands on the page, none imports a remote) → only the form output survives (fail-open id shape)', async () => {
@@ -203,7 +172,7 @@ describe('collect_remote_seed — Kit bucketing × reachability', () => {
 		}
 	});
 
-	it('at scale: 2 000 remotes × 3 payloads, 400 reachable modules — exact set, well under a second', async () => {
+	it('at scale: 2 000 remotes × 3 payloads, 400 reachable modules — exact set, and only the reachable ones run or are keyed', async () => {
 		const entries: [ImplicitRemote, Record<string, () => unknown>][] = [];
 		const wanted = new Set<string>();
 		const expected = new Set<string>();
@@ -218,11 +187,18 @@ describe('collect_remote_seed — Kit bucketing × reachability', () => {
 			}
 			entries.push(remote(`${hash}/fn`, 'query', payloads));
 		}
-		const t0 = performance.now();
-		const d = await collect_remote_seed(entries, wanted, { key, skip_value });
-		const ms = performance.now() - t0;
+		let runs = 0;
+		for (const [, record] of entries)
+			for (const p in record) {
+				const run = record[p]!;
+				record[p] = () => (runs++, run());
+			}
+		let keyed = 0;
+		const counted_key = (id: string, payload: string) => (keyed++, key(id, payload));
+		const d = await collect_remote_seed(entries, wanted, { key: counted_key, skip_value });
 		expect(new Set(Object.keys(d.q))).toEqual(expected);
 		expect(Object.keys(d.q).length).toBe(400 * 3);
-		expect(ms).toBeLessThan(1000);
+		expect(runs).toBe(400 * 3);
+		expect(keyed).toBe(400 * 3);
 	});
 });

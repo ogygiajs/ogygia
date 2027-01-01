@@ -1,0 +1,31 @@
+FlightsWorld, with the planted bug moved_answer_given: an answer that touches a world key moved while it was out is given to its callers
+It breaks MovedIsStale.
+
+1. It starts.
+     mv = <<{}, {}>>
+     on = [c1 |-> 0, c2 |-> 0]
+     tch = <<0, 0>>
+     exp = <<FALSE, FALSE>>
+     fl = <<FALSE, FALSE>>
+     last = [kind |-> "none", k |-> 0, x |-> 0, moved |-> FALSE]
+     kept = <<FALSE, FALSE>>
+     caller = [c1 |-> "idle", c2 |-> "idle"]
+2. Gets.
+     on: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+     fl: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     caller: [c1 |-> "idle", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+3. Moves.
+     mv: <<{}, {}>>
+       -> <<{1}, {}>>
+     last: [kind |-> "none", k |-> 0, x |-> 0, moved |-> FALSE]
+       -> [kind |-> "move", k |-> 0, x |-> 1, moved |-> FALSE]
+4. Lands.
+     fl: <<TRUE, FALSE>>
+       -> <<FALSE, FALSE>>
+     last: [kind |-> "move", k |-> 0, x |-> 1, moved |-> FALSE]
+       -> [kind |-> "land", k |-> 1, x |-> 1, moved |-> TRUE]
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "answered", c2 |-> "idle"]

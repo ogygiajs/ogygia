@@ -62,7 +62,7 @@ This counter is a client island. It reads a `query` and changes the value throug
 </script>
 
 <div class="doc-demo">
-  <CounterDemo />
+  <CounterDemo/>
 </div>
 
 This docs page is prerendered, so the demo reads its query after it wakes. In your app, an `await` in the island reads it during the server render.
@@ -115,9 +115,9 @@ In the example, a button bumps the count on the server, then reads it again.
 
 After a command or a form changes data on the server, the queries that read it need new values. There are three ways, cheapest last:
 
-- Call **`.refresh()`** on the query in the island, after the command returns. That's a second request.
-- Send the refresh with the change: **`submit().updates(query)`** on a form, or `command(…).updates(query)`, **paired with** `requested(query, limit).refreshAll()` inside the command or form on the server. The new value comes back in the same response. `updates` alone sends the query's key but doesn't fill the response. `limit` caps how many of the query's instances one request may refresh.
-- Return a **held region** from the command. Any `<Region>` on the page that shows the same region repaints from the command's own response. See [Repaint after a command](/docs/regions/live-regions#repaint-after-command). When two commands can return the same region, give it the data's version so the newest data stays on screen: [Order answers with a version](/docs/regions/live-regions#version).
+- Call *`.refresh()`* on the query in the island, after the command returns. That's a second request.
+- Send the refresh with the change: *`submit().updates(query)`* on a form, or `command(…).updates(query)`, *paired with* `requested(query, limit).refreshAll()` inside the command or form on the server. The new value comes back in the same response. `updates` alone sends the query's key but doesn't fill the response. `limit` caps how many of the query's instances one request may refresh.
+- Return a *held region* from the command. Any `<Region>` on the page that shows the same region repaints from the command's own response. See [Repaint after a command](/docs/regions/live-regions#repaint-after-command). When two commands can return the same region, give it the data's version so the newest data stays on screen: [Order answers with a version](/docs/regions/live-regions#version).
 
 In the example, a like button sends the refresh with the command, so one request both adds the like and brings back the new count.
 
@@ -148,7 +148,7 @@ export const like = command(async () => {
 
 `form()` works inside an island: spread it onto a `<form>`. Without JavaScript, or before the island wakes, the form posts as a normal browser form and the page reloads with the result. Once the island is live, Kit submits it with `fetch`, with no reload.
 
-After a successful submit, Kit refreshes the page's data. On a `csr = false` page, ogygia does that as a **soft refresh**: it fetches the current page again, merges its `<head>` and updates `page.data` and the seeded remote data in place. There's no body swap, no view transition and no island remount, so islands keep their state. [Refresh the page's data](/docs/app/spa-router#invalidate) has the details. On Kit 3, whose `form()` calls `refreshAll()`, the submit also refreshes every query the page's islands hold.
+After a successful submit, Kit refreshes the page's data. On a `csr = false` page, ogygia does that as a *soft refresh*: it fetches the current page again, merges its `<head>` and updates `page.data` and the seeded remote data in place. There's no body swap, no view transition and no island remount, so islands keep their state. [Refresh the page's data](/docs/app/spa-router#invalidate) has the details. On Kit 3, whose `form()` calls `refreshAll()`, the submit also refreshes every query the page's islands hold.
 
 Kit skips this refresh when you take charge of it: when the submit calls `.updates(…)` (even with no arguments), or when the form's handler refreshes queries on the server, as with `requested(…).refreshAll()` in [Refresh queries after a change](#refresh). Then `page.data` keeps its old values until the next navigation or `invalidateAll()`.
 
@@ -186,8 +186,8 @@ A `query.live` keeps a connection open and sends a new value each time the serve
 
 ## Do and don't
 
-- **Do** refresh a query after a mutation, with `.refresh()` or `updates` plus `requested(…, limit).refreshAll()`.
-- **Do** keep remote calls that only feed the server render in the page, a lake or a server island, so their data isn't shipped.
-- **Do** check data flows against a production build, since dev doesn't seed results.
-- **Don't** rely on `updates` alone: without `requested(…, limit).refreshAll()` on the server, the response carries no new value.
-- **Don't** fetch in `onMount` to load data an `await` could read during the server render.
+- *Do* refresh a query after a mutation, with `.refresh()` or `updates` plus `requested(…, limit).refreshAll()`.
+- *Do* keep remote calls that only feed the server render in the page, a lake or a server island, so their data isn't shipped.
+- *Do* check data flows against a production build, since dev doesn't seed results.
+- *Don't* rely on `updates` alone: without `requested(…, limit).refreshAll()` on the server, the response carries no new value.
+- *Don't* fetch in `onMount` to load data an `await` could read during the server render.

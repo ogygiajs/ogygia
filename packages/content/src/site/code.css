@@ -1,0 +1,225 @@
+@layer ogygia {
+	pre.twinkleplop {
+		color: var(--twp-fg);
+	}
+
+	pre:is(.has-diff-add, .has-diff-del) .l:is(.diff-add, .diff-del),
+	pre.twinkleplop .l.highlight {
+		display: inline-block;
+		width: calc(100% + 2 * var(--og-code-pad, 1rem));
+		margin-inline: calc(-1 * var(--og-code-pad, 1rem));
+		padding-inline: calc(var(--og-code-pad, 1rem) - 0.75em);
+	}
+	pre:is(.has-diff-add, .has-diff-del) .l::before {
+		display: inline-block;
+		width: 0.75em;
+		opacity: 0.75;
+		user-select: none;
+	}
+	pre.twinkleplop .l.diff-add {
+		background: light-dark(rgb(16 185 129 / 0.12), rgb(16 185 129 / 0.16));
+	}
+	pre:is(.has-diff-add, .has-diff-del) .l.diff-add::before {
+		content: '+';
+		color: light-dark(rgb(4 120 87), rgb(52 211 153));
+	}
+	pre.twinkleplop .l.diff-del {
+		background: light-dark(rgb(239 68 68 / 0.1), rgb(239 68 68 / 0.14));
+	}
+	pre:is(.has-diff-add, .has-diff-del) .l.diff-del::before {
+		content: '-';
+		color: light-dark(rgb(185 28 28), rgb(248 113 113));
+	}
+
+	pre.twinkleplop .l.highlight {
+		background: var(--og-accent-soft, light-dark(rgb(12 131 120 / 0.11), rgb(45 212 191 / 0.11)));
+		box-shadow: inset 2px 0 0
+			var(--og-accent-line, light-dark(rgb(12 131 120 / 0.4), rgb(45 212 191 / 0.4)));
+	}
+	pre.twinkleplop .highlighted-word {
+		border-radius: 0.25em;
+		background: var(--og-accent-soft, light-dark(rgb(12 131 120 / 0.11), rgb(45 212 191 / 0.11)));
+		outline: 1px solid
+			var(--og-accent-line, light-dark(rgb(12 131 120 / 0.4), rgb(45 212 191 / 0.4)));
+	}
+	pre.twinkleplop.has-focus .l:not(.focus) {
+		opacity: 0.5;
+		transition: opacity var(--og-dur-slow, 0.3s) var(--og-ease, ease);
+	}
+	pre.twinkleplop.has-focus:hover .l:not(.focus) {
+		opacity: 1;
+	}
+	pre.twinkleplop .ln {
+		display: inline-block;
+		min-width: 2ch;
+		margin-inline-end: 1.5ch;
+		text-align: end;
+		color: var(--twp-comment);
+		user-select: none;
+	}
+	pre.twinkleplop :is(.error, .warning, .info) {
+		text-decoration: underline wavy;
+		text-decoration-skip-ink: none;
+	}
+	pre.twinkleplop .error {
+		text-decoration-color: light-dark(rgb(185 28 28), rgb(248 113 113));
+	}
+	pre.twinkleplop .warning {
+		text-decoration-color: light-dark(rgb(180 83 9), rgb(251 191 36));
+	}
+	pre.twinkleplop .info {
+		text-decoration-color: var(--og-accent, light-dark(#0c8378, #2dd4bf));
+	}
+
+	:root {
+		--twp-fg: light-dark(#1f2328, #e6edf3);
+		--twp-comment: light-dark(#59636e, #8b949e);
+		--twp-keyword: light-dark(#cf222e, #ff7b72);
+		--twp-string: light-dark(#0a3069, #a5d6ff);
+		--twp-constant: light-dark(#0550ae, #79c0ff);
+		--twp-function: light-dark(#6f42c1, #d2a8ff);
+		--twp-type: light-dark(#953800, #ffa657);
+		--twp-tag: light-dark(#116329, #7ee787);
+		--twp-deleted: light-dark(#82071e, #ffa198);
+	}
+	.twinkleplop
+		:is(
+			.comment,
+			.doctype,
+			.hash,
+			.label,
+			.blockquote_marker,
+			.code_fence,
+			.front_matter_marker,
+			.hr,
+			.hard_break,
+			.block_scalar_header,
+			.doc_marker
+		) {
+		color: var(--twp-comment);
+	}
+	.twinkleplop
+		:is(
+			.keyword,
+			.operator,
+			.unit,
+			.lifetime,
+			.expression,
+			.svelte_block,
+			.format,
+			.attr_sigil,
+			.directive,
+			.tag
+		) {
+		color: var(--twp-keyword);
+	}
+	.twinkleplop
+		:is(
+			.string,
+			.regex,
+			.template,
+			.autolink,
+			.autolink_open,
+			.autolink_close,
+			.link_text,
+			.link_text_open,
+			.link_text_close,
+			.url,
+			.url_link,
+			.url_title
+		) {
+		color: var(--twp-string);
+	}
+	.twinkleplop
+		:is(
+			.boolean,
+			.number,
+			.null,
+			.bit,
+			.datetime,
+			.constant,
+			.builtin,
+			.type,
+			.variant,
+			.property,
+			.attribute,
+			.attr_name,
+			.entity,
+			.selector_class,
+			.selector_id,
+			.selector_pseudo,
+			.svelte_directive,
+			.heading,
+			.heading_marker,
+			.code,
+			.code_block,
+			.code_language,
+			.code_open,
+			.code_close,
+			.output,
+			.prompt_prefix
+		) {
+		color: var(--twp-constant);
+	}
+	.twinkleplop :is(.function, .decorator) {
+		color: var(--twp-function);
+	}
+	.twinkleplop
+		:is(
+			.class_name,
+			.namespace,
+			.parameter,
+			.css_variable,
+			.changed,
+			.changed_marker,
+			.list_marker
+		) {
+		color: var(--twp-type);
+	}
+	.twinkleplop
+		:is(
+			.tag_name,
+			.selector,
+			.inserted,
+			.inserted_marker,
+			.task_marker,
+			.escape,
+			.string_escape,
+			.array_table_header
+		) {
+		color: var(--twp-tag);
+	}
+	.twinkleplop :is(.deleted, .deleted_marker) {
+		color: var(--twp-deleted);
+	}
+	.twinkleplop :is(.heading, .heading_marker, .hr, .bold) {
+		font-weight: bold;
+	}
+	.twinkleplop .italic {
+		font-style: italic;
+	}
+	.twinkleplop .strike {
+		text-decoration: line-through;
+	}
+	.twinkleplop .autolink {
+		text-decoration: underline;
+	}
+	.twinkleplop :is(.space, .tab, .newline) {
+		white-space: pre;
+	}
+
+	.og-mark {
+		border-radius: 0.25em;
+		padding: 0.08em 0.25em;
+		margin: -0.08em -0.05em;
+	}
+	.og-mark-add {
+		background: light-dark(rgb(16 185 129 / 0.16), rgb(16 185 129 / 0.22));
+	}
+	.og-mark-remove {
+		background: light-dark(rgb(239 68 68 / 0.13), rgb(239 68 68 / 0.2));
+		text-decoration: line-through;
+		text-decoration-thickness: 0.08em;
+		text-decoration-color: light-dark(rgb(185 28 28 / 0.6), rgb(248 113 113 / 0.6));
+	}
+}

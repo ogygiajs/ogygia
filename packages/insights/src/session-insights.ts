@@ -8,6 +8,7 @@
 import { analyze_cpu, fn_label, is_trace, type CpuSummary } from './cpu.ts';
 import type { SessionData } from './session-data.ts';
 import { OGYGIA_KEEP } from '@ogygia/core/internal/instruments';
+import { MESSAGE_PAGES } from '@ogygia/core/internal/messages';
 
 export type Ref =
 	| { kind: 'interaction'; i: number }
@@ -607,7 +608,7 @@ export function analyze_session(
 				(e) =>
 					!(
 						e.message.startsWith('console.error: OgygiaError: [ogygia] hydration failed') ||
-						e.message.includes('ogygiajs.dev/e/island_hydrate_failed')
+						e.message.includes(`${MESSAGE_PAGES}island_hydrate_failed`)
 					)
 			)
 		: s.errors;

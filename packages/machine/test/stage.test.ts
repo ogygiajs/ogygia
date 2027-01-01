@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { machine, scope, stage, STALE, trace, type Staging } from '../src/index.ts';
-import { heldBy, lifeOf } from '../src/index.ts';
+import { createRun, lifeOf, scope, stage, STALE, trace, type Staging } from '../src/index.ts';
+import { held as heldBy } from '../src/scope.ts';
+import { runDefinition } from '../src/testing.ts';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -175,6 +176,29 @@ describe('failures', () => {
 		expect(next.commit()).toBe(false);
 	});
 
+	it('a build that gives STALE while the owner is open gives back what it made, and the stage ends (#2844)', async () => {
+		const owner = scope();
+		const page = live();
+		let late: Staging['signal'] | undefined;
+		const next = stage(owner, {
+			build: async ({ discard, signal }) => {
+				late = signal;
+				discard(() => page.log.push('first'));
+				discard(() => page.log.push('second'));
+				await wait(0);
+				return STALE;
+			},
+			commit: () => {}
+		});
+		expect(await next.ready).toBe(STALE);
+		expect(page.log).toEqual(['second', 'first']);
+		expect(late?.aborted).toBe(true);
+		expect(next.commit()).toBe(false);
+		expect(heldBy(lifeOf(owner))).toBe(0);
+		owner.close();
+		expect(page.log).toEqual(['second', 'first']);
+	});
+
 	it('a step that throws is said once, and the others still run', async () => {
 		const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const owner = scope();
@@ -212,13 +236,15 @@ describe('a commit in progress', () => {
 	it('a commit that closes its owner keeps what it committed (#343)', async () => {
 		// a navigation: the stage belongs to the visit, and switching the page in moves the machine
 		// on, which closes that visit
-		const nav = machine<{ loading: {}; shown: {} }>()({
-			name: 'nav',
-			initial: 'loading',
-			steps: { loading: ['shown'], shown: [] }
-		}).create();
+		const nav = createRun(
+			runDefinition<{ loading: {}; shown: {} }>()({
+				name: 'nav',
+				initial: 'loading',
+				steps: { loading: ['shown'], shown: [] }
+			})
+		);
 		const page = live();
-		const next = stage(nav.scope, {
+		const next = stage(nav.visit(), {
 			build: ({ discard }) => {
 				page.log.push('sheet in');
 				discard(() => page.log.push('sheet out'));
@@ -226,7 +252,7 @@ describe('a commit in progress', () => {
 			},
 			commit: (built) => {
 				page.value = built;
-				nav.go('shown');
+				nav.$go('shown');
 			}
 		});
 		await next.ready;
@@ -281,7 +307,10 @@ describe('after the commit', () => {
 	it('a discard step given after a discard runs at once', async () => {
 		const owner = scope();
 		let staging!: Staging;
-		const next = stage(owner, { build: (s) => ((staging = s), 'new'), commit: () => {} });
+		const next = stage(owner, {
+			build: (s) => ((staging = s), 'new'),
+			commit: () => {}
+		});
 		await next.ready;
 		owner.close();
 		const late = vi.fn();

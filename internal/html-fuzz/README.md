@@ -43,7 +43,7 @@ OGYGIA_FUZZ_RUNS=20000 OGYGIA_FUZZ_SEED=7 npx vitest run --project browser test/
 ## Run
 
 ```bash
-pnpm --filter ogygia-internal-html-fuzz check   # tsc
+pnpm --filter ogygia-internal-html-fuzz check   # tsrs
 ```
 
 It has no tests of its own. The tests that use it run with their package.

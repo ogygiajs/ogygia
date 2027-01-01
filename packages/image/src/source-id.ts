@@ -9,7 +9,7 @@
 /** Bump when the encoder's output changes for the same input: every cached file is made again, and
  *  every source gets a new id, so every file a new name. test/encode-settings.test.ts holds what
  *  each version asks sharp for. */
-export const ENCODER_VERSION = 5;
+export const ENCODER_VERSION = 6;
 
 /** Bump when a card's draw changes for the same component and props (what its fitter asks sharp,
  *  what it hands satori and resvg): every card gets a new name, so no store or cache keeps an old

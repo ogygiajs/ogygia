@@ -1,0 +1,26 @@
+FlightsWorld, with the planted bug move_ends_flights: a move of a world key ends a flight out with nothing kept, instead of judging its answer when it lands
+It breaks MoveLeaves.
+
+1. It starts.
+     mv = <<{}, {}>>
+     on = [c1 |-> 0, c2 |-> 0]
+     tch = <<0, 0>>
+     exp = <<FALSE, FALSE>>
+     fl = <<FALSE, FALSE>>
+     last = [kind |-> "none", k |-> 0, x |-> 0, moved |-> FALSE]
+     kept = <<FALSE, FALSE>>
+     caller = [c1 |-> "idle", c2 |-> "idle"]
+2. Gets.
+     on: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+     fl: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     caller: [c1 |-> "idle", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+3. Moves.
+     fl: <<TRUE, FALSE>>
+       -> <<FALSE, FALSE>>
+     last: [kind |-> "none", k |-> 0, x |-> 0, moved |-> FALSE]
+       -> [kind |-> "move", k |-> 0, x |-> 1, moved |-> FALSE]
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "stale", c2 |-> "idle"]

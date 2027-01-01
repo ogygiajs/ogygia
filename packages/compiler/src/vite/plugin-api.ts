@@ -6,6 +6,7 @@ import type MagicString from 'magic-string';
 import type { Plugin as VitePlugin } from 'vite';
 import type { ExportMap, Policy } from '../exports/index.ts';
 import type { ClientRealmFile, ServerRealm } from '../link/caps.ts';
+import type { TextRanges } from '../parse/scan.ts';
 import {
 	RUNTIME_HOOK_NAMES,
 	SERVER_HOOK_NAMES,
@@ -14,6 +15,7 @@ import {
 	type RuntimeHookName
 } from '@ogygia/core/contract';
 import { OgygiaError } from '../messages.ts';
+import { declared_route_config } from './package-files.ts';
 import type { Definers } from './definers.ts';
 import { parse_module, type AstNode } from '../parse/oxc.ts';
 import type { MacroContext, MacroResult } from '../macros/pipeline.ts';
@@ -64,6 +66,9 @@ export type { MacroContext, MacroResult, PrescanHook };
 export interface MarkupSource {
 	/** The format's file extensions (`['.svx', '.md']`). */
 	extensions: readonly string[];
+	/** Where the format's preprocessor reads a module's source as text (frontmatter, fenced code,
+	 *  code spans), never as Svelte: a macro call there is a sample, not a call. */
+	text: TextRanges;
 	/** Discover the format's islands up front (build start, dev included): read each file, turn it
 	 *  into Svelte, and hand that to `transform` so its islands are registered before chunks emit. */
 	scan?(ctx: { root: string; readFile: (abs: string) => string | null }): void | Promise<void>;
@@ -85,21 +90,42 @@ export interface MarkdownFinish {
 	/** Files the output names (an image a post shows): watched like the document's own, and a kept
 	 *  compile of the document whose file is gone compiles again, so the extension's check runs. */
 	files?: readonly string[];
+	/** Frontmatter keys whose exported `metadata` value is this JS expression, not the key's JSON. */
+	metadata?: Readonly<Record<string, string>>;
+}
+
+/** Where each line of a page an earlier transform rewrote was written. */
+export interface WrittenLines {
+	/** Part of the document cache key: differs whenever `at` answers differently for the same text. */
+	readonly key: string;
+	/** For a line of the text the pipeline compiles (from 1), where it was written: its line in the
+	 *  file, and its place among the lines a transform wrote in place of that one (0 for a line the
+	 *  file has as it is). Every line sorts by the pair as the page was written. */
+	at(line: number): readonly [line: number, within: number];
 }
 
 /** A markdown extension one plugin offers another's markdown pipeline (its Vite plugin's
  *  `api[MARKDOWN_EXTENSION_API]`): the one contract both sides compile against. `R` is the
- *  pipeline's rehype entry. */
+ *  pipeline's parse plugin (mdsvex 1.x). */
 export interface MarkdownExtension<R = unknown> {
 	/** Who offers it: one extension per name, the last config's. */
 	name: string;
 	/** What changes the compiled output besides the document and the pipeline's own settings: part
 	 *  of the document cache key. Read on every compile. */
 	cache_key: () => string;
-	/** Rehype entries, staged like the pipeline's own (after the app's own entries of each stage). */
-	rehype?: readonly R[];
-	/** After mdsvex, before the island transform: rewrite the compiled module. */
-	finish?: (code: string, filename: string) => MarkdownFinish;
+	/** Parse plugins, after the app's own and before the pipeline's. */
+	parse?: readonly R[];
+	/** After mdsvex, before the island transform: rewrite the compiled module. `frontmatter` is the
+	 *  page's, as parsed (empty for none). */
+	finish?: (
+		code: string,
+		filename: string,
+		frontmatter: Readonly<Record<string, unknown>>
+	) => MarkdownFinish;
+	/** Where the lines of a page this plugin rewrote were written, or null for a page it did not
+	 *  rewrite: links name, and a code block is scoped by its heading, as the page was written.
+	 *  `filename` is the page's file, without a query. */
+	written?: (source: string, filename: string) => WrittenLines | null;
 }
 
 /** The Vite plugin `api` key a markdown extension is offered under. */
@@ -190,8 +216,10 @@ export interface BuildContext {
 	/** A key this plugin reads inside Kit's own `config` page option (`export const config = { <key>:
 	 *  false }` in a `+page` / `+layout` module, `.server` included). Read at build time, merged the
 	 *  way Kit merges `config` (layouts, then the page; later wins), and answered on the server by
-	 *  `ctx.routeConfig(key)`. Literal values only (a boolean, number, string or null); nothing is
-	 *  stripped, because Kit accepts any key inside `config`. */
+	 *  `ctx.routeConfig(key)`. Literal values only (a boolean, number, string or null, or an object
+	 *  or array of those); nothing is stripped, because Kit accepts any key inside `config`. A
+	 *  package with no Vite plugin claims its keys in its manifest instead:
+	 *  `"ogygia": { "routeConfig": ["<key>"] }`. */
 	routeConfig(key: string): void;
 	/** Keep the foreign-hydrate exports on this app's island entries: another app's page may host
 	 *  them and wake them through its own runtime (fragment federation). Off by default — they cost
@@ -221,6 +249,10 @@ export interface BuildContext {
 	 *  hub mints, navigations) — off, every emit folds away. `lazy`: measure only once a viewer opens a
 	 *  tool (the page carries a launcher; a preview build). */
 	events(options?: { lazy?: boolean }): void;
+	/** Count VIEWS from the browser: the runtime mints a view id at boot and per router navigation
+	 *  and sends it as `x-ogygia-view` on the hole and answer fetches it makes (a vary owner that
+	 *  keeps exposures: flags). Off, all of it folds out. */
+	views(): void;
 	/** Record the build's MEASUREMENT data: per-island detail, chunk contents, server source maps, the
 	 *  module map, the embedded maps, the request stats' detail — what a profiler reads. */
 	measure(): void;
@@ -360,6 +392,8 @@ export interface ResolvedPlugins {
 	definers: Definers[];
 	/** a plugin asked for core's events (`lazy`: measure once a tool opens), or false */
 	events: false | { lazy: boolean };
+	/** a plugin asked for views (the runtime's `x-ogygia-view`) */
+	views: boolean;
 	/** a plugin asked for the build's measurement data */
 	measure: boolean;
 	/** package files compiled as app source, per plugin */
@@ -604,6 +638,7 @@ export function resolve_plugins(
 		markup: [],
 		definers: [],
 		events: false,
+		views: false,
 		measure: false,
 		files: [],
 		page_modules: { importers: [], files: [] },
@@ -613,6 +648,17 @@ export function resolve_plugins(
 	};
 	let page_reads_owner: string | null = null;
 	const config_owner = new Map<string, string>();
+	const claim_route_config = (name: string, key: string) => {
+		if (!ROUTE_CONFIG_KEY_RE.test(key))
+			throw new OgygiaError('route_config_key_invalid', { plugin: name, key });
+		const owner = config_owner.get(key);
+		if (owner && owner !== name)
+			throw new OgygiaError('route_config_key_claimed', { key, owner, plugin: name });
+		if (!owner) {
+			config_owner.set(key, name);
+			out.route_config.push(key);
+		}
+	};
 	const macro_owner = new Map<string, string>();
 	const last_macros: ResolvedPlugins['macros'] = [];
 	for (const plugin of ordered) {
@@ -650,15 +696,7 @@ export function resolve_plugins(
 				out.stayed.push(answer);
 			},
 			routeConfig(key) {
-				if (!ROUTE_CONFIG_KEY_RE.test(key))
-					throw new OgygiaError('route_config_key_invalid', { plugin: plugin.name, key });
-				const owner = config_owner.get(key);
-				if (owner && owner !== plugin.name)
-					throw new OgygiaError('route_config_key_claimed', { key, owner, plugin: plugin.name });
-				if (!owner) {
-					config_owner.set(key, plugin.name);
-					out.route_config.push(key);
-				}
+				claim_route_config(plugin.name, key);
 			},
 			foreignHydrate() {
 				out.foreign_hydrate = true;
@@ -676,6 +714,8 @@ export function resolve_plugins(
 				out.prescans.push(hook);
 			},
 			markup(source) {
+				if (typeof source.text !== 'function')
+					throw new OgygiaError('plugin_markup_text_missing', { plugin: plugin.name });
 				out.markup.push(source);
 				return { transform: markup_transform };
 			},
@@ -685,6 +725,9 @@ export function resolve_plugins(
 			events(options) {
 				const lazy = options?.lazy === true;
 				out.events = out.events ? { lazy: out.events.lazy && lazy } : { lazy };
+			},
+			views() {
+				out.views = true;
 			},
 			measure() {
 				out.measure = true;
@@ -717,6 +760,8 @@ export function resolve_plugins(
 			}
 		});
 	}
+	for (const { name, keys } of declared_route_config(root))
+		for (const key of keys) claim_route_config(name, key);
 	out.macros.push(...last_macros);
 	return out;
 }

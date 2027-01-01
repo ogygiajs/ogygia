@@ -52,12 +52,12 @@ bench(
 		let sent = 0;
 		for (let i = 0; i < n; i++) {
 			const r = fsm.createRun(region_request);
-			r.go('prechecked');
-			r.go('probed');
-			r.go('verified');
-			r.go('charged');
-			r.go('rendering');
-			if (r.go('sent')) sent++;
+			r.$go('prechecked');
+			r.$go('probed');
+			r.$go('verified');
+			r.$go('charged');
+			r.$go('rendering');
+			if (r.$go('sent')) sent++;
 		}
 		return sent;
 	},

@@ -19,14 +19,15 @@ function read_manifest(dir: string): Record<string, unknown> | null {
 	}
 }
 
-export function discover_package_files(app_root: string): PackageScan[] {
+function* declaring_dependencies(
+	app_root: string
+): Generator<{ name: string; root: string; ogygia: Record<string, unknown> }> {
 	const app = read_manifest(app_root);
-	if (!app) return [];
+	if (!app) return;
 	const deps = [
 		...Object.keys((app.dependencies as object | undefined) ?? {}),
 		...Object.keys((app.devDependencies as object | undefined) ?? {})
 	];
-	const found: PackageScan[] = [];
 	for (const name of deps) {
 		if (OWN_PACKAGE_NAMES.includes(name)) continue;
 		let root: string;
@@ -36,8 +37,34 @@ export function discover_package_files(app_root: string): PackageScan[] {
 		} catch {
 			continue;
 		}
-		const manifest = read_manifest(root);
-		const declared = (manifest?.ogygia as { files?: unknown } | undefined)?.files;
+		const ogygia = read_manifest(root)?.ogygia;
+		if (ogygia && typeof ogygia === 'object')
+			yield { name, root, ogygia: ogygia as Record<string, unknown> };
+	}
+}
+
+/** The keys of Kit's `config` page option that the app's dependencies claim in their manifest
+ *  (`"ogygia": { "routeConfig": ["postrender"] }`): a package with no Vite plugin, whose server
+ *  half the app passes to `ogygia.handle`, claims its keys this way. */
+export function declared_route_config(app_root: string): { name: string; keys: string[] }[] {
+	const found: { name: string; keys: string[] }[] = [];
+	for (const { name, ogygia } of declaring_dependencies(app_root)) {
+		const declared = ogygia.routeConfig;
+		if (declared == null) continue;
+		if (!Array.isArray(declared) || !declared.every((k) => typeof k === 'string'))
+			throw new OgygiaError('package_route_config_not_array', {
+				package: name,
+				got: JSON.stringify(declared)
+			});
+		found.push({ name, keys: declared });
+	}
+	return found;
+}
+
+export function discover_package_files(app_root: string): PackageScan[] {
+	const found: PackageScan[] = [];
+	for (const { name, root, ogygia } of declaring_dependencies(app_root)) {
+		const declared = ogygia.files;
 		if (declared == null) continue;
 		if (!Array.isArray(declared) || !declared.every((p) => typeof p === 'string')) {
 			throw new OgygiaError('package_files_not_array', {

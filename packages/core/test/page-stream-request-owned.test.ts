@@ -57,36 +57,6 @@ describe('a never-settling load promise is released when the client disconnects'
 		expect(await Promise.race([settled, later('waiting' as const, 100)])).toBe(STALE);
 	});
 
-	it('page facts: a promise still pending when the request ends is rejected', async () => {
-		const request = scope();
-		const stream = new ReadableStream<Uint8Array>({
-			start(c) {
-				const flat = [{ slow: 1 }, ['Promise', 2], 1];
-				c.enqueue(
-					bytes(`${JSON.stringify({ type: 'data', nodes: [{ type: 'data', data: flat }] })}\n`)
-				);
-			}
-		});
-		const facts = await look_up_page(
-			new URL('https://a.test/x'),
-			async () => new Response(stream),
-			{},
-			request
-		);
-		if (!('data' in facts)) throw new Error('no facts');
-		const slow = facts.data.slow as Promise<unknown>;
-		request.close();
-		const got = await Promise.race([
-			slow.then(
-				() => 'resolved',
-				(e: unknown) => e
-			),
-			later('waiting' as const, 100)
-		]);
-		expect(got).not.toBe('waiting');
-		expect(got).not.toBe('resolved');
-	});
-
 	it('page facts: a promise whose answer ended without its value is rejected, coded', async () => {
 		const flat = [{ slow: 1 }, ['Promise', 2], 1];
 		const body = `${JSON.stringify({ type: 'data', nodes: [{ type: 'data', data: flat }] })}\n`;

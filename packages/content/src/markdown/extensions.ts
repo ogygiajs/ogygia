@@ -10,17 +10,18 @@
 import type {
 	MARKDOWN_EXTENSION_API,
 	MarkdownExtension as Offered,
-	MarkdownFinish
+	MarkdownFinish,
+	WrittenLines
 } from '@ogygia/compiler/vite';
 import { scope } from '@ogygia/machine';
 import { bridge } from '../bridge.ts';
 import { OgygiaError } from '../messages/build.ts';
-import type { StagedPlugin } from './index.ts';
+import type { ParsePlugin } from 'mdsvex/compile';
 
-export type { MarkdownFinish };
+export type { MarkdownFinish, WrittenLines };
 
-/** A markdown extension another plugin offers (compiler's contract, with content's rehype entry). */
-export type MarkdownExtension = Offered<StagedPlugin>;
+/** A markdown extension another plugin offers (compiler's contract, with mdsvex parse plugins). */
+export type MarkdownExtension = Offered<ParsePlugin>;
 
 /** The Vite plugin `api` key an extension is offered under. */
 export const EXTENSION_API: typeof MARKDOWN_EXTENSION_API = 'ogygiaMarkdown';
@@ -31,8 +32,9 @@ function is_extension(value: unknown): value is MarkdownExtension {
 	return (
 		typeof v.name === 'string' &&
 		typeof v.cache_key === 'function' &&
-		(v.rehype === undefined || Array.isArray(v.rehype)) &&
-		(v.finish === undefined || typeof v.finish === 'function')
+		(v.parse === undefined || Array.isArray(v.parse)) &&
+		(v.finish === undefined || typeof v.finish === 'function') &&
+		(v.written === undefined || typeof v.written === 'function')
 	);
 }
 
@@ -54,4 +56,26 @@ export function hold_markdown_extensions(
 /** The extensions held now, in the order they were set. */
 export function markdown_extensions(): MarkdownExtension[] {
 	return [...bridge.markdownExtensions.values()];
+}
+
+/** Where the lines of the page `filename` (without a query) holding `source` were written, by the
+ *  extension that rewrote it, or null. Two extensions that both answer fail the build. */
+export function written_lines(
+	extensions: readonly MarkdownExtension[],
+	source: string,
+	filename: string
+): WrittenLines | null {
+	let found: { name: string; lines: WrittenLines } | null = null;
+	for (const e of extensions) {
+		const lines = e.written?.(source, filename);
+		if (!lines) continue;
+		if (found)
+			throw new OgygiaError('content_markdown_written_twice', {
+				file: filename,
+				first: found.name,
+				second: e.name
+			});
+		found = { name: e.name, lines };
+	}
+	return found?.lines ?? null;
 }

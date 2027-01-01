@@ -14,6 +14,7 @@
  * instead of an opaque 403: the page and its islands endpoint came from different deployments (a CDN
  * routing them to two backends, HTML cached across a key change).
  */
+import { dev_server } from '../dev-server.ts';
 import { build_key, build_had_secret, sign } from 'ogygia:server';
 import { building } from '$app/env';
 import { OgygiaError, warn } from '../messages/server.ts';
@@ -77,7 +78,7 @@ export function signing_key(): SigningKey {
 		source
 	};
 	slots[SLOT] = { kind: 'decided', key };
-	if (!key.stable && !import.meta.env.DEV) warn_build_key();
+	if (!key.stable && !dev_server()) warn_build_key();
 	return key;
 }
 

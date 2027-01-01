@@ -1,6 +1,6 @@
 import { buggify, clock, net, rootLife, STALE, tasks, type MachineGraph } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { createRun, graph } from '@ogygia/machine';
+import { graph } from '@ogygia/machine';
 import { lru, registry } from '@ogygia/machine';
 import { group_batches } from '../batches.ts';
 import { frameAddress } from '../frame.ts';
@@ -12,6 +12,8 @@ import { runtime_session } from './session.ts';
 import { emit as dt_emit } from '../events/bus.ts';
 import { OG_LEN, OGYGIA_SLOT } from '../wire-markup.ts';
 import { holeAnswered, holeBatchMissed } from 'ogygia:boot/hooks';
+import { VIEW_HEADER, view_id } from './view-id.ts';
+const VIEWS = typeof __OGYGIA_VIEWS__ !== 'undefined' ? __OGYGIA_VIEWS__ : false;
 
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const RULES =
@@ -172,7 +174,7 @@ export async function streamFrames(
 	let status = 0;
 	let refused: 'redirected' | 'document' | undefined;
 	let final_url: string | undefined;
-	const stream = createRun(batch_stream);
+	const stream = $machine.$run(batch_stream);
 	const batch_scope = rootLife();
 	const holders = new Set<Life>();
 	let called_off = false;
@@ -197,7 +199,7 @@ export async function streamFrames(
 	batch_scope.defer(() => stream.stop());
 	if (started) batch_scope.defer(() => started.controller.abort());
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a machine's wait never rejects
-	void stream.wait('stalled').then((s) => s !== STALE && batch_scope.close());
+	void stream.$wait('stalled').then((s) => s !== STALE && batch_scope.close());
 
 	try {
 		let res: Response;
@@ -210,7 +212,9 @@ export async function streamFrames(
 						net.fetch(path, {
 							method: 'POST',
 							credentials: 'same-origin',
-							headers: { 'content-type': 'application/json' },
+							headers: VIEWS
+								? { 'content-type': 'application/json', [VIEW_HEADER]: view_id() }
+								: { 'content-type': 'application/json' },
 							body: JSON.stringify(endpoints),
 							...(page !== undefined ? { referrer: page } : {}),
 							signal: batch_scope.signal
@@ -222,7 +226,7 @@ export async function streamFrames(
 			return;
 		}
 		if (RULES && buggify.fires('batch.refused')) res = new Response('busy', { status: 503 });
-		stream.go('reading');
+		stream.$go('reading');
 		status = res.status;
 		if ((DEVTOOLS || holeBatchMissed) && res.redirected) {
 			refused = 'redirected';
@@ -260,7 +264,7 @@ export async function streamFrames(
 			const { done, value } = read;
 			if (batch_scope.closed) return;
 			if (done) break;
-			stream.go('reading');
+			stream.$go('reading');
 			buffer += decoder.decode(value, { stream: true });
 			let consumed = 0;
 			for (let p = read_parcel(buffer, 0); p; p = read_parcel(buffer, consumed)) {

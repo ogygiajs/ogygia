@@ -168,6 +168,34 @@ describe("render: 'live' carries only what the revalidate endpoint can serialize
 	});
 });
 
+describe('region_dotted_tag: the hint names the import keys the compiler accepts', () => {
+	const hint = (keys: Record<string, string> | undefined, wake: string) => {
+		const src = dedent`
+			<script>
+			import C from './C.svelte' with { ${wake}: 'load' };
+			</script>
+			<C.Item />
+		`;
+		try {
+			transformHost(src, '/app/src/routes/+page.svelte', ctx(keys));
+			return 'ok';
+		} catch (e) {
+			return (e as Error).message;
+		}
+	};
+
+	it.each([
+		[undefined, 'wake', 'render'],
+		[{ wake: 'when', render: 'how' }, 'when', 'how']
+	])('importKeys %j → the hint names %s and %s', (keys, wake, render) => {
+		const message = hint(keys, wake);
+		expect(message).toContain('region_dotted_tag');
+		expect(message).toContain(`with { ${wake}: '…' }`);
+		expect(message).toContain(`with { ${render}: '…' }`);
+		expect(message).not.toMatch(/hydrate|defer/);
+	});
+});
+
 describe('call-site shapes: dotted tags and a hole’s children', () => {
 	const compile = (imports: string, markup: string) => {
 		const src = dedent`
@@ -267,12 +295,6 @@ describe('a function written straight into an island prop on a csr=false route i
 		]
 	])('%s %s → %s', (script, markup, want) => {
 		expect(compile(script, markup)).toBe(want);
-	});
-
-	it('a callback in an island-child snippet that stays in place (it changes page state) is refused', () => {
-		expect(
-			compile('let n = 0;', '<C>{#snippet row()}<C onSave={() => (n += 1)} />{/snippet}</C>')
-		).toBe('region_function_prop');
 	});
 
 	it.each([
@@ -419,5 +441,24 @@ describe('a portable snippet that captures a host store', () => {
 		expect(said).toMatch(/FROZEN/);
 		// line 9 is `\t\t<b>{$s}</b>`: the read starts at column 7
 		expect(said).toMatch(/\+page\.svelte:9:7\b/);
+	});
+});
+
+describe("wake: 'false': the error sends the user nowhere they cannot go", () => {
+	it('names the fix and no note of this repository', () => {
+		const src = dedent`
+			<script>
+			import C from './C.svelte' with { wake: 'false' };
+			</script>
+			<C />
+		`;
+		let message = '';
+		try {
+			transformHost(src, '/app/src/routes/+page.svelte', ctx());
+		} catch (e) {
+			message = (e as Error).message;
+		}
+		expect(message).toContain("wake: 'none'");
+		expect(message).not.toMatch(/\b[A-Z]+\.md\b/);
 	});
 });

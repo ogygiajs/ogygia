@@ -3,7 +3,7 @@ import type { Plugin } from 'vite';
 import { parse_module, type AstNode } from '../parse/oxc.ts';
 import { walk_ast } from '../parse/ast.ts';
 
-const SNIPPET_MARK = "[Symbol.for('ogygia.snippet')] = true;";
+const SNIPPET_MARK = "[globalThis.Symbol.for('ogygia.snippet')] = true;";
 const RENDERER_PARAMS: ReadonlySet<string> = new Set(['$$renderer', '$$payload']);
 
 function default_name(program: AstNode): string | undefined {
@@ -75,7 +75,10 @@ export function server_marks(
 	const raw = raw_snippet_names(program);
 	const s = new MagicString(code);
 	const wrap = (n: AstNode) => {
-		s.prependRight(n.start as number, "((s) => ((s[Symbol.for('ogygia.snippet')] = true), s))(");
+		s.prependRight(
+			n.start as number,
+			"((s) => ((s[globalThis.Symbol.for('ogygia.snippet')] = true), s))("
+		);
 		s.appendLeft(n.end as number, ')');
 	};
 	walk_ast(program, (n) => {
@@ -102,7 +105,8 @@ export function server_marks(
 				callee.property?.name === 'createRawSnippet');
 		if (named) wrap(n);
 	});
-	if (component !== undefined) s.append(`\n${component}[Symbol.for('ogygia.component')] = true;\n`);
+	if (component !== undefined)
+		s.append(`\n${component}[globalThis.Symbol.for('ogygia.component')] = true;\n`);
 	if (!s.hasChanged()) return null;
 	return { code: s.toString(), map: s.generateMap({ hires: 'boundary' }) };
 }

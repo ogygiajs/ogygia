@@ -2,7 +2,7 @@
 // document from before the id existed, by attribute), the JSON lane (`data-og-format="json"` on a
 // sidecar or the seed → `JSON.parse`, nothing else), the csr fact read off `<meta name="ogygia-csr">`
 // before any inline-script probe, and the shared IntersectionObserver.
-import { afterEach, beforeEach, expect, inject, test } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, inject, test } from 'vitest';
 import { from_b64 } from './b64.ts';
 import { mark_live_head } from './_response-mark.ts';
 import { page } from 'vitest/browser';
@@ -16,6 +16,7 @@ import { page_state } from '../../src/shims/page-store.svelte.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
+import { load_devalue } from '../../src/runtime/devalue-lane.ts';
 
 // Some checks below drive the seeds module before (or without) a boot: hand it the boot's link
 // (runtime/boot-link.ts `BootLink`), as the boot would.
@@ -25,6 +26,8 @@ const HYDRATED = 'ogygia-region[data-hydrated]';
 const decode = (
 	key: 'counter_tail_ssr_b64' | 'counter_tail_legacy_ssr_b64' | 'counter_json_lane_ssr_b64'
 ) => from_b64(inject(key));
+
+beforeAll(() => load_devalue());
 
 const unmark: Array<() => void> = [];
 beforeEach(() => {

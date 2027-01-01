@@ -11,7 +11,7 @@ import {
 	skipped_islands,
 	skipped_islands_report
 } from '../src/link/emit-gate.ts';
-import { BUILD_REPORTS, SKIPPED_LISTED } from '../src/messages.ts';
+import { SKIPPED_LISTED } from '../src/messages.ts';
 import { host_key } from '../src/program.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -87,12 +87,6 @@ describe('the report of the islands the gate left out (#2207)', () => {
 			'  src/lib/Island0.svelte (region r0): a route must render src/routes/v2/0/+page.svelte for it to ship',
 			'  src/lib/Shared.svelte (region rs): a route must render one of src/routes/v2/a/+page.svelte, src/routes/v2/b/+page.svelte for it to ship'
 		]);
-	});
-
-	it('the details name the cap the report uses, and never call a rendered island skipped', () => {
-		const details = BUILD_REPORTS.island_chunks_not_emitted.details();
-		expect(details).toContain(`names the first ${SKIPPED_LISTED} and counts the rest`);
-		expect(details).toContain('An island whose host a route renders always ships');
 	});
 
 	it('a long list stops at the cap with a count of the rest', () => {

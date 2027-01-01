@@ -1,95 +1,54 @@
-/**
- * svelte.dev admonition blockquotes, as a rehype (hast) plugin — app-local, wired through ogygia's
- * `markdown.rehype` contract. Ports the `blockquote()` handler from @sveltejs/site-kit's renderer:
- *
- *   > [!NOTE] …        →  <blockquote class="note">…</blockquote>
- *   > [!DETAILS] Title →  <blockquote class="note"><details><summary>Title</summary>…</details></blockquote>
- *   > [!LEGACY] …      →  <blockquote><details class="legacy"><summary>Legacy mode</summary>…</details></blockquote>
- *   > [!DEPRECATED] …  →  <blockquote class="deprecated">…</blockquote>
- *
- * Loosely typed (no `hast`/`unist-util-visit` dep) — a hast node is `{ type, tagName, properties,
- * children, value }`.
- */
-type Node = {
-	type: string;
-	tagName?: string;
-	value?: string;
-	properties?: Record<string, unknown>;
-	children?: Node[];
-};
+import type { NodeView, ParsePlugin } from 'mdsvex/compile';
 
 const MARKER = /^\s*\[!(NOTE|LEGACY|DETAILS|DEPRECATED)\]\s?/;
 
-function add_class(props: Record<string, unknown>, cls: string) {
-	const cur = props.className;
-	props.className = Array.isArray(cur) ? [...cur, cls] : cur ? [String(cur), cls] : [cls];
+function first_line(p: NodeView): NodeView[] {
+	const nodes: NodeView[] = [];
+	for (let c = p.first_child; c && c.type !== 'soft_break'; c = c.next) nodes.push(c);
+	return nodes;
 }
 
-/**
- * The first text node with real content (the marker lives at the very start of the blockquote's
- * first paragraph). Whitespace-only text nodes are skipped — hast keeps the `\n` between
- * `<blockquote>` and its `<p>` as a text node, which would otherwise shadow the marker.
- */
-function first_text(node: Node): Node | null {
-	if (node.type === 'text') return (node.value ?? '').trim() === '' ? null : node;
-	for (const k of node.children ?? []) {
-		const t = first_text(k);
-		if (t) return t;
-	}
-	return null;
-}
-
-function details(summary: string, children: Node[], cls?: string): Node {
-	return {
-		type: 'element',
-		tagName: 'details',
-		properties: cls ? { className: [cls] } : {},
-		children: [
-			{
-				type: 'element',
-				tagName: 'summary',
-				properties: {},
-				children: [{ type: 'text', value: summary }]
-			},
-			...children
-		]
-	};
-}
-
-function transform(bq: Node) {
-	const text = first_text(bq);
-	if (!text || typeof text.value !== 'string') return;
-	const m = MARKER.exec(text.value);
-	if (!m) return;
-	const kind = m[1];
-	text.value = text.value.slice(m[0].length);
-	const props = (bq.properties ??= {});
-
-	if (kind === 'NOTE') {
-		add_class(props, 'note');
-	} else if (kind === 'DEPRECATED') {
-		add_class(props, 'deprecated');
-	} else if (kind === 'DETAILS') {
-		// Title is the rest of the first line; body is everything after.
-		const nl = text.value.indexOf('\n');
-		const title = (nl === -1 ? text.value : text.value.slice(0, nl)).trim() || 'Details';
-		text.value = nl === -1 ? '' : text.value.slice(nl + 1);
-		add_class(props, 'note');
-		bq.children = [details(title, bq.children ?? [])];
-	} else if (kind === 'LEGACY') {
-		bq.children = [details('Legacy mode', bq.children ?? [], 'legacy')];
+function drop(p: NodeView, line: NodeView[], length: number): void {
+	let left = length;
+	for (const node of line) {
+		if (left <= 0) break;
+		const text = node.text_content;
+		node.remove();
+		if (text.length > left) p.prepend('text', text.slice(left));
+		left -= text.length;
 	}
 }
 
-export function rehypeAdmonitions() {
-	return (tree: Node) => {
-		const walk = (node: Node) => {
-			if (!node.children) return;
-			for (const child of node.children) {
-				if (child.type === 'element' && child.tagName === 'blockquote') transform(child);
-				walk(child);
+function details(bq: NodeView, summary: string, attributes: Record<string, string> = {}): void {
+	const d = bq.wrap_inner('html', { tag: 'details', attributes });
+	d.prepend('html', { tag: 'summary' }).append('text', summary);
+}
+
+export const admonitions: ParsePlugin = {
+	name: 'svelte-dev admonitions',
+	block_quote: {
+		parse: (bq) => () => {
+			const p = bq.first_child;
+			if (p?.type !== 'paragraph') return;
+			const line = first_line(p);
+			const text = line.map((n) => n.text_content).join('');
+			const m = MARKER.exec(text);
+			if (!m) return;
+			const kind = m[1];
+			if (kind === 'DETAILS') {
+				const brk = line.at(-1)?.next;
+				for (const n of line) n.remove();
+				brk?.remove();
+				bq.attrs.class = 'note';
+				details(bq, text.slice(m[0].length).trim() || 'Details');
+			} else {
+				drop(p, line, m[0].length);
+				if (p.first_child?.type === 'soft_break') p.first_child.remove();
+				if (kind === 'NOTE') bq.attrs.class = 'note';
+				else if (kind === 'DEPRECATED') bq.attrs.class = 'deprecated';
+				else details(bq, 'Legacy mode', { class: 'legacy' });
 			}
-		};
-		walk(tree);
-	};
-}
+			if (!p.first_child) p.remove();
+		}
+	}
+};

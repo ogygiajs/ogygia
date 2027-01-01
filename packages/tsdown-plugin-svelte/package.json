@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/tsdown-plugin-svelte",
-	"version": "1.1.1",
+	"version": "1.1.3",
 	"description": "Ship Svelte components from a tsdown build: preprocessed, TypeScript-free markup, with .svelte.d.ts types",
 	"keywords": [
 		"library",
@@ -39,20 +39,20 @@
 	},
 	"scripts": {
 		"build": "tsdown",
-		"check": "tsc -p . && vitest run",
+		"check": "tsrs -p . && vitest run",
 		"test": "vitest run",
 		"prepublishOnly": "pnpm run build && vitest run"
 	},
 	"dependencies": {
-		"magic-string": "^1.1.0"
+		"magic-string": "catalog:"
 	},
 	"devDependencies": {
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"@types/node": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"svelte": "catalog:",
 		"svelte2tsx": "catalog:",
 		"tsdown": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	},

@@ -1,0 +1,28 @@
+Policy, with the planted bug wait_next_slot: the wait after try n is the one the list holds for try n + 1, so the first wait is skipped
+It breaks WaitBefore.
+
+1. It starts.
+     phase = "trying"
+     aborted = FALSE
+     landed = FALSE
+     answer = "none"
+     now = 0
+     failed_at = 0
+     fired = FALSE
+     left = FALSE
+     due = 0
+     tries = 1
+2. Try fails.
+     phase: "trying"
+       -> "waiting"
+     due: 0
+       -> 2
+3. Wait ends.
+     phase: "waiting"
+       -> "trying"
+     now: 0
+       -> 2
+     due: 2
+       -> 0
+     tries: 1
+       -> 2

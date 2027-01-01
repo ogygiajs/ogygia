@@ -7,7 +7,7 @@ related:
   - regions/dom-ownership
 ---
 
-Without Kit's client, every link on a `csr = false` page would be a full page load: a white flash, and every piece of layout rebuilt from scratch. ogygia's SPA router fills that gap. It's **on by default** for the whole app, and there's no component to render. When you click a same-origin link, ogygia fetches the next page, merges its `<head>`, updates the `<body>` in place and writes the history entry, all without a reload or Kit's client. Pages cross-fade with a view transition instead of flashing.
+Without Kit's client, every link on a `csr = false` page would be a full page load: a white flash, and every piece of layout rebuilt from scratch. ogygia's SPA router fills that gap. It's *on by default* for the whole app, and there's no component to render. When you click a same-origin link, ogygia fetches the next page, merges its `<head>`, updates the `<body>` in place and writes the history entry, all without a reload or Kit's client. Pages cross-fade with a view transition instead of flashing.
 
 On a `csr = true` route, Kit's own client owns navigation, and the router leaves its clicks alone.
 
@@ -27,13 +27,13 @@ export default defineConfig({
 
 All router settings live in one place, the `router` option of `ogygia()`:
 
-| Setting                              | What it does                                                                                                                            |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `router: true` (default)             | Router on, view transitions on, [form continuity](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms) on. |
-| `router: false`                      | No router. Same-origin links are full page loads, the router's code is left out of the build, and the browser [speculates](#speculate). |
-| `router: { viewTransitions: false }` | Router on, no view transitions.                                                                                                         |
-| `router: { forms: false }`           | Router on, but half-filled form fields in islands aren't carried across navigations.                                                    |
-| `router: { serverDelta: true }`      | Off by default. The server skips islands the browser already holds. See [Skip re-rendering what didn't change](#server-delta).          |
+| Setting | What it does |
+| --- | --- |
+| `router: true` (default) | Router on, view transitions on, [form continuity](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms) on. |
+| `router: false` | No router. Same-origin links are full page loads, the router's code is left out of the build, and the browser [speculates](#speculate). |
+| `router: { viewTransitions: false }` | Router on, no view transitions. |
+| `router: { forms: false }` | Router on, but half-filled form fields in islands aren't carried across navigations. |
+| `router: { serverDelta: true }` | Off by default. The server skips islands the browser already holds. See [Skip re-rendering what didn't change](#server-delta). |
 
 Keep the router when you want navigation that feels like an app: no flash, chrome that stays put, prefetch on hover. Turn it off when a plain multi-page site is enough.
 
@@ -58,7 +58,7 @@ export default defineConfig({
 
 ### Turn off view transitions for one page {#plain}
 
-A page can skip the transition with a meta tag in its head. The router reads it from the page it's going to, so a navigation **to** that page swaps without a transition. Navigation stays client-side. This suits a checkout step or a full-bleed media page.
+A page can skip the transition with a meta tag in its head. The router reads it from the page it's going to, so a navigation *to* that page swaps without a transition. Navigation stays client-side. This suits a checkout step or a full-bleed media page.
 
 ```svelte title=src/routes/checkout/+page.svelte
 <svelte:head>
@@ -96,13 +96,13 @@ The router fetches the next page first, and gives the navigation back to the bro
 
 The router follows Kit's preload grammar, so your `data-sveltekit-preload-data` and `data-sveltekit-preload-code` attributes work unchanged. For each attribute, the nearest element that carries it decides, and when both apply, the more eager value wins. Unlike Kit, `preload-code` also fetches the whole page, since a page's code arrives with the page:
 
-| Value             | When the page is fetched                    |
-| ----------------- | ------------------------------------------- |
-| `eager`           | As soon as the page is idle after it loads. |
-| `viewport`        | When the link comes on screen.              |
-| `hover` (or `""`) | When the pointer moves over the link.       |
-| `tap`             | On `mousedown` or `touchstart`.             |
-| `off`, `false`    | Never.                                      |
+| Value | When the page is fetched |
+| --- | --- |
+| `eager` | As soon as the page is idle after it loads. |
+| `viewport` | When the link comes on screen. |
+| `hover` (or `""`) | When the pointer moves over the link. |
+| `tap` | On `mousedown` or `touchstart`. |
+| `off`, `false` | Never. |
 
 A link with no preload attribute above it isn't prefetched. A new Kit app's `src/app.html` already puts `data-sveltekit-preload-data="hover"` on `<body>`, so every link there prefetches on hover.
 
@@ -129,17 +129,17 @@ In the example, the sidebar's links prefetch as they scroll into view, and the l
 
 An island can navigate, refresh or listen to navigations with the functions from `ogygia/app`. They have the same names and shapes as Kit's `$app/navigation`, and `$app/navigation` imported inside an island reaches the same functions. On a `csr = true` page each call goes to Kit's real client instead, so a component shared between both kinds of page works on both.
 
-| Function                  | What it does                                                                                                                       |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `goto(url, opts?)`        | Navigates. `replaceState: true` replaces the current history entry. Another origin needs `external: true`, which loads it in full. |
-| `invalidateAll()`         | Refreshes the current page's data in place. See [Refresh the page's data](#invalidate).                                            |
-| `invalidate()`            | The same as `invalidateAll()`. Without Kit's client there are no single dependencies to refresh.                                   |
-| `preloadData(url)`        | Prefetches a page and its islands' code, as a hover would.                                                                         |
-| `preloadCode(url)`        | Does nothing with the router on: a page's code arrives with the page.                                                              |
-| `beforeNavigate(fn)`      | Calls `fn` before each navigation. Call `nav.cancel()` to stop it.                                                                 |
-| `afterNavigate(fn)`       | Calls `fn` after each navigation, and once right away with `type: 'enter'`.                                                        |
-| `disableScrollHandling()` | Does nothing: the router always sets the scroll itself. The console says so ([`scroll_handling_noop`](/e/scroll_handling_noop)).   |
-| `bust_page_cache()`       | Drops every prefetched page, say after a sign-in.                                                                                  |
+| Function | What it does |
+| --- | --- |
+| `goto(url, opts?)` | Navigates. `replaceState: true` replaces the current history entry. Another origin needs `external: true`, which loads it in full. |
+| `invalidateAll()` | Refreshes the current page's data in place. See [Refresh the page's data](#invalidate). |
+| `invalidate()` | The same as `invalidateAll()`. Without Kit's client there are no single dependencies to refresh. |
+| `preloadData(url)` | Prefetches a page and its islands' code, as a hover would. |
+| `preloadCode(url)` | Does nothing with the router on: a page's code arrives with the page. |
+| `beforeNavigate(fn)` | Calls `fn` before each navigation. Call `nav.cancel()` to stop it. |
+| `afterNavigate(fn)` | Calls `fn` after each navigation, and once right away with `type: 'enter'`. |
+| `disableScrollHandling()` | Does nothing: the router always sets the scroll itself. The console says so ([`scroll_handling_noop`](/e/scroll_handling_noop)). |
+| `bust_page_cache()` | Drops every prefetched page, say after a sign-in. |
 
 `$app/navigation` in an island also reaches functions `ogygia/app` doesn't export: `refreshAll()`, `onNavigate`, `snapshot`, and `pushState`/`replaceState` (below). `refreshAll()` refreshes every query the page's islands hold and the page's data, at the same time. `onNavigate` and `snapshot` do nothing on a `csr = false` page, with no message: the router runs its own view transitions and keeps no Kit history to restore.
 
@@ -170,7 +170,7 @@ In the example, a search island sends the visitor to the results page, replacing
 
 ## Invalidation {#invalidate}
 
-`invalidateAll()` is a **soft refresh**, not a navigation. It fetches the current page again, merges its `<head>`, and updates `page.data` and the remote-function data seeded into the page. There's no body swap, no view transition, no island remount, and `beforeNavigate` and `afterNavigate` don't fire. Islands keep their state and read the new `page.data`.
+`invalidateAll()` is a *soft refresh*, not a navigation. It fetches the current page again, merges its `<head>`, and updates `page.data` and the remote-function data seeded into the page. There's no body swap, no view transition, no island remount, and `beforeNavigate` and `afterNavigate` don't fire. Islands keep their state and read the new `page.data`.
 
 It works the same with `router: false`. An answer it can't merge in place, such as a redirect or a Kit `csr = true` page, reloads the page instead, at most once in ten seconds. When the page can't be fetched, `page.data` keeps its values and the console says [`soft_refresh_failed`](/e/soft_refresh_failed).
 
@@ -181,7 +181,7 @@ A remote `form()` calls it on its own after a successful submit, unless the subm
 On each navigation the router:
 
 1. waits up to 2 seconds for the next page's new stylesheets, so the page doesn't paint unstyled, then fires `og:before-swap` and merges its `<head>`;
-2. updates the `<body>` in place, matching elements by key. An island that is on both pages with the same props **stays mounted**, with its state. An island that's new mounts, and one that's gone unmounts;
+2. updates the `<body>` in place, matching elements by key. An island that is on both pages with the same props *stays mounted*, with its state. An island that's new mounts, and one that's gone unmounts;
 3. sets the title, fires `og:after-swap`, and moves the scroll: to the top, or to the `#hash` target;
 4. announces the new page and moves focus (see [Accessibility](#a11y)), then fires `og:page-load`.
 
@@ -220,15 +220,15 @@ It works beside [postrender](/docs/postrender/what-gets-stored#requests): a part
 
 ## Navigation purpose {#nav-purpose}
 
-Not every page fetch is a visit. A **prefetch** happens before the visitor decided to go anywhere, and **Back** or **Forward** fetches a page they've already seen. A server that does something when it renders a page, like counting a view, writing "last seen" or showing a one-time banner, shouldn't do it for those.
+Not every page fetch is a visit. A *prefetch* happens before the visitor decided to go anywhere, and *Back* or *Forward* fetches a page they've already seen. A server that does something when it renders a page, like counting a view, writing "last seen" or showing a one-time banner, shouldn't do it for those.
 
 The router names the reason in an `x-ogygia-purpose` request header:
 
-| Value      | When                                                                |
-| ---------- | ------------------------------------------------------------------- |
-| _(absent)_ | A click, `goto()`, or a soft refresh of the same page.              |
+| Value | When |
+| --- | --- |
+| _(absent)_ | A click, `goto()`, or a soft refresh of the same page. |
 | `prefetch` | Fetched early, on hover, tap, viewport, `eager` or `preloadData()`. |
-| `history`  | Back or Forward.                                                    |
+| `history` | Back or Forward. |
 
 The header is advisory: a server that ignores it still renders correctly.
 
@@ -274,11 +274,11 @@ The attribute also tells ogygia that the live DOM owns the subtree. [DOM ownersh
 
 A swap doesn't run `<script>` tags from the next page, in its `<head>` or its body, which is how the browser treats inserted scripts. Code that should run on every page view needs a hook. The router fires three plain events on `document`:
 
-| Event            | When                                                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `og:before-swap` | Just before the swap: the DOM is still the old page, but `location` is already the new address.                                       |
-| `og:after-swap`  | The next page's DOM is in place. Its islands still wake on their own schedules.                                                       |
-| `og:page-load`   | The navigation is done: head merged, scroll and focus set. Also fires once on the first load, so one listener covers every page view. |
+| Event | When |
+| --- | --- |
+| `og:before-swap` | Just before the swap: the DOM is still the old page, but `location` is already the new address. |
+| `og:after-swap` | The next page's DOM is in place. Its islands still wake on their own schedules. |
+| `og:page-load` | The navigation is done: head merged, scroll and focus set. Also fires once on the first load, so one listener covers every page view. |
 
 The events carry no detail: read `location` for the new page's address. With `router: false` they don't fire, since every page is a full load.
 
@@ -298,8 +298,8 @@ In the example, a script in `src/app.html` sends a page view on the first load a
 
 A full page load tells a screen reader that the page changed and puts keyboard focus at the top. A swap does neither on its own, so the router does both on every navigation:
 
-- **It announces the new page.** A visually hidden `aria-live` region gets the new `<title>` (or the path, when there's no title).
-- **It moves focus.** Focus goes to the first match: on Back or Forward, the element that had focus when the visitor left (if it has an `id`); then the `#hash` target; then the first `[autofocus]` element; then the top of the page.
+- *It announces the new page.* A visually hidden `aria-live` region gets the new `<title>` (or the path, when there's no title).
+- *It moves focus.* Focus goes to the first match: on Back or Forward, the element that had focus when the visitor left (if it has an `id`); then the `#hash` target; then the first `[autofocus]` element; then the top of the page.
 
 The exception is a control inside kept chrome (`data-ogygia-keep`) that has focus. It keeps it, so a search box in a kept header doesn't lose focus mid-typing.
 
@@ -352,7 +352,7 @@ export const prerender = true;
 
 ### See it {#ppr-demo}
 
-The frame below is a real prerendered page, `/demo/ppr`. Its **shell** clock is baked into the static file and never moves. Its **hole** clock is a server island that renders on every request. Reload, and the one page shows two different times.
+The frame below is a real prerendered page, `/demo/ppr`. Its *shell* clock is baked into the static file and never moves. Its *hole* clock is a server island that renders on every request. Reload, and the one page shows two different times.
 
 <script>
   import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'load' };
@@ -392,10 +392,10 @@ Two settings make deploys cheap:
 
 ## Do and don't
 
-- **Do** wrap chrome that must stay (a sidebar, a player, a header) in `data-ogygia-keep`.
-- **Do** use the `data-sveltekit-preload-*` attributes you already know.
-- **Do** read `x-ogygia-purpose` before a server load does something a prefetch shouldn't trigger, and count page views in the browser with `og:page-load`.
-- **Do** set a stable `OGYGIA_SECRET` before you ship prerendered holes.
-- **Don't** expect `<script>` tags in the next page's `<head>` or body to run after a swap. Use an island or `og:page-load`.
-- **Don't** import `$app/navigation` functions and expect shallow routing. Use `goto()` and keep state in the URL.
-- **Don't** keep the router if a plain multi-page site is enough. `router: false` removes it and turns on speculation.
+- *Do* wrap chrome that must stay (a sidebar, a player, a header) in `data-ogygia-keep`.
+- *Do* use the `data-sveltekit-preload-*` attributes you already know.
+- *Do* read `x-ogygia-purpose` before a server load does something a prefetch shouldn't trigger, and count page views in the browser with `og:page-load`.
+- *Do* set a stable `OGYGIA_SECRET` before you ship prerendered holes.
+- *Don't* expect `<script>` tags in the next page's `<head>` or body to run after a swap. Use an island or `og:page-load`.
+- *Don't* import `$app/navigation` functions and expect shallow routing. Use `goto()` and keep state in the URL.
+- *Don't* keep the router if a plain multi-page site is enough. `router: false` removes it and turns on speculation.

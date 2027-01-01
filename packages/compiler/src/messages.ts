@@ -115,11 +115,12 @@ export const BUILD_ERRORS = {
 
 	kit_config_not_literal: {
 		text: (a: { file: string; key: string }): string =>
-			`${a.file}: \`config.${a.key}\` must be a literal (true, false, a number, a string or null) — ogygia reads it at build time.`,
+			`${a.file}: \`config.${a.key}\` must be a literal (true, false, a number, a string, null, or an object or array of those) — ogygia reads it at build time.`,
 		details: (): string => prose`
 			ogygia reads some keys of a route's \`export const config\` while it builds, from the
-			source. This one is an expression (a variable, a call), which only has a value when the
-			app runs. Write the value itself: \`true\`, \`false\`, a number, a string or \`null\`.
+			source. This one is an expression (a variable, a call, a spread), which only has a value
+			when the app runs. Write the value itself: \`true\`, \`false\`, a number, a string,
+			\`null\`, or an object or array written out of those.
 		`
 	},
 	island_graph_late: {
@@ -142,6 +143,25 @@ export const BUILD_ERRORS = {
 			Import the module with a static import (or a literal \`import()\`) from an island-side
 			file of a kind listed above, so the build sees it up front. This check runs in builds made
 			with \`OGYGIA_RULES=1\`.
+		`
+	},
+	island_marks_missed: {
+		text: (a: { features: string; modules: string }): string => prose`
+			Island code in ${a.modules} needs the runtime's ${a.features}, but the build left it out:
+			ogygia could not see that code when it picked the runtime's features.
+		`,
+		details: (): string => prose`
+			Before a client build, ogygia follows each island's imports to pick what the runtime
+			carries: \`head\` when island code may render \`<svelte:head>\`, \`page\` when it reads
+			Kit's page (\`$app/state\`, \`$app/stores\`, \`$app/navigation\`). At the build's end it
+			checks that pick against every module island code reached in the bundler's finished graph.
+			Here island code reached one the walk never saw, and the runtime would have run without the
+			code for it: a head written twice, or an island reading an empty page.
+
+			The walk reads the imports a module spells out. An import a preprocessor, a plugin or a
+			macro writes is seen only by the bundler. Import the module with a static import (or a
+			literal \`import()\`) from an island-side file, so the build sees it up front. If the
+			module is imported that way already, ${BUG}
 		`
 	},
 	island_graph_unmatched: {
@@ -272,20 +292,6 @@ export const BUILD_ERRORS = {
 			(\`with { type: 'json' }\`) are not ogygia's and are left alone.
 		`
 	},
-	config_helper_moved: {
-		until: '0.18',
-		text: (a: { name: string }): string =>
-			`ogygia.${a.name}() is gone from ogygia/vite: drop it from svelte.config.js, or for markdown use ${a.name}() from @ogygia/content/vite.`,
-		details: (): string => prose`
-			\`ogygia.extensions()\` and \`ogygia.preprocess()\` from \`ogygia/vite\` did nothing once
-			content moved into its own package, and were removed. A svelte.config.js that still calls
-			one stops here instead of with a bare \`is not a function\`.
-
-			Drop the call. When the app uses markdown through \`@ogygia/content\`, import
-			\`extensions\` and \`preprocess\` from \`@ogygia/content/vite\`:
-			\`extensions: extensions()\` and \`preprocess: [vitePreprocess(), ...preprocess()]\`.
-		`
-	},
 	region_import_namespace: {
 		text: (a: { host: string; line: number; name: string; spec: string }): string => prose`
 			${a.host}:${a.line} — \`import * as ${a.name} from '${a.spec}'\` carries a region mark. A
@@ -383,9 +389,16 @@ export const BUILD_ERRORS = {
 		`
 	},
 	region_dotted_tag: {
-		text: (a: { host: string; tag: string; import: string }): string => prose`
+		text: (a: {
+			host: string;
+			tag: string;
+			import: string;
+			wake_key: string;
+			render_key: string;
+		}): string => prose`
 			${a.host}: dotted tag \`<${a.tag}>\` is not supported for region import '${a.import}'.
-			Import the leaf component with \`with { hydrate|defer }\` instead.
+			Import the leaf component on its own with \`with { ${a.wake_key}: '…' }\` (or
+			\`with { ${a.render_key}: '…' }\`) instead.
 		`,
 		details: (): string => prose`
 			A marked import becomes one region, so the build cannot reach a component hanging off it
@@ -531,7 +544,7 @@ export const BUILD_ERRORS = {
 
 			Features beyond regions are Vite plugins listed beside \`ogygia()\` in vite.config:
 			\`content()\` from \`@ogygia/content/vite\`, \`devtools()\` from \`@ogygia/devtools/vite\`,
-			\`postrender()\` from \`@ogygia/postrender/vite\`, \`barrels()\` from \`@ogygia/barrels\`
+			\`postrender()\` from \`@ogygia/postrender/vite\`, \`barrels()\` from \`@ogygia/barrels/vite\`
 			(once the \`barrels\` option). Form continuity is
 			\`router: { forms: false }\`. Check the key against the options the message lists.
 		`
@@ -602,6 +615,18 @@ export const BUILD_ERRORS = {
 			A package puts its files on ogygia's compile surface with \`ogygia.files\` in its
 			\`package.json\`: a list of paths or globs inside the package, like npm's \`files\`.
 			This one is not a list of strings.
+		`
+	},
+	package_route_config_not_array: {
+		text: (a: { package: string; got: string }): string => prose`
+			${a.package}: \`"ogygia": { "routeConfig": […] }\` must be an array of keys of a
+			route's \`export const config\`, got ${a.got}.
+		`,
+		details: (): string => prose`
+			A package with no Vite plugin claims the keys it reads inside a route's
+			\`export const config\` with \`ogygia.routeConfig\` in its \`package.json\`, such as
+			\`["postrender"]\`. This one is not a list of strings. Fix the package's manifest, or
+			tell its author.
 		`
 	},
 	package_files_escapes: {
@@ -773,8 +798,9 @@ export const BUILD_ERRORS = {
 		text: (a: { plugin: string; key: string }): string =>
 			`plugin \`${a.plugin}\`: route config key \`${a.key}\` must be a camelCase identifier.`,
 		details: (): string => prose`
-			A plugin claimed a key of a route's \`export const config\` that is not a camelCase name.
-			Use one such as \`postrender\`.
+			A plugin (or a package, in its manifest's \`ogygia.routeConfig\`) claimed a key of a
+			route's \`export const config\` that is not a camelCase name. Use one such as
+			\`postrender\`.
 		`
 	},
 	route_config_key_claimed: {
@@ -791,6 +817,16 @@ export const BUILD_ERRORS = {
 		details: (): string => prose`
 			A plugin's macro is a camelCase name under \`import.meta.og\`. The names \`wire\`,
 			\`$\`, \`source\`, \`store\` and \`bake\` are ogygia's own.
+		`
+	},
+	plugin_markup_text_missing: {
+		text: (a: { plugin: string }): string =>
+			`plugin \`${a.plugin}\`: \`markup()\` was given no \`text\` reader.`,
+		details: (): string => prose`
+			A markup format says where its preprocessor reads a page as text (frontmatter, code
+			fences, code spans), so a macro written there is read as a sample, not a call. Without
+			it every sample would be checked as code. Pass \`text\`, a function from a page's source
+			to its text ranges.
 		`
 	},
 	plugin_macro_claimed: {
@@ -1237,9 +1273,10 @@ const WARNED = {
 		text: (a: { package: string; plugin: string; file: string }): string =>
 			`${a.file} imports ${a.package}, but its plugin \`${a.plugin}\` is not listed beside ogygia() in vite.config — its build half does not run.`,
 		details: (): string => prose`
-			This package has a part that runs in the build (for \`@ogygia/flags\`: the flag inventory,
-			\`node_modules/.ogygia/flags-manifest.json\`, and the server half that tells each request
-			which flags it read). That part runs only when the package's plugin is listed. Add it beside
+			This package has a part that runs in the build (for \`@ogygia/flags\`: the module that loads
+			every declaring module, so each instance knows the whole catalog from the first request, and
+			the inventory, \`node_modules/.ogygia/flags-inventory.json\`). That part runs only when the
+			package's plugin is listed. Add it beside
 			\`ogygia()\` in vite.config \`plugins\`, before \`sveltekit()\`. Said once per build.
 		`
 	}

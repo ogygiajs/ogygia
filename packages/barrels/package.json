@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/barrels",
-	"version": "0.17.1",
+	"version": "0.19.4",
 	"description": "Barrel imports become leaf imports at transform time, for ogygia apps",
 	"keywords": [
 		"barrels",
@@ -27,6 +27,10 @@
 			"types": "./dist/index.d.ts",
 			"default": "./src/index.ts"
 		},
+		"./vite": {
+			"types": "./dist/vite.d.ts",
+			"default": "./src/vite.ts"
+		},
 		"./internal/messages": {
 			"types": "./dist/messages.d.ts",
 			"default": "./src/messages.ts"
@@ -38,6 +42,10 @@
 				"types": "./dist/index.d.ts",
 				"default": "./dist/index.js"
 			},
+			"./vite": {
+				"types": "./dist/vite.d.ts",
+				"default": "./dist/vite.js"
+			},
 			"./internal/messages": {
 				"types": "./dist/messages.d.ts",
 				"default": "./dist/messages.js"
@@ -47,7 +55,7 @@
 	"scripts": {
 		"build": "tsdown",
 		"prepublishOnly": "pnpm run build",
-		"check": "tsc -p . && tsc -p test && vitest run",
+		"check": "tsrs -p . && tsrs -p test && vitest run",
 		"test": "vitest run"
 	},
 	"dependencies": {
@@ -59,9 +67,9 @@
 		"@ogygia/config": "workspace:*",
 		"@ogygia/core": "workspace:*",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
-		"@typescript/native": "catalog:tsgo",
 		"svelte": "catalog:",
 		"tsdown": "catalog:",
+		"tsrs": "catalog:",
 		"typescript": "catalog:",
 		"vite": "catalog:",
 		"vitest": "catalog:"

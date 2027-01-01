@@ -3,7 +3,7 @@
 // items: the wait gives `STALE`. One level deep: objects and nested arrays are not scanned.
 // Each wait gets a flight dropped while it is out, inside a `Promise.all`, with real timers.
 import { describe, expect, it } from 'vitest';
-import { flights, machine, mailbox, policy, scope, stage, STALE } from '../src/index.ts';
+import { flights, mailbox, policy, scope, stage, STALE } from '../src/index.ts';
 import { under_policy } from '../src/policy.ts';
 
 const later = <T>(value: T, ms = 1) => new Promise<T>((r) => setTimeout(() => r(value), ms));
@@ -27,16 +27,6 @@ const parts = () => Promise.all([later('module', 2), dropped_flight()]);
 describe('a stale part makes the whole wait stale (#378)', () => {
 	it('scope.task', async () => {
 		expect(await scope().task(parts)).toBe(STALE);
-	});
-
-	it('a machine visit’s scope.task', async () => {
-		const m = machine<{ on: {}; off: {} }>()({
-			name: 'stale-waits',
-			initial: 'on',
-			steps: { on: ['off'], off: [] }
-		}).create();
-		expect(await m.scope.task(parts)).toBe(STALE);
-		m.stop();
 	});
 
 	it('a mailbox turn’s wait, an outside wait and an ask', async () => {

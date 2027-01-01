@@ -80,11 +80,11 @@ node scripts/gather.ts results.json head/ogygia-run.json
 
 For each report, the diff carries:
 
-- **`findings`**: `added` and `fixed`, by code, each as `code: message`.
-- **`score`, `renderMs`, `js`** (profiles): the score, the median server render and the JS at start, base and head. `js.changes` names the files behind a move, known by what they hold since hashed names change every build: `new`, `grew`, `shrank`, `gone`, `now at start` and `now loads later`.
-- **`hydration`**: each island instance that stopped or started hydrating cleanly, as `Carousel#2: clean → failed`. Reports without instance keys (an engine before 2) compare as a count per name and status, such as `Clock: changed ×2`.
-- **`session`**: the counts that moved, among `errors`, `shifts`, `slow`, `navigations` and `cls`. A session's CLS is skipped when either side's engine has no `counts.cls`.
-- **`vitals`**: only those that moved by more than a run's noise ([Noise](#noise)).
+- *`findings`*: `added` and `fixed`, by code, each as `code: message`.
+- *`score`, `renderMs`, `js`* (profiles): the score, the median server render and the JS at start, base and head. `js.changes` names the files behind a move, known by what they hold since hashed names change every build: `new`, `grew`, `shrank`, `gone`, `now at start` and `now loads later`.
+- *`hydration`*: each island instance that stopped or started hydrating cleanly, as `Carousel#2: clean → failed`. Reports without instance keys (an engine before 2) compare as a count per name and status, such as `Clock: changed ×2`.
+- *`session`*: the counts that moved, among `errors`, `shifts`, `slow`, `navigations` and `cls`. A session's CLS is skipped when either side's engine has no `counts.cls`.
+- *`vitals`*: only those that moved by more than a run's noise ([Noise](#noise)).
 
 `navigation-blocked` findings are left out of `findings`, since `navigations` already counts them.
 
@@ -112,13 +112,13 @@ if (broke.length) {
 
 A vital counts as moved only when the medians differ by at least its noise. For timings, the move must also be at least 10 % of the base value. The defaults:
 
-| Vital  | Noise  |
-| ------ | ------ |
-| `lcp`  | 150 ms |
-| `fcp`  | 150 ms |
+| Vital | Noise |
+| --- | --- |
+| `lcp` | 150 ms |
+| `fcp` | 150 ms |
 | `ttfb` | 100 ms |
-| `inp`  | 50 ms  |
-| `cls`  | 0.02   |
+| `inp` | 50 ms |
+| `cls` | 0.02 |
 
 Pass your own as `compare(baseRun, headRun, { noise: { lcp: 300 } })`. A session's CLS uses the `cls` noise too.
 
@@ -126,8 +126,8 @@ Pass your own as `compare(baseRun, headRun, { noise: { lcp: 300 } })`. A session
 
 Real pages are noisy, and comparing one run against one run turns that noise into false regressions, because a scripted session's errors, shifts and slow interactions depend on the path it happened to take. Give a test several runs a side as `{ test, runs: [reports, reports, reports] }`, and `compare` treats the signals differently:
 
-- **Load signals** (page vitals and findings, hydration, and a profile's score, render time and JS) are compared on the median of the runs. A finding or a broken island counts when most runs have it, and each island instance takes its most common status.
-- **Session signals** (a session's findings, errors, shifts, slow interactions and blocked navigations) count only when every head run has them and no base run does. A count moves only when every head run is above every base run, or every head run is below.
+- *Load signals* (page vitals and findings, hydration, and a profile's score, render time and JS) are compared on the median of the runs. A finding or a broken island counts when most runs have it, and each island instance takes its most common status.
+- *Session signals* (a session's findings, errors, shifts, slow interactions and blocked navigations) count only when every head run has them and no base run does. A count moves only when every head run is above every base run, or every head run is below.
 
 One run a side is the same rules on a single sample. Three runs a side is a good start for the pages whose first pass shows a possible regression. Playwright's `--repeat-each=3` gives you three results per test; group their attachments by `test`.
 

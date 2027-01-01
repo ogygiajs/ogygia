@@ -5,9 +5,13 @@
 import { bench } from '@bench/heisenbench/bench';
 import * as v from 'valibot';
 import { defineRun, registry, type Registry } from '@ogygia/machine';
-// (the site layer reaches the package's own Svelte components, written for experimental.async:
-// Heisenbench compiles them with the package's svelte.config.js)
-import { content, folder, json, type Source, type SourceEntry } from '../src/index.ts';
+// (each from its own module, never the package's index: the index also loads the site's components,
+// and the search box's code loader starts a resource-timing observer when its module loads, whose
+// callback Node runs inside a measuring window)
+import { content } from '../src/factory.ts';
+import { folder } from '../src/folder.ts';
+import { json } from '../src/formats.ts';
+import type { Source, SourceEntry } from '../src/source.ts';
 import { site } from '../src/site/site.ts';
 import { dimensions } from '../src/site/dimensions.ts';
 import { create_search, type SearchEngine } from '../src/site/search.ts';
@@ -62,6 +66,11 @@ const doc = (i: number, title: unknown = `Page ${i}`): SourceEntry<Meta> =>
 			The text of page ${i}, with islands.
 		`
 	}) as unknown as SourceEntry<Meta>;
+
+async function loaded_section_reader(): Promise<void> {
+	const c = content({ schema, loader: live_source([doc(0)]).source });
+	await create_search(site({ outline: c }).outline, in_memory)('islands');
+}
 
 /** A live source over `rows`: `emit(change)` announces a change; `drop()` drops the connection. */
 function live_source(rows: SourceEntry<Meta>[]) {
@@ -122,7 +131,13 @@ bench(
 		found += CONTENT_ERRORS.content_live_change_failed.details().length;
 		return found;
 	},
-	{ setup: () => fresh({ n: 12 }), scale: (_ctx, k) => fresh({ n: 12 * k }) }
+	{
+		setup: async () => {
+			await loaded_section_reader();
+			return fresh({ n: 12 });
+		},
+		scale: (_ctx, k) => fresh({ n: 12 * k })
+	}
 );
 
 bench(

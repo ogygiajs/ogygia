@@ -55,9 +55,9 @@ export const registry = {
 
 ## Rules
 
-- **The glob is a string in the source.** A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./blocks/' + x`) with [`call_arg_in_expression`](/e/call_arg_in_expression).
-- **A glob that matches nothing gives `{}`.** That's no error, so a typo in the path drops every block. The only sign is a dev-only [`content_block_unregistered`](/e/content_block_unregistered) warning for each block the page can't find.
-- **It's rewritten in `.ts` and `.js` modules only.** A held region's mark is read in a script module, so keep the registry in one and import it where you need it. In a `.svelte` file the call is left as it is, with no build error or warning, and it fails when it runs. (The [loaders](/docs/content/macros/loaders#rules) warn in that case; `regions` doesn't yet.)
-- **It runs on the server.** A `region: 'raw'` block is signed with your server's key, so the registry is turned into regions in a load, a remote function or a `csr = false` server render; [`blocks()`](/docs/content/blocks#render) and [`blocks.resolve`](/docs/content/blocks#resolve) do that for you.
-- **It reads the folder when the module is compiled.** In dev, a block file you add or delete shows up once the registry module is compiled again: save it, or restart the dev server.
-- **Node 22 or later.** The macro finds files with Node's `fs.globSync`.
+- *The glob is a string in the source.* A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./blocks/' + x`) with [`call_arg_in_expression`](/e/call_arg_in_expression).
+- *A glob that matches nothing gives `{}`.* That's no error, so a typo in the path drops every block. The only sign is a dev-only [`content_block_unregistered`](/e/content_block_unregistered) warning for each block the page can't find.
+- *It's rewritten in `.ts` and `.js` modules only.* A held region's mark is read in a script module, so keep the registry in one and import it where you need it. In a `.svelte` file the call is left as it is, with no build error or warning, and it fails when it runs. (The [loaders](/docs/content/macros/loaders#rules) warn in that case; `regions` doesn't yet.)
+- *It runs on the server.* A `region: 'raw'` block is signed with your server's key, so the registry is turned into regions in a load, a remote function or a `csr = false` server render; [`blocks()`](/docs/content/blocks#render) and [`blocks.resolve`](/docs/content/blocks#resolve) do that for you.
+- *It reads the folder when the module is compiled.* In dev, a block file you add or delete shows up once the registry module is compiled again: save it, or restart the dev server.
+- *Node 22 or later.* The macro finds files with Node's `fs.globSync`.

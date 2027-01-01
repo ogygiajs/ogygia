@@ -48,6 +48,14 @@ export const ANALYSES: readonly Analysis[] = [
 		gap: ORACLE_GAPS
 	},
 	{
+		name: 'island_writes_head',
+		predicts: "whether an island's code may render <svelte:head>",
+		direction: 'over',
+		fallback: 'a writer (the head record ships)',
+		where: { file: 'compiler/src/driver.ts', symbol: 'mark_island_closure' },
+		gap: ORACLE_GAPS
+	},
+	{
 		name: 'wire_crossing',
 		predicts: "whether the server encodes a live value into an island's props",
 		direction: 'over',

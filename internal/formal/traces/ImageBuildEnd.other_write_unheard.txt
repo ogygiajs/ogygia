@@ -1,0 +1,90 @@
+ImageBuildEnd, with the planted bug other_write_unheard: on Kit 2, another plugin's failed writeBundle keeps the end from running and nothing removes the marked pages, so under watch a later rebuild that fails to compile publishes them again (#2249)
+It breaks NoLaterPublish. Main still has this bug: #2249.
+
+1. It starts.
+     cur = 0
+     kit = "2"
+     out = <<[round |-> 0, by |-> 0, marked |-> FALSE], [round |-> 0, by |-> 0, marked |-> FALSE]>>
+     leg = <<"none", "none">>
+     endran = <<"no", "no">>
+     owedfail = 0
+     life = (0 :> "outside" @@ 1 :> "outside" @@ 2 :> "outside")
+     last = [late |-> FALSE, eok |-> FALSE, b |-> 0, kind |-> "none", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     late = <<FALSE, FALSE>>
+     owedsaid = 0
+     hooks = <<"none", "none">>
+     pub = [round |-> 0, by |-> 0, failed |-> FALSE, page |-> [round |-> 0, by |-> 0, marked |-> FALSE], eok |-> FALSE]
+     wend = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+     round = <<0, 0>>
+     watch = TRUE
+     named = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+     kitp = <<"none", "none">>
+     call = [late |-> FALSE, by |-> "none", a |-> 0, b |-> 0, h |-> 0, sees |-> FALSE]
+     edits = 0
+2. Open.
+     cur: 0
+       -> 1
+     life: (0 :> "outside" @@ 1 :> "outside" @@ 2 :> "outside")
+       -> (0 :> "outside" @@ 1 :> "inside" @@ 2 :> "outside")
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 0, kind |-> "none", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "open", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     hooks: <<"none", "none">>
+       -> <<"open", "none">>
+3. Close.
+     life: (0 :> "outside" @@ 1 :> "inside" @@ 2 :> "outside")
+       -> (0 :> "outside" @@ 1 :> "outside" @@ 2 :> "outside")
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "open", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "close", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> TRUE, ran |-> FALSE]
+     hooks: <<"open", "none">>
+       -> <<"closed", "none">>
+4. Start.
+     leg: <<"none", "none">>
+       -> <<"started", "none">>
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "close", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> TRUE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "start", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     round: <<0, 0>>
+       -> <<1, 0>>
+     kitp: <<"none", "none">>
+       -> <<"started", "none">>
+5. Prerender.
+     out: <<[round |-> 0, by |-> 0, marked |-> FALSE], [round |-> 0, by |-> 0, marked |-> FALSE]>>
+       -> <<[round |-> 1, by |-> 1, marked |-> TRUE], [round |-> 0, by |-> 0, marked |-> FALSE]>>
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "start", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "prerender", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     kitp: <<"started", "none">>
+       -> <<"prerendered", "none">>
+6. Other fails.
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "prerender", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "other", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     kitp: <<"prerendered", "none">>
+       -> <<"failed", "none">>
+7. Adapt.
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "other", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "adapt", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     pub: [round |-> 0, by |-> 0, failed |-> FALSE, page |-> [round |-> 0, by |-> 0, marked |-> FALSE], eok |-> FALSE]
+       -> [round |-> 1, by |-> 1, failed |-> TRUE, page |-> [round |-> 1, by |-> 1, marked |-> TRUE], eok |-> FALSE]
+     kitp: <<"failed", "none">>
+       -> <<"adapted", "none">>
+8. Edit.
+     leg: <<"started", "none">>
+       -> <<"rebuilding", "none">>
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "adapt", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "start", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     round: <<1, 0>>
+       -> <<2, 0>>
+     kitp: <<"adapted", "none">>
+       -> <<"started", "none">>
+     edits: 0
+       -> 1
+9. Compile fails.
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "start", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "compile", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     kitp: <<"started", "none">>
+       -> <<"failed", "none">>
+10. Adapt.
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "compile", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "adapt", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     pub: [round |-> 1, by |-> 1, failed |-> TRUE, page |-> [round |-> 1, by |-> 1, marked |-> TRUE], eok |-> FALSE]
+       -> [round |-> 2, by |-> 1, failed |-> TRUE, page |-> [round |-> 1, by |-> 1, marked |-> TRUE], eok |-> FALSE]
+     kitp: <<"failed", "none">>
+       -> <<"adapted", "none">>

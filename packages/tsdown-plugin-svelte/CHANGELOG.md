@@ -1,5 +1,17 @@
 # @ogygia/tsdown-plugin-svelte
 
+## 1.1.3
+
+### Patch Changes
+
+- [#2625](https://github.com/ogygiajs/ogygia/pull/2625) [`6e4912b`](https://github.com/ogygiajs/ogygia/commit/6e4912ba55ec1dbd1af42b01d1ee3f7f071e57f1) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Its `magic-string` dependency now takes the workspace catalog's range, `^1.4.5`, like every other package.
+
+## 1.1.2
+
+### Patch Changes
+
+- [#2260](https://github.com/ogygiajs/ogygia/pull/2260) [`3d5042c`](https://github.com/ogygiajs/ogygia/commit/3d5042cab346f65ec2c133c897cc805cffe2e60c) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The README's tsdown config sets `fixedExtension: false`, so a shipped component's `./util.js` import finds the built file, the options table lists `tsconfig`, and the install notes give the Svelte 5.40 minimum and the tsconfig and classic TypeScript that types need.
+
 ## 1.1.1
 
 ### Patch Changes

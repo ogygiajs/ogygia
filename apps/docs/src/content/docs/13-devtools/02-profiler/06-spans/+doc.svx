@@ -38,12 +38,12 @@ Outside a recording each of these is one `if` and then your function: nothing is
 
 `attrs` is a record, or a function of the result for what's only known afterwards. Values are strings, numbers or booleans. The report reads four keys and carries the rest:
 
-| Key     | What the report does with it                                                                                  |
-| ------- | ------------------------------------------------------------------------------------------------------------- |
+| Key | What the report does with it |
+| --- | --- |
 | `cache` | `'hit'` or `'miss'`: counted in the Spans table, and a cache that misses on every render gets `cache-misses`. |
-| `rows`  | A count, shown and fitted against the span's time.                                                            |
-| `bytes` | A size, shown and fitted the same way.                                                                        |
-| `key`   | What the call was for, shown on the span.                                                                     |
+| `rows` | A count, shown and fitted against the span's time. |
+| `bytes` | A size, shown and fitted the same way. |
+| `key` | What the call was for, shown on the span. |
 
 For a stream or an event you can't wrap in a function, open one by hand. `span.start(name, attrs?)` returns a handle with `set(key, value)`, `end(attrs?)` and `fail(error)`; ending twice does nothing.
 
@@ -63,19 +63,19 @@ export function measure_feed(stream: Readable): Readable {
 
 ## Spans table
 
-The report's **Spans** table lists each span name with its count, time per render, p50, max, cache hits and misses, errors and caller. It carries three totals, like the components table:
+The report's *Spans* table lists each span name with its count, time per render, p50, max, cache hits and misses, errors and caller. It carries three totals, like the components table:
 
-- **total** is the spans' summed duration.
-- **self** is total minus the child spans nested inside, so a `ds.pass` of 249 ms with 178 ms of renders and 69 ms of splicing inside has 2 ms of its own.
-- **wall** counts overlaps once. Forty-eight renders of 127 ms under a `Promise.all` add up to 6 s of total but 180 ms of wall, and wall is what the render paid. A ∥ marks spans that ran together.
+- *total* is the spans' summed duration.
+- *self* is total minus the child spans nested inside, so a `ds.pass` of 249 ms with 178 ms of renders and 69 ms of splicing inside has 2 ms of its own.
+- *wall* counts overlaps once. Forty-eight renders of 127 ms under a `Promise.all` add up to 6 s of total but 180 ms of wall, and wall is what the render paid. A ∥ marks spans that ran together.
 
-A span whose attribute has a few distinct values gets a **by** table: `ds.render` by `tag` says what each element type cost (count, total, p50), and `db.query` by `table` says which table the time went to.
+A span whose attribute has a few distinct values gets a *by* table: `ds.render` by `tag` says what each element type cost (count, total, p50), and `db.query` by `table` says which table the time went to.
 
 Spans show up in other places too. On the timeline, a gap inside a span reads "in db.user", and a call inside it names the span. The awaits-in-a-row check treats spans as calls. And five findings read them: `span-repeat` (once per item, the N+1 shape), `span-slow` (a fifth of the render or more), `cache-misses`, `span-open` and `span-errors` ([Findings](/docs/devtools/profiler/findings#spans)).
 
 ### Values {#values-not-only-functions}
 
-A span that reports a number (`rows`, `bytes`, or any numeric attribute) gets a row per attribute under the Spans table, with the range across the recording (min, median, max and sum) and how the span's time moved with the value. **ms per unit** is the slope of a straight line through the spans, and **fit** is how well that line holds, where 1 means the value alone sets the time.
+A span that reports a number (`rows`, `bytes`, or any numeric attribute) gets a row per attribute under the Spans table, with the range across the recording (min, median, max and sum) and how the span's time moved with the value. *ms per unit* is the slope of a straight line through the spans, and *fit* is how well that line holds, where 1 means the value alone sets the time.
 
 A steep line with a good fit says the cost depends on the size of the input, which a function's name can never tell you: the same `render` is cheap on 3 items and slow on 3,000. The `value-driven` finding names the first span whose time follows a number with a fit of 0.8 or more over 5 spans or more. A value that barely moved (by less than 5% of its size) gets no fit. In the JSON it's `span_values`.
 
@@ -120,7 +120,7 @@ The report's request rows show the tags, and `?by=<key>` on the dashboard splits
 
 ## performance.measure {#user-timings}
 
-A `performance.measure()` call on the server during a recording is kept too, up to 5,000 per recording, and listed under **User timings** with its count, total, average and max. It's a way to time code you can't import the profiler into. In the JSON it's `user_timings`.
+A `performance.measure()` call on the server during a recording is kept too, up to 5,000 per recording, and listed under *User timings* with its count, total, average and max. It's a way to time code you can't import the profiler into. In the JSON it's `user_timings`.
 
 ## mark
 
@@ -146,10 +146,10 @@ The server profile can't see the visitor's browser, where a design system's comp
 <button onclick={open}>Open</button>
 ```
 
-- **`mark(name, fn, attrs?)`** times a function or the promise it returns. `mark(name, promise, attrs?)` times a promise you already hold. A throw or rejection is recorded with `error: true` and rethrown.
-- **`mark.event(name, type, target?, opts?)`** times until an event fires on `target` (the document by default), from the call or, with `{ from: 'navigation' }`, from the page's start. It returns a promise that settles when the event fires.
-- **`mark.start(name, attrs?, opts?)`** opens one by hand (`const h = mark.start('search.first-results')`); `h.end({ hits: 12 })` closes it, and ending twice does nothing.
+- *`mark(name, fn, attrs?)`* times a function or the promise it returns. `mark(name, promise, attrs?)` times a promise you already hold. A throw or rejection is recorded with `error: true` and rethrown.
+- *`mark.event(name, type, target?, opts?)`* times until an event fires on `target` (the document by default), from the call or, with `{ from: 'navigation' }`, from the page's start. It returns a promise that settles when the event fires.
+- *`mark.start(name, attrs?, opts?)`* opens one by hand (`const h = mark.start('search.first-results')`); `h.end({ hits: 12 })` closes it, and ending twice does nothing.
 
 On the server, where there's no document, every form runs your work and records nothing, so a mark in a component's script is safe during SSR.
 
-The marks travel with the visit your browser reports, so they cost visitors nothing: the profiler adds its reporting script only to documents served to its own logged-in user, and without it `mark` runs the work and keeps at most 400 small entries in memory that nothing reads. With it, marks made before the script is ready wait in that same queue and are sent once it starts. The report shows them under **Marked in the browser** (p50, max, failures and attribute keys), next to the vitals and the server render, and the slowest gets the `client-mark` note.
+The marks travel with the visit your browser reports, so they cost visitors nothing: the profiler adds its reporting script only to documents served to its own logged-in user, and without it `mark` runs the work and keeps at most 400 small entries in memory that nothing reads. With it, marks made before the script is ready wait in that same queue and are sent once it starts. The report shows them under *Marked in the browser* (p50, max, failures and attribute keys), next to the vitals and the server render, and the slowest gets the `client-mark` note.

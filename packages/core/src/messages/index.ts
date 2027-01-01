@@ -14,6 +14,7 @@ export {
 	type MessageTableShape,
 	type MessagesOf
 } from '../contract/messages.ts';
+export { code_line, code_link, MESSAGE_PAGES } from '../contract/message-link.ts';
 export { prose } from '../contract/prose.ts';
 export { ERRORS, WARNINGS } from './core.ts';
 export { SERVER_ERRORS, SERVER_WARNINGS } from './server.ts';

@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { Region } from 'ogygia';
 	import { post } from '$lib/blog.remote';
+	import TwoslashHover from '$lib/TwoslashHover.svelte' with { wake: 'load' };
 
 	const view = (await post(page.params.slug!))!;
 
@@ -37,6 +38,7 @@
 		<div class="og-body">
 			<Region of={view.body} />
 		</div>
+		<TwoslashHover />
 	{/if}
 </article>
 

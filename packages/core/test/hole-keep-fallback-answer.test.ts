@@ -29,7 +29,7 @@ const event = (url: string) => {
 		url: u,
 		request: new Request(u),
 		getClientAddress: () => '1.2.3.4',
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,
@@ -39,9 +39,13 @@ const event = (url: string) => {
 	} as never;
 };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.unstubAllEnvs();
+});
 
 it('a hole whose render keeps its fallback answers 204 with no content, and nothing is said', async () => {
+	vi.stubEnv('OGYGIA_SECRET', 'a-stable-secret-for-this-deploy');
 	const said: string[] = [];
 	vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => void said.push(a.join(' ')));
 	vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => void said.push(a.join(' ')));

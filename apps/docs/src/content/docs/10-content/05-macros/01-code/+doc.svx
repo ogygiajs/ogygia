@@ -1,13 +1,13 @@
 ---
 title: Code highlighting
-summary: import.meta.og.code(source, lang, meta?) highlights a snippet when you build, through the same Shiki settings your markdown uses, and puts the result in the module as a static region. The page gets HTML and no highlighter.
+summary: import.meta.og.code(source, lang, meta?) highlights a snippet when you build, through the same highlight settings your markdown uses, and puts the result in the module as a static region. The page gets HTML and no highlighter.
 related:
   - content/macros/md
   - content/markdown
   - macros/overview
 ---
 
-A component that shows code (a feature on a landing page, an example beside a demo) needs it highlighted, and shipping a highlighter to the browser for that is a waste. `import.meta.og.code(source, lang, meta?)` highlights the snippet at build time, through your app's own [markdown code settings](/docs/content/markdown#code): the same themes, transformers and meta as a code block in a `.svx` file. The build replaces the call with the finished HTML as a [region](/docs/regions/overview), and you render it with `<Region of={…} />`. It ships no JavaScript.
+A component that shows code (a feature on a landing page, an example beside a demo) needs it highlighted, and shipping a highlighter to the browser for that is a waste. `import.meta.og.code(source, lang, meta?)` highlights the snippet at build time, through your app's own [markdown code settings](/docs/content/markdown#code): the same languages, annotations and meta as a code block in a `.svx` file. The build replaces the call with the finished HTML as a [region](/docs/regions/overview), and you render it with `<Region of={…} />`. It ships no JavaScript.
 
 ```svelte title=src/lib/CartExample.svelte
 <script lang="ts">
@@ -26,9 +26,9 @@ A component that shows code (a feature on a landing page, an example beside a de
 
 ## Arguments
 
-- **`source`** is the code. A template literal is usually easiest, since code is full of quotes and `<`, none of which need escaping in one.
-- **`lang`** is the language, as you'd write it after the backticks of a code block: `'ts'`, `'svelte'`, `'bash'`. A language your settings don't load renders as plain text.
-- **`meta`** (optional) is the rest of that opening line, exactly as in a code block: `'title=app.ts'`, and `'{2-4}'` or `'twoslash'` when you've added the transformers that read them ([Line highlights and type hovers](/docs/content/markdown#transformers)).
+- *`source`* is the code. A template literal is usually easiest, since code is full of quotes and `<`, none of which need escaping in one.
+- *`lang`* is the language, as you'd write it after the backticks of a code block: `'ts'`, `'svelte'`, `'bash'`. A language the highlighter doesn't have renders as plain text.
+- *`meta`* (optional) is the rest of that opening line, exactly as in a code block: `'title=app.ts'`, `'{2-4}'`, and `'twoslash'` once [type hovers](/docs/content/markdown#twoslash) are on ([Line highlights and annotations](/docs/content/markdown#annotations)).
 
 All three are read at build time, so each must be written in the source: a string or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and fewer than two or more than three arguments with [`content_code_arity`](/e/content_code_arity).
 

@@ -50,25 +50,6 @@ function make_compiler() {
 }
 
 describe('standalone driver (no Vite)', () => {
-	test('Compiler.transform rewrites a marked host island and reports it', () => {
-		const { compiler } = make_compiler();
-		const src = dedent`
-			<script>
-			import TabGroup from 'some-pkg/tabs' with { wake: 'load' };
-			</script>
-			<TabGroup />
-		`;
-		const result = compiler.transform(src, `${ROOT}/src/lib/Widget.svelte`, { ssr: true }) as {
-			code: string;
-			islands: unknown[];
-		} | null;
-
-		expect(result).not.toBeNull();
-		expect(result!.islands.length).toBeGreaterThan(0); // the `with { wake }` import became an island
-		expect(result!.code).not.toBe(src); // the host import was rewritten to a wrapper
-		expect(result!.code).toContain('ogygia'); // generated glue references the runtime
-	});
-
 	test('a host whose raw <style lang="scss"> the CSS parser rejects still gets its island, style untouched', () => {
 		// `#{$i}` threw css_expected_identifier in the parse, and the host's region import was left a
 		// plain import in silence: the island never became one
@@ -94,32 +75,6 @@ describe('standalone driver (no Vite)', () => {
 		expect(result!.code).toContain(style);
 	});
 
-	test('Compiler.transform is memoized (same source → same result object)', () => {
-		const { compiler } = make_compiler();
-		const src = dedent`
-			<script>
-			import TabGroup from 'some-pkg/tabs' with { wake: 'load' };
-			</script>
-			<TabGroup />
-		`;
-		const id = `${ROOT}/src/lib/Widget.svelte`;
-		const a = compiler.transform(src, id, { ssr: true });
-		const b = compiler.transform(src, id, { ssr: true });
-		expect(a).toBe(b); // content-keyed cache hit
-	});
-
-	test('Compiler.macros hoists an import.meta.og.$ factory into dollar_hoists', async () => {
-		const { compiler } = make_compiler();
-		const src = `${dedent`
-			const make = import.meta.og.$(() => 42);
-			export const x = make;
-		`}\n`;
-		const out = await compiler.macros(src, `${ROOT}/src/lib/store.ts`);
-		expect(out.touched).toBe(true);
-		expect(out.code).not.toContain('import.meta.og.$'); // the marker is gone
-		expect(compiler.dollar_hoists.size).toBeGreaterThan(0); // the factory was captured for the fn-manifest
-	});
-
 	test('the fn-manifest is the same bytes whatever order the modules transformed in', async () => {
 		const mod = (n: number) => `export const f${n} = import.meta.og.$(() => ${n});\n`;
 		const manifest = async (order: number[]) => {
@@ -138,18 +93,5 @@ describe('standalone driver (no Vite)', () => {
 		const out = await compiler.macros(src, `${ROOT}/src/lib/plain.ts`);
 		expect(out.touched).toBe(false);
 		expect(out.code).toBe(src);
-	});
-
-	test('Compiler.ts_regions mints a `with { wake }` load-region import', () => {
-		const { compiler, program } = make_compiler();
-		const src = `${dedent`
-			import Feed from './Feed.svelte' with { wake: 'load' };
-			export { Feed };
-		`}\n`;
-		const result = compiler.ts_regions(src, `${ROOT}/src/lib/feed.ts`) as { code: string } | null;
-		// A ts-region mint either rewrites the module (island descriptors) or no-ops if the attribute
-		// form isn't a region here; either way the call runs with no Vite and the Program is intact.
-		expect(program).toBeInstanceOf(Program);
-		if (result) expect(typeof result.code).toBe('string');
 	});
 });

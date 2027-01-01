@@ -1,0 +1,10 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`devtools' browser realms > one table says which halves ship, and with both off it ships nothing 1`] = `
+"| dock  | profiler | client | server | events | measure |
+| ----- | -------- | ------ | ------ | ------ | ------- |
+| false | false    | null   | false  | false  | false   |
+| false | true     | beacon | true   | false  | true    |
+| true  | false    | dock   | true   | true   | false   |
+| true  | true     | dock   | true   | true   | true    |"
+`;

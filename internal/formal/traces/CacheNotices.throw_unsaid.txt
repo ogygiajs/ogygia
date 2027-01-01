@@ -1,0 +1,42 @@
+CacheNotices, with the planted bug throw_unsaid: a notice that throws is caught and never reported
+It breaks SaidOnce.
+
+1. It starts.
+     made = <<>>
+     said = 0
+     heard = <<>>
+     note = [v |-> 0, why |-> "none"]
+     fn = "none"
+     due = <<>>
+     threw = 0
+     went = <<>>
+     held = <<>>
+     ended = FALSE
+2. Set.
+     made: <<>>
+       -> <<1>>
+     held: <<>>
+       -> <<1>>
+3. Set.
+     made: <<1>>
+       -> <<1, 1>>
+     fn: "none"
+       -> "tell"
+     due: <<>>
+       -> <<[v |-> 1, why |-> "delete"]>>
+     went: <<>>
+       -> <<[v |-> 1, why |-> "delete"]>>
+     held: <<1>>
+       -> <<2>>
+4. Notice starts.
+     heard: <<>>
+       -> <<[v |-> 1, why |-> "delete"]>>
+     note: [v |-> 0, why |-> "none"]
+       -> [v |-> 1, why |-> "delete"]
+     due: <<[v |-> 1, why |-> "delete"]>>
+       -> <<>>
+5. Notice ends.
+     note: [v |-> 1, why |-> "delete"]
+       -> [v |-> 0, why |-> "none"]
+     threw: 0
+       -> 1

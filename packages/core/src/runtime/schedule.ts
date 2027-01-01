@@ -3,8 +3,11 @@ import { watch_turns } from './rules.ts';
 import { clock, tasks, timers, type MachineGraph, type Stale } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import { createRun, graph } from '@ogygia/machine';
+import { graph } from '@ogygia/machine';
 import { passQueue } from '@ogygia/machine';
+
+const RULES =
+	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
 export type Turn = {
 	el: Element;
@@ -63,7 +66,7 @@ const drain_definition = $machine<{ idle: {}; queued: {}; waiting: { at: number 
 		waiting: ['queued']
 	}
 });
-const drainer = createRun(drain_definition);
+const drainer = $machine.$run(drain_definition);
 
 /** The drain's machine as data (test/machine-steps.test.ts holds each step to where it is taken). */
 export function drain_graph(): MachineGraph {
@@ -94,7 +97,7 @@ const before: (a: Turn, b: Turn) => boolean = $hot(function before(a: Turn, b: T
 });
 
 const heap_push: (h: Turn[], t: Turn) => void = $hot(function heap_push(h: Turn[], t: Turn): void {
-	let i = $hot.allow('grow', h.push(t)) - 1;
+	let i = $hot.$allow('grow', h.push(t)) - 1;
 	while (i > 0) {
 		const p = (i - 1) >> 1;
 		if (!before(h[i], h[p])) break;
@@ -355,15 +358,15 @@ export function hydrate_turn(el: Element): Promise<void> {
 const now = clock.mono;
 
 function schedule_drain(): void {
-	if (drainer.kind === 'queued') return;
-	drainer.go('queued');
+	if (drainer.$kind === 'queued') return;
+	drainer.$go('queued');
 	// oxlint-disable-next-line typescript/no-floating-promises -- a task hop never rejects, and the drain it starts is the drainer machine's own (queued until it runs)
 	yield_task().then(drain);
 }
 
 function drain_after(ms: number): void {
 	const at = now() + Math.max(1, ms);
-	drainer.go('waiting', { at });
+	drainer.$go('waiting', { at });
 	drainer.visit().later(schedule_drain, Math.max(1, ms));
 }
 
@@ -377,21 +380,60 @@ function first_unsnapped(t: number): Turn | undefined {
 	return undefined;
 }
 
+class HeldTurns {
+	held = false;
+	pick: Element | null = null;
+}
+const H = /* @__PURE__ */ new HeldTurns();
+
+/** Rules builds: from now on the drain gives no turn (`held`) but the one `give_turn` names; or,
+ *  let go, it drains as ever. */
+export const hold_turns: (held: boolean) => void = $rules(function hold_turns(held: boolean): void {
+	H.held = held;
+	H.pick = null;
+	if (!held && P.count) schedule_drain();
+});
+
+/** Rules builds, turns held: the drain's next run gives `el`'s first turn, if it has one, as it
+ *  gives any turn. */
+export const give_turn: (el: Element) => void = $rules(function give_turn(el: Element): void {
+	H.pick = el;
+	schedule_drain();
+});
+
+/** Does `el` wait for its turn now? */
+export function turn_waiting(el: Element): boolean {
+	return P.turns_of.has(el);
+}
+
+/** Is `el`'s island's code in flight, holding the islands below the fold (`hydrate_started`)? */
+export function turn_loading(el: Element): boolean {
+	return L.all.has(el);
+}
+
 function drain(): void {
-	drainer.go('idle');
+	drainer.$go('idle');
 	if (!P.count) return;
-	const t = now();
-	const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-	if (!hidden) {
-		const p = first_unsnapped(t);
-		if (p) return drain_after(SNAPSHOT_WAIT_MS - (t - p.queued_at));
+	let turn: Turn;
+	if (RULES && H.held) {
+		const picked = H.pick === null ? undefined : P.turns_of.get(H.pick)?.[0];
+		H.pick = null;
+		if (picked === undefined) return;
+		turn = picked;
+	} else {
+		const t = now();
+		const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+		if (!hidden) {
+			const p = first_unsnapped(t);
+			if (p) return drain_after(SNAPSHOT_WAIT_MS - (t - p.queued_at));
+		}
+		turn = (heap_top(P.heap_vis, true) ?? heap_top(P.heap_rest, false))!;
+		if (!hidden && !turn.vis && L.on_screen.size) {
+			const left = HOLD_FOR_VIEWPORT_MS - (t - turn.queued_at);
+			if (left > 0) return drain_after(left);
+		}
+		heap_pop(turn.vis ? P.heap_vis : P.heap_rest);
 	}
-	const turn = (heap_top(P.heap_vis, true) ?? heap_top(P.heap_rest, false))!;
-	if (!hidden && !turn.vis && L.on_screen.size) {
-		const left = HOLD_FOR_VIEWPORT_MS - (t - turn.queued_at);
-		if (left > 0) return drain_after(left);
-	}
-	heap_pop(turn.vis ? P.heap_vis : P.heap_rest);
 	retire(turn);
 	stop_loading(turn.el);
 	stop_snapshot(turn.el);
@@ -401,5 +443,5 @@ function drain(): void {
 
 /** Test seam: is a hydration turn queued or being drained right now? */
 export function schedule_idle(): boolean {
-	return P.count === 0 && drainer.kind !== 'queued';
+	return P.count === 0 && drainer.$kind !== 'queued';
 }

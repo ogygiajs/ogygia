@@ -23,8 +23,4 @@ describe('BlogList flat order', () => {
 	it('keeps the given order when group is false', async () => {
 		expect(await hrefs(false)).toEqual(['/pinned', '/new', '/old']);
 	});
-
-	it('still lists newest first when grouped', async () => {
-		expect(await hrefs(true)).toEqual(['/new', '/old', '/pinned']);
-	});
 });

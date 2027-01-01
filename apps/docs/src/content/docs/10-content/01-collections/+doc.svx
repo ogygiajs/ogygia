@@ -9,12 +9,14 @@ related:
 ---
 
 ::: tip See it all live
-**[Playground ↗](/playground)** is a second site, built inside this one, that uses this page's features: four markdown corpora, an OpenAPI reference rendered from JSON data, a dated blog, a version × locale switcher, and search. Each of them is a `content()` collection.
+
+*[Playground ↗](/playground)* is a second site, built inside this one, that uses this page's features: four markdown corpora, an OpenAPI reference rendered from JSON data, a dated blog, a version × locale switcher, and search. Each of them is a `content()` collection.
+
 :::
 
 Most of what a site publishes is writing: docs, blog posts, changelogs, product pages, entries in a CMS. You usually want two things from it. You want an index the page can list, and you want each entry's body rendered on its own page, ideally with interactive islands inside it.
 
-A **collection** gives you both. You call `content({ loader, schema })` once. The `loader` says where entries come from (a folder of markdown, JSON files, a CMS, a feed that pushes changes), the `schema` checks each entry's frontmatter, and you read the result with the same two calls whatever the source: `refs()` lists the entries, `get(id)` reads one with its body.
+A *collection* gives you both. You call `content({ loader, schema })` once. The `loader` says where entries come from (a folder of markdown, JSON files, a CMS, a feed that pushes changes), the `schema` checks each entry's frontmatter, and you read the result with the same two calls whatever the source: `refs()` lists the entries, `get(id)` reads one with its body.
 
 ```ts title=src/lib/posts.server.ts
 import { content } from '@ogygia/content';
@@ -28,12 +30,12 @@ export const posts = content({
 
 What you get back depends on where you read it. On the server you get the whole entry, body included. What crosses to the browser is plain data, or a body that has been rendered to HTML first:
 
-| Read                                | Returns                                                                                           | Where                |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------- |
-| `refs()`                            | every visible entry's `id`, `data` and `meta` (with `rel` and `backlinks` when linked), no bodies | server               |
-| `get(id)`                           | one entry: `id`, `data`, `meta`, `body`, `rel`, `backlinks`                                       | server               |
-| `withRemotes(c).list({ map })`      | your mapped data for every entry, as a Kit remote                                                 | over the wire        |
-| `withRemotes(c).live.list` / `.get` | the same, sent again whenever the source changes                                                  | over the wire (live) |
+| Read | Returns | Where |
+| --- | --- | --- |
+| `refs()` | every visible entry's `id`, `data` and `meta` (with `rel` and `backlinks` when linked), no bodies | server |
+| `get(id)` | one entry: `id`, `data`, `meta`, `body`, `rel`, `backlinks` | server |
+| `withRemotes(c).list({ map })` | your mapped data for every entry, as a Kit remote | over the wire |
+| `withRemotes(c).live.list` / `.get` | the same, sent again whenever the source changes | over the wire (live) |
 
 A page assembled from typed blocks rather than one markdown body is the same kind of collection with a different source: see [Blocks](/docs/content/blocks). To arrange collections into a site with a sidebar, search and prev/next, see [Site](/docs/content/sites/site).
 
@@ -43,10 +45,10 @@ A collection's loader holds the whole compiled corpus, which can be megabytes of
 
 `content()` takes four options:
 
-- **`loader`** (required) is the source. For files in your repo, use a [loader macro](/docs/content/macros/loaders): `import.meta.og.loader.markdown`, `.folder`, `.json` or `.git`. For anything else, write a [source of your own](#sources).
-- **`schema`** checks and types each entry's frontmatter. See [Check frontmatter with a schema](#schema).
-- **`filter`** hides entries from every read. See [Hide entries with a filter](#filter).
-- **`relations`** links entries to entries in other collections, or the same one. See [Link entries to each other](#relations).
+- *`loader`* (required) is the source. For files in your repo, use a [loader macro](/docs/content/macros/loaders): `import.meta.og.loader.markdown`, `.folder`, `.json` or `.git`. For anything else, write a [source of your own](#sources).
+- *`schema`* checks and types each entry's frontmatter. See [Check frontmatter with a schema](#schema).
+- *`filter`* hides entries from every read. See [Hide entries with a filter](#filter).
+- *`relations`* links entries to entries in other collections, or the same one. See [Link entries to each other](#relations).
 
 The types come from the options: `data` is your schema's output and `meta` is whatever the source adds (headings and links, for markdown), so you write no annotations. The exception today is that `loader.folder` and `loader.git` type `meta` as empty, even though their markdown entries carry `headings` and `links`. Pass the type to read them: `import.meta.og.loader.folder<MarkdownMeta>('../content/docs')`, with `MarkdownMeta` imported from `@ogygia/content`.
 
@@ -76,15 +78,15 @@ An entry that fails throws [`content_schema_failed`](/e/content_schema_failed), 
 
 ### Layer several schemas {#schema-layers}
 
-`schema` can also be an array. Each schema in it checks the **original** data, and their outputs merge from left to right, a later key winning. So a shared base schema can sit beside the fields one collection adds, and neither drops the other's keys. The type of `data` is every layer's output combined.
+`schema` can also be an array. Each schema in it checks the *original* data, and their outputs merge from left to right, a later key winning. So a shared base schema can sit beside the fields one collection adds, and neither drops the other's keys. The type of `data` is every layer's output combined.
 
 `fields` from `@ogygia/content` holds three ready-made layers for site pages, with no validation library behind them:
 
-| Layer           | Keeps                                                                                                                                  |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `fields.page`   | `title` (required, not empty), `summary` (default `''`), `draft` (default `false`), `badge`, `redirect_from`, `related` (default `[]`) |
-| `fields.post`   | `fields.page`, plus `date` (required), `author` and `tags` (default `[]`)                                                              |
-| `fields.change` | `fields.page`, plus `version` and `date` (both required)                                                                               |
+| Layer | Keeps |
+| --- | --- |
+| `fields.page` | `title` (required, not empty), `summary` (default `''`), `draft` (default `false`), `badge`, `redirect_from`, `related` (default `[]`) |
+| `fields.post` | `fields.page`, plus `date` (required), `author` and `tags` (default `[]`) |
+| `fields.change` | `fields.page`, plus `version` and `date` (both required) |
 
 `fields.page` drops every key it doesn't list, so add a layer of your own for anything else.
 
@@ -132,12 +134,12 @@ export const docs = content({
 
 `get(id, ctx?)` returns one entry, or `null` when the id is unknown or filtered out. It never throws for a missing entry, so you decide where a 404 happens, usually in a `load`:
 
-- **`id`**: the entry's id. For files, it's the path below the folder without the extension (see [How entry ids are made](#ids)).
-- **`data`**: the validated frontmatter.
-- **`meta`**: what the source works out. Markdown fills `meta.headings` (the `h2` to `h4` headings, as `{ depth, id, text }`) and `meta.links` (every markdown link, which the [link check](/docs/content/sites/checks) reads). Other sources give `{}` unless you [add your own](#enrich).
-- **`body`**: the rendered page as a [held region](/docs/regions/held-regions). Render it with `<Region of={entry.body} />`. JSON entries have none.
-- **`source`**: for markdown, a function that returns the file's raw text. It loads only when you call it.
-- **`rel`** and **`backlinks`**: the linked entries (see [Link entries to each other](#relations)); `{}` and `[]` when there are none.
+- *`id`*: the entry's id. For files, it's the path below the folder without the extension (see [How entry ids are made](#ids)).
+- *`data`*: the validated frontmatter.
+- *`meta`*: what the source works out. Markdown fills `meta.headings` (the `h2` to `h4` headings, as `{ depth, id, text }`) and `meta.links` (every markdown link, which the [link check](/docs/content/sites/checks) reads). Other sources give `{}` unless you [add your own](#enrich).
+- *`body`*: the rendered page as a [held region](/docs/regions/held-regions). Render it with `<Region of={entry.body} />`. JSON entries have none.
+- *`source`*: for markdown, a function that returns the file's raw text. It loads only when you call it.
+- *`rel`* and *`backlinks`*: the linked entries (see [Link entries to each other](#relations)); `{}` and `[]` when there are none.
 
 `refs(ctx?)` returns every visible entry without bodies: `id`, `data`, `meta`, plus `order` and `filePath` when the source has them, and `rel` and `backlinks` when the collection is [linked](#relations) to another. Use it for indexes and prerender lists. `groups()` returns the section labels a [folder](/docs/content/macros/loaders#folder) source reads from `+meta.json` files, as a `Map` from the section's path to `{ label }`.
 
@@ -154,7 +156,7 @@ export const load = async ({ params }) => {
 
 ## Entries in pages {#send}
 
-A page component can't import a server module, so it reads the entry through a [remote function](/docs/data-state/remote-functions). The body has to cross the wire, and a raw body can't: it's a component waiting to render. **Await it** first. `await entry.body` renders the body to HTML on the server and turns it into a small ticket that carries that HTML. The page swaps it in with no extra fetch, and any islands inside the body wake as usual.
+A page component can't import a server module, so it reads the entry through a [remote function](/docs/data-state/remote-functions). The body has to cross the wire, and a raw body can't: it's a component waiting to render. *Await it* first. `await entry.body` renders the body to HTML on the server and turns it into a small ticket that carries that HTML. The page swaps it in with no extra fetch, and any islands inside the body wake as usual.
 
 A body returned without `await` fails with [`held_region_plain_import`](/e/held_region_plain_import) when Kit sends it.
 
@@ -210,12 +212,12 @@ On a `csr = false` page, a universal `+page.ts` load and the page component run 
 
 `list(options?)` makes a remote that returns every visible entry, mapped:
 
-| Option    | Default                                       | What it does                                                                                            |
-| --------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `map`     | `(e) => ({ id: e.id, data: e.data })`         | Turns each entry (`id`, `data`, `meta`, `rel`, `backlinks`) into what crosses. Send only what you need. |
-| `filter`  | none                                          | Narrows the collection's own `filter`, which runs with the public context `{}`.                         |
-| `mode`    | `'prerender'`, or `'query'` for a live source | `'prerender'` makes a Kit `prerender` remote, `'query'` a `query` that reads on each request.           |
-| `dynamic` | `true`                                        | Passed to Kit's `prerender`: `true` lets it also answer at runtime for anything not prerendered.        |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `map` | `(e) => ({ id: e.id, data: e.data })` | Turns each entry (`id`, `data`, `meta`, `rel`, `backlinks`) into what crosses. Send only what you need. |
+| `filter` | none | Narrows the collection's own `filter`, which runs with the public context `{}`. |
+| `mode` | `'prerender'`, or `'query'` for a live source | `'prerender'` makes a Kit `prerender` remote, `'query'` a `query` that reads on each request. |
+| `dynamic` | `true` | Passed to Kit's `prerender`: `true` lets it also answer at runtime for anything not prerendered. |
 
 A source you write yourself reads at request time, but `list()` still defaults to `'prerender'` for it; pass `mode: 'query'` when the list must be fresh per request. A live source can't be prerendered: `mode: 'prerender'` on one throws [`content_streaming_prerender_list`](/e/content_streaming_prerender_list).
 
@@ -331,13 +333,13 @@ export const posts = content({
 
 A loader doesn't have to be files. Anything with `refs()` and `get(id)` is a source, so a REST API, a CMS or a database works with the same collection and everything on this page applies to it: the schema, the filter, relations and the remotes.
 
-| Method     | Required | What it does                                                                                                    |
-| ---------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `refs()`   | yes      | Lists every entry as `{ id, data, meta?, order?, filePath? }`. Never a body: lists, navs and indexes read this. |
-| `get(id)`  | yes      | Reads one entry: the same fields plus an optional `body` (a region) and `source`. `null` when it doesn't exist. |
-| `init()`   | no       | Runs once before the first read. Load heavy dependencies here.                                                  |
-| `live()`   | no       | Returns an async iterable that yields when the source changes. See [Follow a live source](#live).               |
-| `groups()` | no       | Returns section labels as a `Map` of path to `{ label }`.                                                       |
+| Method | Required | What it does |
+| --- | --- | --- |
+| `refs()` | yes | Lists every entry as `{ id, data, meta?, order?, filePath? }`. Never a body: lists, navs and indexes read this. |
+| `get(id)` | yes | Reads one entry: the same fields plus an optional `body` (a region) and `source`. `null` when it doesn't exist. |
+| `init()` | no | Runs once before the first read. Load heavy dependencies here. |
+| `live()` | no | Returns an async iterable that yields when the source changes. See [Follow a live source](#live). |
+| `groups()` | no | Returns section labels as a `Map` of path to `{ label }`. |
 
 `get(id)` should fetch one entry, not the whole list: a page pays only for what it shows.
 
@@ -374,10 +376,10 @@ export const press = content({
 
 There's no loader for YAML or plain-text files. Build one in a few lines with the same pieces the built-in loaders use:
 
-- **`toRawSource(input, { id }?)`** turns an `import.meta.glob` map into a raw source of unparsed values, with ids made [as above](#ids). An object that already has `refs` and `get` is passed through unchanged and treated as raw (`{ id, value }` records).
-- **`defineSource(raw, format, extra?)`** applies a **format**, `(value, id) => ({ data, meta?, body?, source? })`, to each raw value. `extra` can add an `init` and `groups`.
-- **`mapRaw(raw, fn)`** changes every raw value before the format sees it, for example to reshape a CMS's JSON.
-- **`glob(map, { id }?)`** is the glob half of `toRawSource` on its own.
+- *`toRawSource(input, { id }?)`* turns an `import.meta.glob` map into a raw source of unparsed values, with ids made [as above](#ids). An object that already has `refs` and `get` is passed through unchanged and treated as raw (`{ id, value }` records).
+- *`defineSource(raw, format, extra?)`* applies a *format*, `(value, id) => ({ data, meta?, body?, source? })`, to each raw value. `extra` can add an `init` and `groups`.
+- *`mapRaw(raw, fn)`* changes every raw value before the format sees it, for example to reshape a CMS's JSON.
+- *`glob(map, { id }?)`* is the glob half of `toRawSource` on its own.
 
 A source that reads its content at request time (a CMS or a database read on each call) sets `dynamic: true`. Then `withRemotes(collection).list()` defaults to `mode: 'query'`, so its remote reads per request instead of being baked at build, as it does for a `live` source.
 
@@ -429,8 +431,8 @@ export const posts = content({
 
 A source with `live()` pushes changes. `live()` returns an async iterable (an `async *live()` method is the easy way), and each value it yields tells the collection what changed:
 
-- **anything** (`yield 1`): read the whole source again;
-- **an array of ids** (`yield ['a', 'b']`): read only those, with `get(id)`. An id `get` no longer finds is removed. This is the better choice for a large source.
+- *anything* (`yield 1`): read the whole source again;
+- *an array of ids* (`yield ['a', 'b']`): read only those, with `get(id)`. An id `get` no longer finds is removed. This is the better choice for a large source.
 
 Pair it with `withRemotes(c).live.list({ map, filter })` or `live.get({ map, filter, notFound })`. Both make Kit `query.live` remotes that send a fresh mapped value every time the collection changes. `live.get` takes the id as its argument and answers `notFound` (default `null`) for a missing or hidden entry. A page reads them like any [`query.live`](/docs/data-state/remote-functions#live) remote.
 
@@ -483,7 +485,7 @@ In the demo below, a `query.live` remote, the same kind `live.list` makes, yield
 </script>
 
 <div class="doc-demo">
-  <LivePartialDemo />
+  <LivePartialDemo/>
 </div>
 
 A live source needs a server that stays up. On short-lived serverless functions each instance has its own subscription and its own copy of the entries, and an instance that stops takes them with it.
@@ -494,10 +496,10 @@ On the dev server, editing a file under `src/content` (or any `.remote.ts`) inva
 
 ## Do and don't
 
-- **Do** define each collection once, in a server-only module, and read it from loads and `.remote.ts` files.
-- **Do** answer a missing entry with `error(404)` in a `load`; `get()` returns `null` and leaves the choice to you.
-- **Do** `await entry.body` before a body leaves the server.
-- **Do** map entries down to what the browser needs in `list({ map })`, rather than sending all of `data`.
-- **Don't** import a collection into an island or a page component. It pulls the corpus into the bundle, and the build warns.
-- **Don't** expect a compiled body from a CMS row; render its data through a component.
-- **Don't** rely on a live source on short-lived serverless functions.
+- *Do* define each collection once, in a server-only module, and read it from loads and `.remote.ts` files.
+- *Do* answer a missing entry with `error(404)` in a `load`; `get()` returns `null` and leaves the choice to you.
+- *Do* `await entry.body` before a body leaves the server.
+- *Do* map entries down to what the browser needs in `list({ map })`, rather than sending all of `data`.
+- *Don't* import a collection into an island or a page component. It pulls the corpus into the bundle, and the build warns.
+- *Don't* expect a compiled body from a CMS row; render its data through a component.
+- *Don't* rely on a live source on short-lived serverless functions.

@@ -19,18 +19,18 @@ import {
 } from '../src/index.ts';
 import { firstMisuse, markOf, markedDefinition, namedIn } from '../src/marks.ts';
 
-const MARKS = { $fast: 0, '$fast.allow': 1 };
+const MARKS = { $fast: 0, '$fast.$allow': 1 };
 const program = (source: string): N => parse(source, new Report(source, 'x.ts'));
 
 describe('markOf and markedDefinition', () => {
 	test('the mark, its call and the function at its place', () => {
 		const [plain, allowed, other] = program(`
       const a = $fast(function a() {})
-      const b = $fast.allow('copy', function b() {})
+      const b = $fast.$allow('copy', function b() {})
       const c = $slow(function c() {})
     `).body.map((s: N) => s.declarations[0].init);
 		expect(markOf(plain, MARKS)?.fn.id.name).toBe('a');
-		expect(markOf(allowed, MARKS)?.mark).toBe('$fast.allow');
+		expect(markOf(allowed, MARKS)?.mark).toBe('$fast.$allow');
 		expect(markOf(allowed, MARKS)?.fn.id.name).toBe('b');
 		expect(markOf(other, MARKS)).toBeNull();
 	});

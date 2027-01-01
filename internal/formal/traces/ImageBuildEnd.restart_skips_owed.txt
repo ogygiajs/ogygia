@@ -1,0 +1,63 @@
+ImageBuildEnd, with the planted bug restart_skips_owed: a watch rebuild starts without running the end its app build still owes, so the rebuild's own end is kept as owed in its place
+It breaks NoneOwedOnRebuild.
+
+1. It starts.
+     cur = 0
+     kit = "3"
+     out = <<[round |-> 0, by |-> 0, marked |-> FALSE], [round |-> 0, by |-> 0, marked |-> FALSE]>>
+     leg = <<"none", "none">>
+     endran = <<"no", "no">>
+     owedfail = 0
+     life = (0 :> "outside" @@ 1 :> "outside" @@ 2 :> "outside")
+     last = [late |-> FALSE, eok |-> FALSE, b |-> 0, kind |-> "none", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     late = <<FALSE, FALSE>>
+     owedsaid = 0
+     hooks = <<"none", "none">>
+     pub = [round |-> 0, by |-> 0, failed |-> FALSE, page |-> [round |-> 0, by |-> 0, marked |-> FALSE], eok |-> FALSE]
+     wend = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+     round = <<0, 0>>
+     watch = TRUE
+     named = (0 :> FALSE @@ 1 :> FALSE @@ 2 :> FALSE)
+     kitp = <<"none", "none">>
+     call = [late |-> FALSE, by |-> "none", a |-> 0, b |-> 0, h |-> 0, sees |-> FALSE]
+     edits = 0
+2. Open.
+     cur: 0
+       -> 1
+     life: (0 :> "outside" @@ 1 :> "outside" @@ 2 :> "outside")
+       -> (0 :> "outside" @@ 1 :> "inside" @@ 2 :> "outside")
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 0, kind |-> "none", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "open", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     hooks: <<"none", "none">>
+       -> <<"open", "none">>
+3. Start.
+     leg: <<"none", "none">>
+       -> <<"started", "none">>
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "open", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "start", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     round: <<0, 0>>
+       -> <<1, 0>>
+     kitp: <<"none", "none">>
+       -> <<"started", "none">>
+4. Written.
+     life: (0 :> "outside" @@ 1 :> "inside" @@ 2 :> "outside")
+       -> (0 :> "outside" @@ 1 :> "waiting" @@ 2 :> "outside")
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "start", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+       -> [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "written", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> TRUE, ran |-> FALSE]
+     wend: (0 :> 0 @@ 1 :> 0 @@ 2 :> 0)
+       -> (0 :> 0 @@ 1 :> 1 @@ 2 :> 0)
+     kitp: <<"started", "none">>
+       -> <<"written", "none">>
+5. Edit.
+     leg: <<"started", "none">>
+       -> <<"rebuilding", "none">>
+     last: [late |-> FALSE, eok |-> FALSE, b |-> 1, kind |-> "written", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> TRUE, ran |-> FALSE]
+       -> [late |-> TRUE, eok |-> FALSE, b |-> 1, kind |-> "start", short |-> FALSE, owed |-> FALSE, threw |-> FALSE, ok |-> FALSE, ran |-> FALSE]
+     late: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     round: <<1, 0>>
+       -> <<2, 0>>
+     kitp: <<"written", "none">>
+       -> <<"started", "none">>
+     edits: 0
+       -> 1

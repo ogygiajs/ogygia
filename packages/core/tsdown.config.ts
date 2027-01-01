@@ -23,7 +23,6 @@ const pkg_root = fileURLToPath(new URL('.', import.meta.url));
 // and leaves the `$state` runes intact, so the consumer's svelte pipeline compiles the emitted
 // `.svelte.js`. They are emitted as entries here (the `$app/state` vite alias imports the built
 // `.svelte.js` by absolute path, so it must exist in dist even though nothing else imports it).
-// The `ogygia` command's front door lives in the `ogygia` package (packages/ogygia), not here.
 export default defineConfig({
 	entry: ['src/**/*.ts', '!src/**/*.d.ts'],
 	format: 'esm',

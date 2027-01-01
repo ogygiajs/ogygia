@@ -3,12 +3,16 @@ It breaks DroppedNeverRuns.
 
 1. It starts.
      posted = <<>>
+     answer = <<"none", "none", "none">>
+     said = <<"none", "none", "none">>
      pc = <<"new", "new", "new">>
      waited = <<0, 0, 0>>
      holder = 0
+     late = <<>>
      queue = <<>>
      started = <<>>
      closed = FALSE
+     form = <<"post", "post", "post">>
 2. Post.
      posted: <<>>
        -> <<1>>

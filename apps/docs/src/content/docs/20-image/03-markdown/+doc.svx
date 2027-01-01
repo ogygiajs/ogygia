@@ -54,11 +54,11 @@ export default defineConfig({
 
 A local image in markdown, `![alt](./photo.jpg)`, renders through `<Img>`. Its text becomes `alt`, and its title, if it has one, becomes the `<img>`'s `title`.
 
-- **Paths are relative to the post**, like an import. `../other-post/diagram.png` reaches into another folder. A name with spaces or accents works written as it is (`![](<./my photo.jpg>)`) or URL-encoded (`./my%20photo.jpg`). An escape that doesn't decode to UTF-8 fails with [`image_path_malformed`](/e/image_path_malformed).
-- **A missing file fails the build** with [`image_not_found`](/e/image_not_found), naming the post and the path. The file must sit under `src/` like any image ([Keep images under `src/`](/docs/image/show#src)).
-- **The `prose` preset** is how every body image is shown, when you declare one. Without it, `image({ markdown: { width } })` gives the prose column's width in CSS pixels. Leave both out and each image is as wide as itself.
-- **Remote images on a listed host** (`image({ remote: { hosts } })`) render through `<Img>` like local ones ([Images from other hosts](/docs/image/remote#build)). Any other remote image, and a site-absolute one (`/images/x.png`, served from `static/`), stays a plain `<img>`.
-- **An HTML `<img>` that names a local file** fails the build with [`image_markdown_html`](/e/image_markdown_html): it's copied as text, so its relative path would point at nothing once served. Write it as `![alt](./photo.jpg)`.
+- *Paths are relative to the post*, like an import. `../other-post/diagram.png` reaches into another folder. A name with spaces or accents works written as it is (`![](<./my photo.jpg>)`) or URL-encoded (`./my%20photo.jpg`). An escape that doesn't decode to UTF-8 fails with [`image_path_malformed`](/e/image_path_malformed).
+- *A missing file fails the build* with [`image_not_found`](/e/image_not_found), naming the post and the path. The file must sit under `src/` like any image ([Keep images under `src/`](/docs/image/show#src)).
+- *The `prose` preset* is how every body image is shown, when you declare one. Without it, `image({ markdown: { width } })` gives the prose column's width in CSS pixels. Leave both out and each image is as wide as itself.
+- *Remote images on a listed host* (`image({ remote: { hosts } })`) render through `<Img>` like local ones ([Images from other hosts](/docs/image/remote#build)). Any other remote image, and a site-absolute one (`/images/x.png`, served from `static/`), stays a plain `<img>`.
+- *An HTML `<img>` that names a local file* fails the build with [`image_markdown_html`](/e/image_markdown_html): it's copied as text, so its relative path would point at nothing once served. Write it as `![alt](./photo.jpg)`.
 
 The extensions read are `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`, `.gif`, `.svg`, `.tif` and `.tiff`.
 

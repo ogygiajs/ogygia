@@ -1,0 +1,48 @@
+Stage, with the planted bug land_keeps_ready: the build lands and ready never settles, so the stage is never built
+It breaks ReadySettles.
+
+1. It starts.
+     aborted = FALSE
+     undo = <<>>
+     ready = "pending"
+     inwin = FALSE
+     answer = "none"
+     ran = <<0, 0, 0>>
+     said = 0
+     snap = <<>>
+     by = "none"
+     mark = 0
+     win = FALSE
+     kind = <<>>
+     fn = "none"
+     st = "building"
+     threw = 0
+     build = "running"
+     after = "none"
+     run = <<>>
+     closed = FALSE
+     held = <<>>
+     commits = 0
+     order = <<>>
+2. App commits.
+     answer: "none"
+       -> "false"
+3. App gives discard.
+     kind: <<>>
+       -> <<"discard">>
+     held: <<>>
+       -> <<1>>
+4. App gives discard.
+     kind: <<"discard">>
+       -> <<"discard", "discard">>
+     held: <<1>>
+       -> <<1, 2>>
+5. App gives discard.
+     kind: <<"discard", "discard">>
+       -> <<"discard", "discard", "discard">>
+     held: <<1, 2>>
+       -> <<1, 2, 3>>
+6. Owed by.
+     build: "running"
+       -> "landed"
+Then nothing more happens, for ever.

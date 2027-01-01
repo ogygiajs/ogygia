@@ -6,7 +6,8 @@ import {
 	head_end,
 	late_failed,
 	OG_LATE_ERROR,
-	OgygiaError
+	OgygiaError,
+	stream_note
 } from '@ogygia/core/internal/server';
 import { is_http_error } from './respond.ts';
 import { scope, STALE, type Scope } from '@ogygia/machine';
@@ -46,15 +47,49 @@ const NO_TRANSFORM_RE = /no-transform/i;
 export interface LateChunk {
 	slot: string;
 	html: string;
+	/** The chunk is the slot's error card. */
+	card?: true;
 }
 
-/** Adapt a page GENERATOR's remaining yields into page-slot chunks (bake included). */
-export async function* page_slot_chunks(rest: AsyncGenerator<unknown>): AsyncGenerator<LateChunk> {
-	for (;;) {
-		const n = await rest.next();
-		if (n.done) return;
-		yield { slot: PAGE_SLOT_ID, html: await bake_yield(n.value) };
+/** A page generator and its one owner: closing `owner` ends `gen`, and `ended` settles once its
+ *  `return()` has (a throw from its `finally` is said, never thrown). */
+export interface OwnedPage {
+	gen: AsyncGenerator<unknown>;
+	owner: Scope;
+	ended: Promise<unknown>;
+}
+
+/** Owns a page GENERATOR from the moment it is made, so every way out ends it once and its
+ *  `finally` runs: the owner closes when the stream is done with it, or else when `request` ends.
+ *  A throw from that `finally` is said as `request_cleanup_failed`. */
+export function own_page(gen: AsyncGenerator<unknown>, request: Scope): OwnedPage {
+	const owner = request.child();
+	const ended = new Promise<unknown>((settle) => {
+		owner.defer(() => settle(gen.return(undefined).catch(cleanup_failed)));
+	});
+	return { gen, owner, ended };
+}
+
+/** Adapt an owned page generator's remaining yields into page-slot chunks (bake included). However
+ *  it ends (done, a throw, or a stop at a yield), it closes the generator's owner and waits for the
+ *  generator's `finally` to end, so nothing follows (an error card, the close) while it still runs.
+ *  A throw (the generator's, or a yield that cannot bake) becomes the page slot's error card, its
+ *  last chunk, so the page's failure ends the page's slot alone and every other source streams on. */
+export async function* page_slot_chunks(page: OwnedPage): AsyncGenerator<LateChunk> {
+	let failed: { error: unknown } | null = null;
+	try {
+		for (;;) {
+			const n = await page.gen.next();
+			if (n.done) return;
+			yield { slot: PAGE_SLOT_ID, html: await bake_yield(n.value) };
+		}
+	} catch (error) {
+		failed = { error };
+	} finally {
+		page.owner.close();
+		await page.ended;
 	}
+	if (failed) yield { slot: PAGE_SLOT_ID, html: error_card_html(failed.error), card: true };
 }
 
 /**
@@ -63,14 +98,18 @@ export async function* page_slot_chunks(rest: AsyncGenerator<unknown>): AsyncGen
  * `<template>` that core's late boot script swaps into its slot as it parses, then the tail. The
  * status and headers go out with the first flush, so a later throw cannot change them: it becomes
  * an error card in `error_slot`. The stream ends when the visitor leaves (the body is cancelled)
- * or `request` ends, and its chunk source is ended with it.
+ * or `request` ends, and its chunk source is ended with it. A request that ends first errors the
+ * body with an `AbortError`, so a reader neither waits on it for ever nor takes the cut page for
+ * whole. `answer`: the request it answers, whose facts say it streamed and, when an error card
+ * went out, that it was cut (`stream_card`): only a stream that closed whole is kept.
  */
 export function stream_document(
 	full_html: string,
 	res: Response,
 	rest: AsyncGenerator<LateChunk>,
 	error_slot: string = PAGE_SLOT_ID,
-	request?: Scope
+	request?: Scope,
+	answer?: Request
 ): Response {
 	const at = head_end(full_html);
 	const with_boot =
@@ -82,18 +121,21 @@ export function stream_document(
 
 	const owner = scope(request);
 	owner.defer(() => void rest.return(undefined).catch(cleanup_failed));
+	if (answer !== undefined) stream_note(answer);
 	const body = new ReadableStream<Uint8Array>({
 		async start(controller) {
 			controller.enqueue(enc.encode(head_part));
 			try {
 				for (;;) {
 					const n = await owner.task(() => rest.next());
-					if (n === STALE) return;
+					if (n === STALE || owner.closed) return controller.error(owner.signal.reason);
 					if (n.done) break;
+					if (n.value.card && answer !== undefined) stream_note(answer, 'stream_card');
 					controller.enqueue(enc.encode(late_chunk(n.value.slot, n.value.html)));
 				}
 			} catch (e) {
-				if (owner.closed) return;
+				if (owner.closed) return controller.error(owner.signal.reason);
+				if (answer !== undefined) stream_note(answer, 'stream_card');
 				controller.enqueue(enc.encode(late_chunk(error_slot, error_card_html(e))));
 			}
 			controller.enqueue(enc.encode(tail_part));
@@ -131,24 +173,24 @@ const error_card = (said: string): string =>
 	`<div ${OG_LATE_ERROR} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section failed to load.${said}</div>`;
 
 /** Drain registered LATE REGIONS (`<Region of={promise}>` holes) in COMPLETION order — the slot
- *  that resolves first streams first. A rejection becomes that slot's error card; the others are
- *  unaffected (per-slot isolation, the same law as mounts). */
+ *  that resolves first streams first. A rejection, or a value that cannot bake, becomes that slot's
+ *  error card; the others are unaffected (per-slot isolation, the same law as mounts). */
 export async function* late_region_chunks(
 	list: ReadonlyArray<{ id: string; promise: Promise<unknown> }>
 ): AsyncGenerator<LateChunk> {
 	const pending = new Map(
 		list.map(({ id, promise }) => [
 			id,
-			promise.then(
-				async (v) => ({ id, html: await bake_yield(v) }),
-				(e: unknown) => ({ id, html: error_card_html(e) })
+			promise.then(bake_yield).then(
+				(html): { id: string; html: string; card?: true } => ({ id, html }),
+				(e: unknown) => ({ id, html: error_card_html(e), card: true as const })
 			)
 		])
 	);
 	while (pending.size) {
-		const { id, html } = await Promise.race(pending.values());
+		const { id, html, card } = await Promise.race(pending.values());
 		pending.delete(id);
-		yield { slot: id, html };
+		yield card ? { slot: id, html, card } : { slot: id, html };
 	}
 }
 
@@ -158,27 +200,42 @@ export async function* late_region_chunks(
  * registers then, after the document's list was taken. So after each chunk the request's late
  * regions are taken again (`take`), and whatever registered joins as one more source, in
  * completion order with the rest. It ends only when every source ended and a last take finds
- * none: no slot is left that nothing fills.
+ * none: no slot is left that nothing fills. A source is asked for its next chunk only once its
+ * last one was taken, so a stop (`return()`) at that chunk ends every source with nothing more
+ * asked of any, and every next still out is one a race holds, so its rejection is heard.
  */
-export async function* until_drained(
+export function until_drained(
 	first: AsyncGenerator<LateChunk>,
 	take: () => ReadonlyArray<{ id: string; promise: Promise<unknown> }> | null
+): AsyncGenerator<LateChunk> {
+	return race_chunks([first], take);
+}
+
+/** Interleave chunk sources by READINESS (a page generator + the late-region pool run together;
+ *  whichever has a chunk ready streams next). Ends when every source ends. A source is asked for
+ *  its next chunk only once its last one was taken, as in `until_drained`. */
+export function merge_chunks(...sources: AsyncGenerator<LateChunk>[]): AsyncGenerator<LateChunk> {
+	return race_chunks(sources, null);
+}
+
+async function* race_chunks(
+	first: readonly AsyncGenerator<LateChunk>[],
+	take: (() => ReadonlyArray<{ id: string; promise: Promise<unknown> }> | null) | null
 ): AsyncGenerator<LateChunk> {
 	const sources: AsyncGenerator<LateChunk>[] = [];
 	// oxlint-disable-next-line ogygia/no-promise-cache -- not a cache: each source's one pending next(), raced and replaced as each lands
 	const nexts = new Map<number, Promise<{ i: number; r: IteratorResult<LateChunk> }>>();
-	const add = (source: AsyncGenerator<LateChunk>) => {
-		const i = sources.push(source) - 1;
+	const ask = (i: number) => {
 		nexts.set(
 			i,
-			source.next().then((r) => ({ i, r }))
+			sources[i].next().then((r) => ({ i, r }))
 		);
 	};
 	const take_more = () => {
-		const more = take();
-		if (more?.length) add(late_region_chunks(more));
+		const more = take?.();
+		if (more?.length) ask(sources.push(late_region_chunks(more)) - 1);
 	};
-	add(first);
+	for (const source of first) ask(sources.push(source) - 1);
 	try {
 		for (;;) {
 			if (nexts.size === 0) {
@@ -190,12 +247,9 @@ export async function* until_drained(
 				nexts.delete(i);
 				continue;
 			}
-			nexts.set(
-				i,
-				sources[i].next().then((res) => ({ i, r: res }))
-			);
 			yield r.value;
 			take_more();
+			ask(i);
 		}
 	} finally {
 		end_all(sources);
@@ -204,27 +258,4 @@ export async function* until_drained(
 
 function end_all(sources: readonly AsyncGenerator<LateChunk>[]): void {
 	for (const s of sources) void s.return(undefined).catch(cleanup_failed);
-}
-
-/** Interleave chunk sources by READINESS (a page generator + the late-region pool run together;
- *  whichever has a chunk ready streams next). Ends when every source ends. */
-export async function* merge_chunks(
-	...sources: AsyncGenerator<LateChunk>[]
-): AsyncGenerator<LateChunk> {
-	const nexts = new Map(sources.map((s, i) => [i, s.next().then((r) => ({ i, r }))]));
-	try {
-		while (nexts.size) {
-			const { i, r } = await Promise.race(nexts.values());
-			if (r.done) nexts.delete(i);
-			else {
-				nexts.set(
-					i,
-					sources[i].next().then((res) => ({ i, r: res }))
-				);
-				yield r.value;
-			}
-		}
-	} finally {
-		end_all(sources);
-	}
 }

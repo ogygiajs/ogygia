@@ -45,7 +45,8 @@ for (const path of [
 	'app/ff',
 	'app/gg',
 	'app/ii',
-	'app/jj'
+	'app/jj',
+	'app/kk'
 ])
 	wire_loaders[path] = loader(path);
 
@@ -154,12 +155,6 @@ test('a class module loads once, however many islands need it', async () => {
 	expect(loaded).toEqual(['app/a']);
 });
 
-test('a class module that fails to download lets the wake go on: its decode then says which is missing', async () => {
-	fail = 'app/b';
-	await expect(wire_classes_for(region('app/b'))).resolves.toBeDefined();
-	expect(loaded).toContain('app/b');
-});
-
 test('a class module that fails to download is noted, so its decode’s error carries the failure as its cause (#2280)', async () => {
 	fail = 'app/g';
 	await wire_classes_for(region('app/g'));
@@ -207,10 +202,10 @@ test('the page seed is read again after a navigation swaps the page in', async (
 	seed('{}');
 	on_screen();
 	expect(page_values_ready(region(''))).toBeNull();
-	seed('[{"x":["app/c#1"]}]');
+	seed('[{"x":["app/kk#1"]}]');
 	on_screen();
 	await page_values_ready(region(''));
-	expect(loaded).toEqual(['app/c']);
+	expect(loaded, 'a class no other test loads: a module loads once per file').toEqual(['app/kk']);
 });
 
 test('a soft refresh’s seed classes are the page’s once it applies: a region whose props hold one leaves it to the page (#2289)', async () => {
@@ -529,12 +524,10 @@ test('a class module whose loader cannot tell how its download went is given up 
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	try {
 		const visit = runtime_session.next_visit();
-		const started = performance.now();
 		await page_classes_for(next_document('[{"x":["app/aa#Stamp"]}]'), visit, 'navigation');
-		expect(performance.now() - started, 'no backoff: no try could heal it').toBeLessThan(400);
 		expect(
 			loaded.filter((p) => p === 'app/aa'),
-			'one load (2 asks)'
+			'one load (2 asks), no backoff try: no try could heal it'
 		).toHaveLength(2);
 		swap_in(visit);
 		expect(said).toHaveBeenCalledTimes(1);

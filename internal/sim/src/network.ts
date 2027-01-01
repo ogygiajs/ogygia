@@ -139,6 +139,9 @@ export interface Exchange {
 	/** Answered 500 or 503 at the edge of a peer's first origin (a `down` fault): the app asks the
 	 *  next origin, which is up, so a GET's failure here is no excuse for what its page shows. */
 	down?: boolean;
+	/** Why the server cut its render short (`noted` `render.cut`: a cancel, an element its pass could
+	 *  not render), the first it said; none when it rendered all of it. */
+	render_cut?: string;
 	/** A page's HTML: each text a reshape pass's render trimmed, as it was (its `og-t` marks'
 	 *  originals), which the restore owes the document; none when the page has no such mark. */
 	restore_owes?: readonly string[];
@@ -222,6 +225,12 @@ const answering = new AsyncLocalStorage<Exchange>();
 /** The exchange whose request is being answered now (the front door names what a batch asks). */
 export function answering_now(): Exchange | undefined {
 	return answering.getStore();
+}
+
+/** Records a fact a server said (`noted.say`) on the exchange it is answering now. */
+export function note_answering(fact: string, detail: string): void {
+	const ex = answering.getStore();
+	if (ex !== undefined && fact === 'render.cut') ex.render_cut ??= detail;
 }
 
 /** The client a server is answering: the visitor's address, or the reference load's. */

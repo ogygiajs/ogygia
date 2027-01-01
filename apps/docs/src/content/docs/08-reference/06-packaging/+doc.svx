@@ -9,8 +9,8 @@ related:
 
 A mark is read by the build of the app that compiles it. So there are two ways to ship islands in an npm package, and most packages need only the first:
 
-- **Ship plain components, and let the app mark them.** The app writes `with { wake: 'visible' }` on its own import, because only the app knows where the component sits on its page. Your package is an ordinary Svelte library with nothing ogygia-specific in it.
-- **Mark inside your package.** When the mark belongs to your component, such as a panel whose search box is always an island, or a route table you ship, list those files under `ogygia.files` in your `package.json`. The app's build then compiles them like its own source.
+- *Ship plain components, and let the app mark them.* The app writes `with { wake: 'visible' }` on its own import, because only the app knows where the component sits on its page. Your package is an ordinary Svelte library with nothing ogygia-specific in it.
+- *Mark inside your package.* When the mark belongs to your component, such as a panel whose search box is always an island, or a route table you ship, list those files under `ogygia.files` in your `package.json`. The app's build then compiles them like its own source.
 
 The first, from the app's side, is one line:
 
@@ -98,10 +98,10 @@ The app's build compiles only its own source, so a mark written inside `node_mod
 
 The field works like npm's `files`. A directory includes everything under it, globs are allowed, and every path is relative to the package and must stay inside it. The app configures nothing. When its build starts, ogygia reads the `package.json` of each package in the app's `dependencies` and `devDependencies`, and treats each declared file as app source:
 
-- **It's compiled like `src/`.** `.svelte`, `.ts` and `.js` files alike, so a marked import in a shipped route table works. Macros such as `import.meta.og.$` and wire codecs work in declared files too, and nowhere else in `node_modules` ([`macro_outside_app`](/e/macro_outside_app), [`transportable_unregistered`](/e/transportable_unregistered)).
-- **It's found before the bundler starts.** The runtime's features and the server's region table include your regions, so a server island inside your package fills like one in the app.
-- **It's kept out of Vite's pre-bundling and bundled into the server** (`optimizeDeps.exclude` and `ssr.noExternal`), so the app's plugins see it.
-- **Its regions are named `<package>/<path>`**, not by where the package sits on disk, so the same build gives the same names on any machine.
+- *It's compiled like `src/`.* `.svelte`, `.ts` and `.js` files alike, so a marked import in a shipped route table works. Macros such as `import.meta.og.$` and wire codecs work in declared files too, and nowhere else in `node_modules` ([`macro_outside_app`](/e/macro_outside_app), [`transportable_unregistered`](/e/transportable_unregistered)).
+- *It's found before the bundler starts.* The runtime's features and the server's region table include your regions, so a server island inside your package fills like one in the app.
+- *It's kept out of Vite's pre-bundling and bundled into the server* (`optimizeDeps.exclude` and `ssr.noExternal`), so the app's plugins see it.
+- *Its regions are named `<package>/<path>`*, not by where the package sits on disk, so the same build gives the same names on any machine.
 
 Only the app's direct dependencies are read. A package that reaches the app through another package isn't, so list it in the app's own `package.json`.
 
@@ -159,10 +159,10 @@ export const app = routes({ '/': page(Home), ...widget_table });
 
 ### When the declaration is wrong or missing {#errors}
 
-- **A marked `.ts` or `.js` file that isn't declared** compiles as plain code, so its marks do nothing. The build warns ([`package_marks_undeclared`](/e/package_marks_undeclared)).
-- **A marked `.svelte` file that isn't declared** is compiled when the bundler reaches it, which is after the build has picked the runtime's features. A region that needs a feature nothing else uses then warns ([`runtime_marks_late`](/e/runtime_marks_late)) or fails the server build ([`server_features_late`](/e/server_features_late)). Declare it.
-- **`files` that isn't a list of strings**, or a path outside the package, fails the build ([`package_files_not_array`](/e/package_files_not_array), [`package_files_escapes`](/e/package_files_escapes)).
-- **A path that doesn't exist** is skipped with a warning ([`package_files_missing`](/e/package_files_missing)).
+- *A marked `.ts` or `.js` file that isn't declared* compiles as plain code, so its marks do nothing. The build warns ([`package_marks_undeclared`](/e/package_marks_undeclared)).
+- *A marked `.svelte` file that isn't declared* is compiled when the bundler reaches it, which is after the build has picked the runtime's features. A region that needs a feature nothing else uses then warns ([`runtime_marks_late`](/e/runtime_marks_late)) or fails the server build ([`server_features_late`](/e/server_features_late)). Declare it.
+- *`files` that isn't a list of strings*, or a path outside the package, fails the build ([`package_files_not_array`](/e/package_files_not_array), [`package_files_escapes`](/e/package_files_escapes)).
+- *A path that doesn't exist* is skipped with a warning ([`package_files_missing`](/e/package_files_missing)).
 
 ## Shipping source {#source}
 
@@ -172,7 +172,7 @@ Keep the placement rules of app code in your package too: a content collection s
 
 ## Importing ogygia {#imports-ogygia}
 
-A package that imports `ogygia` itself, for a declared region or for the [context bridge](/docs/data-state/state-context#drop-in) in a shared layout, lists it as a peer dependency. One rule then applies to every build that touches it: **never bundle `ogygia` into a library.** Its import paths resolve to modules that exist only inside the app's Vite build, and its runtime keeps registries that must be one per app. Leave the import as written, the way you leave `$app/*` and `$env/*`. Shipping source, as above, does that already; the rule matters when a build step bundles.
+A package that imports `ogygia` itself, for a declared region or for the [context bridge](/docs/data-state/state-context#drop-in) in a shared layout, lists it as a peer dependency. One rule then applies to every build that touches it: *never bundle `ogygia` into a library.* Its import paths resolve to modules that exist only inside the app's Vite build, and its runtime keeps registries that must be one per app. Leave the import as written, the way you leave `$app/*` and `$env/*`. Shipping source, as above, does that already; the rule matters when a build step bundles.
 
 In a monorepo it spreads further than you'd expect. Vite's library mode bundles workspace dependencies by default, so one `import { setContext } from 'ogygia'` in a shared package ends up in the bundle of every package that depends on it. Each of those builds needs `ogygia` external too, even though none of them imports it. The usual fix covers it and everything like it at once: keep every bare import external.
 
@@ -193,9 +193,9 @@ export default defineConfig({
 
 ## Do and don't {#do-dont}
 
-- **Do** ship plain components and let the app choose the schedule, unless the mark is part of what your component is.
-- **Do** export `.svelte` files with the `svelte` condition.
-- **Do** declare every file that carries a mark, a macro or a wire codec in `ogygia.files`.
-- **Do** list `ogygia` (and any `@ogygia/*` package you import) as a peer dependency, on the app's version.
-- **Don't** bundle `ogygia`, or `svelte`, into your package.
-- **Don't** rely on a transitive install: the app lists your package in its own `package.json`.
+- *Do* ship plain components and let the app choose the schedule, unless the mark is part of what your component is.
+- *Do* export `.svelte` files with the `svelte` condition.
+- *Do* declare every file that carries a mark, a macro or a wire codec in `ogygia.files`.
+- *Do* list `ogygia` (and any `@ogygia/*` package you import) as a peer dependency, on the app's version.
+- *Don't* bundle `ogygia`, or `svelte`, into your package.
+- *Don't* rely on a transitive install: the app lists your package in its own `package.json`.

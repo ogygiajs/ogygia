@@ -1,4 +1,5 @@
 import { OgygiaError } from '../messages/build.ts';
+import { MESSAGE_PAGES } from '@ogygia/core/internal/messages';
 
 const HEX4_RE = /^[0-9a-fA-F]{4}$/;
 const ESCAPES: ReadonlyMap<string, string> = new Map([
@@ -552,6 +553,11 @@ export function parse_yaml(source: string): unknown {
 	return result === undefined ? {} : result;
 }
 
+/** Whether parsed YAML is a mapping (frontmatter's data), not a list or a scalar. */
+export function is_mapping(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 const BOM = /^\uFEFF/;
 const LEADING_NEWLINE = /^\r?\n/;
 
@@ -563,7 +569,7 @@ export type FrontmatterResult = {
 function reason_of(e: unknown): string {
 	const message = e instanceof Error ? e.message : String(e);
 	if (!(e instanceof OgygiaError)) return message;
-	const link = message.lastIndexOf('\nhttps://ogygiajs.dev/e/');
+	const link = message.lastIndexOf(`\n${MESSAGE_PAGES}`);
 	const words = link === -1 ? message : message.slice(0, link);
 	return words.startsWith('[ogygia] ') ? words.slice('[ogygia] '.length) : words;
 }
@@ -587,9 +593,7 @@ export function parseFrontmatter(source: string): FrontmatterResult {
 	let data: Record<string, unknown> = {};
 	try {
 		const parsed = parse_yaml(yamlBlock);
-		if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-			data = parsed as Record<string, unknown>;
-		}
+		if (is_mapping(parsed)) data = parsed;
 	} catch (e) {
 		// (the parser's own invalid-frontmatter error is already the answer: wrapped, it would say so twice)
 		if (e instanceof OgygiaError && e.code === 'content_frontmatter_invalid') throw e;

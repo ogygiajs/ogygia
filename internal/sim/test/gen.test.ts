@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	app_reshape,
 	boxing,
@@ -48,13 +48,31 @@ describe('the random app', () => {
 			);
 			expect(files.filter((f) => f.endsWith('.remote.ts'))).toHaveLength(hosted.length);
 			const read = (f: string) => readFileSync(join(app, 'src', 'lib', 'gen', f), 'utf8');
+			const presets: Record<string, Record<string, string>> = JSON.parse(read('plan.json')).presets;
+			const preset_options = (name: string): Record<string, string> | undefined => {
+				if (name in presets) return presets[name];
+				const kept = /^hole-(2s|30s)(?:-(\w+))?$/.exec(name);
+				if (kept === null) return undefined;
+				return { render: 'deferred', maxAge: kept[1], ...(kept[2] ? { fetch: kept[2] } : {}) };
+			};
+			const with_preset_options = (line: string): string => {
+				const named = /preset: '([^']+)'/.exec(line)?.[1];
+				const options = named === undefined ? undefined : preset_options(named);
+				if (options === undefined) return line;
+				const said = Object.entries(options).map(([k, v]) => `${k}: '${v}'`);
+				return line.replace(/with \{[^}]*\}/, `with { ${said.join(', ')} }`);
+			};
 			for (const n of nodes)
 				for (const c of n.children) {
-					const line = read(`N${n.id}.svelte`)
-						.split('\n')
-						.find((l) =>
-							l.includes(`import ${c.kind === 'held' || c.kind === 'live' ? 'H' : 'N'}${c.id} `)
-						)!;
+					const line = with_preset_options(
+						read(`N${n.id}.svelte`)
+							.split('\n')
+							.find((l) =>
+								l.includes(`import ${c.kind === 'held' || c.kind === 'live' ? 'H' : 'N'}${c.id} `)
+							)!
+					);
+					if (c.margin) expect(line).toContain(`margin: '${c.margin}'`);
+					if (c.maxAge) expect(line).toContain(`maxAge: '${c.maxAge}'`);
 					if (c.kind === 'hole') expect(line).toContain("render: 'deferred'");
 					if (c.kind === 'lake') expect(line).toContain("wake: 'none'");
 					if (c.kind === 'island') expect(line).toContain(`wake: '${c.wake}'`);
@@ -105,7 +123,7 @@ describe('the random app', () => {
 				else
 					expect(
 						readFileSync(join(at, p.data || p.flagged ? '+page.server.ts' : '+page.ts'), 'utf8')
-					).toContain('export const config = { postrender: true };');
+					).toContain('export const config = { postrender: { keep: true } };');
 			}
 		} finally {
 			rmSync(app, { recursive: true, force: true });
@@ -242,7 +260,7 @@ describe('the random app', () => {
 					expect(router).toContain(`'/bad': page(Q0, { load: () => error(400, 'a bad request') })`);
 				if (edge === 'who') {
 					expect(router).toContain(
-						`'/who': page(Who, { load: (c) => ({ sub: user(c)?.sub ?? '' }) })`
+						`'/who': page(Who, { load: (c) => ({ sub: c.visitor?.sub ?? '' }) })`
 					);
 					expect(lib('Who.svelte')).toContain('<p data-gen-who>{data.sub}</p>');
 				}
@@ -488,22 +506,24 @@ describe('the random app', () => {
 			expect(readFileSync(join(lib, 'flags.server.ts'), 'utf8')).not.toContain('flag(');
 			write(app, plan(seed), seed);
 			const flags = readFileSync(join(lib, 'flags.server.ts'), 'utf8');
-			expect(flags).toContain("export const gate = flag('gen-gate');");
-			expect(flags).toContain('decide({ exposure:');
+			expect(flags).toContain("export const gate = flags.flag('gen-gate');");
+			expect(flags).toContain('batch: { max: 3, ms: 500 }');
 			for (const p of plan(seed)) {
 				const dir = join(app, 'src', 'routes', p.path.slice(1));
 				const page = readFileSync(join(dir, '+page.svelte'), 'utf8');
 				expect(page.includes('data-gen-flag')).toBe(p.flagged === true);
 				if (p.flagged)
-					expect(readFileSync(join(dir, '+page.server.ts'), 'utf8')).toContain('gate: gate(event)');
+					expect(readFileSync(join(dir, '+page.server.ts'), 'utf8')).toContain(
+						'gate: (await flags.read(event, { gate })).gate'
+					);
 			}
 		} finally {
 			rmSync(app, { recursive: true, force: true });
 		}
 		const root = join(import.meta.dirname, '../../../apps/sim-gen');
-		expect(readFileSync(join(root, 'src/hooks.server.ts'), 'utf8')).toContain(
-			"import '$lib/gen/flags.server';"
-		);
+		const hooks = readFileSync(join(root, 'src/hooks.server.ts'), 'utf8');
+		expect(hooks).toContain("import { owners } from '$lib/gen/flags.server';");
+		expect(hooks).toContain('vary: { owners }');
 		expect(readFileSync(join(root, 'vite.config.ts'), 'utf8')).toContain('flags()');
 	});
 
@@ -781,7 +801,7 @@ describe('the random app', () => {
 				// (nothing after its script: no element, no text)
 				expect(src.slice(src.indexOf('</script>') + '</script>'.length).trim()).toBe('');
 				// (where it is used, a marked element holds it: the region oracle knows it is the app's)
-				const tag = new RegExp(`<div data-gen-empty>\\s*<N${n.id} `);
+				const tag = new RegExp(`<div data-sim-empty>\\s*<N${n.id} `);
 				expect([...users, ...pages].some((s) => tag.test(s))).toBe(true);
 			}
 		} finally {
@@ -843,6 +863,42 @@ describe('the random app', () => {
 		const drawn = seeds.filter((s) => shape_plan(s) === 'drawn');
 		const all_wakes = drawn.flatMap((s) => islands(s).map((n) => n.wake!));
 		expect(all_wakes.some((w) => w.startsWith('('))).toBe(false);
+	});
+
+	it("the reshape pass declares a sheet for every key its render names in og-shadow, so a restored host's shadow root never goes without one (gen 131, seed 131028)", async () => {
+		mkdirSync(join(import.meta.dirname, '..', '.scratch'), { recursive: true });
+		const dir = mkdtempSync(join(import.meta.dirname, '..', '.scratch', 'reshape-'));
+		try {
+			const file = join(dir, 'reshape.server.ts');
+			writeFileSync(file, app_reshape({ trim: false, link: true }));
+			vi.doMock('@ogygia/rewrite', () => ({ rewrite: (options: unknown) => options }));
+			vi.doMock('@ogygia/machine', () => ({ buggify: { fires: () => false } }));
+			const { handle } = (await import(file)) as {
+				handle: {
+					render(
+						elements: { html: string }[]
+					): Promise<(string | { html: string; sheets?: { key: string }[] })[]>;
+				};
+			};
+			const out = await handle.render([
+				{ html: '<x-gen-box og-h="0" data-n="1"><x-gen-link og-h="1">a</x-gen-link></x-gen-box>' },
+				{ html: '<x-gen-link og-h="0">b</x-gen-link>' },
+				{ html: '<x-gen-box data-n="2">c</x-gen-box>' }
+			]);
+			const named = out.map((r) => {
+				const html = typeof r === 'string' ? r : r.html;
+				return [...html.matchAll(/og-shadow="([^"]*)"/g)].flatMap((m) => m[1].split(' '));
+			});
+			expect(named).toEqual([['x-gen-box.shadow', 'x-gen-link.shadow'], ['x-gen-link.shadow'], []]);
+			const declared = out.map((r) =>
+				typeof r === 'string' ? [] : (r.sheets ?? []).map((s) => s.key).sort()
+			);
+			expect(declared).toEqual(named.map((keys) => [...keys].sort()));
+		} finally {
+			vi.doUnmock('@ogygia/rewrite');
+			vi.doUnmock('@ogygia/machine');
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 
 	it("draws a reshape pass for some apps, from its own stream: regions in custom elements its server render moves, a handle in front of ogygia's", () => {

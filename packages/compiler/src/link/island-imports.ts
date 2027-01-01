@@ -11,8 +11,10 @@
  * (its scripts and its template, where `{#await import('…')}` may sit).
  *
  * What it cannot see the bundler still loads: an `import()` of a computed specifier, a glob, and an
- * import a transform or a macro writes. Those join the island graph when they resolve, and the
- * `island_graph_late` rule fails a rules build where one joins after its client transform.
+ * import a transform or a macro writes. It says so for the first two (`unseen`), and the walk then
+ * counts the module as code it cannot follow. Each joins the island graph when it resolves; the
+ * client build's end checks the marks against what island code reached (`island_marks_missed`), and
+ * the `island_graph_late` rule fails a rules build where one joins after its client transform.
  *
  * @packageDocumentation
  */
@@ -25,6 +27,7 @@ const IMPORT_SPEC_G =
 	/\bfrom\s*['"]([^'"\n]+)['"]|\bimport\s*['"]([^'"\n]+)['"]|\bimport\s*\(\s*['"]([^'"\n]+)['"]/g;
 export const LITERAL_SPEC_RE: RegExp = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`)$/;
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(/;
+const GLOB_RE = /\bimport\.meta\.glob\b/;
 const EMPTY_REEXPORT_RE = /\bexport\s*\{\s*(?:\/\*[\s\S]*?\*\/\s*|\/\/[^\n]*\n\s*)*\}\s*from\b/;
 const TYPE_IMPORT_RE = /^import\s+type\b/;
 const TYPE_EXPORT_RE = /^export\s+type\b/;
@@ -38,6 +41,9 @@ export interface ModuleImports {
 	/** It did not parse, so its imports were read from its text: one in a string or a comment may
 	 *  be among them, and one may be missed. */
 	readonly from_text: boolean;
+	/** It may load a module its text does not name: an `import()` of a computed specifier, an
+	 *  `import.meta.glob`, or imports read from its text. */
+	readonly unseen: boolean;
 }
 
 /** The specifiers `src` (the module at `file`) imports at run time, each once. */
@@ -52,12 +58,18 @@ export function module_imports(src: string, file: string): ModuleImports {
 		? component_imports(src, file, found)
 		: script_imports(src, file, found);
 	if (!read) spelled_imports(src, found.clear());
-	return { all: [...found.all], eager: [...found.eager], from_text: !read };
+	return {
+		all: [...found.all],
+		eager: [...found.eager],
+		from_text: !read,
+		unseen: !read || found.computed || GLOB_RE.test(src)
+	};
 }
 
 class Found {
 	all = new Set<string>();
 	eager = new Set<string>();
+	computed = false;
 
 	add(spec: string, eager: boolean): void {
 		this.all.add(spec);
@@ -67,6 +79,7 @@ class Found {
 	clear(): this {
 		this.all.clear();
 		this.eager.clear();
+		this.computed = false;
 		return this;
 	}
 }
@@ -89,6 +102,7 @@ function script_imports(src: string, file: string, out: Found): boolean {
 	for (const dyn of record.dynamicImports) {
 		const m = LITERAL_SPEC_RE.exec(src.slice(dyn.moduleRequest.start, dyn.moduleRequest.end));
 		if (m) out.add(m[1] ?? m[2] ?? m[3], false);
+		else out.computed = true;
 	}
 	return true;
 }
@@ -142,6 +156,7 @@ function parsed_component_imports(src: string, file: string, out: Found): boolea
 				const node = n as unknown as AstNode;
 				const spec = runtime_spec(node);
 				if (spec !== null) out.add(spec, node.type !== 'ImportExpression');
+				else if (node.type === 'ImportExpression') out.computed = true;
 			}
 		});
 	return true;

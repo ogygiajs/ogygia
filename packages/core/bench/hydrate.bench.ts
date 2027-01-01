@@ -21,6 +21,7 @@
 import {
 	cms_page,
 	edit_while_asleep,
+	form_page,
 	graph_page,
 	grid_page,
 	ISLAND_ENTRIES,
@@ -45,10 +46,10 @@ import { import_entry, note_entry_location } from '../src/runtime/entry-location
 import {
 	__heisenbench as hydrate_core,
 	hydrate_island,
-	neutralize_head_hydration_markers,
 	sequence_differs,
 	type IslandModule
 } from '../src/runtime/hydrate-core.ts';
+import { neutralize_head_hydration_markers } from '../src/runtime/head-copies.ts';
 import { __heisenbench as interaction_private } from '../src/runtime/interaction.ts';
 import { HAS, set_feature_word } from '../test/_stubs/boot.runtime-flags.ts';
 import {
@@ -221,6 +222,19 @@ bench(
 	{
 		setup: () => mismatched_grid(12),
 		scale: (_ctx, k) => mismatched_grid(12 * k)
+	}
+);
+
+// Growth: linear in the island's fields (each one's state is read once before the first attempt).
+bench(
+	'hydrate_island: a form island, as its fields grow',
+	({ r }) => {
+		init(link_boot());
+		return hydrate_island(r.el as HTMLElement, r.entry, MOD, r.ssr_html, false) !== null;
+	},
+	{
+		setup: () => ({ r: form_page(8) }),
+		scale: (_ctx, k) => ({ r: form_page(8 * k) })
 	}
 );
 

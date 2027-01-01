@@ -60,9 +60,9 @@ export type { Check, Finding, Severity, CheckContext, LinkOptions } from './chec
 export {
 	orama_engine as oramaEngine,
 	build_docs as buildDocs,
+	create_search as createSearch,
 	split_sections as splitSections,
-	strip_prose as stripProse,
-	create_search as createSearch
+	strip_prose as stripProse
 } from './search.ts';
 export type {
 	SearchDoc,

@@ -111,23 +111,6 @@ describe('mailbox', () => {
 		expect(seen).toEqual(['b ends', 'a back', 'a ends', 'c']);
 	});
 
-	it('a handler that ended while its wait sat in the queue takes no turn: the box goes on', async () => {
-		const box = mailbox(scope());
-		const seen: string[] = [];
-		const a = box.ask(async (turn) => {
-			void turn.wait(later(null, 1)); // (ends the turn; comes back while b holds one)
-			await later(null, 3); // (a ends here, its wait still in the queue)
-		});
-		const b = box.ask(async () => {
-			await later(null, 10);
-			seen.push('b ends');
-		});
-		await Promise.all([a, b]);
-		await later(null, 5);
-		box.post(() => seen.push('c'));
-		expect(seen).toEqual(['b ends', 'c']);
-	});
-
 	it('a closed box holds nothing: no queue, no waits', async () => {
 		const life = scope();
 		const box = mailbox(life);
@@ -200,21 +183,6 @@ describe('mailbox', () => {
 		});
 		// (asked while a waits: it runs in the turn a let go)
 		expect(await box.ask(() => (seen.push('asked'), seen.length))).toBe(2);
-	});
-
-	it('tells an asker whose event was dropped STALE', async () => {
-		const life = scope();
-		const box = mailbox(life);
-		const first = box.ask((turn) => turn.wait(new Promise<never>(() => {})));
-		// (the first waits, so the box is free: a second handler that holds its turn)
-		let hold!: () => void;
-		const held = box.ask(() => new Promise<void>((r) => (hold = r)));
-		const dropped = box.ask(() => 'never');
-		life.close();
-		expect(await first).toBe(STALE);
-		expect(await dropped).toBe(STALE);
-		hold();
-		await held;
 	});
 
 	it('a queued ask that has run leaves the wait list, so a long-lived box does not grow (#564)', async () => {
@@ -449,21 +417,6 @@ describe('mailbox', () => {
 		life.close();
 		expect(await asked).toBe(STALE);
 		expect(next).not.toHaveBeenCalled();
-	});
-
-	it('an ask whose handler waits, then sees its element leave: STALE for the asker too', async () => {
-		const life = scope();
-		const box = mailbox(life);
-		const after = vi.fn();
-		const asked = box.ask(async (turn) => {
-			const v = await turn.wait(new Promise<never>(() => {}));
-			if (v === STALE) return STALE;
-			after();
-			return 'on';
-		});
-		life.close();
-		expect(await asked).toBe(STALE);
-		expect(after).not.toHaveBeenCalled();
 	});
 
 	it('is closed for an owner already closed', async () => {

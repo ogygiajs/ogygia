@@ -10,10 +10,7 @@ script({ run: (a: string, b: number) => a + b, args: ['x', 1] });
 script({ run: async () => {}, type: 'module', async: true, nonce: 'n', id: 'i', 'data-x': 1 });
 script({ run() {} });
 script({
-	run(a: string, b: { n: number; tags: string[]; maybe?: string }) {
-		void a;
-		void b;
-	},
+	run(_a: string, _b: { n: number; tags: string[]; maybe?: string }) {},
 	args: ['x', { n: 1, tags: [] }]
 });
 interface Cfg {

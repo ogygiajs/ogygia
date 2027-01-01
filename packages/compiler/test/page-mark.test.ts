@@ -169,6 +169,40 @@ describe('page mark', () => {
 		expect(marks.page).toBe(true);
 	});
 
+	test('imports the walk cannot read fail open: a computed import(), import.meta.glob (#2685)', () => {
+		expect(marks_for(script('\tconst m = import(`./w/${name}.svelte`);')).page).toBe(true);
+		expect(marks_for(script("\tconst m = import.meta.glob('./w/*.svelte');")).page).toBe(true);
+	});
+
+	test('a waking snippet the page passes is a reader: the walk cannot read its entry (#2685)', () => {
+		const marks = marks_for(
+			`${dedent`
+				<script>
+					let { top } = $props();
+				</script>
+				{@render top?.()}
+			`}\n`,
+			{
+				'src/routes/+page.svelte': `${dedent`
+					<script>
+						import Island from '$lib/Island.svelte' with { wake: 'load' };
+						import Reader from '$lib/Reader.svelte';
+					</script>
+					<Island>
+						{#snippet top()}<Reader />{/snippet}
+					</Island>
+				`}\n`,
+				'src/lib/Reader.svelte': `${dedent`
+					<script>
+						import { page } from '$app/state';
+					</script>
+					<p>{page.url}</p>
+				`}\n`
+			}
+		);
+		expect(marks.page).toBe(true);
+	});
+
 	test('a federated island is a reader the walk never saw', () => {
 		const island = script(`\timport { untrack } from 'svelte';`);
 		expect(marks_for(island, {}, { foreign_hydrate: true }).page).toBe(true);
@@ -179,6 +213,149 @@ describe('page mark', () => {
 		const client = { client_plugins: [{ name: '@x/plugin', module: '/x/plugin/client.js' }] };
 		expect(marks_for(island, {}, client).page).toBe(false);
 		expect(marks_for(island, {}, { ...client, foreign_hydrate: true }).page).toBe(true);
+	});
+});
+
+describe('head mark', () => {
+	const head = (island: string, extra: Record<string, string> = {}, init: object = {}) =>
+		marks_for(island, extra, init).head;
+
+	test('an island whose closure renders no <svelte:head> ships no head record', () => {
+		const marks = marks_for(script(`\timport { n } from './helper';`), {
+			'src/lib/helper.ts': `export const n = 1;\n`
+		});
+		expect(marks.head).toBe(false);
+		expect(resolveFeatures(marks)).not.toContain('head');
+	});
+
+	test('<svelte:head> in the island ships it', () => {
+		const marks = marks_for(`${script('')}<svelte:head><title>t</title></svelte:head>\n`);
+		expect(marks.head).toBe(true);
+		expect(resolveFeatures(marks)).toContain('head');
+	});
+
+	test('<svelte:head> in a component the island renders ships it', () => {
+		expect(
+			head(script(`\timport Meta from './Meta.svelte';`), {
+				'src/lib/Meta.svelte': `<svelte:head><meta name="x" content="y" /></svelte:head>\n`
+			})
+		).toBe(true);
+	});
+
+	test("a module of Svelte's compiled output (a precompiled component) ships it", () => {
+		expect(
+			head(script(`\timport Pre from './pre.js';`), {
+				'src/lib/pre.js': `${dedent`
+					import * as $ from 'svelte/internal/client';
+					export default $;
+				`}\n`
+			})
+		).toBe(true);
+	});
+
+	test('what the walk cannot follow ships it: a package, an unresolved import, a federated island', () => {
+		expect(head(script(`\timport { thing } from 'some-ui-kit';`))).toBe(true);
+		expect(head(script(`\timport { thing } from './missing';`))).toBe(true);
+		expect(head(script(''), {}, { foreign_hydrate: true })).toBe(true);
+	});
+
+	const META = {
+		'src/lib/Meta.svelte': `<svelte:head><meta name="x" content="y" /></svelte:head>\n`
+	};
+	const page_with = (body: string) => ({
+		'src/routes/+page.svelte': `${dedent`
+			<script>
+				import Island from '$lib/Island.svelte' with { wake: 'load' };
+				import Meta from '$lib/Meta.svelte';
+			</script>
+		`}\n${body}\n`
+	});
+	const rendering = (markup: string, imports = '') =>
+		`${dedent`
+			<script>
+			${imports}
+				let { top, children, show = true } = $props();
+			</script>
+			${markup}
+		`}\n`;
+
+	test('a snippet the page passes, which wakes as its own entry, ships it: the walk cannot read that entry, so it fails closed', () => {
+		expect(
+			head(rendering('{@render top?.()}'), {
+				...META,
+				...page_with(dedent`
+					<Island>
+						{#snippet top()}<Meta />{/snippet}
+					</Island>
+				`)
+			})
+		).toBe(true);
+	});
+
+	test('static children freeze to server HTML, so a head they render never runs in the browser', () => {
+		expect(
+			head(rendering('{@render children?.()}'), {
+				...META,
+				...page_with('<Island><Meta /></Island>')
+			})
+		).toBe(false);
+	});
+
+	test.each<[string, string, string, Record<string, string>]>([
+		[
+			'an {#if} of an imported component',
+			'{#if show}<Meta />{/if}',
+			"\timport Meta from './Meta.svelte';",
+			{}
+		],
+		[
+			'<svelte:component> of an imported component',
+			'<svelte:component this={C} />',
+			dedent`
+					import Meta from './Meta.svelte';
+					const C = Meta;
+			`,
+			{}
+		],
+		[
+			'a snippet imported from another component',
+			'{@render shared()}',
+			"\timport { shared } from './Snips.svelte';",
+			{
+				'src/lib/Snips.svelte': `${dedent`
+					<script module>
+						import Meta from './Meta.svelte';
+						export { shared };
+					</script>
+					{#snippet shared()}<Meta />{/snippet}
+				`}\n`
+			}
+		],
+		['a dynamic import()', '{#await import("./Meta.svelte") then M}<M.default />{/await}', '', {}],
+		[
+			'import.meta.glob, whose modules the walk cannot list (fails closed)',
+			'{#each Object.values(mods) as M}<M.default />{/each}',
+			"\tconst mods = import.meta.glob('./M*.svelte', { eager: true });",
+			{}
+		]
+	])('%s ships it', (_, markup, imports, extra) => {
+		expect(head(rendering(markup, imports), { ...META, ...extra })).toBe(true);
+	});
+
+	test('the router keeps it: a navigation keeps what an island wrote in the head, from code too', () => {
+		expect(resolveFeatures({ complete: true, hydrate: ['load'], head: false })).not.toContain(
+			'head'
+		);
+		expect(
+			resolveFeatures({ complete: true, hydrate: ['load'], head: false, router: true })
+		).toContain('head');
+	});
+
+	test('marks without the head mark (a build before it) ship it', () => {
+		expect(resolveFeatures({ complete: true, hydrate: ['load'] })).toContain('head');
+		expect(resolveFeatures({ complete: true, hydrate: ['load'], head: false })).not.toContain(
+			'head'
+		);
 	});
 });
 

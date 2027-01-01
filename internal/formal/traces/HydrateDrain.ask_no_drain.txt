@@ -1,0 +1,17 @@
+HydrateDrain, with the planted bug ask_no_drain: a turn asked for queues no drain, so it waits with nothing to give it
+It leaves the design stuck.
+
+1. It starts.
+     loading = <<FALSE, FALSE>>
+     on = <<TRUE, TRUE>>
+     waited = <<FALSE, FALSE>>
+     vis = <<"unknown", "unknown">>
+     drainer = "idle"
+     timer = FALSE
+     turn = <<"none", "none">>
+2. Asks.
+     turn: <<"none", "none">>
+       -> <<"queued", "none">>
+3. Owed by.
+     waited: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>

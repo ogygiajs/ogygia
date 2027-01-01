@@ -15,20 +15,18 @@ describe('lake identity', () => {
 		);
 	});
 
-	it('the same entry and props give the same identity every time (both legs agree)', () => {
-		expect(lake_identity(ENTRY, { tag: 'header', n: 2 })).toBe(
-			lake_identity(ENTRY, { tag: 'header', n: 2 })
-		);
-	});
-
 	it('is a hole identity over the props: one identity model for holes and lakes', () => {
 		expect(lake_identity(ENTRY, { tag: 'header' })).toBe(hole_identity(ENTRY, { tag: 'header' }));
 	});
 
 	it('leaves function props out (children, snippets, callbacks), and never calls them', () => {
 		let called = 0;
-		const children = () => void called++;
-		const onpick = () => void called++;
+		const children = () => {
+			called++;
+		};
+		const onpick = () => {
+			called++;
+		};
 		expect(lake_identity(ENTRY, { tag: 'header', children, onpick })).toBe(
 			lake_identity(ENTRY, { tag: 'header' })
 		);

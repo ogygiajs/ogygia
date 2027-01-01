@@ -30,6 +30,7 @@ import { materialize } from '../macros/git.ts';
 import { content_hmr, type ContentHmrOptions } from './hmr.ts';
 import { content_leaks } from './leaks.ts';
 import { content_folder_roots } from './folder-roots.ts';
+import { text_ranges } from '../markdown/text-ranges.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { say, type Say } from '@ogygia/machine';
 
@@ -69,7 +70,7 @@ export interface ContentPreset {
 }
 
 export interface ContentOptions extends ContentHmrOptions {
-	/** The markdown pipeline (mdsvex + Shiki: themes, remark plugins, heading ids…): the defaults for
+	/** The markdown pipeline (mdsvex 1.x: languages, parse plugins, heading ids…): the defaults for
 	 *  every markdown file. Setting it turns markdown on (`extensions()` adds its extensions). */
 	markdown?: MarkdownOptions;
 	/** Named variants a loader macro opts a whole collection into (`{ preset: 'name' }`). Requires
@@ -126,6 +127,7 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 			if (markdown) {
 				const islands = b.markup({
 					extensions: exts,
+					text: text_ranges,
 					scan: (ctx) => bridge.scan?.(ctx),
 					modules: bridge.contentModules
 				});

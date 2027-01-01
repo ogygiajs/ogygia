@@ -1,0 +1,27 @@
+KeptFacts, with the planted bug keeps_in_dev: a page on a route the build does not know (dev) keeps its facts
+It breaks OnlyKeptRoutes.
+
+1. It starts.
+     moves = [v1 |-> 0, v2 |-> 0]
+     writes = [v1 |-> 0, v2 |-> 0]
+     route = "dev"
+     shown = {}
+     data = [v1 |-> 0, v2 |-> 0]
+     last = [at |-> "none", pv |-> <<>>, how |-> "none", got |-> [moves |-> 0, at |-> "none", pv |-> <<>>, age |-> 0, ok |-> FALSE, seen |-> <<0, 0>>]]
+     kept = {}
+     render = [v1 |-> [at |-> "none"], v2 |-> [at |-> "none"]]
+     views = [v1 |-> 0, v2 |-> 0]
+     write = [v1 |-> "idle", v2 |-> "idle"]
+2. Render begins.
+     render: [v1 |-> [at |-> "none"], v2 |-> [at |-> "none"]]
+       -> [v1 |-> [moves |-> 0, at |-> "v1", seen |-> <<0, 0>>, d |-> 0], v2 |-> [at |-> "none"]]
+     views: [v1 |-> 0, v2 |-> 0]
+       -> [v1 |-> 1, v2 |-> 0]
+3. Render answers.
+     kept: {}
+       -> {[moves |-> 0, at |-> "v1", pv |-> <<"v1", 0>>, age |-> 0, ok |-> TRUE, seen |-> <<0, 0>>]}
+     render: [v1 |-> [moves |-> 0, at |-> "v1", seen |-> <<0, 0>>, d |-> 0], v2 |-> [at |-> "none"]]
+       -> [v1 |-> [at |-> "none"], v2 |-> [at |-> "none"]]
+4. Asks.
+     last: [at |-> "none", pv |-> <<>>, how |-> "none", got |-> [moves |-> 0, at |-> "none", pv |-> <<>>, age |-> 0, ok |-> FALSE, seen |-> <<0, 0>>]]
+       -> [at |-> "v1", pv |-> <<"v1", 0>>, how |-> "hole", got |-> [moves |-> 0, at |-> "v1", pv |-> <<"v1", 0>>, age |-> 0, ok |-> TRUE, seen |-> <<0, 0>>]]

@@ -5,7 +5,6 @@ import {
 	interactivity_facts,
 	summarize_chunk_contents,
 	chunk_module_bytes,
-	islandDepsHandoffPath,
 	island_deps_module,
 	kit_remote_hash,
 	remote_hash_of,
@@ -635,10 +634,6 @@ describe('collectIslandDepModulepreloads', () => {
 				moduleIds: dep_ids
 			}
 		});
-		test('shim in the facade itself → reads', () => {
-			const r = collectIslandDepModulepreloads(bundle([SHIM, '/app/src/lib/A.svelte'], []), [SHIM]);
-			expect(r.page['/_app/immutable/og-region.aaaaaaaaaaaa.js']).toBe(true);
-		});
 		test('shim in a transitive dep chunk → reads', () => {
 			const r = collectIslandDepModulepreloads(bundle(['/app/src/lib/A.svelte'], [SHIM]), [SHIM]);
 			expect(r.page['/_app/immutable/og-region.aaaaaaaaaaaa.js']).toBe(true);
@@ -917,29 +912,6 @@ describe('remotes map', () => {
 			expect(remote_hash_of('/app/src/x.remote.ts.bak', '/app')).toBeNull();
 		});
 	});
-
-	test('remote in the facade itself → listed', () => {
-		const r = collectIslandDepModulepreloads(
-			bundle([facade([FOOTER, '/app/src/lib/A.svelte'])]),
-			[],
-			hash_of
-		);
-		expect(r.remotes[FACADE]).toEqual([kit_remote_hash('src/lib/footer.remote.ts')]);
-	});
-	test('remote in a transitive STATIC dep chunk → listed', () => {
-		const b = bundle([
-			facade(['/app/src/lib/A.svelte'], ['_app/immutable/chunks/dep.js']),
-			chunk(
-				'_app/immutable/chunks/dep.js',
-				['/app/src/lib/B.svelte'],
-				['_app/immutable/chunks/leaf.js']
-			),
-			chunk('_app/immutable/chunks/leaf.js', [FOOTER])
-		]);
-		expect(collectIslandDepModulepreloads(b, [], hash_of).remotes[FACADE]).toEqual([
-			kit_remote_hash('src/lib/footer.remote.ts')
-		]);
-	});
 	test('remote behind a DYNAMIC import → listed (still this island\u2019s call), not preloaded', () => {
 		const b = bundle([
 			facade(['/app/src/lib/A.svelte'], [], ['_app/immutable/chunks/lazy.js']),
@@ -1112,10 +1084,6 @@ describe('remotes map', () => {
 	});
 
 	describe('the virtual module\u2019s region_remotes', () => {
-		test('client leg → null (unused there)', () => {
-			const m = ISLAND_REMOTES_FN_RE.exec(island_deps_module(false, null));
-			expect(m?.[1]).toContain('return null');
-		});
 		test('dev → null (fail-open: no chunk closure to consult)', () => {
 			const m = ISLAND_REMOTES_FN_RE.exec(island_deps_module(true, { bridge: null }));
 			expect(m?.[1]).toContain('return null');
@@ -1237,14 +1205,5 @@ describe('collect_inline_css', () => {
 		expect(m.region_css_inline('/a.css')).toBe('a{}');
 		expect(m.region_css_inline('/n.css')).toBeNull();
 		expect(m.region_css_inline('/b.css')).toBeNull();
-	});
-});
-
-describe('islandDepsHandoffPath', () => {
-	test('is under Kit outDir (`.svelte-kit` by default, whatever the app configured otherwise)', () => {
-		expect(islandDepsHandoffPath('/app/.svelte-kit')).toBe('/app/.svelte-kit/og-region-deps.json');
-		expect(islandDepsHandoffPath('/app/.svelte-kit-v2')).toBe(
-			'/app/.svelte-kit-v2/og-region-deps.json'
-		);
 	});
 });

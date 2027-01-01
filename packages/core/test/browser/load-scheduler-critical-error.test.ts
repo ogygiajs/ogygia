@@ -5,8 +5,7 @@ import {
 	reset_load_scheduler
 } from '../../src/runtime/load-scheduler.ts';
 import { after_document_painted, reset_document_painted } from '../../src/runtime/schedule.ts';
-
-const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+import { tick } from './_line-tick.ts';
 
 beforeEach(() => {
 	reset_load_scheduler();

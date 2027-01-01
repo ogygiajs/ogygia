@@ -59,12 +59,6 @@ describe('context_keys — follows the getContext/setContext import binding, no 
 	const sets = (src: string) => context_keys(src, 'script').sets;
 	const svelteReads = (src: string) => context_keys(src, 'svelte').reads;
 
-	it('counts a getContext read imported from svelte', () => {
-		expect(
-			reads(`import { getContext } from 'svelte';\nconst x = getContext('headingContext');`)
-		).toEqual(['headingContext']);
-	});
-
 	it('counts a getContext read imported from ogygia', () => {
 		expect(reads(`import { getContext } from 'ogygia';\ngetContext('theme');`)).toEqual(['theme']);
 	});

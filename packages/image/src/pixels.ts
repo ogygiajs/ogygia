@@ -116,7 +116,11 @@ export async function encode(
 	);
 	const q = file.quality;
 	if (file.format === 'avif')
-		img = img.avif({ quality: q ?? DEFAULT_QUALITY.avif, effort: avif_effort });
+		img = img.avif({
+			quality: q ?? DEFAULT_QUALITY.avif,
+			effort: avif_effort,
+			chromaSubsampling: '4:2:0'
+		});
 	else if (file.format === 'webp')
 		img = img.webp({
 			quality: q ?? DEFAULT_QUALITY.webp,

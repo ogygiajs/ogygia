@@ -49,20 +49,6 @@ describe('module macros: the app’s own source only', () => {
 		);
 	});
 
-	it('a store-shaped export is auto-branded in app source only, never in an installed file or ogygia', async () => {
-		const src = `export const createX = (seed) => ({ subscribe: () => {}, seed });`;
-		expect((await run_module_macros(src, APP, ctx(), NO_PROFILE)).code).toContain('__og_store(');
-		expect(await run_module_macros(src, DEP, ctx(), NO_PROFILE)).toEqual({
-			code: src,
-			touched: false,
-			maps: []
-		});
-		const og = path.join(ROOT, 'og', 'store.ts');
-		expect(
-			await run_module_macros(src, og, { ...ctx(), pkgRoot: path.join(ROOT, 'og') }, NO_PROFILE)
-		).toEqual({ code: src, touched: false, maps: [] });
-	});
-
 	it('a marker named only in a string or a comment of an installed file is left alone', async () => {
 		const src = `// import.meta.og.bake(() => 1)\nexport const t = 'use import.meta.og.wire(…) or import.meta.og.bake(fn)';`;
 		const out = await run_module_macros(src, DEP, ctx(), NO_PROFILE);

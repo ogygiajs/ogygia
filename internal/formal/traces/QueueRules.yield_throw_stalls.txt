@@ -1,0 +1,28 @@
+QueueRules, with the planted bug yield_throw_stalls: a yield that throws leaves the drain waiting for a resume that never comes
+It breaks DrainGoesOn.
+
+1. It starts.
+     holding = 0
+     said = <<0, 0, 0>>
+     ysaid = 0
+     kind = <<"plain", "plain", "plain">>
+     left = 0
+     pushed = <<>>
+     st = <<"new", "new", "new">>
+     drain = "idle"
+     sync = FALSE
+     closed = FALSE
+     ythrown = 0
+     wc = 0
+     ended = FALSE
+2. Pushes.
+     ysaid: 0
+       -> 1
+     pushed: <<>>
+       -> <<1>>
+     st: <<"new", "new", "new">>
+       -> <<"waiting", "new", "new">>
+     drain: "idle"
+       -> "yielding"
+     ythrown: 0
+       -> 1

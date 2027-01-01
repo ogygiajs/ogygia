@@ -1,0 +1,48 @@
+Policy, with the planted bug no_early_out: a wait that ends at or past the deadline is still waited, so a try can start after the deadline
+It breaks NoneAfterDeadline.
+
+1. It starts.
+     phase = "trying"
+     aborted = FALSE
+     landed = FALSE
+     answer = "none"
+     now = 0
+     failed_at = 0
+     fired = FALSE
+     left = FALSE
+     due = 0
+     tries = 1
+2. Tick.
+     now: 0
+       -> 1
+3. Tick.
+     now: 1
+       -> 2
+4. Tick.
+     now: 2
+       -> 3
+5. Tick.
+     now: 3
+       -> 4
+6. Tick.
+     now: 4
+       -> 5
+7. Try fails.
+     failed_at: 0
+       -> 5
+     tries: 1
+       -> 2
+8. Try fails.
+     phase: "trying"
+       -> "waiting"
+     due: 0
+       -> 7
+9. Wait ends.
+     phase: "waiting"
+       -> "trying"
+     now: 5
+       -> 7
+     due: 7
+       -> 0
+     tries: 2
+       -> 3

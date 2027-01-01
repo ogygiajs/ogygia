@@ -20,6 +20,7 @@ import { mark_definer_calls } from '../src/vite/definers.ts';
 import { MapChain } from '../src/map-chain.ts';
 import { splice_map, splice_text, type Edit } from '../src/splice.ts';
 import { HOST_CTX_DEFAULTS } from '../test/_host-ctx.ts';
+import { markdown_format } from '../test/_markdown-format.ts';
 import { dedent } from '@ogygia/core/contract';
 
 type HostCtx = Parameters<typeof transformHost>[2];
@@ -128,7 +129,7 @@ bench(
 
 bench(
 	'module macros: plugin macros on app source, a foreign marker, a call without its plugin',
-	async ({ app, foreign, missing }) => {
+	async ({ app, page, foreign, missing }) => {
 		const ctx = (own: boolean) => ({
 			root: '/app',
 			alias: [],
@@ -139,6 +140,14 @@ bench(
 		});
 		const profile = { P: false } as unknown as Parameters<typeof run_module_macros>[3];
 		let n = (await run_module_macros(app, '/app/src/lib/a.ts', ctx(true), profile)).code.length;
+		n += (
+			await run_module_macros(
+				page,
+				'/app/src/content/post.svx',
+				{ ...ctx(true), markdown: [markdown_format('.md'), markdown_format('.svx')] },
+				profile
+			)
+		).code.length;
 		n += (await run_module_macros(foreign, '/app/node_modules/x/i.js', ctx(false), profile)).code
 			.length;
 		await run_module_macros(
@@ -155,6 +164,15 @@ bench(
 				{ length: 20 },
 				(_, i) => `export const c${i} = import.meta.og.code('x${i}');`
 			).join('\n'),
+			page: `${dedent`
+				<script>
+					const c = import.meta.og.code('x');
+				</script>
+
+				# A post
+
+				Text with \`import.meta.og.code\` in a code span.
+			`}\n`,
 			foreign: `export const t = 'import.meta.og.code(x)';\n// import.meta.og.code('y')`,
 			missing: `export const v = import.meta.og.md('# x');`
 		})
@@ -417,6 +435,47 @@ bench(
 	{
 		setup: () => ({ barrels: 10, ...barrel_tree(10) }),
 		scale: (_ctx, k) => ({ barrels: 10 * k, ...barrel_tree(10 * k) })
+	}
+);
+
+/** A ring of barrel diamonds: j0 → a1,b1 → j1 → … → jN → j0, each a pure barrel (2^N paths). */
+function barrel_ring(n: number) {
+	const files = new Map<string, string>();
+	for (let i = 0; i <= n; i++) {
+		files.set(
+			`/app/lib/j${i}.ts`,
+			i < n
+				? `export * from './a${i + 1}';\nexport * from './b${i + 1}';`
+				: `export * from './j0';\nexport * from './l${i}';`
+		);
+		files.set(`/app/lib/l${i}.ts`, `export const l${i} = 1;`);
+		if (i > 0)
+			for (const x of ['a', 'b'])
+				files.set(
+					`/app/lib/${x}${i}.ts`,
+					`export * from './j${i}';\nexport { l${i} as ${x}${i} } from './l${i}';`
+				);
+	}
+	const read = (id: string): string | null => files.get(id) ?? null;
+	const resolve = async (spec: string, importer: string): Promise<string | null> => {
+		const base = path.posix.join(path.posix.dirname(importer), spec);
+		return files.has(`${base}.ts`) ? `${base}.ts` : null;
+	};
+	return { read, resolve };
+}
+
+// One import cycle of barrel diamonds: a walk builds each member once, not once per path into it.
+bench(
+	'the export index: a ring of barrel diamonds, asked from its root and from a member',
+	async ({ read, resolve }) => {
+		const index = new ExportIndex<void>(resolve, new Shapes(read));
+		const root = await index.map('/app/lib/j0.ts', 'x', EVERY_BARREL);
+		const member = await index.map('/app/lib/a3.ts', 'x', EVERY_BARREL);
+		return (root?.entries.size ?? 0) + (member?.entries.size ?? 0);
+	},
+	{
+		setup: () => barrel_ring(10),
+		scale: (_ctx, k) => barrel_ring(10 * k)
 	}
 );
 

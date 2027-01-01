@@ -10,13 +10,13 @@ import { unmirror } from '../src/unmirror.ts';
 const CORE_SRC = fileURLToPath(new URL('../../../packages/core/src/', import.meta.url));
 const CONTENT_SRC = fileURLToPath(new URL('../../../packages/content/src/', import.meta.url));
 
-test("a plugin package's file compiles in the mirror as its own build compiles it: with no core types", () => {
+test('a package whose src defines $machine machines compiles in the mirror as its own build compiles it: with its types', () => {
 	const file = `${CONTENT_SRC}collection-base.ts`;
 	const out = mirrored(file);
 	const code = readFileSync(out ?? file, 'utf8');
 	assert.ok(
-		code.includes("this.#life.now.kind === 'disposed'"),
-		"content's build reads no types: its machines' call sites keep their names"
+		code.includes('this.#life.now.kind === (RULES ? "disposed" : 2)'),
+		"content's build reads its types: its machines' states are ints"
 	);
 });
 

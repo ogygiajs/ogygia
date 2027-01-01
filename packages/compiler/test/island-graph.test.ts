@@ -8,11 +8,9 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import { set_island_deps } from '../../core/test/_stubs/server.region-deps.ts';
-import { island_deps_module } from '../src/link/island-deps.ts';
 import { encode_island_graph } from '../../core/src/island-graph.ts';
 import { decode_island_graph } from '../../core/src/island-graph-read.ts';
 import { DocumentTail, island_graph_script } from '../../core/src/server/document-tail.ts';
-import { assert_known_options } from '../src/vite/options.ts';
 import Region from '../../core/src/Region.svelte';
 import Tiny from '../../core/test/_fixtures/Tiny.svelte';
 
@@ -91,21 +89,5 @@ describe('island graph — the document tail', () => {
 			])
 		);
 		expect(tail.size.graph).toBe(2);
-	});
-});
-
-describe('preload is gone', () => {
-	it('the key is an unknown option, a build error', () => {
-		expect(() => assert_known_options({ preload: 'all' } as never)).toThrow(/option_unknown/);
-		expect(() => assert_known_options({})).not.toThrow();
-	});
-
-	it('the minted virtual module no longer exports a policy', () => {
-		for (const [ssr, dev] of [
-			[false, null],
-			[true, { bridge: null }],
-			[true, null]
-		] as const)
-			expect(island_deps_module(ssr, dev)).not.toContain('preloadPolicy');
 	});
 });

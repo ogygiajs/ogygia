@@ -9,7 +9,7 @@ States == {"idle", "static", "hydrating", "live", "failed"}
 Initial == "idle"
 Steps == [s \in States |->
     CASE s = "idle" -> {"static", "hydrating"}
-      [] s = "static" -> {"idle", "hydrating"}
+      [] s = "static" -> {"idle", "static", "hydrating"}
       [] s = "hydrating" -> {"idle", "static", "hydrating", "live", "failed"}
       [] s = "live" -> {"idle", "static", "hydrating", "failed"}
       [] s = "failed" -> {"idle", "static", "hydrating"}]
@@ -21,6 +21,7 @@ Init == state = Initial /\ stopped = FALSE
 Go_idle_static == ~stopped /\ state = "idle" /\ state' = "static" /\ UNCHANGED stopped
 Go_idle_hydrating == ~stopped /\ state = "idle" /\ state' = "hydrating" /\ UNCHANGED stopped
 Go_static_idle == ~stopped /\ state = "static" /\ state' = "idle" /\ UNCHANGED stopped
+Go_static_static == ~stopped /\ state = "static" /\ state' = "static" /\ UNCHANGED stopped
 Go_static_hydrating == ~stopped /\ state = "static" /\ state' = "hydrating" /\ UNCHANGED stopped
 Go_hydrating_idle == ~stopped /\ state = "hydrating" /\ state' = "idle" /\ UNCHANGED stopped
 Go_hydrating_static == ~stopped /\ state = "hydrating" /\ state' = "static" /\ UNCHANGED stopped
@@ -40,6 +41,7 @@ Next ==
     \/ Go_idle_static
     \/ Go_idle_hydrating
     \/ Go_static_idle
+    \/ Go_static_static
     \/ Go_static_hydrating
     \/ Go_hydrating_idle
     \/ Go_hydrating_static

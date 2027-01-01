@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const OXLINT = path.join(ROOT, 'node_modules/.bin/oxlint');
@@ -70,4 +71,24 @@ test('a macro in a component is refused (there it would read a store)', () => {
 test('a plain .ts file and a file outside package source are not linted', () => {
 	assert.deepEqual(reported('packages/demo/src/state.ts', MODULE), []);
 	assert.deepEqual(reported('apps/demo/src/state.svelte.ts', MODULE), []);
+});
+
+const MAKER_CALLS = `<script lang="ts" module>
+	import { flights, plainQueue as slots, STALE, type Flights } from '@ogygia/machine';
+	const a = flights({ name: 'a', run: () => 1 });
+	const b = flights.keyed<string>()({ name: 'b', run: (k: string) => k });
+	const c = slots({ name: 'c', max: 2 });
+	const d: Flights<number> | typeof STALE = a;
+</script>
+`;
+
+const SAY = dedent`
+	import { say } from '@ogygia/machine';
+	export const s = say();
+`;
+
+test('a maker whose options the build checks is refused in a Svelte file (it would keep its runtime checks)', () => {
+	assert.deepEqual(reported('packages/demo/src/A.svelte', MAKER_CALLS), [3, 4, 5]);
+	assert.deepEqual(reported('packages/demo/src/state.svelte.ts', SAY), [2]);
+	assert.deepEqual(reported('packages/demo/src/state.ts', SAY), []);
 });

@@ -1,6 +1,6 @@
 import { mailbox, type Kind, type Mailbox, type MachineGraph } from '@ogygia/machine';
 import { ENDED_LIFE, rootLife } from '@ogygia/machine';
-import { createRun, graph } from '@ogygia/machine';
+import { graph } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import type { IslandHandle } from './hydrate-core.ts';
 
@@ -42,7 +42,7 @@ export function region_life_graph(): MachineGraph {
 
 /** A region element's life machine, detached. */
 export function create_region_life(): RegionLife {
-	return createRun(region_definition, DETACHED);
+	return $machine.$run(region_definition, DETACHED);
 }
 
 /** A new lifetime in the page: its scope and its mailbox. */
@@ -100,13 +100,13 @@ export function hole_graph(): MachineGraph {
 
 /** A hole's fetch machine, idle. */
 export function create_hole(): Hole {
-	return createRun(hole_definition);
+	return $machine.$run(hole_definition);
 }
 
 type AnswerStates = {
 	none: {};
-	answered: {};
-	kept: {};
+	answered: { address: string | null };
+	kept: { address: string | null };
 };
 
 // @why each answer is a visit of its own, a second one too, so the trace sees every answer on screen (test: test/browser/hole-lifecycle.test.ts › a hole answered twice moves once per answer, and the second answer is the one on screen)
@@ -123,7 +123,9 @@ const answer_definition = $machine<AnswerStates>()({
 });
 
 /** What is on screen from a hole's answers. `none`: its fallback. `answered`: an answer is swapped
- *  in. `kept`: it answered `keepFallback()`, so the fallback stands as its answer. */
+ *  in. `kept`: it answered `keepFallback()`, so the fallback stands as its answer. Either is for
+ *  `address`, the frame address the hole was bound to as it painted: once the hole is re-minted at
+ *  another, the answer up is an older call's, not one for where it is now (holes.md 5.8). */
 export type Answer = Run<AnswerStates, typeof answer_steps>;
 
 /** The hole's answer machine as data (internal/notes/flows/holes.md draws it). */
@@ -133,7 +135,7 @@ export function answer_graph(): MachineGraph {
 
 /** A hole's answer machine: nothing on screen yet. */
 export function create_answer(): Answer {
-	return createRun(answer_definition);
+	return $machine.$run(answer_definition);
 }
 
 type WakeStates = {
@@ -180,7 +182,7 @@ export function wake_graph(): MachineGraph {
 
 /** An island's wake machine, cold. */
 export function create_wake(): Wake {
-	return createRun(wake_definition);
+	return $machine.$run(wake_definition);
 }
 
 type LiveBinding = { address: string | null };
@@ -197,7 +199,7 @@ type LiveStates = {
 
 const live_steps = {
 	idle: ['static', 'hydrating'],
-	static: ['idle', 'hydrating'],
+	static: ['idle', 'static', 'hydrating'],
 	hydrating: ['idle', 'static', 'hydrating', 'live', 'failed'],
 	live: ['idle', 'static', 'hydrating', 'failed'],
 	failed: ['idle', 'static', 'hydrating']
@@ -211,17 +213,17 @@ const live_definition = $machine<LiveStates>()({
 
 /** A live region, driven by `applyLive`. `idle`: no tick yet, or its island could not hydrate (the
  *  next tick starts over). `static`: the frame store's frames morph into it (`bound`: its
- *  subscription at its address, held by the visit). `hydrating`: an interactive tick's HTML is in;
- *  its island loads and hydrates (`pending`: the props a same-module tick brought meanwhile, pushed
- *  once it is live). `live`: its island is live; a tick
- *  of the same module pushes props, and leaving disposes it. `failed`: its island's file could not
- *  load, or, live, a render threw (#2296; said once, coded); a tick of the same module shows its
- *  HTML and loads nothing, another module or a static tick starts afresh (#942). */
+ *  address, whose subscription the visit holds; a tick at another address is a new visit).
+ *  `hydrating`: an interactive tick's HTML is in; its island loads and hydrates (`pending`: the
+ *  props a same-module tick brought meanwhile, pushed once it is live). `live`: its island is
+ *  live; a tick of the same module pushes props, and leaving disposes it. `failed`: its island's
+ *  file could not load, or, live, a render threw (#2296; said once, coded); a tick of the same
+ *  module shows its HTML and loads nothing, another module or a static tick starts afresh (#942). */
 export type Live = Run<LiveStates, typeof live_steps>;
 
 /** A live region's machine, before its first tick. */
 export function create_live(): Live {
-	return createRun(live_definition);
+	return $machine.$run(live_definition);
 }
 
 type PaintStates = {
@@ -247,7 +249,7 @@ export type Paint = Run<PaintStates, typeof paint_steps>;
 
 /** A region's paint machine: which frame (a hole's answer, a static live tick) paints next. */
 export function create_paint(): Paint {
-	return createRun(paint_definition);
+	return $machine.$run(paint_definition);
 }
 
 /** Where a region element's machines are, by machine name. (Its answer has no rest: a region put

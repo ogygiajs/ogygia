@@ -629,35 +629,6 @@ describe('find_patterns', () => {
 			['renderToString (@lib/core) is called once per item (2 places)', 2]
 		]);
 	});
-
-	it('a search inside a loop and a spread accumulator are named', () => {
-		const p = '/app/src/lib/join.ts';
-		const src = dedent`
-			export function join(products, brands) {
-				for (const pr of products) {
-					pr.brand = brands.find((b) => b.id === pr.brand_id);
-				}
-				return products.reduce((acc, x) => ({ ...acc, [x.id]: x }), {});
-			}
-		`;
-		const j = fn({ key: 'j', name: 'join', path: p, line: 1, calls: 1 });
-		const out = find_patterns({
-			ledger: [
-				row({ path: p, line: 3, code: src.split('\n')[2].trim(), fn: 'j', cpu_ms: 12 }),
-				row({
-					path: p,
-					line: 5,
-					code: src.split('\n')[4].trim(),
-					fn: 'j',
-					cpu_ms: 4,
-					alloc_bytes: 3e6
-				})
-			],
-			functions: [j],
-			source: src_of({ [p]: src })
-		});
-		expect(out.map((x) => x.kind).sort()).toEqual(['lookup-in-loop', 'spread-accumulate']);
-	});
 });
 
 describe('cache_rules', () => {

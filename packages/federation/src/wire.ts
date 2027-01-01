@@ -15,6 +15,7 @@ import {
 	Needle,
 	next_any_tag,
 	next_tag,
+	note_inline_style,
 	OG_MOUNT_MOVED,
 	OG_MOVED,
 	OGYGIA_GRAPH,
@@ -75,22 +76,6 @@ function first_time(key: string, until: number, now: number): boolean {
  *  signed payload: forging claims means forging the Ed25519 signature. They never transit the
  *  browser — the shell attaches them server-side from its own session. */
 export type Claims = Record<string, unknown>;
-
-/** In-process only: verified claims ride the forwarded Request as a Symbol property — an HTTP
- *  caller cannot set a JS symbol, so an app's standalone (unsigned) front door can never smuggle
- *  identity in through a header. */
-const CLAIMS = Symbol.for('ogygia.claims');
-
-/** Read the VERIFIED visitor claims in any load / action / endpoint of an exposed router (and in
- *  a widget's `info.user`). `undefined` on the standalone front door and for anonymous calls. */
-export function user<T extends Claims = Claims>(c: { request: Request }): T | undefined {
-	return (c.request as unknown as Record<symbol, T | undefined>)[CLAIMS];
-}
-
-/** Attach verified claims to a forwarded request (in-process, Symbol-keyed). */
-export function attach_claims(request: Request, claims: Claims | undefined): void {
-	if (claims) (request as unknown as Record<symbol, Claims>)[CLAIMS] = claims;
-}
 
 const body_hash = (body?: ArrayBuffer | Uint8Array | null) =>
 	createHash('sha256')
@@ -389,6 +374,10 @@ export interface FragmentDocument {
 	sources?: string[];
 	/** The answering app's build id — changes per deploy. */
 	build?: string;
+	/** The render's read set: each vary it read, with its value when keyed, null when per visitor.
+	 *  The shell notes each into its own (a vary it carried, with the value it carried: keyed; any
+	 *  other: per visitor), and keeps the document per value vector of the keyed ones. */
+	reads?: Record<string, string | null>;
 	/** OBSERVABILITY: the trace this render belonged to + how long it took. */
 	trace?: { trace_id: string; span_id: string };
 	server_ms?: number;
@@ -415,6 +404,11 @@ const is_trace = (v: unknown): boolean =>
 	TRACE_ID_RE.test((v as { trace_id?: unknown }).trace_id as string) &&
 	SPAN_ID_RE.test((v as { span_id?: unknown }).span_id as string);
 const is_ms = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+const is_reads = (v: unknown): boolean =>
+	typeof v === 'object' &&
+	v !== null &&
+	!Array.isArray(v) &&
+	Object.values(v).every((x) => x === null || is_str(x));
 
 /** The fields a page and a widget document share, each its own type or left out. */
 function common_fields(d: Record<string, unknown>): boolean {
@@ -446,6 +440,7 @@ export function fragment_document(v: unknown): FragmentDocument | null {
 		opt(d.head, is_str) &&
 		opt(d.runtime, is_str) &&
 		opt(d.path, is_str) &&
+		opt(d.reads, is_reads) &&
 		common_fields(d);
 	return ok ? (d as unknown as FragmentDocument) : null;
 }
@@ -717,6 +712,17 @@ function page_context_scoped(body: string): string {
 		return `<ogygia-provide style="display:contents"><script ${OGYGIA_PROVIDE}>${payload}</script>${rest}</ogygia-provide>`;
 	}
 	return body;
+}
+
+/** Each inline `<style>` of a fragment's CSS, noted on the request being served: the host writes
+ *  it into its page, so its hash joins the host page's policy. */
+export function note_fragment_styles(css: readonly string[] | undefined): void {
+	for (const tag of css ?? []) {
+		const t = next_tag(tag, 'style', 0);
+		if (t === null) continue;
+		const text = text_of(tag, t, 'style');
+		if (text !== null) note_inline_style(null, text);
+	}
 }
 
 /** Lift a full HTML document into the wire shape (title, css, head channel, body, runtime). */

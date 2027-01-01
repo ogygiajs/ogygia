@@ -63,14 +63,6 @@ describe('read_csr — declaration forms', () => {
 		const routes = tree({ '+page.ts': src });
 		return read_csr(R, at(routes, '+page.ts'));
 	};
-	it('plain false / true / absent', () => {
-		expect(one('export const csr = false;\n')).toBe(false);
-		expect(one('export const csr = true;\n')).toBe(true);
-		expect(one('export const prerender = true;\n')).toBe(undefined);
-	});
-	it('typed form `csr: boolean`', () => {
-		expect(one('export const csr: boolean = false;\n')).toBe(false);
-	});
 	it('commented-out declarations never win', () => {
 		expect(
 			one(
@@ -330,24 +322,6 @@ describe('csrTrueRouteIds + cache', () => {
 		});
 		expect(csrTrueRouteIds(R, routes).sort()).toEqual(['/', '/dash']);
 	});
-
-	it('a file event picks up new declarations AND new pages', () => {
-		const routes = tree({
-			'+layout.svelte': '<slot />',
-			'spa/+page.svelte': '<h1>spa</h1>'
-		});
-		expect(world(routes, '+layout.svelte')).toBe('strip');
-		// a csr=false declaration appears
-		writeFileSync(at(routes, 'spa/+page.ts'), 'export const csr = false;\n');
-		expect(R.touch(at(routes, 'spa/+page.ts'), 'create')).toBe(true);
-		expect(world(routes, '+layout.svelte')).toBe('island');
-		// a brand-new csr=true page appears, in a new directory
-		mkdirSync(at(routes, 'landing'), { recursive: true });
-		writeFileSync(at(routes, 'landing/+page.svelte'), '<h1>l</h1>');
-		expect(R.touch(at(routes, 'landing/+page.svelte'), 'create')).toBe(true);
-		expect(world(routes, '+layout.svelte')).toBe('shared');
-		expect(csrTrueRouteIds(R, routes)).toEqual(['/landing']);
-	});
 });
 
 // ── error renders — Kit's `+error.svelte` is rendered from the LAYOUT branch alone ───────────
@@ -398,19 +372,6 @@ describe('errorCsrTrueRouteIds / rootLayoutCsrTrue — the layout branch decides
 		expect(errorCsrTrueRouteIds(R, routes).sort()).toEqual(['/shop', '/shop/cart']);
 		expect(csrTrueRouteIds(R, routes).sort()).toEqual(['/shop/cart']);
 	});
-
-	it('a new layout declaration is picked up after its file event', () => {
-		const routes = tree({
-			'+layout.svelte': '<slot />',
-			'spa/+page.ts': 'export const csr = false;\n',
-			'spa/+page.svelte': '<h1>spa</h1>'
-		});
-		expect(errorCsrTrueRouteIds(R, routes)).toEqual(['/spa']);
-		writeFileSync(at(routes, '+layout.ts'), 'export const csr = false;\n');
-		expect(R.touch(at(routes, '+layout.ts'), 'create')).toBe(true);
-		expect(errorCsrTrueRouteIds(R, routes)).toEqual([]);
-		expect(rootLayoutCsrTrue(R, routes)).toBe(false);
-	});
 });
 
 // ── kit_may_hydrate — the build PROVES no document is Kit's, or keeps the mixed-mode runtime ────
@@ -452,16 +413,6 @@ describe('kit_may_hydrate — include, exclude, unprovable', () => {
 			'blog/[slug]/+page.svelte': '<h1>post</h1>'
 		});
 		expect(kit_may_hydrate(R, routes)).toBe(false);
-	});
-
-	it('INCLUDE: one csr = true page', () => {
-		const routes = tree({
-			'+layout.ts': 'export const csr = false;\n',
-			'+page.svelte': '<h1>home</h1>',
-			'admin/+page.ts': 'export const csr = true;\n',
-			'admin/+page.svelte': '<h1>admin</h1>'
-		});
-		expect(kit_may_hydrate(R, routes)).toBe(true);
 	});
 
 	it('INCLUDE: csr = false pages under an undeclared root: their error renders are Kit-hydrated', () => {

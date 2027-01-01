@@ -2,6 +2,10 @@ import { seen, tasks } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { REACH, type Box } from './region-reach.ts';
+import { HAS } from 'ogygia:boot';
+import { F_VISIBLE } from '../contract/features.ts';
+import { OG_BLANK } from '../wire-markup.ts';
+import { is_blank } from './blank.ts';
 
 type Heard = (on: boolean) => void;
 type Seen = { crosses: boolean; w: number; h: number };
@@ -176,6 +180,8 @@ class Tracker {
 	readonly decided = new WeakMap<Element, boolean>();
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
+	readonly marks = new Map<Element, Set<Heard>>();
+	readonly #all: Trackers;
 	readonly #hosts = new Map<Element, Element>();
 	readonly #swaps: Hearing;
 	readonly #moves: Hearing;
@@ -183,8 +189,9 @@ class Tracker {
 	readonly #moved_since_frame = new Set<Element>();
 	readonly #boxless = new Map<Element, readonly Element[]>();
 
-	constructor(root_margin: string, owner: Life) {
+	constructor(root_margin: string, owner: Life, all: Trackers) {
 		this.owner = owner;
+		this.#all = all;
 		this.#swaps = new Hearing(SWAPS, owner, (records) => this.#swapped(records));
 		this.#moves = new Hearing(MOVES, owner, (records) => this.#moved(records));
 		const io = seen.observer((entries) => this.#report(entries), { rootMargin: root_margin });
@@ -223,7 +230,7 @@ class Tracker {
 		for (const el of touched) this.#settle(el);
 	}
 
-	watch(el: Element, given: Heard): () => void {
+	watch(el: Element, given: Heard, mark: boolean): () => void {
 		let set = this.heard.get(el);
 		if (!set) {
 			this.heard.set(el, (set = new Set()));
@@ -231,6 +238,12 @@ class Tracker {
 		}
 		const heard: Heard = (on) => given(on);
 		set.add(heard);
+		if (HAS & F_VISIBLE && mark) {
+			let by = this.marks.get(el);
+			if (!by) this.marks.set(el, (by = new Set()));
+			by.add(heard);
+			el.toggleAttribute(OG_BLANK, is_blank(el));
+		}
 		const known = this.decided.get(el);
 		if (known !== undefined)
 			tasks.micro(() => {
@@ -238,6 +251,7 @@ class Tracker {
 			});
 		else if (this.seen.has(el)) tasks.micro(() => this.#settle(el));
 		return () => {
+			if (HAS & F_VISIBLE) this.#unmark(el, heard);
 			const now = this.heard.get(el);
 			if (!now?.delete(heard) || now.size) return;
 			this.heard.delete(el);
@@ -246,6 +260,14 @@ class Tracker {
 			this.#host(el, null);
 			this.#follow(el, el, DEPTH, false);
 		};
+	}
+
+	#unmark(el: Element, heard: Heard): void {
+		const by = this.marks.get(el);
+		if (!by?.delete(heard) || by.size) return;
+		this.marks.delete(el);
+		for (const t of this.#all.by_margin.values()) if (t.marks.has(el)) return;
+		el.removeAttribute(OG_BLANK);
 	}
 
 	#host(el: Element, host: Element | null): void {
@@ -337,7 +359,11 @@ class Tracker {
 		left: { n: number } = { n: 0 }
 	): void {
 		const s = this.seen.get(target);
-		const deeper = keep && depth > 0 && s !== undefined && !(s.w > 0 && s.h > 0);
+		const deeper =
+			keep &&
+			depth > 0 &&
+			s !== undefined &&
+			(!(s.w > 0 && s.h > 0) || (HAS & F_VISIBLE && target === watched && this.marks.has(target)));
 		if (deeper) this.#swaps.hear(target, watched);
 		else this.#swaps.stop([target], watched);
 		let by = this.followed.get(target);
@@ -374,6 +400,7 @@ class Tracker {
 	#settle(el: Element): void {
 		const set = this.heard.get(el);
 		if (!set) return;
+		if (HAS & F_VISIBLE && this.marks.has(el)) el.toggleAttribute(OG_BLANK, is_blank(el));
 		this.#follow(el, el, DEPTH, true, { n: BUDGET });
 		const on = place(
 			el,
@@ -397,28 +424,40 @@ let T: Trackers | null = null;
 /**
  * Watch whether `el` is on screen (the root grown by `root_margin`): `heard` gets its state once it
  * is known, then every change, until the returned stop is called. A watcher that joins late gets the
- * state known at once.
+ * state known at once. With `mark`, `el` carries `data-og-blank` whenever it draws nothing
+ * (./blank.ts), from now until the stop, so the empty-region style gives it a box to be seen by.
  */
-export function watch_viewport(el: Element, root_margin: string, heard: Heard): () => void {
+export function watch_viewport(
+	el: Element,
+	root_margin: string,
+	heard: Heard,
+	mark = false
+): () => void {
 	const all = (T ??= new Trackers());
 	let t = all.by_margin.get(root_margin);
-	if (!t) all.by_margin.set(root_margin, (t = new Tracker(root_margin, all.owner)));
-	return t.watch(el, heard);
+	if (!t) all.by_margin.set(root_margin, (t = new Tracker(root_margin, all.owner, all)));
+	return t.watch(el, heard, mark);
 }
 
 /** Watch until the FIRST time `el` is on screen, then fire once and stop. `unseen` hears each time
- *  it is known to be off screen before that. */
+ *  it is known to be off screen before that; `mark` is {@link watch_viewport}'s. */
 export function once_on_screen(
 	el: Element,
 	root_margin: string,
 	fire: () => void,
-	unseen?: () => void
+	unseen?: () => void,
+	mark = false
 ): () => void {
-	const stop = watch_viewport(el, root_margin, (on) => {
-		if (!on) return unseen?.();
-		stop();
-		fire();
-	});
+	const stop = watch_viewport(
+		el,
+		root_margin,
+		(on) => {
+			if (!on) return unseen?.();
+			stop();
+			fire();
+		},
+		mark
+	);
 	return stop;
 }
 

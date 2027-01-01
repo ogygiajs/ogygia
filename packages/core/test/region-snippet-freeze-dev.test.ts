@@ -13,7 +13,8 @@ import Lifter from './canary/_fixtures/Lifter.svelte';
 it('region.snippet() freezes a compiled snippet that writes elements, in a dev build', () => {
 	const { greeting } = SnippetHost as unknown as { greeting: Snippet };
 	const out: { frozen?: unknown } = {};
-	void render(Lifter as Component<Record<string, unknown>>, { props: { snippet: greeting, out } })
-		.body;
+	const _body = render(Lifter as Component<Record<string, unknown>>, {
+		props: { snippet: greeting, out }
+	}).body;
 	expect(out.frozen).toEqual({ m: 'static', h: expect.stringContaining('<b>hello</b>') });
 });

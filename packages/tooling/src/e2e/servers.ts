@@ -10,7 +10,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { connect } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
-import { clock, machine } from '@ogygia/machine';
+import { clock } from '@ogygia/machine';
 import { E2E_BUILD_ENV, sync_app } from './build.ts';
 import { append_server_log } from './server-log.ts';
 
@@ -70,7 +70,7 @@ type ServerStates = {
 	exited_early: { how: string };
 	exited: {};
 };
-const server_machine = machine<ServerStates>()({
+const server_machine = $machine<ServerStates>()({
 	name: 'e2e server',
 	initial: 'spawning',
 	steps: {
@@ -143,7 +143,7 @@ export async function spawn_server(opts: SpawnServerOptions): Promise<SpawnedSer
 		} catch {}
 	};
 
-	const m = server_machine.create();
+	const m = $machine.$run(server_machine);
 	// the child's exit: unasked (exited_early) or asked (stopping); either way `exited` only once
 	// nothing of its group is left
 	let exit_how: string | null = null;
@@ -151,12 +151,12 @@ export async function spawn_server(opts: SpawnServerOptions): Promise<SpawnedSer
 		if (exit_how !== null) return;
 		exit_how = how;
 		const unasked =
-			m.move('spawning', 'exited_early', { how }) || m.move('ready', 'exited_early', { how });
+			m.$move('spawning', 'exited_early', { how }) || m.$move('ready', 'exited_early', { how });
 		if (unasked) signal_group('SIGKILL');
 		while (pid !== undefined && group_alive(pid)) await sleep(25);
 		// (its last output read too, for a failure message: the pipes close once no writer is left)
 		await Promise.race([closed, sleep(1000)]);
-		if (!m.move('stopping', 'exited')) m.move('exited_early', 'exited');
+		if (!m.$move('stopping', 'exited')) m.$move('exited_early', 'exited');
 	};
 	// oxlint-disable-next-line ogygia/no-silent-failures -- on_exit never rejects
 	child.once('exit', (code, sig) => void on_exit(sig ? `signal ${sig}` : `code ${code}`));
@@ -170,12 +170,12 @@ export async function spawn_server(opts: SpawnServerOptions): Promise<SpawnedSer
 		child,
 		logs,
 		async kill() {
-			if (m.move('spawning', 'stopping') || m.move('ready', 'stopping')) {
+			if (m.$move('spawning', 'stopping') || m.$move('ready', 'stopping')) {
 				signal_group('SIGTERM');
 				// (the stopping visit's: an exit before it clears it; the child holds the process meanwhile)
-				m.scope.timeout(() => signal_group('SIGKILL'), KILL_GRACE_MS);
+				m.visit().later(() => signal_group('SIGKILL'), KILL_GRACE_MS);
 			}
-			await m.wait('exited');
+			$await(m.$wait('exited'));
 		},
 		tail(n = 20) {
 			return logs.join('').split('\n').slice(-n).join('\n');
@@ -184,23 +184,31 @@ export async function spawn_server(opts: SpawnServerOptions): Promise<SpawnedSer
 	const ready = opts.ready ?? ((res: Response) => res.status < 500);
 	const start = clock.mono();
 	const timeout = opts.timeout_ms ?? 60_000;
-	const answered = await m.scope.task(async (signal) => {
-		while (clock.mono() - start < timeout && !signal.aborted) {
-			try {
-				const res = await fetch(opts.url, { redirect: 'manual', signal });
-				if (res.status > 0 && ready(res)) return true;
-				// oxlint-disable-next-line ogygia/no-silent-failures -- not up yet; the loop asks again until the timeout says so
-			} catch {}
-			await sleep(300, signal);
-		}
-		return false;
-	});
+	const exited = async (): Promise<never> => {
+		const early = () => new Error(`server exited early (${what}) — ${exit_how}\n${server.tail()}`);
+		$await(m.$wait('exited'), Promise.reject(early()));
+		throw early();
+	};
+	const failed = async (): Promise<never> => {
+		if (m.now.kind !== 'spawning') return exited();
+		await server.kill();
+		throw new Error(`server never came up at ${opts.url} within ${timeout}ms\n${server.tail()}`);
+	};
+	const answered = $await(
+		m.visit().task(async (signal) => {
+			while (clock.mono() - start < timeout && !signal.aborted) {
+				try {
+					const res = await fetch(opts.url, { redirect: 'manual', signal });
+					if (res.status > 0 && ready(res)) return true;
+					// oxlint-disable-next-line ogygia/no-silent-failures -- not up yet; the loop asks again until the timeout says so
+				} catch {}
+				await sleep(300, signal);
+			}
+			return false;
+		}),
+		failed()
+	);
 	// (still in this spawning visit: our child has not exited, so the answer was its)
-	if (answered === true && m.move('spawning', 'ready')) return server;
-	if (m.now.kind !== 'spawning') {
-		await m.wait('exited');
-		throw new Error(`server exited early (${what}) — ${exit_how}\n${server.tail()}`);
-	}
-	await server.kill();
-	throw new Error(`server never came up at ${opts.url} within ${timeout}ms\n${server.tail()}`);
+	if (answered === true && m.$move('spawning', 'ready')) return server;
+	return failed();
 }

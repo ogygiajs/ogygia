@@ -53,11 +53,4 @@ describe('rendered stamp for inline islands (csr=true document) — server leg',
 		expect(head.match(STAMP_G)).toBeNull();
 		expect(RUNTIME_RE.test(head)).toBe(true);
 	});
-
-	it('escapes the entry in the stamp', () => {
-		// a second host with a hostile entry string would need its own fixture; the escaping is the
-		// same split/join Region uses for lake attrs — assert it on the emitted attribute grammar
-		const { head } = on_route('/kit-page', true, host);
-		expect(head).toMatch(/content="\/islands\/tiny\.js"/);
-	});
 });

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { dedent } from '@ogygia/core/contract';
 import { afterEach, beforeEach, expect, test as vitest_test } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
+import { READ_FAULTS, read_output, write_faults } from './polled-files.ts';
 import { build_env, kit2_app, kit3_app, Kit3Watch, RUN_KEPT } from './kit3-app.ts';
 import { remove_dir } from './remove-dir.ts';
 
@@ -22,9 +23,10 @@ const BUILDER = fileURLToPath(new URL('./kit3-builder.ts', import.meta.url));
 const OWED = '/e/image_owed_end';
 const GONE = '/e/image_unsettled';
 
-// How long the other plugin's hook takes, read at each from `faults.json`.
+// How long the other plugin's hook takes, read at each from `faults.json`; `hold_close: n` keeps the
+// n-th close running until the test writes faults without it.
 const FAULTS = dedent`
-	const faults = () => JSON.parse(fs.readFileSync('faults.json', 'utf8'));
+	const faults = () => ${READ_FAULTS};
 	const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms ?? 0));
 	let closes = 0;
 	let writes = 0;
@@ -38,6 +40,7 @@ const FAULTS = dedent`
 				if (this.environment.name !== 'ssr' || order !== 'pre') return;
 				const n = ++closes;
 				console.log('close ' + n + ' starts');
+				while (faults().hold_close === n) await sleep(20);
 				await sleep(faults().close);
 				console.log('close ' + n + ' over');
 			}
@@ -64,10 +67,13 @@ const SLOW_HOOKS = dedent`
 	const own = ogygia_handle();
 
 	export const handle = async (input) => {
-		const { render = 0 } = JSON.parse(fs.readFileSync('faults.json', 'utf8'));
+		const read = () => ${READ_FAULTS};
+		const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+		const { render = 0 } = read();
 		if (render) {
 			console.log('render starts');
-			await new Promise((resolve) => setTimeout(resolve, render));
+			if (render === 'held') while (read().render === 'held') await sleep(20);
+			else await sleep(render);
 		}
 		return own(input);
 	};
@@ -205,8 +211,9 @@ const RESTORES = dedent`
 
 interface Faults {
 	close?: number;
+	hold_close?: number;
 	write?: number;
-	render?: number;
+	render?: number | 'held';
 }
 
 let app = '';
@@ -236,7 +243,7 @@ function write(file: string, text: string): void {
 }
 
 function fault(now: Faults): void {
-	write('faults.json', JSON.stringify(now));
+	write_faults(app, now);
 }
 
 function config(kit: 2 | 3, extra: string): string {
@@ -308,7 +315,7 @@ function marked(dir: string): string[] {
 
 function published(title: string): boolean {
 	const at = path.join(app, 'build/index.html');
-	return fs.existsSync(at) && fs.readFileSync(at, 'utf8').includes(`<h1>${title}</h1>`);
+	return read_output(at)?.includes(`<h1>${title}</h1>`) ?? false;
 }
 
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 2500));
@@ -331,19 +338,21 @@ function count(w: Kit3Watch, text: string): number {
 	return w.log.split(text).length - 1;
 }
 
-/** The close of the build that has just adapted is held for `close` ms while an edit rebuilds, whose
- *  prerender takes longer. */
-async function edited_while_closing(w: Kit3Watch, close: number, render: number): Promise<void> {
+/** The close of the build that has just adapted is held while an edit rebuilds, and let go while that
+ *  rebuild's prerender is held: the close ends mid-prerender, in that order on any runner (#2490). */
+async function edited_while_closing(w: Kit3Watch): Promise<void> {
 	await seen(w, 'close 1 over');
 	await settled();
-	fault({ close });
+	fault({ hold_close: 2 });
 	edit('one');
 	await seen(w, 'close 2 starts');
-	fault({ render });
+	fault({ hold_close: 2, render: 'held' });
 	edit('two');
 	await seen(w, 'render starts');
 	expect(w.log).not.toContain('close 2 over');
+	fault({ render: 'held' });
 	await seen(w, 'close 2 over');
+	fault({});
 	await seen(w, 'close 3 over');
 	await settled();
 }
@@ -353,7 +362,7 @@ test(
 	async () => {
 		made(2);
 		const w = started();
-		await edited_while_closing(w, 5000, 4500);
+		await edited_while_closing(w);
 		expect(published('two')).toBe(true);
 		expect(marked('build')).toEqual([]);
 		fault({});
@@ -376,7 +385,7 @@ test(
 	async () => {
 		made(2);
 		const w = started([BUILDER]);
-		await edited_while_closing(w, 7000, 6000);
+		await edited_while_closing(w);
 		expect(published('two')).toBe(true);
 		expect(marked('build')).toEqual([]);
 	},

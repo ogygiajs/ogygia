@@ -1,0 +1,42 @@
+BatchAsk, with the planted bug lost_between_ticks: a read that arrives while a call is out joins the call already out, so its flag is answered by a call that never asked for it
+It breaks NoLostQuery.
+
+1. It starts.
+     ctx = 0
+     cur = 1
+     bt = "idle"
+     out = 0
+     spentcall = FALSE
+     rd = <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     late = FALSE
+     calls = <<0, 0, 0, 0>>
+     ended = FALSE
+     budget = "unset"
+2. Read.
+     bt: "idle"
+       -> "collecting"
+     rd: <<[st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     budget: "unset"
+       -> "running"
+3. Owed by.
+     cur: 1
+       -> 2
+     bt: "collecting"
+       -> "asking"
+     out: 0
+       -> 1
+     rd: <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> TRUE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+     calls: <<0, 0, 0, 0>>
+       -> <<1, 0, 0, 0>>
+4. Read.
+     rd: <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> TRUE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> TRUE, by |-> "none"], [st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+5. Owed by.
+     bt: "asking"
+       -> "idle"
+     out: 1
+       -> 0
+     rd: <<[st |-> "waiting", n |-> "h", b |-> 1, asked |-> TRUE, by |-> "none"], [st |-> "waiting", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "none"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>
+       -> <<[st |-> "answered", n |-> "h", b |-> 1, asked |-> TRUE, by |-> "adapter"], [st |-> "answered", n |-> "h", b |-> 1, asked |-> FALSE, by |-> "adapter"], [st |-> "idle", n |-> "u", b |-> 0, asked |-> FALSE, by |-> "none"]>>

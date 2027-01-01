@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lifeOf } from '@ogygia/machine';
 import { scope } from '@ogygia/machine';
-import {
-	mark_region_changed,
-	region_changed,
-	watch_region
-} from '../../src/runtime/drift-watch.ts';
+import { region_changed, watch_region } from '../../src/runtime/drift-watch.ts';
 
 function region(html: string): HTMLElement {
 	const el = document.createElement('ogygia-region');
@@ -74,13 +70,6 @@ describe('drift-watch: which sleeping islands were touched', () => {
 		watch_region(lifeOf(sleep), r);
 		expect(region_changed(r)).toBe(false);
 		sleep.close();
-		r.remove();
-	});
-
-	it('mark_region_changed forces the comparison', () => {
-		const r = region('<p>d</p>');
-		mark_region_changed(r);
-		expect(region_changed(r)).toBe(true);
 		r.remove();
 	});
 });

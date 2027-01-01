@@ -12,7 +12,7 @@ A [collection](/docs/content/collections) knows which entries exist. Once you ha
 
 You give `site()` your collections and an arrangement (the [outline](/docs/content/sites/outline)), and it gives back a set of read functions: one for the sidebar tree, one for a page, one for search, one for the prerender list, and so on. Each one returns plain data. The page and the shell render that data, and the compiled corpus stays on the server.
 
-This docs site runs on `site()`, and so does the **[Playground ↗](/playground)**: a second site inside this one with four markdown corpora, an OpenAPI reference, a blog, a version and language switcher, and nine themes. If all you need is one page with one body, a collection on its own is enough; reach for `site()` when you want the site around many pages.
+This docs site runs on `site()`, and so does the *[Playground ↗](/playground)*: a second site inside this one with four markdown corpora, an OpenAPI reference, a blog, a version and language switcher, and nine themes. If all you need is one page with one body, a collection on its own is enough; reach for `site()` when you want the site around many pages.
 
 ```ts title=src/lib/docs.server.ts
 import { content, links, site } from '@ogygia/content';
@@ -78,8 +78,8 @@ export const docs = site({
 
 The site serves every page from one catch-all route. Its `+page.server.ts` takes two functions straight off the site:
 
-- **`entries`** lists every page's address for the prerenderer, plus every old address a page declares in `redirect_from`, so the redirects are baked too.
-- **`load`** checks the address before the page renders. A known page passes (after running the site's [checks](/docs/content/sites/checks) on it). An old address answers a `308` to the page's current address. Anything else answers a real `404`.
+- *`entries`* lists every page's address for the prerenderer, plus every old address a page declares in `redirect_from`, so the redirects are baked too.
+- *`load`* checks the address before the page renders. A known page passes (after running the site's [checks](/docs/content/sites/checks) on it). An old address answers a `308` to the page's current address. Anything else answers a real `404`.
 
 `load` reads `params.slug` and `entries` returns `{ slug }` rows, so the parameter must be named `slug` (`[...slug]`, or `[slug]` for a flat blog). They're bound to the site, so you can export them by destructuring: `export const { load, entries } = docs`.
 
@@ -148,13 +148,13 @@ export const csr = false;
 
 The site reads a few frontmatter fields by name. Your schema has to keep them, or the site never sees them; `fields.page` from `@ogygia/content` keeps this set plus `draft` ([Layer several schemas](/docs/content/collections#schema-layers)).
 
-| Field           | What the site does with it                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`         | The page's name in the sidebar, the pager, "keep reading" cards, search hits, `llms.txt` and the document `<title>`. With `fields.page` it's required. With a schema of your own that leaves it out, the sidebar, pager, cards, `llms.txt`, the page itself and its `<title>` use the entry's id. Search uses the page's address, which differs from the id under a group `base` or on a site with dimensions. |
-| `summary`       | The line under the title, the `<meta name="description">`, the text on "keep reading" cards and in `llms.txt`.                                                                                                                                                                                                                                                                                                 |
-| `badge`         | A small label after the page's name in the sidebar.                                                                                                                                                                                                                                                                                                                                                            |
-| `redirect_from` | Old addresses of the page, one string or a list. Each one redirects here; see [Move a page without breaking links](/docs/content/sites/outline#redirects).                                                                                                                                                                                                                                                     |
-| `related`       | Ids of pages to read next. It needs `relations: (self) => ({ related: self })` on the collection, which turns the ids into entries; see [Prev and next](/docs/content/sites/outline#prev-next).                                                                                                                                                                                                                |
+| Field | What the site does with it |
+| --- | --- |
+| `title` | The page's name in the sidebar, the pager, "keep reading" cards, search hits, `llms.txt` and the document `<title>`. With `fields.page` it's required. With a schema of your own that leaves it out, the sidebar, pager, cards, `llms.txt`, the page itself and its `<title>` use the entry's id. Search uses the page's address, which differs from the id under a group `base` or on a site with dimensions. |
+| `summary` | The line under the title, the `<meta name="description">`, the text on "keep reading" cards and in `llms.txt`. |
+| `badge` | A small label after the page's name in the sidebar. |
+| `redirect_from` | Old addresses of the page, one string or a list. Each one redirects here; see [Move a page without breaking links](/docs/content/sites/outline#redirects). |
+| `related` | Ids of pages to read next. It needs `relations: (self) => ({ related: self })` on the collection, which turns the ids into entries; see [Prev and next](/docs/content/sites/outline#prev-next). |
 
 `draft` isn't read by the site. It hides a page only through the collection's `filter`, as in the example above, and then it's gone from the sidebar, the prerender list, search and its own address.
 
@@ -162,19 +162,19 @@ The site reads a few frontmatter fields by name. Your schema has to keep them, o
 
 The site you get back (name it after what it is, `docs` or `blog`) is a set of functions. All of them run on the server and return plain data, so you can call them from a load, an endpoint, a remote or a test:
 
-| Function                         | Returns                                                                                                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs.nav({ base?, slug? })`     | The [sidebar tree](#nav-tree), with each `href` built for `base`. `slug` picks the [version or language](/docs/content/sites/dimensions). |
-| `docs.page(slug, { base? })`     | One page's view (below), or `null` for an unknown address.                                                                                |
-| `docs.meta({ base?, slug? })`    | `{ nav, switcher, data }` in one call: everything `DocsShell` needs.                                                                      |
-| `docs.switcher(slug, { base? })` | The version and language picker for a [site with dimensions](/docs/content/sites/dimensions); `null` otherwise.                           |
-| `docs.search(q, options?)`       | Ranked hits; see [Search](/docs/content/sites/search).                                                                                    |
-| `docs.entries()`                 | `[{ slug }]` for every page in reading order, then every old address.                                                                     |
-| `docs.load`                      | The route guard from [Mount it on a route](#mount).                                                                                       |
-| `docs.check({ base? })`          | Every check's findings as data; see [Checks](/docs/content/sites/checks).                                                                 |
-| `docs.emit.*`                    | GET handlers for the sitemap, `llms.txt`, RSS, raw markdown and the search index; see [Emissions](/docs/content/sites/emit).              |
-| `docs.outline`                   | The outline itself, for resolving addresses by hand; see [Read the outline yourself](/docs/content/sites/outline#outline-api).            |
-| `docs.data`, `docs.components`   | The `data` and `components` you passed.                                                                                                   |
+| Function | Returns |
+| --- | --- |
+| `docs.nav({ base?, slug? })` | The [sidebar tree](#nav-tree), with each `href` built for `base`. `slug` picks the [version or language](/docs/content/sites/dimensions). |
+| `docs.page(slug, { base? })` | One page's view (below), or `null` for an unknown address. |
+| `docs.meta({ base?, slug? })` | `{ nav, switcher, data }` in one call: everything `DocsShell` needs. |
+| `docs.switcher(slug, { base? })` | The version and language picker for a [site with dimensions](/docs/content/sites/dimensions); `null` otherwise. |
+| `docs.search(q, options?)` | Ranked hits; see [Search](/docs/content/sites/search). |
+| `docs.entries()` | `[{ slug }]` for every page in reading order, then every old address. |
+| `docs.load` | The route guard from [Mount it on a route](#mount). |
+| `docs.check({ base? })` | Every check's findings as data; see [Checks](/docs/content/sites/checks). |
+| `docs.emit.*` | GET handlers for the sitemap, `llms.txt`, RSS, raw markdown and the search index; see [Emissions](/docs/content/sites/emit). |
+| `docs.outline` | The outline itself, for resolving addresses by hand; see [Read the outline yourself](/docs/content/sites/outline#outline-api). |
+| `docs.data`, `docs.components` | The `data` and `components` you passed. |
 
 `nav`, `page`, `meta`, `switcher` and `check` also take `context`; see [Show drafts to some visitors](#context).
 
@@ -182,31 +182,31 @@ The site you get back (name it after what it is, `docs` or `blog`) is a set of f
 
 `docs.page(slug)` returns a `PageView`. `<Doc>` renders all of it, and you can read any part to build your own layout:
 
-| Field        | What it holds                                                                                                                                                                                                                                |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `slug`       | The page's address within the site, such as `regions/held`.                                                                                                                                                                                  |
-| `href`       | The address with `base` in front.                                                                                                                                                                                                            |
-| `entry`      | The collection's entry: `id`, `data`, `meta`, `body`, `rel`, `backlinks` (and `source` when you call `docs.page()` yourself; the remote drops it). Render the body with `<Region of={view.entry.body} />`, importing `Region` from `ogygia`. |
-| `section`    | The label of the top-level group the page sits in; empty for a page at the top level.                                                                                                                                                        |
-| `crumbs`     | The groups from the top of the tree down to the page, as `{ label }` objects.                                                                                                                                                                |
-| `headings`   | The page's headings, `{ depth, id, text }`, for an on-this-page list: `h2` to `h4` by default.                                                                                                                                               |
-| `trail`      | `prev` and `next` (reading order), `related` (from the page's `related` field) and `suggested` (the "keep reading" set `prevNext` picks).                                                                                                    |
-| `coordinate` | On a site with dimensions: the version and language this address names.                                                                                                                                                                      |
-| `fallback`   | On a site with dimensions: `{ axis, from, to }` when the page is shown from the default language, else `null`.                                                                                                                               |
+| Field | What it holds |
+| --- | --- |
+| `slug` | The page's address within the site, such as `regions/held`. |
+| `href` | The address with `base` in front. |
+| `entry` | The collection's entry: `id`, `data`, `meta`, `body`, `rel`, `backlinks` (and `source` when you call `docs.page()` yourself; the remote drops it). Render the body with `<Region of={view.entry.body} />`, importing `Region` from `ogygia`. |
+| `section` | The label of the top-level group the page sits in; empty for a page at the top level. |
+| `crumbs` | The groups from the top of the tree down to the page, as `{ label }` objects. |
+| `headings` | The page's headings, `{ depth, id, text }`, for an on-this-page list: `h2` to `h4` by default. |
+| `trail` | `prev` and `next` (reading order), `related` (from the page's `related` field) and `suggested` (the "keep reading" set `prevNext` picks). |
+| `coordinate` | On a site with dimensions: the version and language this address names. |
+| `fallback` | On a site with dimensions: `{ axis, from, to }` when the page is shown from the default language, else `null`. |
 
 ### Draw your own sidebar from the tree {#nav-tree}
 
 `docs.nav()` returns a `NavTree`: a list of items, each one of three kinds told apart by `kind`. Groups hold more items, so the tree nests as deep as your folders. A custom [`sidebar` snippet](/docs/content/sites/shell#regions) gets this same tree.
 
-| Kind    | Fields                                                                                                                               |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `leaf`  | A page: `slug`, `href` (with `base` in front), `title`, and `summary` and `badge` when the page has them.                            |
+| Kind | Fields |
+| --- | --- |
+| `leaf` | A page: `slug`, `href` (with `base` in front), `title`, and `summary` and `badge` when the page has them. |
 | `group` | A sidebar group: `label`, `items`, and `badge` and `collapsed` when the [outline](/docs/content/sites/outline#group-base) sets them. |
-| `link`  | A plain link from the outline: `label` and `href`, as written.                                                                       |
+| `link` | A plain link from the outline: `label` and `href`, as written. |
 
 ## Drafts {#context}
 
-The `context` option reads each request and returns a plain object, the **read context**. It's passed to every collection's `filter` as the second argument, so one site can show drafts in a preview and hide them from everyone else. The empty context `{}` is the public view. The remotes read it, and so does a prerender when your `context` returns `{}` for a plain request. Return `{}`, not `{ preview: false }`, for the public case, or the site keeps a second copy of the public tree.
+The `context` option reads each request and returns a plain object, the *read context*. It's passed to every collection's `filter` as the second argument, so one site can show drafts in a preview and hide them from everyone else. The empty context `{}` is the public view. The remotes read it, and so does a prerender when your `context` returns `{}` for a plain request. Return `{}`, not `{ preview: false }`, for the public case, or the site keeps a second copy of the public tree.
 
 Keep the context small and made of a few known values, like `{ preview: true }` or `{ plan: 'pro' }`. The site builds its tree once per distinct context and keeps it, so a context that holds a user id would build and keep one tree per visitor.
 
@@ -245,33 +245,33 @@ export const { nav, meta, page } = remotes(docs, {
 
 `site()` takes one object. `outline` is the only required key.
 
-| Option       | Default                    | What it does                                                                                                                                                                                                 |
-| ------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `outline`    | required                   | The arrangement: a collection, a list of [outline](/docs/content/sites/outline#spec) items, an `outline()` value or a [`dimensions()`](/docs/content/sites/dimensions) value.                                |
-| `data`       | none                       | `{ title, description, origin }`, all three required. [Emissions](/docs/content/sites/emit) take their defaults from it.                                                                                     |
-| `base`       | `''`                       | The mount prefix `nav`, `page`, `meta`, `switcher`, `check` and the emissions use when a call passes no `base`. `search` and `remotes()` read it too.                                                        |
-| `prevNext`   | `'order'`                  | What "keep reading" suggests: `'order'` (the next page), `'graph'` (the page's `related` pages, else the next one) or `false` (nothing). See [Prev and next](/docs/content/sites/outline#prev-next).         |
-| `trail`      | `'site'`                   | `'group'` stops prev and next at the edge of each top-level section.                                                                                                                                         |
-| `checks`     | `[]`                       | Checks run on each page in `load` and over every page in `check()`, such as `links()`. See [Checks](/docs/content/sites/checks).                                                                             |
-| `context`    | none                       | Reads a request and returns the read context. See [Show drafts to some visitors](#context).                                                                                                                  |
-| `components` | `{}`                       | Components that replace how markdown elements render. See [Swap how markdown elements render](/docs/content/sites/shell#overrides).                                                                          |
-| `search`     | Orama                      | `{ engine }` replaces the search engine for `docs.search`. See [Use another engine](/docs/content/sites/search#engine).                                                                                      |
-| `redirects`  | reads `data.redirect_from` | `(entry) => …` returns a page's old addresses (a string, a list or nothing) from somewhere else. Only used when `outline` is a collection or a list; see [redirects](/docs/content/sites/outline#redirects). |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `outline` | required | The arrangement: a collection, a list of [outline](/docs/content/sites/outline#spec) items, an `outline()` value or a [`dimensions()`](/docs/content/sites/dimensions) value. |
+| `data` | none | `{ title, description, origin }`, all three required. [Emissions](/docs/content/sites/emit) take their defaults from it. |
+| `base` | `''` | The mount prefix `nav`, `page`, `meta`, `switcher`, `check` and the emissions use when a call passes no `base`. `search` and `remotes()` read it too. |
+| `prevNext` | `'order'` | What "keep reading" suggests: `'order'` (the next page), `'graph'` (the page's `related` pages, else the next one) or `false` (nothing). See [Prev and next](/docs/content/sites/outline#prev-next). |
+| `trail` | `'site'` | `'group'` stops prev and next at the edge of each top-level section. |
+| `checks` | `[]` | Checks run on each page in `load` and over every page in `check()`, such as `links()`. See [Checks](/docs/content/sites/checks). |
+| `context` | none | Reads a request and returns the read context. See [Show drafts to some visitors](#context). |
+| `components` | `{}` | Components that replace how markdown elements render. See [Swap how markdown elements render](/docs/content/sites/shell#overrides). |
+| `search` | Orama | `{ engine }` replaces the search engine for `docs.search`. See [Use another engine](/docs/content/sites/search#engine). |
+| `redirects` | reads `data.redirect_from` | `(entry) => …` returns a page's old addresses (a string, a list or nothing) from somewhere else. Only used when `outline` is a collection or a list; see [redirects](/docs/content/sites/outline#redirects). |
 
 ## Next steps {#map}
 
-- **[Sidebar](/docs/content/sites/outline)**: the sidebar's order and groups, by convention or by hand, redirects and prev/next.
-- **[Versioning and i18n](/docs/content/sites/dimensions)**: one site across several versions or languages, with a switcher.
-- **[Theming](/docs/content/sites/shell)**: `DocsShell`, `BlogShell`, `Doc` and every other component, the themes, and your own shell with `Frame`.
-- **[Remote functions](/docs/content/sites/remotes)**: the site's data as Kit remote functions, prerendered or per request.
-- **[Search](/docs/content/sites/search)**: a search box over a static index, a server query or a page without JavaScript.
-- **[Sitemap and RSS](/docs/content/sites/emit)**: `sitemap.xml`, `llms.txt`, RSS and each page as raw markdown.
-- **[Link checking](/docs/content/sites/checks)**: broken links and rules of your own, caught at build time.
+- *[Sidebar](/docs/content/sites/outline)*: the sidebar's order and groups, by convention or by hand, redirects and prev/next.
+- *[Versioning and i18n](/docs/content/sites/dimensions)*: one site across several versions or languages, with a switcher.
+- *[Theming](/docs/content/sites/shell)*: `DocsShell`, `BlogShell`, `Doc` and every other component, the themes, and your own shell with `Frame`.
+- *[Remote functions](/docs/content/sites/remotes)*: the site's data as Kit remote functions, prerendered or per request.
+- *[Search](/docs/content/sites/search)*: a search box over a static index, a server query or a page without JavaScript.
+- *[Sitemap and RSS](/docs/content/sites/emit)*: `sitemap.xml`, `llms.txt`, RSS and each page as raw markdown.
+- *[Link checking](/docs/content/sites/checks)*: broken links and rules of your own, caught at build time.
 
 ## Do and don't
 
-- **Do** keep `site()` and its collections in a server module, and let pages read it through remotes.
-- **Do** export both `entries` and `load` from the page route. Without `load`, unknown addresses answer 500 and old ones don't redirect.
-- **Do** keep the fields the site reads in your schema (`fields.page` does), or they're dropped before the site sees them.
-- **Don't** pass a raw `entry.body` over the wire yourself. `docs.page` through a remote awaits it into HTML, which is the form that can cross.
-- **Don't** put a user id in the read context. One tree is built and kept per distinct context.
+- *Do* keep `site()` and its collections in a server module, and let pages read it through remotes.
+- *Do* export both `entries` and `load` from the page route. Without `load`, unknown addresses answer 500 and old ones don't redirect.
+- *Do* keep the fields the site reads in your schema (`fields.page` does), or they're dropped before the site sees them.
+- *Don't* pass a raw `entry.body` over the wire yourself. `docs.page` through a remote awaits it into HTML, which is the form that can cross.
+- *Don't* put a user id in the read context. One tree is built and kept per distinct context.

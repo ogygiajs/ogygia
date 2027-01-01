@@ -18,7 +18,7 @@ const PAGE_MODULES = 200;
 const PKG_MODULES = 30;
 const PAGES = `${ROOT}/src/lib/pages.ts`;
 
-function app(): Record<string, string> {
+function app(pkg = true): Record<string, string> {
 	const files: Record<string, string> = {
 		[`${ROOT}/src/routes/+layout.ts`]: 'export const csr = false;\n'
 	};
@@ -29,7 +29,7 @@ function app(): Record<string, string> {
 		files[`${ROOT}/src/lib/I${i}.svelte`] = `${dedent`
 			<script lang="ts">
 			import { m } from './m${i}.ts';
-			import { ${p} } from 'pkg';
+			${pkg ? `import { ${p} } from 'pkg';` : `const ${p} = ${i};`}
 			import type { T } from './types.ts';
 			let { t }: { t: T } = $props();
 			</script>
@@ -72,7 +72,11 @@ function app(): Record<string, string> {
 	return files;
 }
 
-function compiler_for(files: Record<string, string>, more: Partial<CompileCtxInit> = {}): Compiler {
+function compiler_for(
+	files: Record<string, string>,
+	more: Partial<CompileCtxInit> = {},
+	program = new Program({ forms: true, router: true })
+): Compiler {
 	const init: Partial<CompileCtxInit> = {
 		root: ROOT,
 		base: '/',
@@ -91,7 +95,7 @@ function compiler_for(files: Record<string, string>, more: Partial<CompileCtxIni
 		fs: memory_fs(files)
 	};
 	return new Compiler(
-		new Program({ forms: true, router: true }),
+		program,
 		{
 			prof: {
 				transformMs: 0,
@@ -218,6 +222,75 @@ bench(
 			const compiler = compiler_for(files);
 			await client_build(compiler, files);
 			return { files, compiler };
+		}
+	}
+);
+
+/** An island's client code as Svelte compiles it: its runtime by namespace, a few calls on it. */
+function compiled_island(i: number, head: boolean): string {
+	return `${dedent`
+		import * as $ from 'svelte/internal/client';
+		import { m } from './m${i}.ts';
+		var root = $.from_html('<p> </p>');
+		export default function I${i}($$anchor, $$props) {
+			${head ? "$.head('h${i}', ($$anchor) => {});" : ''}
+			var p = root();
+			var text = $.child(p);
+			$.template_effect(() => $.set_text(text, \`\${m} \${$$props.t}\`));
+			$.append($$anchor, p);
+		}
+	`}\n`;
+}
+
+/** The bundler's finished client graph with each module's code, as the marks check reads it. */
+function client_graph(files: Record<string, string>, head_island: number | null): ModuleGraph {
+	const graph = bundler_graph(files);
+	const ids = Object.keys(files);
+	return {
+		getModuleIds: () => ids,
+		getModuleInfo: (id) => {
+			const info = graph.getModuleInfo(id);
+			if (!info) return null;
+			const island = /\/I(\d+)\.svelte$/.exec(id);
+			if (!island) return { ...info, code: files[id] };
+			const i = Number(island[1]);
+			return { ...info, code: compiled_island(i, i === head_island) };
+		}
+	};
+}
+
+bench(
+	'island marks: a client build’s end, every module island code reaches read for Svelte’s head, none calls it',
+	({ compiler, graph }) => {
+		compiler.check_island_marks(graph);
+		return compiler.program.island_graph.size;
+	},
+	{
+		setup: async () => {
+			const files = app(false);
+			const compiler = compiler_for(files, {}, new Program({ forms: false, router: false }));
+			await client_build(compiler, files);
+			return { compiler, graph: client_graph(files, null) };
+		}
+	}
+);
+
+bench(
+	'island marks: a client build’s end where one island calls Svelte’s head the walk did not mark',
+	({ compiler, graph }) => {
+		try {
+			compiler.check_island_marks(graph);
+			return 0;
+		} catch (e) {
+			return (e as Error).message.length;
+		}
+	},
+	{
+		setup: async () => {
+			const files = app(false);
+			const compiler = compiler_for(files, {}, new Program({ forms: false, router: false }));
+			await client_build(compiler, files);
+			return { compiler, graph: client_graph(files, 7) };
 		}
 	}
 );

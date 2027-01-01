@@ -19,6 +19,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire, registerHooks, stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { register_macro_mirror } from './macros.ts';
+import { ISLAND_FILES, ISLAND_STUB, STUBS_DIR, stub_of } from './stubs.ts';
 
 const core_require = createRequire(new URL('../../../packages/core/package.json', import.meta.url));
 const { compile, compileModule } = core_require(
@@ -28,35 +29,10 @@ const RUNES_MODULE_RE = /\.svelte\.(ts|js)$/;
 /** What Heisenbench's counted code reaches its runtime by (its runtime/index.ts). */
 const HEISENBENCH_RUNTIME = Symbol.for('heisenbench.runtime');
 
-const STUBS = new URL('../../../packages/core/test/_stubs/', import.meta.url);
+const STUBS = new URL(`../../../${STUBS_DIR}`, import.meta.url);
 /** Core's source: its own `#` imports resolve to source there (package.json, `ogygia-source`), as
  *  core's tests resolve them; every other reader gets dist. */
 const CORE_SRC = new URL('../../../packages/core/src/', import.meta.url).href;
-/** Where the bench page's island files are (packages/core/bench/hydration-page.ts `island_file`). */
-const ISLAND_FILES = 'https://shop.example.test/_app/ogygia/';
-const APP = '$app/';
-/** a realm module (`ogygia:server`) -> realm-server.ts; an entry by its own id -> <realm>.<id>.ts */
-const REALM_RE = /^ogygia:(server|boot|region|dev)(?:\/(.+))?$/;
-
-function stub_name(specifier: string): string | null {
-	if (specifier.startsWith(APP)) return `app-${specifier.slice(APP.length)}`;
-	const realm = REALM_RE.exec(specifier);
-	if (realm) return realm[2] ? `${realm[1]}.${realm[2]}` : `realm-${realm[1]}`;
-	return null;
-}
-
-/** The hydrate core's `svelte` (its `hydrate` / `unmount`): Node resolves Svelte's server build, where
- *  they throw, so the hydration benches get the stand-in (packages/core/test/_stubs/svelte-hydrate.ts),
- *  and its region root (RegionRoot.svelte) one that runs its body as that stand-in runs a component
- *  (packages/core/test/_stubs/region-root.ts). Every other module keeps the real `svelte`. */
-const HYDRATE_CORE = '/packages/core/src/runtime/hydrate-core.ts';
-
-function hydrate_core_import(context: { parentURL?: string }): boolean {
-	const parent = context.parentURL;
-	if (!parent) return false;
-	const q = parent.indexOf('?');
-	return (q === -1 ? parent : parent.slice(0, q)).endsWith(HYDRATE_CORE);
-}
 
 /** Heisenbench counts this run: it compiles every runes module it loads (each one it counts, and it
  *  counts every module but its own and the bench files), so this preload compiles none of them (a
@@ -108,12 +84,8 @@ class BenchWorld {
 registerHooks({
 	resolve(specifier, context, next) {
 		if (BENCH_FILE_RE.test(specifier)) BenchWorld.load();
-		if (specifier === 'svelte' && hydrate_core_import(context))
-			return { url: new URL('svelte-hydrate.ts', STUBS).href, shortCircuit: true };
-		if (specifier === './RegionRoot.svelte' && hydrate_core_import(context))
-			return { url: new URL('region-root.ts', STUBS).href, shortCircuit: true };
 		if (specifier.startsWith(ISLAND_FILES)) {
-			const file = new URL('island-module.ts', STUBS);
+			const file = new URL(`${ISLAND_STUB}.ts`, STUBS);
 			file.searchParams.set('entry', specifier.slice(ISLAND_FILES.length));
 			return { url: file.href, shortCircuit: true };
 		}
@@ -122,7 +94,7 @@ registerHooks({
 				...context,
 				conditions: ['ogygia-source', ...(context.conditions ?? [])]
 			});
-		const name = stub_name(specifier);
+		const name = stub_of(specifier, context.parentURL);
 		if (name === null) return next(specifier, context);
 		const native = new URL(`${name}.native.ts`, STUBS);
 		if (existsSync(native)) return { url: native.href, shortCircuit: true };

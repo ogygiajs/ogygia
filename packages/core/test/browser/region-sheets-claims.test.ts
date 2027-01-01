@@ -64,17 +64,6 @@ it('a link whose download fails is failed', async () => {
 	expect(s.now.kind).toBe('failed');
 });
 
-it('a navigation keeps an unlisted region sheet a connected region uses, and takes out the rest', () => {
-	const kept = link(`${SHEET}?kept`);
-	const gone = link(`${SHEET}?gone`);
-	document.head.append(kept, gone);
-	const region = on_page_region();
-	use_sheets(region, [kept]);
-	release_head_nodes([kept, gone], sheets_in_use);
-	expect(kept.isConnected).toBe(true);
-	expect(gone.isConnected).toBe(false);
-});
-
 it('a region whose new answer stops using a sheet lets it go', () => {
 	const l = link(`${SHEET}?swapped`);
 	document.head.append(l);

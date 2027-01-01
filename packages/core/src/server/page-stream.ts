@@ -3,6 +3,8 @@ import { noop, type Scope } from '@ogygia/machine';
 import { PAGE_DEFER_GLOBAL, PAGE_DEFER_KEY, PAGE_SETTLED_KEY } from '../page-defer.ts';
 import { escape_script_text } from '../escape.ts';
 import { warn } from '../messages/server.ts';
+import type { RequestFacts } from '../plugin/facts.ts';
+import { cut_render } from './personal-response.ts';
 
 /** How long a streamed promise waits before dev says so (`page_promise_pending`). Never a deadline:
  *  the wait ends when the promise settles or the request does (test/page-stream-request-owned.test.ts). */
@@ -288,7 +290,8 @@ export function stream_page_deferred(
 	deferred: Deferred[],
 	initial_next_id: number,
 	reducers?: Record<string, (v: unknown) => unknown>,
-	path = ''
+	path = '',
+	facts: RequestFacts | null = null
 ): Response {
 	const source = response.body;
 	if (!source) return response;
@@ -350,11 +353,15 @@ export function stream_page_deferred(
 					(error: unknown) => ({ ok: false as const, error })
 				);
 				const out = $await(owner.task(() => settled));
-				if (!out.ok) return push(id, false, out.error);
+				if (!out.ok) {
+					if (facts !== null) cut_render(facts, 'stream_card');
+					return push(id, false, out.error);
+				}
 				let staged: ReturnType<typeof stage_deferred>;
 				try {
 					staged = stage_deferred(out.value, next_id);
 				} catch (error) {
+					if (facts !== null) cut_render(facts, 'stream_card');
 					return push(id, false, error);
 				}
 				next_id = staged.next_id;

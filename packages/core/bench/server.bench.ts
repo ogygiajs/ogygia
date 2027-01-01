@@ -30,6 +30,7 @@ import {
 	set_server_regions
 } from '../test/_stubs/server.server-manifest.ts';
 import { set_request_event_stub } from '../test/_stubs/server.request-event.ts';
+import { set_page_keys } from '../test/_stubs/server.region-deps.ts';
 import type { Component } from 'svelte';
 import { kit_render_context } from '../src/server/kit-context.ts';
 import { render_region_html } from '../src/server/render-region-html.ts';
@@ -111,7 +112,7 @@ bench(
 					event.cookies.getAll();
 					request.headers.get('accept-language');
 					request.headers.get('host');
-					void event.locals.user;
+					const _user = event.locals.user;
 					open_reads()?.page();
 					return `<p>${vid ?? 'anon'}</p>`;
 				},
@@ -156,9 +157,9 @@ bench(
 			await event.fetch('https://elsewhere.example.org/y');
 			await event.fetch('http://[bad');
 			event.getClientAddress();
-			void event.platform.env.KEY;
+			const _key = event.platform.env.KEY;
 			event.platform.context.waitUntil();
-			void event.platform.region;
+			const _region = event.platform.region;
 			seen += request.headers.has('cookie') ? 1 : 0;
 			for (const [name] of request.headers) seen += name.length;
 			const copy = request.clone();
@@ -257,7 +258,9 @@ bench(
 					options: undefined,
 					server: {
 						lastBuild: p === 0 ? () => `run ${run}` : undefined,
-						invalidate: () => void answered++
+						invalidate: () => {
+							answered++;
+						}
 					}
 				});
 			start_app_plugins(entries, SIGNER);
@@ -454,6 +457,29 @@ bench(
 	(ctx) =>
 		remote_renders(ctx, () => render_region_html(RemoteWho, '/who.js', {}, false, REMOTE_READS), 1),
 	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+bench(
+	'remote call: a woken region whose own island reads page.data carries its keys, with one lookup',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => {
+				set_page_keys(['who']);
+				return render_region_html(RemoteWho, '/who.js', {}, true, REMOTE_READS).finally(() =>
+					set_page_keys(null)
+				);
+			},
+			1
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+bench(
+	'in-page render: a woken region asks nothing of its page for its own island',
+	(ctx) =>
+		remote_renders(ctx, () => render_region_html(RemoteWho, '/who.js', {}, true, REMOTE_READS), 0),
+	{ setup: () => remote_calls(20, false), scale: (_ctx, k) => remote_calls(20 * k, false) }
 );
 
 const RemoteCrumb = (($$renderer: { push(s: string): void }) => {

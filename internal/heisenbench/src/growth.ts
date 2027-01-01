@@ -1,12 +1,16 @@
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
-import { heisenbench_dir, link_heisenbench, REPO_ROOT } from './heisenbench.ts';
+import {
+	heisenbench_cli_file,
+	heisenbench_dir,
+	link_heisenbench,
+	REPO_ROOT
+} from './heisenbench.ts';
 
 /**
  * How the step count of each bench in `bench` whose name holds `filter` grows with its input, by
  * Heisenbench's `growth` command: bench name to its class (`linear`, `quadratic`, …). Finds
- * Heisenbench as a bench run does (`HEISENBENCH_DIR`, else the pinned checkout, fetched once under a
- * lock), so a test that calls it needs no bench script to have run first.
+ * Heisenbench as a bench run does (`HEISENBENCH_DIR`, else the installed package), so a test that
+ * calls it needs no bench script to have run first.
  */
 export function growth(bench: string, filter: string): Map<string, string> {
 	const dir = heisenbench_dir();
@@ -16,7 +20,7 @@ export function growth(bench: string, filter: string): Map<string, string> {
 		[
 			'--import',
 			'./internal/heisenbench/src/preload.ts',
-			join(dir, 'src', 'cli.ts'),
+			heisenbench_cli_file(dir),
 			'growth',
 			bench,
 			'--root',

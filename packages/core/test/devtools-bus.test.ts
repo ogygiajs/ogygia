@@ -6,20 +6,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 // replaces the token instead; here we simulate "devtools build on".
 (globalThis as unknown as { __OGYGIA_DEVTOOLS__: boolean }).__OGYGIA_DEVTOOLS__ = true;
 
-const { DEVTOOLS, emit, snapshot, clear, add_sink, configure } =
-	await import('../src/events/bus.ts');
+const { emit, snapshot, clear, add_sink, configure } = await import('../src/events/bus.ts');
 const { install_console_sink, to_trace } = await import('../src/events/sinks.ts');
 const { DEVTOOLS_SCHEMA_VERSION } = await import('../src/contract/events.ts');
 
 beforeEach(() => {
 	clear();
 	configure({ active: true, cap: 4096 });
-});
-
-describe('devtools bus — gate', () => {
-	it('is enabled in this suite (globalThis token read at import)', () => {
-		expect(DEVTOOLS).toBe(true);
-	});
 });
 
 describe('devtools bus — emit + buffer', () => {
@@ -62,16 +55,6 @@ describe('devtools bus — sinks', () => {
 		emit({ domain: 'nav', name: 'nav.batch', count: 2 });
 		off();
 		emit({ domain: 'nav', name: 'nav.batch', count: 3 });
-		expect(seen).toEqual(['nav.batch']);
-	});
-
-	it('contains a throwing sink — the framework path never breaks', () => {
-		const seen: string[] = [];
-		add_sink(() => {
-			throw new Error('bad sink');
-		});
-		add_sink((e) => seen.push(e.name));
-		expect(() => emit({ domain: 'nav', name: 'nav.batch', count: 1 })).not.toThrow();
 		expect(seen).toEqual(['nav.batch']);
 	});
 

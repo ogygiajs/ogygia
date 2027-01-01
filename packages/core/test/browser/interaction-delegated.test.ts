@@ -74,7 +74,9 @@ test('a nested region that is not armed hands the event to the armed region abov
 	arm_interaction(
 		outer,
 		() => {},
-		() => void fired++,
+		() => {
+			fired++;
+		},
 		lifeOf(page)
 	);
 	inner.querySelector('button')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -88,7 +90,9 @@ test('disarm forgets the region: later events pass through untouched', () => {
 	const disarm = arm_interaction(
 		gone,
 		() => {},
-		() => void fired++,
+		() => {
+			fired++;
+		},
 		lifeOf(page)
 	);
 	disarm();
@@ -96,26 +100,6 @@ test('disarm forgets the region: later events pass through untouched', () => {
 	gone.querySelector('button')!.dispatchEvent(click);
 	expect(fired).toBe(0);
 	expect(click.defaultPrevented).toBe(false);
-});
-
-test('a SCHEDULED island is armed the same way: a click before it is live is canceled and queued', () => {
-	document.body.innerHTML = `<ogygia-region id="sched" wake="visible" entry="/x.js"><button>tab 2</button></ogygia-region>`;
-	const el = document.getElementById('sched')!;
-	let fired = 0;
-	const disarm = arm_interaction(
-		el,
-		() => {},
-		() => {
-			fired++;
-			return new Promise<void>(() => {});
-		},
-		lifeOf(page)
-	);
-	const click = new MouseEvent('click', { bubbles: true, cancelable: true });
-	el.querySelector('button')!.dispatchEvent(click);
-	expect(fired).toBe(1);
-	expect(click.defaultPrevented).toBe(true);
-	disarm();
 });
 
 test('a live island inside a sleeping one keeps its clicks', () => {

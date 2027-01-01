@@ -8,6 +8,7 @@
 //   3. tab 1: back
 //
 // (Needs the app built for the simulator; skipped otherwise.)
+// Re-picked as seed 42 (it was 30) once a fork mixed its name into its parent's key (#2962).
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -19,7 +20,7 @@ const ready = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
 	existsSync(`${APP}${b}/server/index.js`)
 );
 
-const SEED = 30;
+const SEED = 42;
 const PLAN: Plan = {
 	actions: [
 		{ kind: 'open', path: '/hole-kit-rebuild' },

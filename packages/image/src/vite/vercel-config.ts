@@ -160,7 +160,6 @@ export function vercel_config_check(
 		},
 		closeBundle: {
 			order: 'post',
-			sequential: true,
 			handler() {
 				if (!encoder || !config?.build.ssr) return;
 				const file = path.resolve(OUTPUT_CONFIG);

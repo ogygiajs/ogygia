@@ -1,0 +1,82 @@
+---
+title: Defaults and bounds
+summary: 'Every default and fixed bound of @ogygia/postrender/defaults, with its value, the option that changes it, and why it is that number.'
+related:
+  - postrender/reference/options
+  - postrender/freshness
+---
+
+When you want to know why the store waits an hour, or stops at four renders, look here. Each number is a `const` in `@ogygia/postrender/defaults` with its reason beside it. A test names each one, so none of them can change without someone noticing.
+
+```ts
+import { DEFAULT_TTL_SEC, PREFIX_TAG_DEPTH } from '@ogygia/postrender/defaults';
+```
+
+## Freshness and renders
+
+| Constant | Value | Changed with | Why |
+| --- | --- | --- | --- |
+| `DEFAULT_TTL_SEC` | 3,600 | `fresh.ttl` | The staleness an app tolerates by default for content nothing evicts. Content sources evict is exact at any `ttl`. |
+| `TTL_MAX_SEC` | 31,536,000 | fixed | One year. It guards against typos. |
+| `DEFAULT_SWR_SEC` | 0 | `fresh.swr` | Stale-while-revalidate is opt-in. |
+| `DEFAULT_SIE_SEC` | 600 | `fresh.sie` | Ten minutes covers a failed deploy's rollback. |
+| `BACKGROUND_RENDERS` | 4 | `refreshConcurrency` | Refreshes and `warm` renders at once per process. Past it, the stale copy is served and no render runs. |
+| `STREAM_RENDERS_PER_KEY` | 4 | fixed | Renders of one page at once per process, so a hot page's expiry costs at most four renders. |
+| `REFRESH_LEASE_SEC` | 60 | fixed | It bounds cost. A slower refresh lets a second one start, which costs one more render and serves the same page. |
+| `CUT_TTL_SEC` | 60 | `cutTtl` | A copy whose optional tags were cut is no staler than a purged one. |
+| `DEFAULT_DEPLOY_DRAIN_MS` | 600,000 | `deployDrainMs` | The longest an old instance answers after a deploy. It's never below an edge's `settledMs`. |
+| `SNAPSHOT_MAX_LEAVES` | 10,000 | fixed | Bounds the previous build's snapshot for `warm` (about 10 MB). |
+| `DEFAULT_MEMORY_BYTES` | 67,108,864 | `backend` | `memory()`'s default cap, 64 MiB. |
+| `DEFAULT_APP_NAME` | `'app'` | `name` | Valid in the tag alphabet. |
+
+## Edges
+
+| Constant | Value | Why |
+| --- | --- | --- |
+| `CLOUDFLARE_MAX_WALK` | 6 | Every read of a page and its holes fits the request budget. |
+| `CLOUDFLARE_MAX_INCLUDES` | 4 | Holes stitched in the Worker; a fifth keeps its fallback. |
+| `CLOUDFLARE_REQUEST_BUDGET` | 50 | Cache API calls and fetches per request. It's the Free plan's limit, so it holds on every plan. |
+| `CLOUDFLARE_BUDGET_RESERVE` | 1 | Kept for the page's own fetch to origin. |
+| `CLOUDFLARE_MAX_FILL_MS` | 30,000 | A fill stops reading after this and stores nothing, so no fill runs longer. |
+| `CLOUDFRONT_MAX_WALK` | 4 | Each step is one KeyValueStore read, within the function's 10 KB. |
+| `CLOUDFRONT_MINTS` | `false` | The function doesn't mint `og-vid` until the release checklist confirms viewer-response sees the request's header. |
+| `AKAMAI_SUBREQUESTS` | basic 2, dynamic 4, enterprise 10 | Sub-requests per handler by resource tier. Each step of the lookup is one. |
+| `AKAMAI_GRANT_FIELD` | `'edge-control'` | The one header Akamai documents for both lifetime precedence and `dca=esi`. |
+| `MAX_KEY_CHARS` | 1,000 | Akamai caps a variable's name and value at 1,024; one length rule for every tier. |
+| `PREFIX_TAG_DEPTH` | 3 | Path segments that become `og.p.` prefix tags. |
+| `FRESH_COOKIE_MAX` | 8 | Resources `og-fresh` names at once. |
+| `FRESH_COOKIE_SLACK_SEC` | 5 | Slack on `og-fresh`'s lifetime past the purge latency. |
+| `KVS_HEADROOM_BYTES` | 81,920 | KeyValueStore puts stop this far below 5 MB, so deletes and the pointer always fit. |
+| `EDGE_CERT_WARN_DAYS` | 30 | The store warns when a pinned certificate expires within a month. |
+| `CHECK_INTERVAL_MS` | 21,600,000 | Each target's `check()` runs again every six hours. |
+
+`settledMs` is an edge's longest fill plus the backend's lag. The store computes it where it's used, and you can't set it.
+
+## Retries
+
+| Constant | Attempts | Backoff | Deadline |
+| --- | --- | --- | --- |
+| `PURGE_POLICY` | 8 | 1 s, 5 s, 30 s | 10 minutes |
+| `PUBLISH_POLICY` | 6 | 0.5 s, 2 s, 8 s | 2 minutes |
+| `REGION_POLICY` | 6 | 0.5 s, 2 s, 8 s | 2 minutes |
+
+Each one adds 20% jitter. `PUBLISH_LEASE_SEC` (180) outlasts a publish's deadline, and `PUBLISH_ATTEMPT_MS` (15,000) caps one KeyValueStore batch call.
+
+## Views
+
+| Constant | Value | Why |
+| --- | --- | --- |
+| `LOG_RECORD_BYTES` | Cloudflare 2,000, CloudFront 800, Akamai 1,000 | Each CDN's cap on the field a record rides in. |
+| `LOG_UA_CHARS` | 256 | A record clips the user agent first. |
+| `LOG_PATH_CHARS` | 1,024 | A longer path is cut to this length, and the record is marked truncated (`t=1`). |
+| `LOG_GAP_MIN_RATIO` | 0.99 | Below it, the log stream is losing records. |
+| `LOG_GAP_WINDOW_MS` | 900,000 | Logs arrive minutes late, and fifteen minutes hold enough misses to measure. |
+| `LOG_GAP_MAX_RIDS` | 100,000 | The most proved misses the window remembers. |
+| `CLOUDFRONT_LOG_FIELDS` | `timestamp`, `cs-host`, `cs-uri-stem`, `sc-status`, `cs-user-agent`, `x-edge-result-type` | The real-time log fields the receiver reads, in order. |
+
+## Messages
+
+| Constant | Value | Why |
+| --- | --- | --- |
+| `SAY_MAX` | 500 | Distinct once-per-key messages a process logs before [`postrender_say_saturated`](/e/postrender_say_saturated). |
+| `UNPROVEN_SAY_INTERVAL_MS` | 60,000 | `postrender_edge_unproven` repeats at most once a minute. |

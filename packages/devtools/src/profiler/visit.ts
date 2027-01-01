@@ -220,6 +220,9 @@ export interface Visit {
 		hole?: string;
 		runtime?: boolean;
 	}[];
+	/** every content-named file the browser fetched again, not only the names `refetched` keeps:
+	 *  how many were revalidated, how many came down whole, and those downloads' bytes */
+	refetched_total?: { revalidated: number; downloaded: number; bytes: number };
 	/** the slowest interaction (INP's), by phase, with the scripts of the long frames around it */
 	interaction?: PageInteraction;
 	/** the in-app navigations (router body swaps): start, page fetched, styles in, swap committed */
@@ -763,6 +766,18 @@ export function parse_visit(page: unknown, raw: unknown): Visit | null {
 		});
 	}
 	if (refetched.length) visit.refetched = refetched;
+	const rt = v.refetched_total as Record<string, unknown> | undefined;
+	const rt_counts = [rt?.revalidated, rt?.downloaded, rt?.bytes];
+	let rt_whole = true;
+	for (const [i, n] of rt_counts.entries())
+		if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > (i === 2 ? 1e12 : 1e6))
+			rt_whole = false;
+	if (rt_whole)
+		visit.refetched_total = {
+			revalidated: rt_counts[0] as number,
+			downloaded: rt_counts[1] as number,
+			bytes: rt_counts[2] as number
+		};
 	const navs: PageNav[] = [];
 	for (const n of list(v, 'navs')) {
 		const to = str(n?.to, 300);
@@ -968,6 +983,7 @@ export function merge_visits(a: Visit, b: Visit): Visit {
 		for (const y of ys) m.set(key(y), y);
 		return [...m.values()].slice(0, LIST_MAX[name]);
 	};
+	const refetched_from = b.refetched || b.refetched_total ? b : a;
 	let totals: Pick<Visit, 'resource_totals' | 'resources_all'> = {};
 	if ((b.resources_all ?? 0) >= (a.resources_all ?? 0)) {
 		if (b.resource_totals)
@@ -1048,7 +1064,8 @@ export function merge_visits(a: Visit, b: Visit): Visit {
 					)
 				}
 			: {}),
-		...((b.refetched ?? a.refetched) ? { refetched: b.refetched ?? a.refetched } : {}),
+		...(refetched_from.refetched ? { refetched: refetched_from.refetched } : {}),
+		...(refetched_from.refetched_total ? { refetched_total: refetched_from.refetched_total } : {}),
 		...(a.navs || b.navs
 			? { navs: by('navs', a.navs ?? [], b.navs ?? [], (n) => `${n.t}|${n.to}`) }
 			: {}),

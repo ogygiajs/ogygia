@@ -1,5 +1,5 @@
 // AN ISLAND'S HEAD CONTENT STANDS WHERE THE SERVER WROTE IT (#1107). On a csr=false page each
-// island's <svelte:head> renders fresh when it wakes (hydrate-core.ts
+// island's <svelte:head> renders fresh when it wakes (head-copies.ts
 // `neutralize_head_hydration_markers`), and the page's server copy is retired (runtime/session.ts).
 // Islands wake in any order (`load` vs `idle`, which module came first, what was cached), so the
 // fresh copies must take the server copy's place in <head>: where two head styles set one property,
@@ -12,10 +12,8 @@ import { link_boot } from '../../src/runtime/boot-link.ts';
 import { boot_link, init } from '../../src/runtime/lazy-link.ts';
 import { L_RUNTIME_SESSION } from '../../src/runtime/boot-link-index.ts';
 import { load_devalue } from '../../src/runtime/devalue-lane.ts';
-import {
-	hydrate_island,
-	neutralize_head_hydration_markers
-} from '../../src/runtime/hydrate-core.ts';
+import { hydrate_island } from '../../src/runtime/hydrate-core.ts';
+import { neutralize_head_hydration_markers } from '../../src/runtime/head-copies.ts';
 import { RuntimeSession } from '../../src/runtime/session.ts';
 import { mark_head, record_island_head } from '../../src/runtime/head-copies.ts';
 import HeadStyle from './fixtures/HeadStyle.svelte';
@@ -30,6 +28,7 @@ beforeAll(async () => {
 
 test("islands' head tags keep the server order when the islands wake in the other order", () => {
 	document.head.innerHTML = `<meta charset="utf-8"><title>page</title>${decode('head_style_head_b64')}<meta name="after" content="x">`;
+	neutralize_head_hydration_markers();
 	boot_link()[L_RUNTIME_SESSION].adopt_document_head();
 	document.body.innerHTML = decode('head_style_body_b64');
 	const order = () =>
@@ -50,7 +49,6 @@ test("islands' head tags keep the server order when the islands wake in the othe
 
 test("a style written over several lines in an island's head is one copy once the island wakes (#1122)", () => {
 	document.head.innerHTML = `<meta charset="utf-8"><title>page</title>${decode('head_style_head_b64')}<meta name="after" content="x">`;
-	// (the first hydrate in this file already ran it, once per document; this head is a fresh page's)
 	neutralize_head_hydration_markers();
 	boot_link()[L_RUNTIME_SESSION].adopt_document_head();
 	document.body.innerHTML = decode('head_style_body_b64');

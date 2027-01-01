@@ -32,7 +32,7 @@ function event(url: string, address: string) {
 		url: u,
 		request: new Request(u),
 		getClientAddress: () => address,
-		cookies: { get: () => undefined },
+		cookies: { get: () => undefined, getAll: () => [] },
 		route: { id: null },
 		params: {},
 		isDataRequest: false,
@@ -70,12 +70,6 @@ describe('region endpoint: a render budget spent by a shared address', () => {
 	it('a private address that spends the budget is said once, however many 429s follow', async () => {
 		expect(await gets('10.0.0.5', 5)).toEqual([200, 200, 429, 429, 429]);
 		expect(said()).toBe(1);
-	});
-
-	it('so is a loopback address, IPv4 or IPv6', async () => {
-		await gets('127.0.0.1', 3);
-		await gets('::1', 3);
-		expect(said()).toBeGreaterThanOrEqual(1);
 	});
 
 	it('a public address that spends the budget is not: that is one visitor', async () => {

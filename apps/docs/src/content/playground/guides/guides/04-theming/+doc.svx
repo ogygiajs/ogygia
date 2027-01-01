@@ -41,18 +41,18 @@ Tokens are declared on `:root` and consumed everywhere. Components never hard-co
 
 You rarely touch more than a handful. These are the ones worth knowing.
 
-| Token               | Controls                               |
-| ------------------- | -------------------------------------- |
-| `--og-bg`           | The page background.                   |
-| `--og-bg-subtle`    | Cards, code blocks, and inset panels.  |
-| `--og-line`         | Borders and dividers.                  |
-| `--og-text`         | Body text color.                       |
-| `--og-text-muted`   | Secondary text and captions.           |
-| `--og-accent`       | Links, active states, and focus rings. |
-| `--og-accent-hover` | The accent's hover shade.              |
-| `--og-radius`       | The default corner radius.             |
+| Token | Controls |
+| --- | --- |
+| `--og-bg` | The page background. |
+| `--og-bg-subtle` | Cards, code blocks, and inset panels. |
+| `--og-line` | Borders and dividers. |
+| `--og-text` | Body text color. |
+| `--og-text-muted` | Secondary text and captions. |
+| `--og-accent` | Links, active states, and focus rings. |
+| `--og-accent-hover` | The accent's hover shade. |
+| `--og-radius` | The default corner radius. |
 
-> **One accent to rule them all.** Most rebrands are a single line: change `--og-accent`. Links, buttons, active sidebar items, and focus outlines all read it, so they recolor together.
+> *One accent to rule them all.* Most rebrands are a single line: change `--og-accent`. Links, buttons, active sidebar items, and focus outlines all read it, so they recolor together.
 
 ## Light and dark
 
@@ -98,7 +98,7 @@ You can also force a mode by stamping an attribute on the root, which is how a t
 
 The Palette below is a live island. Drag the accent slider and watch the demo recolor in real time — it writes straight to `--og-accent`, so the change ripples through everything downstream.
 
-<Palette />
+<Palette/>
 
 Here is how it is dropped into the page:
 
@@ -141,9 +141,9 @@ Everything inside `.callout-warning` now reads the amber accent while the rest o
 
 ## Best practices
 
-- **Never hard-code a color in a component.** Read a token so overrides reach it.
-- **Theme with the accent first.** It carries most of the brand.
-- **Style both modes.** Pair every light value with a dark one, or use `prefers-color-scheme`.
-- **Scope locally when you need variety.** Override tokens on a container instead of adding new ones.
+- *Never hard-code a color in a component.* Read a token so overrides reach it.
+- *Theme with the accent first.* It carries most of the brand.
+- *Style both modes.* Pair every light value with a dark one, or use `prefers-color-scheme`.
+- *Scope locally when you need variety.* Override tokens on a container instead of adding new ones.
 
 See the tokens exercised across every element on the [kitchen sink](../showcase/kitchen-sink) page.

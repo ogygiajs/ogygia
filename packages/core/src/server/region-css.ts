@@ -12,6 +12,7 @@
 import { region_css_inline } from 'ogygia:server';
 import { escape_attr as attr } from '../escape.ts';
 import { OG_OWNER, OGYGIA_REGION_CSS } from '../wire-markup.ts';
+import { note_inline_style } from './inline-styles.ts';
 
 /**
  * @param href the handoff's public href (the `islandCss()` value — the inline lookup key)
@@ -21,7 +22,10 @@ import { OG_OWNER, OGYGIA_REGION_CSS } from '../wire-markup.ts';
 export function region_css_tag(href: string, resolved: string, owner = ''): string {
 	const own = head_owner_attr(owner);
 	const text = region_css_inline(href);
-	if (text !== null) return `<style ${OGYGIA_REGION_CSS}="${attr(resolved)}"${own}>${text}</style>`;
+	if (text !== null) {
+		note_inline_style(href, text);
+		return `<style ${OGYGIA_REGION_CSS}="${attr(resolved)}"${own}>${text}</style>`;
+	}
 	// DEV: the href is the island's module (Vite serves component CSS only inside it; the runtime
 	// imports it for its styles). As a stylesheet link the browser fetched the JS a second time as
 	// CSS — an empty sheet, and an error per island in engines that are strict about the MIME type.

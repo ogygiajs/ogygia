@@ -19,7 +19,7 @@ The quickest loop is to fix, then profile again against the report you started f
 
 When this server (or its [store](/docs/devtools/profiler/storage)) holds an earlier profile of the same page, the report opens with what changed: "−68.6 ms since your last profile (163 → 94.4 ms), mostly: the `Promise.all` at `+page.server.ts:24`, −67.1 ms". That's the [line-by-line comparison](#compare-two-reports-line-by-line) cut to three rows: the change in render time and the rows that really moved.
 
-- It says **no real change** when the render moved by less than the spread between its own runs.
+- It says *no real change* when the render moved by less than the spread between its own runs.
 - It warns instead when the order of the runs skews the result: the earlier profile kept 8 MB or more alive on every render, so the later one ran on a fuller heap.
 - When patterns went away, it compares what they promised with how far the render moved.
 - When both profiles weighed the page, it adds how the JS at start moved and which files caused it ("JS at start 180 KB → 222 KB; new: the editor's chunk 42 KB"), including a file that moved between start and later loading, which usually means an island's `wake` changed.
@@ -30,11 +30,11 @@ The JSON from `POST /page?format=json` carries the same thing as `since`.
 
 ## Report history {#compare-two-reports-and-history}
 
-Every page profile of a page joins that page's history. The dashboard's **Pages over time** draws the medians and scores over time and marks any jump, and each report links to **compare with the previous run**.
+Every page profile of a page joins that page's history. The dashboard's *Pages over time* draws the medians and scores over time and marks any jump, and each report links to *compare with the previous run*.
 
 The compare page (`/__profiler/compare/<a>/<b>`) puts any two reports side by side: summary changes, phases, every component and function sorted by the size of its change, and the findings that appeared or went away. A positive change is red, meaning the second report is slower. When the server no longer holds one of them, the page compares from your browser's kept copies.
 
-It also compares the **paths to fix**: each path by its owner and file, its cost in each report, the functions on it, and whether it's new or gone. A path that appears in the second report with its whole cost names the regression in one line, and a path whose cost doubled while its function list grew by one tells you which function did it.
+It also compares the *paths to fix*: each path by its owner and file, its cost in each report, the functions on it, and whether it's new or gone. A path that appears in the second report with its whole cost names the regression in one line, and a path whose cost doubled while its function list grew by one tells you which function did it.
 
 ## Line-by-line comparison {#compare-two-reports-line-by-line}
 
@@ -42,7 +42,7 @@ The comparison lists which slow patterns a change fixed or introduced, and the e
 
 Every CPU, GC, allocation, component, function and path number is per render, so a 3-render report and a 10-render report of the same code read the same.
 
-**Where one render's time moved** lists the rows of the two [line-level breakdowns](/docs/devtools/profiler/timeline#where-one-render-went-down-to-the-line) that changed, keeping only the deepest row of each chain. A row with a low–high range over renders on both sides counts as moved only when the ranges don't overlap. When the render itself took the same time (within its runs' spread), a CPU row's change is marked **shifted**, because V8 inlines differently from run to run and can charge the same time to another function: `newestReview −55 ms` beside `load:96 +62 ms` is one swap, not two changes. Waits keep their verdict. A row missing on one side next to an **N more** row is taken at the fold's size and never called fixed.
+*Where one render's time moved* lists the rows of the two [line-level breakdowns](/docs/devtools/profiler/timeline#where-one-render-went-down-to-the-line) that changed, keeping only the deepest row of each chain. A row with a low–high range over renders on both sides counts as moved only when the ranges don't overlap. When the render itself took the same time (within its runs' spread), a CPU row's change is marked *shifted*, because V8 inlines differently from run to run and can charge the same time to another function: `newestReview −55 ms` beside `load:96 +62 ms` is one swap, not two changes. Waits keep their verdict. A row missing on one side next to an *N more* row is taken at the fold's size and never called fixed.
 
 When both reports ran on one server and the earlier kept 8 MB or more alive per render, the page warns that the run order changes the result. Restart the server between the two.
 
@@ -56,13 +56,13 @@ When the render gained much less than expected, the time most likely moved somew
 
 ## Site-wide fixes {#fix-once-faster-on-every-page}
 
-A slow line in a shared helper (a price formatter, an i18n lookup) shows up in the report of every page that calls it, and the dashboard adds these up. From the latest report of each page this server profiled, **Fix once, faster on every page** lists the lines two or more pages share (up to 8) and what fixing each gives back per render, per page and in total: "`catalog.ts:34`, a key found by walking every entry: /deals ~49 ms, /search ~18 ms, ~67 ms in all". A pattern's saving is split over its lines by what each cost. Keeping answers and caching a whole page are per-page decisions, so they're left out.
+A slow line in a shared helper (a price formatter, an i18n lookup) shows up in the report of every page that calls it, and the dashboard adds these up. From the latest report of each page this server profiled, *Fix once, faster on every page* lists the lines two or more pages share (up to 8) and what fixing each gives back per render, per page and in total: "`catalog.ts:34`, a key found by walking every entry: /deals \~49 ms, /search \~18 ms, \~67 ms in all". A pattern's saving is split over its lines by what each cost. Keeping answers and caching a whole page are per-page decisions, so they're left out.
 
 A report's JSON carries the same list for that page as `shared` (up to 5), so an agent fixing one page knows which fix pays off twice.
 
 ## Site view {#the-whole-site-the-request-cloud-and-the-layer-cake}
 
-`/__profiler/site` (**Whole site**) draws every request as a dot, time across and duration up on a log scale, coloured by route, with caught requests marked. Drag across a range and the hot functions from the [always-on sampling](/docs/devtools/profiler/recording#always-on-sampling) windows inside it appear, which turns "why are 3 percent of product pages slow?" into a selection.
+`/__profiler/site` (*Whole site*) draws every request as a dot, time across and duration up on a log scale, coloured by route, with caught requests marked. Drag across a range and the hot functions from the [always-on sampling](/docs/devtools/profiler/recording#always-on-sampling) windows inside it appear, which turns "why are 3 percent of product pages slow?" into a selection.
 
 Below it is the layer cake: for each route, the sum of its requests split into CPU, waiting on calls and everything else, sorted by total, with the count, p50 and p95.
 
@@ -70,6 +70,6 @@ On a long-lived host these come from the instance's own memory. On a short-lived
 
 ## Hole statistics {#holes-on-this-server}
 
-The dashboard's **Holes on this server** lists every hole the server answered since it started: requests, cache hits, failed renders, the mean render time, the mean wait for a render slot (with the worst in brackets), and each hole's share of the time the slots were held. A server process renders 4 holes at a time, and a render holds its slot through its awaits, so a hole waiting on slow data keeps the next hole, for any visitor, in line. When holes had to wait, a line above the table says how many, for how long, and which holes held the slots: the first place to look.
+The dashboard's *Holes on this server* lists every hole the server answered since it started: requests, cache hits, failed renders, the mean render time, the mean wait for a render slot (with the worst in brackets), and each hole's share of the time the slots were held. A server process renders 4 holes at a time, and a render holds its slot through its awaits, so a hole waiting on slow data keeps the next hole, for any visitor, in line. When holes had to wait, a line above the table says how many, for how long, and which holes held the slots: the first place to look.
 
 On a host that runs one request per instance (AWS Lambda), nothing waits for a slot, but the table still shows each hole's render and cache figures.

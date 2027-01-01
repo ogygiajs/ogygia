@@ -61,7 +61,7 @@ function has_attribute(el: Node, name: string): boolean {
 
 const insert = (pos: number, text: string): Edit => ({ start: pos, end: pos, text });
 
-const RANGE_OPEN = `((s) => s && '<!--${HTML_RANGE_MARK}-->' + s)(String((`;
+const RANGE_OPEN = `((s) => s && '<!--${HTML_RANGE_MARK}-->' + s)(globalThis.String((`;
 const RANGE_CLOSE = `) ?? ''))`;
 
 const CHILD_KEYS = [

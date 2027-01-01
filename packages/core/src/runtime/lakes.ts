@@ -1,7 +1,7 @@
 import { on_schedule, TRIGGER_MISSING } from '../contract/trigger.ts';
 import { say_trigger } from './schedule-said.ts';
 import { clock } from '@ogygia/machine';
-import { createRun, type RunOf } from '@ogygia/machine';
+import type { RunOf } from '@ogygia/machine';
 import { lru, type Lru } from '@ogygia/machine';
 import {
 	FROZEN_SELECTOR,
@@ -17,6 +17,7 @@ import { runtime_session, type PageVisit, type RuntimeSession } from './session.
 import type { ScheduleArms } from '../contract/trigger.ts';
 import { warn } from '../messages/core.ts';
 import { OG_LAKE } from '../wire-markup.ts';
+import { frameAddress } from '../frame.ts';
 import { note_lake_restore } from './rules.ts';
 
 /** A lake an island's hydrate adopts in place, held by its key to find it again after. */
@@ -26,10 +27,9 @@ export type HeldLake = {
 };
 
 /** Region schedule hooks lakes need without importing the custom element: a schedule's arms (null
- *  where the build left one out, contract/trigger.ts `ScheduleArms`), a revalidation, a wake. */
+ *  where the build left one out, contract/trigger.ts `ScheduleArms`) and a revalidation. */
 export type LakeArm = ScheduleArms & {
 	fetch_revalidate: () => void;
-	wake_children: () => void;
 };
 
 const LAKE_CACHE_MAX = 64;
@@ -106,45 +106,45 @@ export class LakeState {
 
 	#lake(el: Element): LakeMachine {
 		let m = this.#lakes.get(el);
-		if (m === undefined) this.#lakes.set(el, (m = createRun(LAKE)));
+		if (m === undefined) this.#lakes.set(el, (m = $machine.$run(LAKE)));
 		return m;
 	}
 
 	/** May the regions authored in this lake run (its content is in, or it never gets any)? */
 	lake_settled(el: Element): boolean {
 		const m = this.#lakes.get(el);
-		const kind = m?.kind;
+		const kind = m?.$kind;
 		return kind === 'settled' || kind === 'settling';
 	}
 
 	/** The lake's content is in now (put back by its host, swapped in by a navigation, there as it
-	 *  stands, or kept after a refresh failed for good): every region in it runs. Ones that waited came
-	 *  back with the content (moved, they reconnect) or are woken by the caller. */
+	 *  stands, or kept after a refresh failed): every region in it runs. Ones that waited came back
+	 *  with the content (moved, they reconnect) or are woken by the caller. */
 	settle_lake(el: Element): void {
 		const m = this.#lake(el);
-		if (m.kind !== 'settled') m.go('settled');
+		if (m.$kind !== 'settled') m.$go('settled');
 	}
 
 	/** A refresh's answer is in hand, its swap not done: the regions that connect from now on run (they
 	 *  come with the swap), and the ones that waited are woken by {@link wake_lake} after it. */
 	settle_lake_before_swap(el: Element): void {
 		const m = this.#lake(el);
-		if (m.kind === 'open') m.go('settled');
-		else if (m.kind === 'waited') m.go('settling');
+		if (m.$kind === 'open') m.$go('settled');
+		else if (m.$kind === 'waited') m.$go('settling');
 	}
 
 	/** A region in an unsettled lake waits on it: `true` when it must (the lake is not settled). */
 	wait_on_lake(el: Element): boolean {
 		const m = this.#lake(el);
-		if (m.kind === 'open') m.go('waited');
-		return m.kind === 'waited';
+		if (m.$kind === 'open') m.$go('waited');
+		return m.$kind === 'waited';
 	}
 
 	/** After the lake's swap: `true` when regions waited on it and are to be woken now. */
 	wake_lake(el: Element): boolean {
 		const m = this.#lakes.get(el);
-		if (m === undefined || (m.kind !== 'settling' && m.kind !== 'waited')) return false;
-		m.go('settled');
+		if (m === undefined || (m.$kind !== 'settling' && m.$kind !== 'waited')) return false;
+		m.$go('settled');
 		return true;
 	}
 
@@ -186,9 +186,10 @@ export function hold(parent: Element): HeldLake[] {
 	return hosted_lakes_of(parent).map((lake) => ({ id: lake_key(lake), lake }));
 }
 
-/** After the hydrate: each lake `parent` holds now is settled and remembered, and the regions that
- *  waited on it run. A lake the hydrate created fresh (Svelte threw the server DOM away) takes the
- *  content of the one it held under that key. */
+/** After the hydrate: each lake `parent` holds now is settled, and the regions that waited on it run
+ *  (its kept copy was taken when it first connected, {@link on_frozen_connect}). A lake the hydrate
+ *  created fresh (Svelte threw the server DOM away) takes the content of the one it held under that
+ *  key. */
 export function release(parent: Element, held: HeldLake[]): void {
 	const by_key = new Map(held.map((h) => [h.id, h.lake]));
 	let found = 0;
@@ -205,11 +206,6 @@ export function release(parent: Element, held: HeldLake[]): void {
 			if (endpoint && !lake.getAttribute('endpoint')) lake.setAttribute('endpoint', endpoint);
 			while (was.firstChild) lake.appendChild(was.firstChild);
 		}
-		remember(lake, id, {
-			endpoint: lake.getAttribute('endpoint') || '',
-			when: lake.getAttribute('when') || 'load',
-			maxAgeMs: region_max_age_ms(lake)
-		});
 		if (!moved)
 			for (const r of lake.querySelectorAll('ogygia-region'))
 				(r as HTMLElement & { connectedCallback?(): void }).connectedCallback?.();
@@ -261,16 +257,15 @@ export function on_frozen_connect(el: HTMLElement, arm: LakeArm): boolean {
 		) {
 			warn('live_region_no_host', { id: el.getAttribute('entry') || id });
 		}
+		if (!region_is_vacant(el))
+			remember(el, id, {
+				endpoint: el.getAttribute('endpoint') || '',
+				when: el.getAttribute('when') || 'load',
+				maxAgeMs: region_max_age_ms(el)
+			});
 		if (unhosted(el)) {
 			lake_state.settle_lake(el);
-			if (!region_is_vacant(el)) {
-				remember(el, id, {
-					endpoint: el.getAttribute('endpoint') || '',
-					when: el.getAttribute('when') || 'load',
-					maxAgeMs: region_max_age_ms(el)
-				});
-				lake_state.initialized_lakes.add(id);
-			}
+			if (!region_is_vacant(el)) lake_state.initialized_lakes.add(id);
 		}
 		return true;
 	}
@@ -309,15 +304,11 @@ export function on_frozen_connect(el: HTMLElement, arm: LakeArm): boolean {
 				return true;
 			}
 
-			if (policy === 'cache') {
-				lake_state.settle_lake(el);
-				el.appendChild(cached.frag.cloneNode(true));
-				return true;
-			}
+			const refreshes = policy === 'swr' && !!cached.endpoint;
+			if (!refreshes) lake_state.settle_lake(el);
 			el.appendChild(cached.frag.cloneNode(true));
+			if (policy === 'cache') return true;
 			if (!cached.endpoint) {
-				lake_state.settle_lake(el);
-				arm.wake_children();
 				if (import.meta.env.DEV) {
 					warn('live_region_no_endpoint', { id: el.getAttribute('entry') || id });
 				}
@@ -337,8 +328,9 @@ export function on_frozen_connect(el: HTMLElement, arm: LakeArm): boolean {
 /**
  * A region authored in an unsettled lake waits on it (session.ts `LAKE`: `waited`). The lake's
  * settling wakes the ones that waited, on every path it settles by: a refresh that MORPHS its
- * children in place reconnects none of them (a vacant swr remount's cached copy, refreshed), so
- * nothing else would.
+ * children in place reconnects none of them (a vacant swr remount's kept copy, refreshed), so
+ * nothing else would. A refresh that fails, even once, settles the lake on that copy
+ * ({@link after_refresh_failed}).
  */
 export function wait_for_boundary(_el: HTMLElement, boundary: Element | null): boolean {
 	return !!boundary && is_frozen(boundary) && lake_state.wait_on_lake(boundary);
@@ -348,23 +340,25 @@ export function mark_frozen_settled(region: HTMLElement): void {
 	if (is_frozen(region)) lake_state.settle_lake_before_swap(region);
 }
 
+/**
+ * After a lake's swap: the regions that waited on it wake, and `kept`, a copy of the refresh's answer
+ * taken before the swap (`null` when the answer kept what the lake shows), becomes the copy its next
+ * remount paints. The live lake is never copied: an island that woke on the copy it showed before
+ * keeps its own markup, props and state through the morph, and is not server HTML.
+ */
 export function after_html_swap(
 	region: HTMLElement,
-	opts: { revalidate?: boolean },
+	kept: Node | null,
 	wake_children: () => void
 ): void {
 	if (!is_frozen(region)) return;
 	if (lake_state.wake_lake(region)) wake_children();
-	if (!opts.revalidate) return;
+	if (kept === null) return;
 	const id = lake_key(region);
 	if (!id) return;
-	const cached = document.createDocumentFragment();
-	for (const child of Array.from(region.childNodes)) {
-		cached.appendChild(child.cloneNode(true));
-	}
 	const prev = lake_state.lake_cache.peek(id);
 	lake_state.lake_cache.set(id, {
-		frag: cached,
+		frag: kept,
 		endpoint: region.getAttribute('endpoint') || prev?.endpoint || '',
 		when: region.getAttribute('when') || prev?.when || 'load',
 		cachedAt: clock.mono(),
@@ -372,13 +366,41 @@ export function after_html_swap(
 	});
 }
 
-export function after_fetch_exhausted(
-	region: HTMLElement,
-	opts: { revalidate?: boolean },
-	wake_children: () => void
-): void {
-	if (opts.revalidate && is_frozen(region) && region.isConnected) {
-		lake_state.settle_lake(region);
-		wake_children();
+/**
+ * A lake's refresh failed (a try that may yet be retried, or one that cannot be asked): the lake
+ * settles on what it shows, and the regions that waited on it wake now, not when the network comes
+ * back or the tries run out. A refresh that lands later morphs them. Only regions that waited are
+ * woken, so none is connected twice.
+ */
+export function after_refresh_failed(region: HTMLElement, wake_children: () => void): void {
+	if (!is_frozen(region) || !region.isConnected) return;
+	const waited = lake_state.wake_lake(region);
+	lake_state.settle_lake(region);
+	if (waited) wake_children();
+}
+
+/** A region whose answer a lake's kept copy may hold: a lake, or a region inside one (a lake that
+ *  never repaints keeps no copy, so what it would be given goes unused). */
+export function keeps_copy(region: Element): boolean {
+	return is_frozen(region) || region.parentElement?.closest(FROZEN_SELECTOR) != null;
+}
+
+/**
+ * A hole's answer (`answer`, a copy of it as the server sent it, for `address`) goes into the kept
+ * copy of every lake around the hole, in that hole's place. A copy is server HTML, so it holds the
+ * hole's fallback until then: the lake's refresh never enters a hole that has its answer, and a
+ * remount after the frame store let the frame go would paint the fallback.
+ */
+export function keep_hole_answer(hole: Element, address: string, answer: Node): void {
+	for (
+		let lake = hole.parentElement?.closest(FROZEN_SELECTOR);
+		lake;
+		lake = lake.parentElement?.closest(FROZEN_SELECTOR)
+	) {
+		const kept = lake_state.lake_cache.peek(lake_key(lake));
+		if (!kept) continue;
+		for (const at of (kept.frag as ParentNode).querySelectorAll('ogygia-region[endpoint]'))
+			if (frameAddress(at.getAttribute('endpoint')!) === address)
+				at.replaceChildren(answer.cloneNode(true));
 	}
 }

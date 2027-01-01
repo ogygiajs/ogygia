@@ -1,0 +1,26 @@
+ScopeHolds, with the planted bug release_late: an early release does not let go: what it releases stays held until the close
+It breaks ReleasedAtOnce.
+
+1. It starts.
+     phase = "none"
+     aborted = FALSE
+     thrown = {}
+     throwing = <<FALSE, FALSE, FALSE>>
+     cleanup = "held"
+     list = <<>>
+     errs = {}
+     threw = {}
+     act = <<"none", 0>>
+     worked = <<FALSE, FALSE>>
+     task = <<"none", "none">>
+     closed = FALSE
+     frees = <<0, 0, 0>>
+     hold = <<"none", "none", "none">>
+2. App gives.
+     act: <<"none", 0>>
+       -> <<"give", 1>>
+     hold: <<"none", "none", "none">>
+       -> <<"live", "none", "none">>
+3. App releases.
+     act: <<"give", 1>>
+       -> <<"release", 1>>

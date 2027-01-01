@@ -519,7 +519,6 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		},
 		writeBundle: {
 			order: 'post',
-			sequential: true,
 			async handler(out) {
 				if (!paths || !config || !server_build(this)) return;
 				const bundle = bundles.get(out) ?? last;

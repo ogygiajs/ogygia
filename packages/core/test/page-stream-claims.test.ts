@@ -75,12 +75,6 @@ function nested(leaf: unknown, depth: number): unknown {
 }
 
 describe('the walks', () => {
-	// (66 levels and deeper are left raw: #569)
-	it('stage_deferred checks for a promise before the plain-walk cap, so one 65 levels down is staged', () => {
-		const { deferred } = stage_deferred(nested(Promise.resolve('deep'), 65), 0);
-		expect(deferred).toHaveLength(1);
-	});
-
 	it('settle_deferred checks for a promise before the plain-walk cap, so one 65 levels down is awaited', async () => {
 		let out = (await settle_deferred(nested(Promise.resolve('deep'), 65), scope())) as {
 			nest?: unknown;

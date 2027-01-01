@@ -1,19 +1,19 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
-import { machine } from '@ogygia/machine';
 import { OgygiaError, warn } from '../messages/server.ts';
 import { request_scope } from '../plugin/request-scope.ts';
 
-const DEV_CHECKS =
+const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
-const CARRY = machine<{ recording: {}; sent: {} }>()({
+const CARRY = $machine<{ recording: {}; sent: {} }>()({
 	name: 'cookie carry',
 	initial: 'recording',
 	steps: { recording: ['sent'], sent: [] }
 });
 
-type Options = Parameters<Cookies['set']>[2];
-type Written = readonly [name: string, value: string, options: Options];
+type Given = Parameters<Cookies['set']>[2];
+type Options = NonNullable<Given>;
+type Written = readonly [name: string, value: string, options: Given];
 
 const records = new WeakMap<Cookies, Written[]>();
 const carries = new WeakMap<Cookies, CookieCarry>();
@@ -140,17 +140,6 @@ function set_cookies_of(headers: Headers): string[] {
 	return header ? split_set_cookie(header) : [];
 }
 
-const AFTER_RESPONSE = 'Cannot use `cookies.set(...)` after the response has been generated';
-
-/** Whether `error` is a cookie write refused because the answer that would carry it had left:
- *  ogygia's `cookie_after_answer`, or Kit's own after-response guard. */
-export function refused_after_answer(error: unknown): boolean {
-	if (!(error instanceof Error)) return false;
-	if ((error as { code?: unknown }).code === 'cookie_after_answer') return true;
-	// @why Kit's after-response guard throws a plain Error with only this message (test: packages/router/test/router-hook-order.test.ts › inside resolve, from a catch-all, renders with its id past Kit’s after-response guard)
-	return error.message === AFTER_RESPONSE;
-}
-
 /**
  * The cookies a request sets, for an answer built outside Kit's `resolve`. Kit adds them to the
  * answers `resolve` builds (and to its own thrown redirects); a plugin that answers from the hook
@@ -166,7 +155,7 @@ export class CookieCarry {
 	readonly #cookies: Cookies;
 	readonly #request: Request;
 	readonly #written: readonly Written[];
-	readonly #m = CARRY.create();
+	readonly #m = $machine.$run(CARRY);
 
 	private constructor(event: RequestEvent, written: readonly Written[]) {
 		this.#cookies = event.cookies;
@@ -188,14 +177,16 @@ export class CookieCarry {
 		};
 		const kit_fetch = event.fetch;
 		if (kit_fetch)
-			event.fetch = (input, init) => {
+			(event as { fetch: typeof fetch }).fetch = (input, init) => {
 				const answer = kit_fetch(input, init).then((res) => {
 					const served = in_process.get(res);
 					if (!served) return res;
 					const to = new URL(served.url);
 					for (const line of set_cookies_of(res.headers)) {
 						const w = parsed_set_cookie(line, to);
-						if (w) written.push(w);
+						if (!w) continue;
+						if (carries.has(cookies)) throw new OgygiaError('cookie_after_answer', { name: w[0] });
+						written.push(w);
 					}
 					return res;
 				});
@@ -203,6 +194,13 @@ export class CookieCarry {
 				answer.catch(() => {});
 				return answer;
 			};
+	}
+
+	/** How many cookie writes `event`'s request has recorded so far (0 when nothing records them):
+	 *  a render that adds one is that visitor's, and is never kept for another call. */
+	static writes(event: unknown): number {
+		const cookies = (event as { cookies?: Cookies } | null)?.cookies;
+		return cookies ? (records.get(cookies)?.length ?? 0) : 0;
 	}
 
 	/** Marks `res` as the app's own answer to `event`, when `event` is a sub-request Kit's fetch
@@ -228,11 +226,11 @@ export class CookieCarry {
 	}
 
 	#send(res: Response): Response {
-		if (!this.#m.move('recording', 'sent')) return res;
+		if (!this.#m.$move('recording', 'sent')) return res;
 		this.#cookies.set = (name) => {
 			throw new OgygiaError('cookie_after_answer', { name });
 		};
-		if (DEV_CHECKS) {
+		if (RULES) {
 			const early = set_before(
 				this.#request,
 				this.#cookies,
@@ -246,7 +244,7 @@ export class CookieCarry {
 			const [name, value, options] = w;
 			const line = this.#cookies.serialize(name, value, options);
 			const path = PATH_RE.exec(line)?.[1] ?? '/';
-			last.set(`${options.domain ?? ''}${path}?${encodeURIComponent(name)}`, [w, line, path]);
+			last.set(`${options?.domain ?? ''}${path}?${encodeURIComponent(name)}`, [w, line, path]);
 		}
 		const out = new Response(res.body, res);
 		for (const [[name, value, options], line, path] of last.values()) {
@@ -262,10 +260,4 @@ export class CookieCarry {
 		}
 		return out;
 	}
-}
-
-/** Says, in dev, that a new visitor id could not be stored in its cookie (the answer that would
- *  carry it had left): the id still serves this render. */
-export function visitor_not_saved(cookie: string, cause: unknown): void {
-	if (DEV_CHECKS) warn('visitor_not_saved', { cookie }, cause);
 }

@@ -84,6 +84,7 @@ import { new_leg, type BuildLeg } from './leg.ts';
 import type { Program, RegisterResult } from './program.ts';
 import type { FileFacts } from './scan-facts.ts';
 import type { CompileCtx } from './ctx.ts';
+import { uses_svelte_head } from './link/svelte-head-use.ts';
 
 type TransformResult = RegisterResult & { code: string; map: unknown };
 
@@ -196,6 +197,11 @@ interface ClosureEdge {
 	readonly importer: string;
 }
 type ClosureResolve = (spec: string, importer: string) => Promise<string | null>;
+interface ReachWalk {
+	next: number;
+	readonly index: Map<string, number>;
+	readonly stack: string[];
+}
 const PAGE_FREE_APP_MODULES: ReadonlySet<string> = new Set([
 	'$app/environment',
 	'$app/paths',
@@ -208,6 +214,8 @@ const PAGE_FREE_UNRESOLVED_RE = new RegExp(
 	`^svelte(?:\\/[\\w/-]+)?$|\\.(?:${ASSET_EXTS})(?:\\?[^/]*)?$`,
 	'i'
 );
+const WRITES_HEAD_RE = /svelte:head|svelte\/internal/;
+const SVELTE_RUNTIME = '/node_modules/svelte/';
 const ISLAND_DEP_EXTS: readonly string[] = [
 	'',
 	'.svelte',
@@ -219,7 +227,7 @@ const ISLAND_DEP_EXTS: readonly string[] = [
 ];
 
 const KIT_RUNTIME = '/@sveltejs/kit/src/runtime/';
-const NO_IMPORTS: ModuleImports = { all: [], eager: [], from_text: false };
+const NO_IMPORTS: ModuleImports = { all: [], eager: [], from_text: false, unseen: false };
 function lazy_of(imports: ModuleImports): string[] {
 	if (imports.all.length === imports.eager.length) return [];
 	const eager = new Set(imports.eager);
@@ -239,7 +247,9 @@ export interface ModuleGraph {
 	getModuleInfo(id: string): {
 		readonly importedIds: readonly string[];
 		readonly dynamicallyImportedIds: readonly string[];
+		readonly code?: string | null;
 	} | null;
+	getModuleIds?(): Iterable<string>;
 }
 const KIT_RUNTIME_APP = '/@sveltejs/kit/src/runtime/app/';
 /**
@@ -367,7 +377,7 @@ export class Compiler implements CoreApp {
 		const open = [...legs.values()].filter((l) => l.life.now.kind === 'open');
 		let leg = env !== null ? legs.get(env) : undefined;
 		if (env === null && open.length === 1) leg = open[0];
-		if (leg?.life.now.kind === 'open') leg.life.go('closed');
+		if (leg?.life.now.kind === 'open') leg.life.$go('closed');
 	}
 
 	/**
@@ -694,7 +704,7 @@ export class Compiler implements CoreApp {
 				pkgRoot: ctx.pkg_root,
 				dollarHoists: this.dollar_hoists,
 				macros: ctx.macros,
-				markdownExts: ctx.markdown_exts,
+				markdown: ctx.markdown,
 				ownSource: (file) => ctx.is_own_source(file),
 				watch
 			},
@@ -996,6 +1006,7 @@ export class Compiler implements CoreApp {
 		const { runtime_marks } = this.program;
 		runtime_marks.foreign = ctx.foreign_hydrate;
 		runtime_marks.page = this.program.island_reads_page || runtime_marks.foreign;
+		runtime_marks.head = this.program.island_writes_head || runtime_marks.foreign;
 		runtime_marks.complete = true;
 		return createHash('sha256')
 			.update(resolveFeatures(runtime_marks).join(','))
@@ -1184,6 +1195,75 @@ export class Compiler implements CoreApp {
 		}
 	}
 
+	/**
+	 * The client build's end: the marks the scan picked against what island code reached in the
+	 * bundler's finished graph. A runtime without `head` while island code calls Svelte's head, or
+	 * without `page` while it imports a page shim, stops the build (`island_marks_missed`): the walk
+	 * missed that code, and the page would run wrong with no word.
+	 */
+	check_island_marks(graph: ModuleGraph): void {
+		const features = resolveFeatures(this.program.runtime_marks);
+		const head = !features.includes('head');
+		const page = !features.includes('page');
+		if (!head && !page) return;
+		const shims = this.#ctx.app_shims;
+		const page_shims = new Set<string>();
+		for (const [spec, file] of Object.entries(shims))
+			if (!PAGE_FREE_APP_MODULES.has(spec)) page_shims.add(file);
+		const missed = new Map<string, Set<string>>();
+		const add = (feature: string, id: string) => {
+			let ids = missed.get(feature);
+			if (!ids) missed.set(feature, (ids = new Set()));
+			ids.add(prescan_rel(this.#ctx, strip_id(id)));
+		};
+		for (const id of this.#island_reach(graph, new Set(Object.values(shims)))) {
+			const info = graph.getModuleInfo(id);
+			if (!info) continue;
+			if (head && info.code && uses_svelte_head(info.code)) add('head', id);
+			if (!page) continue;
+			for (const dep of [...info.importedIds, ...info.dynamicallyImportedIds]) {
+				const shim = page_shims.has(strip_id(dep)) ? strip_id(dep) : app_shim_for(dep, shims);
+				if (shim !== null && page_shims.has(shim)) add('page', id);
+			}
+		}
+		if (!missed.size) return;
+		throw new OgygiaError('island_marks_missed', {
+			features: [...missed.keys()].sort().join(', '),
+			modules: [...new Set([...missed.values()].flatMap((ids) => [...ids]))].sort().join(', ')
+		});
+	}
+
+	/** Every module island code reaches in the bundler's graph, from the modules the walk marked:
+	 *  Svelte's runtime, Kit's, the app shims and ogygia's own files left out. */
+	#island_reach(graph: ModuleGraph, shims: ReadonlySet<string>): string[] {
+		const { island_graph } = this.program;
+		const seeds = graph.getModuleIds
+			? [...graph.getModuleIds()].filter((id) => island_graph.has(strip_id(id)))
+			: [...island_graph];
+		const seen = new Set<string>(seeds);
+		const reached = [...seeds];
+		const stack = [...seeds];
+		for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
+			const info = graph.getModuleInfo(id);
+			if (!info) continue;
+			for (const dep of [...info.importedIds, ...info.dynamicallyImportedIds]) {
+				if (seen.has(dep)) continue;
+				seen.add(dep);
+				const file = strip_id(dep);
+				if (
+					shims.has(file) ||
+					dep.includes(KIT_RUNTIME) ||
+					dep.includes(SVELTE_RUNTIME) ||
+					OWN_FILE_RE.test(file)
+				)
+					continue;
+				stack.push(dep);
+				reached.push(dep);
+			}
+		}
+		return reached;
+	}
+
 	#ships_island_code(leg: BuildLeg | undefined): boolean {
 		for (const [rid, kind] of this.program.region_kinds)
 			if (kind === 'hydrate' && (!leg || leg.island_entry_refs.has(rid))) return true;
@@ -1240,6 +1320,10 @@ export class Compiler implements CoreApp {
 		const { island_graph } = program;
 		const seen = this.#build.island_closure_seen;
 		const added: string[] = [];
+		const unfollowed = (): void => {
+			program.island_reads_page = true;
+			program.island_writes_head = true;
+		};
 		let level = files;
 		let edges = [...pending];
 		for (;;) {
@@ -1252,12 +1336,18 @@ export class Compiler implements CoreApp {
 					added.push(file);
 				}
 				if (!CLOSURE_SOURCE_RE.test(file)) {
-					if (app && !ASSET_EXT_RE.test(file)) program.island_reads_page = true;
+					if (app && !ASSET_EXT_RE.test(file)) unfollowed();
 					continue;
 				}
 				const src = this.#ctx.read_file(file);
-				if (src == null) continue;
-				for (const spec of this.#imports_of(file, src).all) {
+				if (src == null) {
+					if (app) unfollowed();
+					continue;
+				}
+				if (app && WRITES_HEAD_RE.test(src)) program.island_writes_head = true;
+				const imports = this.#imports_of(file, src);
+				if (app && imports.unseen) unfollowed();
+				for (const spec of imports.all) {
 					if (!spec || spec[0] === '\0') continue;
 					if (spec.startsWith('$app/')) {
 						if (app && !PAGE_FREE_APP_MODULES.has(spec)) program.island_reads_page = true;
@@ -1277,7 +1367,7 @@ export class Compiler implements CoreApp {
 				if (id !== null) {
 					if (!id.startsWith('\0')) next.push(id);
 				} else if (app) {
-					program.island_reads_page = true;
+					unfollowed();
 					if (this.#ctx.is_build) this.#build.closure_frontier.push(edges[i]);
 				}
 			}
@@ -1880,23 +1970,22 @@ export class Compiler implements CoreApp {
 	 * ONCE per build: a shared helper reached from thousands of import edges answers from the memo.
 	 *
 	 * Cycles are why that needs care. A NEGATIVE computed while the walk was inside a cycle may
-	 * depend on a file still open above it (that file can still turn out to reach a registry), so it
-	 * is not final yet. Tarjan's strongly-connected-components bookkeeping decides exactly when it
-	 * is: each open file gets its depth on the walk, every step reports the shallowest open file its
-	 * subtree looped back to (`low`), and when a file finishes with `low >= depth` nothing below it
-	 * depends on anything above it — the file and every file still parked on the component stack
-	 * above it form one finished component, all with the same answer. A positive is always final.
-	 * (Keeping only top-level negatives instead, as this did first, re-walked every shared module
-	 * once per path to it — a large app's build never finished.)
+	 * depend on a file whose walk is not finished (that file can still turn out to reach a registry),
+	 * so it is not final yet. Tarjan's strongly-connected-components walk decides exactly when it
+	 * is: each file gets a discovery index when the walk enters it and stays on the component stack
+	 * until its component is finished; every step reports the lowest index on the stack its subtree
+	 * reaches (`low`). An edge into a file still on the stack only lowers `low`: that file is never
+	 * walked twice. When a file finishes with `low >= index`, it and every file above it on the stack
+	 * form one finished component, all with the same answer. A positive is always final, and it is
+	 * final for every file on the stack too: each of them reaches the file that found it.
 	 */
 	async #reaches_registry(file: string, resolve: RegistryResolve): Promise<boolean> {
-		return (await this.#reach(file, resolve, new Map(), [])).reaches;
+		return (await this.#reach(file, resolve, { next: 0, index: new Map(), stack: [] })).reaches;
 	}
 	async #reach(
 		file: string,
 		resolve: RegistryResolve,
-		open: Map<string, number>,
-		component: string[]
+		walk: ReachWalk
 	): Promise<{ reaches: boolean; low: number }> {
 		const key = host_key(file);
 		const reach_memo = this.#build.reach_memo;
@@ -1906,38 +1995,32 @@ export class Compiler implements CoreApp {
 			reach_memo.set(key, true);
 			return { reaches: true, low: Infinity };
 		}
-		const open_depth = open.get(key);
-		if (open_depth !== undefined) return { reaches: false, low: open_depth };
+		const on_stack = walk.index.get(key);
+		if (on_stack !== undefined) return { reaches: false, low: on_stack };
 		if (file.includes('/node_modules/')) return { reaches: false, low: Infinity };
-		const depth = open.size;
-		open.set(key, depth);
-		const parked = component.length;
-		component.push(key);
+		const index = walk.next++;
+		walk.index.set(key, index);
+		const parked = walk.stack.length;
+		walk.stack.push(key);
 		let reaches = false;
-		let low = Infinity;
+		let low = index;
 		for (const spec of this.#script_specs(key, file)) {
 			const target = await this.#resolve_local_script(spec, file, resolve);
 			if (!target) continue;
-			const step = await this.#reach(target, resolve, open, component);
+			const step = await this.#reach(target, resolve, walk);
 			if (step.low < low) low = step.low;
 			if (step.reaches) {
 				reaches = true;
 				break;
 			}
 		}
-		open.delete(key);
-		if (reaches) {
-			reach_memo.set(key, true);
-			component.length = parked + 1;
-			component.pop();
-			return { reaches: true, low: Infinity };
+		if (!reaches && low < index) return { reaches: false, low };
+		for (let i = parked; i < walk.stack.length; i++) {
+			reach_memo.set(walk.stack[i], reaches);
+			walk.index.delete(walk.stack[i]);
 		}
-		if (low >= depth) {
-			for (let i = parked; i < component.length; i++) reach_memo.set(component[i], false);
-			component.length = parked;
-			return { reaches: false, low: Infinity };
-		}
-		return { reaches: false, low };
+		walk.stack.length = parked;
+		return { reaches, low: Infinity };
 	}
 	/** A module's static script specifiers, read and parsed once per build. */
 	#script_specs(key: string, file: string): readonly string[] {
@@ -2026,8 +2109,8 @@ export class Compiler implements CoreApp {
 			touched = true;
 		};
 
-		const macroed = await this.macros(out, id_n, watch);
-		if (macroed.touched) {
+		const macroed = is_script_request(id) ? await this.macros(out, id_n, watch) : null;
+		if (macroed?.touched) {
 			out = macroed.code;
 			chain.steps(macroed.maps);
 			touched = true;

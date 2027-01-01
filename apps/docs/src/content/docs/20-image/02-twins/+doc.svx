@@ -9,7 +9,7 @@ related:
 
 Sometimes one file isn't right for every visitor. A chart drawn on white glares in dark mode. A wide hero turns into a thin strip on a phone. A looping GIF bothers someone whose system asks for less motion. Each of these is the same image with another set of files, shown under a media condition.
 
-ogygia calls that other set a **twin**. Each twin becomes a `<source media>` row in the `<picture>`, before the format rows, and the browser shows the first row that matches. Each twin row carries its own `width` and `height`, so the page keeps the right box at every media. No script runs.
+ogygia calls that other set a *twin*. Each twin becomes a `<source media>` row in the `<picture>`, before the format rows, and the browser shows the first row that matches. Each twin row carries its own `width` and `height`, so the page keeps the right box at every media. No script runs.
 
 ```svelte title=src/routes/report/+page.svelte
 <script lang="ts">
@@ -27,9 +27,9 @@ ogygia calls that other set a **twin**. Each twin becomes a `<source media>` row
 
 The browser takes the first `<source>` whose media matches, so the order of the rows is the whole rule. They always go in this order:
 
-1. **The still** of a moving image, at `(prefers-reduced-motion: reduce)`.
-2. **Each art twin**: the page's first (from `<Img art>` or the preset), then the source's own (from the macro's `art`).
-3. **The dark file**, at `(prefers-color-scheme: dark)`.
+1. *The still* of a moving image, at `(prefers-reduced-motion: reduce)`.
+2. *Each art twin*: the page's first (from `<Img art>` or the preset), then the source's own (from the macro's `art`).
+3. *The dark file*, at `(prefers-color-scheme: dark)`.
 4. The source's own formats.
 
 An art twin that crops a source with a dark file comes first as the dark file at `<media> and (prefers-color-scheme: dark)`, then as the light one at `<media>`. So a phone in dark mode gets the dark crop.
@@ -110,7 +110,7 @@ export default defineConfig({
 });
 ```
 
-This site is set up that way. The demo is one `<Img>` of a photo with a dark file. The buttons set the framed page's `data-theme`, and the other picture shows, with no script in the page. **site** follows this site's theme switch, and your system when the switch is on auto.
+This site is set up that way. The demo is one `<Img>` of a photo with a dark file. The buttons set the framed page's `data-theme`, and the other picture shows, with no script in the page. *site* follows this site's theme switch, and your system when the switch is on auto.
 
 <script>
   import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'visible' };
@@ -196,9 +196,9 @@ The still follows a system setting; it doesn't put a pause control on the page. 
 
 The moving image itself is offered as animated WebP only, whatever the formats say. Every frame is kept.
 
-- **sharp** makes the still on any page.
-- **Cloudflare** makes it with `anim=false`.
-- **Vercel's optimizer** can't keep one frame. With `vercel()` alone, no moving image offers a still, and the build says so with [`image_still_left_out`](/e/image_still_left_out). That holds on prerendered pages too, and the warning's advice to prerender doesn't bring it back ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Vercel can't resize a moving image either, so it fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on a page rendered on request, and in dev ([why dev differs](/docs/image/deploy#dev)). List `sharp()` after `vercel()` and the endpoint makes them ([Vercel](/docs/image/deploy#vercel)).
+- *sharp* makes the still on any page.
+- *Cloudflare* makes it with `anim=false`.
+- *Vercel's optimizer* can't keep one frame. With `vercel()` alone, no moving image offers a still, and the build says so with [`image_still_left_out`](/e/image_still_left_out). That holds on prerendered pages too, and the warning's advice to prerender doesn't bring it back ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Vercel can't resize a moving image either, so it fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on a page rendered on request, and in dev ([why dev differs](/docs/image/deploy#dev)). List `sharp()` after `vercel()` and the endpoint makes them ([Vercel](/docs/image/deploy#vercel)).
 
 `descriptor.animated` is `true` for a moving source, so a component can pick a narrower preset for it. In markdown, `image({ markdown: { animated } })` does that for you ([Moving images in markdown](/docs/image/markdown#animated)).
 
@@ -215,6 +215,6 @@ The moving image itself is offered as animated WebP only, whatever the formats s
 
 ## Preloading {#with}
 
-- **`priority`** writes one preload per row set, each with the media it's shown at plus the negation of every row before it, so each visitor preloads only the file the picture will pick.
-- **`warm`** makes every twin's files too ([Make a live page's files at build](/docs/image/files#warm)).
-- **A list kept apart from the markup** is a `Twin[]` (`import type { Twin } from '@ogygia/image'`).
+- *`priority`* writes one preload per row set, each with the media it's shown at plus the negation of every row before it, so each visitor preloads only the file the picture will pick.
+- *`warm`* makes every twin's files too ([Make a live page's files at build](/docs/image/files#warm)).
+- *A list kept apart from the markup* is a `Twin[]` (`import type { Twin } from '@ogygia/image'`).

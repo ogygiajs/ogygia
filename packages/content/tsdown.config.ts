@@ -6,8 +6,7 @@ export default library({
 	// the content stack: installed with the plugin, resolved by the app at runtime
 	external: [
 		'mdsvex',
-		'shiki',
-		/^shiki\//,
+		/^@twinkleplop\//,
 		'@orama/orama',
 		'bits-ui',
 		'vite',

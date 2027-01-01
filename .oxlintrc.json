@@ -52,14 +52,17 @@
 		"ogygia/html-sink": "error",
 		"ogygia/one-markup-walk": "error",
 		"ogygia/one-hash": "error",
+		"ogygia/one-message-link": "error",
 		"ogygia/compiler-boundary": "error",
 		"ogygia/dispose-by-close": "error",
 		"ogygia/runes-as-fields": "error",
 		"ogygia/ports": "error",
 		"ogygia/tests-read-source": "error",
 		"ogygia/fake-timers-whole": "error",
+		"ogygia/no-wall-clock-budget": "error",
 		"ogygia/downloads-heard": "error",
 		"ogygia/one-signed-hop": "error",
+		"ogygia/dollar-members": "error",
 		"ogygia/prefer-class-for-state": "warn"
 	},
 	"overrides": [
@@ -133,7 +136,8 @@
 			"files": [
 				"packages/core/test/wire-markup.test.ts",
 				"packages/core/test/instruments-node-load.test.ts",
-				"packages/compiler/test/runtime-hooks.test.ts"
+				"packages/compiler/test/runtime-hooks.test.ts",
+				"packages/tooling/test/e2e-config-built.test.ts"
 			],
 			"rules": { "ogygia/tests-read-source": "off" }
 		}

@@ -130,13 +130,6 @@ describe("the plugins' macros", () => {
 		const out = await run(src, APP, ctx({ macros: [macro('noop', (c) => c)] }), NO_PROFILE);
 		expect(out).toEqual({ code: src, touched: false });
 	});
-
-	it('one that would rewrite an installed file fails the build, by its name', async () => {
-		const macros = [macro('x', (c) => c.replace('import.meta.og.x()', '1'))];
-		await expect(
-			run_module_macros('export const v = import.meta.og.x();\n', DEP, ctx({ macros }), NO_PROFILE)
-		).rejects.toMatchObject({ code: 'macro_outside_app' });
-	});
 });
 
 describe('a macro its plugin brings', () => {

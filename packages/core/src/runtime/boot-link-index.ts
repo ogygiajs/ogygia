@@ -77,3 +77,5 @@ export const L_SCROLLED = 65;
 export const L_ANSWER_SLOTS = 66;
 export const L_GIVE_ANSWER_SLOTS = 67;
 export const L_NOSCRIPT_READY = 68;
+/** the view (./view-id.ts), past the last place: only a build with views puts it there */
+export const L_VIEW = 69;

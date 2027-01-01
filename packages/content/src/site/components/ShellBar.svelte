@@ -5,6 +5,10 @@ the nav arrives as data). A bottom bar with search, theme and menu over one shee
 search opens the search view, menu the nav view (the contents tree and the footer actions).
 Switching while open keeps the sheet open: the views crossfade and the height glides between them,
 both skipped under reduced motion.
+
+A link marked `nav: true` gives the menu two levels: a list of the links, where that one slides on
+to the contents tree, and a back button there to slide back. The menu opens on the tree on a page
+under `base`, and on the list anywhere else.
 -->
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte';
@@ -34,19 +38,25 @@ both skipped under reduced motion.
 		/** Where the brand links. Defaults to `base` (the docs root). */
 		home?: string;
 		brand?: string;
-		/** The header's top links, shown above the tree in the nav view. */
-		links?: { text: string; href: string }[];
+		/** The header's top links, shown above the tree in the nav view. A link with `nav: true`
+		 *  leads to the tree instead: the menu then opens on a list of the links. */
+		links?: { text: string; href: string; nav?: boolean }[];
 		/** The version / locale switcher, every axis, shown above the tree in the nav view. */
 		switcher?: SwitcherData | null;
 		/** Header tools (a PORTABLE snippet) — cross the island boundary and come alive in the footer. */
 		actions?: import('svelte').Snippet;
 		/** The sidebar's top (the Shell's `side` snippet, portable like `actions`): pinned above the
-		 *  nav tree in the NAV view, since on mobile this sheet IS the sidebar. */
+		 *  nav tree in the NAV view, since on mobile this sheet IS the sidebar. In a two-level menu
+		 *  (a link with `nav: true`) the way back heads the view, and this is pinned below the tree. */
 		top?: import('svelte').Snippet;
 	} = $props();
 
 	let open = $state(false);
-	let view = $state<'nav' | 'search'>('nav');
+	let view = $state<'menu' | 'search'>('menu');
+	let level = $state<'links' | 'nav'>('nav');
+	let here = $state('');
+	const into = $derived(links.find((l) => l.nav));
+	const menu_open = $derived(open && view === 'menu');
 	let swap_el = $state<HTMLElement | undefined>();
 	// @why a view switch's frames and glide belong to the bar: they end when it unmounts (test: test/browser/shell-bar.test.ts › lets go of a switch in flight when it unmounts)
 	const owner = scope();
@@ -55,9 +65,8 @@ both skipped under reduced motion.
 
 	const reduced = () =>
 		typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 	// @why pin the old height, render the new view, glide to its height, then back to auto: no jump (test: test/browser/shell-bar.test.ts › holds the height through a glide, then lets go when it ends)
-	async function set_view(v: 'nav' | 'search') {
+	async function set_view(v: 'menu' | 'search') {
 		if (view === v) return;
 		const el = swap_el;
 		// @why reduced motion: an instant swap (test: test/browser/shell-bar.test.ts › swaps at once under reduced motion: no height is pinned)
@@ -97,11 +106,68 @@ both skipped under reduced motion.
 		);
 	}
 
+	const under_base = (path: string) =>
+		!!base && (path === base || path.startsWith(`${base.replace(/\/$/, '')}/`));
+	const current = (href: string) => {
+		const url = URL.parse(href, location.href);
+		if (!url || url.origin !== location.origin) return undefined;
+		const top = url.pathname.split('/')[1];
+		return top && top === here.split('/')[1] ? 'page' : undefined;
+	};
+	function natural(panel: Element): number {
+		let h = 0;
+		for (const c of panel.children)
+			h += c.classList.contains('og-sheet-scroll')
+				? c.scrollHeight
+				: (c as HTMLElement).offsetHeight;
+		return h;
+	}
+	let track_el: HTMLElement | undefined;
+	function fit() {
+		const track = track_el;
+		const panel = track?.children[level === 'nav' ? 1 : 0];
+		if (!track || !panel) return;
+		const sheet = track.closest<HTMLElement>('.og-sheet');
+		let room = Infinity;
+		if (sheet) {
+			const max = parseFloat(getComputedStyle(sheet).maxHeight);
+			if (Number.isFinite(max)) room = max - (sheet.offsetHeight - track.offsetHeight);
+		}
+		track.style.height = `${Math.min(natural(panel), room)}px`;
+	}
+	function strip(node: HTMLElement) {
+		const s = owner.child();
+		track_el = node;
+		fit();
+		const watcher = s.watch(new ResizeObserver(() => fit()));
+		for (const panel of node.children)
+			for (const c of panel.children)
+				for (const part of c.classList.contains('og-sheet-scroll') ? c.children : [c])
+					watcher.observe(part);
+		return () => {
+			track_el = undefined;
+			s.close();
+		};
+	}
+	function slide(to: 'links' | 'nav') {
+		level = to;
+		fit();
+	}
+	function landed(e: TransitionEvent) {
+		if (e.target !== e.currentTarget || e.propertyName !== 'transform') return;
+		const track = e.currentTarget as HTMLElement;
+		if (!track.contains(document.activeElement)) return;
+		track
+			.querySelector<HTMLElement>(level === 'nav' ? '.og-sheet-back' : '.og-sheet-into')
+			?.focus();
+	}
 	function openMenu() {
+		here = location.pathname;
+		level = into && !under_base(here) ? 'links' : 'nav';
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a view switch only waits a tick and sets styles
-		if (open) void set_view('nav');
+		if (open) void set_view('menu');
 		else {
-			view = 'nav';
+			view = 'menu';
 			open = true;
 		}
 	}
@@ -144,11 +210,11 @@ both skipped under reduced motion.
 			type="button"
 			class="og-cbar-btn og-cbar-menu"
 			data-ph-sheet-toggle
-			aria-label={open && view === 'nav' ? 'Close menu' : 'Open menu'}
-			aria-expanded={open && view === 'nav'}
-			onclick={() => (open && view === 'nav' ? (open = false) : openMenu())}
+			aria-label={menu_open ? 'Close menu' : 'Open menu'}
+			aria-expanded={menu_open}
+			onclick={() => (menu_open ? (open = false) : openMenu())}
 		>
-			<span class="og-cbar-bars" class:og-open={open && view === 'nav'}
+			<span class="og-cbar-bars" class:og-open={menu_open}
 				><span></span><span></span><span></span></span
 			>
 		</button>
@@ -185,6 +251,65 @@ both skipped under reduced motion.
 					<div class="og-sheet-scroll">
 						<div class="og-cbar-search"><Search {base} mode="inline" placeholder="Search…" /></div>
 					</div>
+				{:else if into}
+					<!-- Two levels on one strip: the list and the tree side by side. The strip slides
+					     between them while its height follows the panel in view, on one curve. -->
+					<div
+						class="og-sheet-track"
+						class:og-deep={level === 'nav'}
+						{@attach strip}
+						ontransitionend={landed}
+					>
+						<div class="og-sheet-panel" inert={level !== 'links'}>
+							<nav class="og-sheet-menu og-sheet-scroll" aria-label="Primary">
+								{#each links as l (l.href)}
+									{#if l.nav}
+										<button
+											type="button"
+											class="og-sheet-item og-sheet-into"
+											onclick={() => slide('nav')}
+										>
+											<span>{l.text}</span>
+											<svg
+												width="16"
+												height="16"
+												viewBox="0 0 24 24"
+												fill="none"
+												stroke="currentColor"
+												stroke-width="2"
+												stroke-linecap="round"
+												aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg
+											>
+										</button>
+									{:else}
+										<a class="og-sheet-item" href={l.href} aria-current={current(l.href)}
+											>{l.text}</a
+										>
+									{/if}
+								{/each}
+							</nav>
+						</div>
+						<div class="og-sheet-panel" inert={level !== 'nav'}>
+							<button type="button" class="og-sheet-back" onclick={() => slide('links')}>
+								<svg
+									width="16"
+									height="16"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+									aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg
+								>
+								<span>{into.text}</span>
+							</button>
+							{#if switcher?.length}<div class="og-sheet-chrome"><Switcher {switcher} /></div>{/if}
+							<div class="og-sheet-scroll">
+								<Sidebar {nav} {base} />
+							</div>
+							{#if top}<div class="og-sheet-top og-sheet-top-end">{@render top()}</div>{/if}
+						</div>
+					</div>
 				{:else}
 					<!-- The NAV view is just the contents tree — the page outline lives IN the page
 					     (Doc's mobile inline "On this page"), not buried in the nav sheet. The sidebar's
@@ -210,7 +335,7 @@ both skipped under reduced motion.
 	</div>
 
 	{#snippet footer()}
-		{#if view === 'nav' && actions}<div class="og-cbar-actions">{@render actions()}</div>{/if}
+		{#if view !== 'search' && actions}<div class="og-cbar-actions">{@render actions()}</div>{/if}
 	{/snippet}
 </Sheet>
 

@@ -47,7 +47,8 @@ const print = (log: unknown[]) =>
 
 const ENCODE_SEEN: Readonly<Record<number, string>> = {
 	4: 'EsYiJpvY9B4r6Yr2cZpOjmhHs0qPQILHLvMovlTabCI',
-	5: 'zQ1Tgif-2bnT_7_NVNDL_aRXPQf4Gj8OKncJpaa_PIA'
+	5: 'zQ1Tgif-2bnT_7_NVNDL_aRXPQf4Gj8OKncJpaa_PIA',
+	6: '58wGw1Ut07mX9JBBflVkbTEIcyoFDYrTYOVBBgXMzAM'
 };
 const PLAN_SEEN: Readonly<Record<number, string>> = {
 	3: 'KLzVqaMUXxzeRZHs07FnTgJrfhQW0jT5lDgAhl_eHnA'

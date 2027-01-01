@@ -1,13 +1,4 @@
 <script lang="ts">
-	/**
-	 * Twoslash hover tooltips — the client half of typed code fences. An ISLAND (`wake: load`, mounted
-	 * once in the docs layout): the server bakes the type info into each `.twoslash-hover` span's
-	 * hidden `.twoslash-popup-container`; this reads that markup on hover and floats it at the cursor.
-	 *
-	 * CSS-only would suffice for showing the popup, but a floating panel must be re-anchored so it
-	 * never clips the viewport — that positioning is the only reason this needs JS. Delegated listeners
-	 * on `document`, so it covers every fence on the page and survives SPA body-swaps.
-	 */
 	import { on } from 'svelte/events';
 	import { onMount } from 'svelte';
 
@@ -19,10 +10,11 @@
 	let hide_timer: ReturnType<typeof setTimeout> | undefined;
 
 	function show(target: HTMLElement) {
-		const container = target.querySelector('.twoslash-popup-container');
-		if (!container) return;
+		const popover = target.querySelector(':scope > .twoslash-popover');
+		if (!popover) return;
 		clearTimeout(hide_timer);
-		html = container.innerHTML;
+		// oxlint-disable-next-line ogygia/html-sink -- the build's own twoslash markup, read back from the page
+		html = popover.innerHTML;
 		const r = target.getBoundingClientRect();
 		x = r.left + window.scrollX;
 		y = r.bottom + window.scrollY + 6;
@@ -49,7 +41,6 @@
 		};
 	});
 
-	// Once mounted + measured, nudge left so the panel never spills past the right edge.
 	$effect(() => {
 		if (!open || !panel) return;
 		const w = panel.offsetWidth;
@@ -87,7 +78,7 @@
 		font-size: 1.3rem;
 		line-height: 1.5;
 		text-align: left;
-		white-space: normal;
+		white-space: pre-wrap;
 	}
 	.twoslash-tooltip.visible {
 		display: block;

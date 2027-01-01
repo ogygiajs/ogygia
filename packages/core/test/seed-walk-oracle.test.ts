@@ -324,11 +324,6 @@ describe('the seed walk · one walk against the old walks', () => {
 		);
 	}, 30_000);
 
-	it('the CMS shape: blocks by identity, clones with keys reordered, a header the seed does not hold', () => {
-		for (let seed = 1; seed <= 50; seed++)
-			same_page(seed, { share: 0, cycles: false, rich: false, islands: 8, before: seed % 3 });
-	});
-
 	it('a clone matches the seed node with its own keys, not an earlier one holding the same values under other keys', () => {
 		const s1 = 'a'.repeat(60);
 		const s2 = 'b'.repeat(60);

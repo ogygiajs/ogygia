@@ -1,18 +1,8 @@
-// The image package's hot paths: laying out a page of images (every `<Img>` render on the server
-// calls lay_out and placeholder_style, and names each file by its recipe), reading a recipe back (every
-// image request), the markdown rewrite of a long post (the rehype step over
-// its tree, then `finish` over mdsvex's output with a frontmatter cover), the macro over a module
-// with many calls, and the option checks the plugin runs per image and per preset.
-//
-// Inputs are generated: descriptors shaped like the plan's, a post tree shaped like
-// mdast-util-to-hast's, empty image files in a fixed scratch folder (the macro and markdown check
-// each file exists; their bytes are never read). The markdown extension is made in setup: making it
-// hashes the package's own files once per process.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { bench } from '@bench/heisenbench/bench';
-import { dedent } from '@ogygia/core/contract';
+import { compile } from 'mdsvex/compile';
 import {
 	DEFAULT_BREAKPOINTS,
 	DEFAULT_FORMATS,
@@ -188,69 +178,51 @@ bench(
 	}
 );
 
-type Hast = {
-	type: string;
-	tagName?: string;
-	value?: string;
-	properties?: Record<string, unknown>;
-	children?: Hast[];
-};
-
-/** A post's tree: paragraphs of text, every third holding a local image. */
-function post_tree(paragraphs: number): Hast {
-	const children: Hast[] = [];
+function post_source(paragraphs: number): string {
+	const lines = [
+		'---',
+		'title: A post',
+		'cover: ./img-0.jpg',
+		'tags: [a, b]',
+		'gallery:',
+		'  - src: ./img-1.jpg',
+		'  - src: not-an-image',
+		'---',
+		''
+	];
 	for (let i = 0; i < paragraphs; i++) {
-		const text: Hast = { type: 'text', value: `Paragraph ${i} of the post, in plain words.` };
-		const img: Hast = {
-			type: 'element',
-			tagName: 'img',
-			properties: { src: `./img-${i % 12}.jpg`, alt: `Figure ${i}`, title: `A "title" ${i}` }
-		};
-		children.push({
-			type: 'element',
-			tagName: 'p',
-			children: i % 3 === 0 ? [text, img] : [text]
-		});
+		const text = `Paragraph ${i} of the post, in plain words.`;
+		lines.push(
+			i % 3 === 0 ? `${text} ![Figure ${i}](./img-${i % 12}.jpg "A title ${i}")` : text,
+			''
+		);
 	}
-	return { type: 'root', children };
-}
-
-/** mdsvex's module script for a post with a cover, then its body. */
-function compiled(body: string): string {
-	const meta = JSON.stringify({
-		title: 'A post',
-		cover: './img-0.jpg',
-		tags: ['a', 'b'],
-		gallery: [{ src: './img-1.jpg' }, { src: 'not-an-image' }]
-	});
-	return `${dedent`
-		<script context="module">
-			export const metadata = ${meta};
-		</script>
-	`}\n${body}`;
+	return lines.join('\n');
 }
 
 bench(
-	'markdown images: the rehype step over a sixty-paragraph post, then finish with a frontmatter cover',
-	({ paragraphs, post, ext }) => {
-		const tree = post_tree(paragraphs);
-		ext.rehype[0].plugin()(tree, { filename: post });
-		let body = '';
-		const walk = (n: Hast): void => {
-			if (n.type === 'raw') body += n.value;
-			n.children?.forEach(walk);
-		};
-		walk(tree);
-		const done = ext.finish(compiled(body), post);
-		return done.code.length + done.lines.length + ext.cache_key().length;
+	'markdown images: the parse step over a sixty-paragraph post, then finish with a frontmatter cover',
+	({ source, post, ext }) => {
+		const out = compile(source, {
+			filename: post,
+			highlight: false,
+			parse_plugins: [...ext.parse]
+		});
+		const done = ext.finish(out.code, post, out.metadata ?? {});
+		return (
+			done.code.length +
+			done.lines.length +
+			Object.keys(done.metadata).length +
+			ext.cache_key().length
+		);
 	},
 	{
 		setup: () => {
 			files(12);
 			const ext = markdown_extension({ markdown: { width: 720 } })!;
-			return { paragraphs: 60, post: path.join(DIR, '+post.md'), ext };
+			return { source: post_source(60), post: path.join(DIR, '+post.md'), ext };
 		},
-		scale: (ctx, k) => ({ ...ctx, paragraphs: 60 * k })
+		scale: (ctx, k) => ({ ...ctx, source: post_source(60 * k) })
 	}
 );
 

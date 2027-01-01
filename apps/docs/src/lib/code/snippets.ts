@@ -1,7 +1,7 @@
 /**
  * The homepage's code snippets, minted at BUILD by `import.meta.og.code()` — the same fence
- * pipeline (themes, transformers, wrapper) a markdown fence gets, inlined as static regions.
- * Dogfood: this replaced a bespoke Shiki remote (snippets.server/remote + highlight.server).
+ * pipeline (meta parsers, markers, wrapper) a markdown fence gets, inlined as static regions.
+ * Dogfood: this replaced a bespoke highlighter remote (snippets.server/remote + highlight.server).
  * Render with `<Region of={…} />`; ships as HTML, no client JS of its own.
  */
 export const loadCode = import.meta.og.code(
@@ -135,7 +135,7 @@ export const contentMarkdownCode = import.meta.og.code(
 
 # {frontmatter.title}
 
-Shiki-highlighted fences, heading ids, and a TOC in \`meta.headings\` —
+Highlighted fences, heading ids, and a TOC in \`meta.headings\` —
 and a live island, right in the copy:
 
 <Chart {data} />`,

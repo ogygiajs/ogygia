@@ -282,7 +282,7 @@ describe("Kit's public env (KIT-PUBLIC-ENV)", () => {
 			let tail = '';
 			with_request_store({ event, state: {} } as never, () => {
 				render();
-				tail = kit_page_facts_tail();
+				tail = kit_page_facts_tail(null);
 			});
 			return tail;
 		};

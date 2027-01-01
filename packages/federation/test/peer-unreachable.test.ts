@@ -46,7 +46,7 @@ describe('a peer that gives no answer at all', () => {
 	it('a page read: a 504, and the code said', async () => {
 		const warned = down();
 		const dash = new PeerHandle('dash', { origin: 'https://dash.example' }, 'shell');
-		const e = await dash.doc('/p', '').catch((err: unknown) => err);
+		const e = await dash.doc(undefined, '/p', '').catch((err: unknown) => err);
 		expect(isHttpError(e) && e.status).toBe(504);
 		expect(said(warned)).toBe(true);
 	});
@@ -55,7 +55,10 @@ describe('a peer that gives no answer at all', () => {
 		install_federation(fed_app()!);
 		const request = new Request('http://shell/x');
 		set_current_request(() => request);
-		const { dash } = federate({ name: 'shell', peers: { dash: { origin: 'http://dash.test' } } });
+		const { dash } = federate({
+			name: 'shell',
+			peers: { dash: { origin: 'http://dash.test' } }
+		});
 		const hole = await dash.widget('kpis', {}, { render: 'deferred' });
 		set_current_request(null);
 		const u = new URL((hole as { url: string }).url, 'http://shell');
@@ -69,6 +72,36 @@ describe('a peer that gives no answer at all', () => {
 		expect(res.status).toBe(504);
 		expect(said(warned)).toBe(true);
 	});
+
+	it('a mutation whose answer breaks off mid-body is no answer: a 504, said, and sent once', async () => {
+		let sent = 0;
+		vi.stubGlobal('fetch', async () => {
+			sent++;
+			return new Response(
+				new ReadableStream({
+					start(c) {
+						c.error(new Error('the answer broke off'));
+					}
+				}),
+				{ status: 200, headers: { 'content-type': 'application/json' } }
+			);
+		});
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation(
+			(...a: unknown[]) => void warned.push(a.join(' '))
+		);
+		const dash = new PeerHandle(
+			'dash',
+			{ origin: ['https://a.example', 'https://b.example'] },
+			'shell'
+		);
+		const e = await dash
+			.postDoc(undefined, '/p', '', new ArrayBuffer(0), 'text/plain')
+			.catch((err: unknown) => err);
+		expect(isHttpError(e) && e.status).toBe(504);
+		expect(said(warned)).toBe(true);
+		expect(sent).toBe(1);
+	});
 });
 
 describe('a hop the asking request ended itself', () => {
@@ -81,7 +114,9 @@ describe('a hop the asking request ended itself', () => {
 					asked.push(url.origin);
 					const signal = init?.signal;
 					if (signal?.aborted) return reject(signal.reason);
-					signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+					signal?.addEventListener('abort', () => reject(signal.reason), {
+						once: true
+					});
 				})
 		);
 		const warned: string[] = [];
@@ -96,7 +131,7 @@ describe('a hop the asking request ended itself', () => {
 		const visitor = new AbortController();
 		const request = new Request('http://shell/x', { signal: visitor.signal });
 		set_current_request(() => request);
-		const read = dash.doc('/p', '').catch((e: unknown) => e);
+		const read = dash.doc(undefined, '/p', '').catch((e: unknown) => e);
 		set_current_request(null);
 		await new Promise((r) => setTimeout(r, 0));
 		expect(asked).toEqual(['https://a.example']);
@@ -108,24 +143,40 @@ describe('a hop the asking request ended itself', () => {
 		expect(warned.filter((w) => w.includes('federation_peer'))).toEqual([]);
 	});
 
-	it('a mutation whose answer breaks off mid-body fails with that break, as it came', async () => {
-		const cut = new Error('the answer broke off');
+	it('a page read whose request ends while it asks the second origin, after the first answered 503, ends unsaid (#2826)', async () => {
+		const asked: string[] = [];
 		vi.stubGlobal(
 			'fetch',
-			async () =>
-				new Response(
-					new ReadableStream({
-						start(c) {
-							c.error(cut);
-						}
-					}),
-					{ status: 200, headers: { 'content-type': 'application/json' } }
-				)
+			(url: URL, init?: RequestInit) =>
+				new Promise((resolve, reject) => {
+					asked.push(url.origin);
+					if (url.origin === 'https://a.example') return resolve(new Response('', { status: 503 }));
+					const signal = init?.signal;
+					if (signal?.aborted) return reject(signal.reason);
+					signal?.addEventListener('abort', () => reject(signal.reason), {
+						once: true
+					});
+				})
 		);
-		const dash = new PeerHandle('dash', { origin: 'https://dash.example' }, 'shell');
-		const e = await dash
-			.postDoc('/p', '', new ArrayBuffer(0), 'text/plain')
-			.catch((err: unknown) => err);
-		expect(e).toBe(cut);
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation(
+			(...a: unknown[]) => void warned.push(a.join(' '))
+		);
+		const dash = new PeerHandle(
+			'dash',
+			{ origin: ['https://a.example', 'https://b.example'] },
+			'shell'
+		);
+		const visitor = new AbortController();
+		const request = new Request('http://shell/x', { signal: visitor.signal });
+		set_current_request(() => request);
+		const read = dash.doc(undefined, '/p', '').catch((e: unknown) => e);
+		set_current_request(null);
+		for (let i = 0; i < 20 && asked.length < 2; i++) await new Promise((r) => setTimeout(r, 0));
+		expect(asked).toEqual(['https://a.example', 'https://b.example']);
+		visitor.abort();
+		const e = await read;
+		expect(isHttpError(e)).toBe(false);
+		expect(warned.filter((w) => w.includes('federation_peer'))).toEqual([]);
 	});
 });

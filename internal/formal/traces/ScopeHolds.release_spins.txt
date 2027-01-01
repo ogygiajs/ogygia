@@ -1,0 +1,111 @@
+ScopeHolds, with the planted bug release_spins: a release that throws sends the close back to take what the scope holds, which still holds it, for ever
+It breaks ClosesReturn.
+
+1. It starts.
+     phase = "none"
+     aborted = FALSE
+     thrown = {}
+     throwing = <<FALSE, FALSE, FALSE>>
+     cleanup = "held"
+     list = <<>>
+     errs = {}
+     threw = {}
+     act = <<"none", 0>>
+     worked = <<FALSE, FALSE>>
+     task = <<"none", "none">>
+     closed = FALSE
+     frees = <<0, 0, 0>>
+     hold = <<"none", "none", "none">>
+2. App gives.
+     act: <<"none", 0>>
+       -> <<"give", 1>>
+     hold: <<"none", "none", "none">>
+       -> <<"live", "none", "none">>
+3. App gives.
+     act: <<"give", 1>>
+       -> <<"give", 2>>
+     hold: <<"live", "none", "none">>
+       -> <<"live", "live", "none">>
+4. App gives.
+     throwing: <<FALSE, FALSE, FALSE>>
+       -> <<FALSE, FALSE, TRUE>>
+     act: <<"give", 2>>
+       -> <<"give", 3>>
+     hold: <<"live", "live", "none">>
+       -> <<"live", "live", "live">>
+5. App releases.
+     act: <<"give", 3>>
+       -> <<"release", 1>>
+     frees: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     hold: <<"live", "live", "live">>
+       -> <<"early", "live", "live">>
+6. App starts.
+     act: <<"release", 1>>
+       -> <<"task", 1>>
+     worked: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+     task: <<"none", "none">>
+       -> <<"waiting", "none">>
+7. App starts.
+     act: <<"task", 1>>
+       -> <<"task", 2>>
+     worked: <<TRUE, FALSE>>
+       -> <<TRUE, TRUE>>
+     task: <<"waiting", "none">>
+       -> <<"waiting", "waiting">>
+8. App lands.
+     act: <<"task", 2>>
+       -> <<"fails", 1>>
+     task: <<"waiting", "waiting">>
+       -> <<"failed", "waiting">>
+9. App lands.
+     act: <<"fails", 1>>
+       -> <<"fails", 2>>
+     task: <<"failed", "waiting">>
+       -> <<"failed", "failed">>
+10. App closes.
+     phase: "none"
+       -> "signal"
+     act: <<"fails", 2>>
+       -> <<"close", 0>>
+     closed: FALSE
+       -> TRUE
+11. Aborts.
+     phase: "signal"
+       -> "heard"
+     aborted: FALSE
+       -> TRUE
+     act: <<"close", 0>>
+       -> <<"none", 0>>
+12. Signal heard.
+     phase: "heard"
+       -> "take"
+     act: <<"none", 0>>
+       -> <<"release", 2>>
+     frees: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     hold: <<"early", "live", "live">>
+       -> <<"early", "early", "live">>
+13. Takes.
+     phase: "take"
+       -> "release"
+     list: <<>>
+       -> <<3>>
+     act: <<"release", 2>>
+       -> <<"none", 0>>
+14. Releases.
+     phase: "release"
+       -> "take"
+     list: <<3>>
+       -> <<>>
+     errs: {}
+       -> {3}
+     threw: {}
+       -> {3}
+15. Takes.
+     phase: "take"
+       -> "release"
+     list: <<>>
+       -> <<3>>
+Then it goes back to step 14, and round again for ever.

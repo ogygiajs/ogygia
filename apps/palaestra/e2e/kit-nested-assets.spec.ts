@@ -10,8 +10,7 @@
 import { expect, test } from '@playwright/test';
 
 test('a csr=true page below the root requests every ogygia file from the root, and none 404s', async ({
-	page,
-	baseURL
+	page
 }) => {
 	const misses: string[] = [];
 	const ours: string[] = [];
@@ -50,5 +49,4 @@ test('a csr=true page below the root requests every ogygia file from the root, a
 			)
 	);
 	expect(relative, 'no page-relative entry').toEqual([]);
-	void baseURL;
 });

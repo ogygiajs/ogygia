@@ -7,7 +7,7 @@ related:
   - image/files
 ---
 
-Showing an image takes two steps. `import.meta.og.image(path)` reads the file at build and gives you its **descriptor**: the source, its size and its placeholder, as plain data ([every field](/docs/image/options#descriptor)). `<Img>` takes the descriptor and renders it, the way a preset or its own props say.
+Showing an image takes two steps. `import.meta.og.image(path)` reads the file at build and gives you its *descriptor*: the source, its size and its placeholder, as plain data ([every field](/docs/image/options#descriptor)). `<Img>` takes the descriptor and renders it, the way a preset or its own props say.
 
 ```svelte title=src/routes/+page.svelte
 <script lang="ts">
@@ -27,10 +27,10 @@ Showing an image takes two steps. `import.meta.og.image(path)` reads the file at
 
 `import.meta.og.image(path, options?)` is a macro. The build rewrites each call into an import of the file and turns that into the descriptor, so it costs nothing at run time.
 
-- **The path is relative to the file that calls it**, like a relative import. Aliases such as `$lib/…` aren't resolved: write `../lib/images/hero.jpg`. A path that names no file fails the build with [`image_not_found`](/e/image_not_found).
-- **The arguments are written out in place**: a string path and, if you pass options, an object of plain values. The build reads them before any code runs, so a variable, a function call or a `${…}` in the path fails with [`image_macro_not_literal`](/e/image_macro_not_literal). More than two arguments, or none, fails with [`image_macro_arity`](/e/image_macro_arity).
-- **Call it in a `<script>`** or a module: a `.ts` or `.js` file, a component's script, or a markdown page's (`.svx`, `.md`). A call in a template expression fails the build with [`macro_in_markup`](/e/macro_in_markup).
-- **The options belong to the source**, whatever page shows it: `quality`, `placeholder`, `ops` (pixel operations), `warm`, `dark` and `art`. [Image options](/docs/image/options#source) lists them. An unknown key fails with [`image_option_unknown`](/e/image_option_unknown).
+- *The path is relative to the file that calls it*, like a relative import. Aliases such as `$lib/…` aren't resolved: write `../lib/images/hero.jpg`. A path that names no file fails the build with [`image_not_found`](/e/image_not_found).
+- *The arguments are written out in place*: a string path and, if you pass options, an object of plain values. The build reads them before any code runs, so a variable, a function call or a `${…}` in the path fails with [`image_macro_not_literal`](/e/image_macro_not_literal). More than two arguments, or none, fails with [`image_macro_arity`](/e/image_macro_arity).
+- *Call it in a `<script>`* or a module: a `.ts` or `.js` file, a component's script, or a markdown page's (`.svx`, `.md`). A call in a template expression fails the build with [`macro_in_markup`](/e/macro_in_markup).
+- *The options belong to the source*, whatever page shows it: `quality`, `placeholder`, `ops` (pixel operations), `warm`, `dark` and `art`. [Image options](/docs/image/options#source) lists them. An unknown key fails with [`image_option_unknown`](/e/image_option_unknown).
 
 It reads PNG, JPEG, WebP, AVIF, GIF, TIFF and SVG. A file it can't decode fails the build with [`image_decode_failed`](/e/image_decode_failed), and one past 268,402,689 pixels a frame (16383 × 16383), or an animation past 4,294,967,296 pixels over all its frames, with [`image_too_large`](/e/image_too_large).
 
@@ -45,7 +45,7 @@ export const team = import.meta.og.image('./images/team.jpg', {
 
 The file must sit under `src/`, outside `src/lib/server/` and outside test files (`*.test.*`, `*.spec.*`, `__tests__/`). Anything else fails with [`image_outside_src`](/e/image_outside_src). The image endpoint reads the original with Kit's `read()`, which only reads assets the server bundle carries, so the plugin makes every image under `src/` one of the server's assets.
 
-That means **every raster image under `src/` is published**, used or not: each PNG, JPEG, WebP, AVIF, GIF and TIFF gets a public hashed URL beside the app's other assets, and ships with the server (a serverless function counts it toward its size). Keep drafts and originals you don't want public out of `src/`, or under `src/lib/server/`.
+That means *every raster image under `src/` is published*, used or not: each PNG, JPEG, WebP, AVIF, GIF and TIFF gets a public hashed URL beside the app's other assets, and ships with the server (a serverless function counts it toward its size). Keep drafts and originals you don't want public out of `src/`, or under `src/lib/server/`.
 
 ```txt
 src/
@@ -80,21 +80,21 @@ The macro needs literal paths, so to pick an image at run time, read every candi
 
 `<Img>` renders one descriptor. Its props say how the image sits on the page; a `preset` names a set of them, and the props you pass say over the preset's.
 
-| Prop          | Default         | What it does                                                                                              |
-| ------------- | --------------- | --------------------------------------------------------------------------------------------------------- |
-| `of`          | required        | The descriptor: from the macro, a glob, a markdown or frontmatter image, `remoteImage()` or a share card. |
-| `alt`         | required        | What the image shows. Use `""` for a decorative image.                                                    |
-| `preset`      | none            | A preset from `image({ presets })`.                                                                       |
-| `layout`      | `'constrained'` | How the image sits on the page: `'constrained'`, `'fullWidth'` or `'fixed'` ([Pick a layout](#layouts)).  |
-| `width`       | none            | Display width, in CSS pixels. Doesn't set the size with `fullWidth`.                                      |
-| `height`      | none            | Display height, in CSS pixels. With `width`, the files are cropped to that box.                           |
-| `aspect`      | none            | The box's shape, `16 / 9` or `'16/9'`. The files are cropped to it.                                       |
-| `position`    | `'center'`      | Where a crop keeps ([Crop to a shape](#crop)).                                                            |
-| `sizes`       | derived         | Replaces the `sizes` the layout works out, for a layout the three can't say.                              |
-| `priority`    | `false`         | The page's main image: loads eagerly, at high priority, preloaded from the head.                          |
-| `placeholder` | `true`          | Paint the blur placeholder until the image arrives.                                                       |
-| `morph`       | `false`         | Glide into the same source on the next page in a client-side navigation.                                  |
-| `art`         | preset's        | Other crops or files at other media conditions ([Art direction](/docs/image/twins#art)).                  |
+| Prop | Default | What it does |
+| --- | --- | --- |
+| `of` | required | The descriptor: from the macro, a glob, a markdown or frontmatter image, `remoteImage()` or a share card. |
+| `alt` | required | What the image shows. Use `""` for a decorative image. |
+| `preset` | none | A preset from `image({ presets })`. |
+| `layout` | `'constrained'` | How the image sits on the page: `'constrained'`, `'fullWidth'` or `'fixed'` ([Pick a layout](#layouts)). |
+| `width` | none | Display width, in CSS pixels. Doesn't set the size with `fullWidth`. |
+| `height` | none | Display height, in CSS pixels. With `width`, the files are cropped to that box. |
+| `aspect` | none | The box's shape, `16 / 9` or `'16/9'`. The files are cropped to it. |
+| `position` | `'center'` | Where a crop keeps ([Crop to a shape](#crop)). |
+| `sizes` | derived | Replaces the `sizes` the layout works out, for a layout the three can't say. |
+| `priority` | `false` | The page's main image: loads eagerly, at high priority, preloaded from the head. |
+| `placeholder` | `true` | Paint the blur placeholder until the image arrives. |
+| `morph` | `false` | Glide into the same source on the next page in a client-side navigation. |
+| `art` | preset's | Other crops or files at other media conditions ([Art direction](/docs/image/twins#art)). |
 
 Besides these, `class`, `id`, `style`, `title`, `crossorigin`, `referrerpolicy` and `draggable` pass through to the `<img>`. Other attributes don't, `data-*` and `aria-*` included: spreading attributes onto an `<img>` makes Svelte write inline `onload` and `onerror` handlers, which a strict CSP blocks. Wrap the image in an element of your own when you need more.
 
@@ -166,9 +166,9 @@ export default defineConfig({
 
 The layout says how the image sits in its container. The files, the `srcset` and the `sizes` follow from it:
 
-- **`constrained`** (the default): as wide as `width`, or as the image itself when you leave `width` out. It shrinks with its container and never grows past that width. `sizes` is `(min-width: <width>px) <width>px, 100vw`. The files are the width and twice it, plus the steps of the width ladder below twice the width.
-- **`fullWidth`**: the container's full width on every screen, for heroes and banners. `sizes` is `100vw`, and the files are the whole ladder up to the image's own width. `width` doesn't set the size: the `width` attribute is the image's own width (or its crop's), and CSS stretches it. To crop a `fullWidth` image, give the shape as `aspect` (`aspect="1200/630"`), not a `width` and a `height`: with both, the files get the crop's shape but the box keeps the asked height, so the page reserves the wrong space and the file is cropped twice ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). `getImage()` returns the same wrong `height`.
-- **`fixed`**: exactly `width` × `height` CSS pixels, for avatars and icons. The files are exactly 1× and 2× the width (48 and 96 pixels for a 48-pixel avatar), as a density `srcset` (`1x`, `2x`), with no `sizes`.
+- *`constrained`* (the default): as wide as `width`, or as the image itself when you leave `width` out. It shrinks with its container and never grows past that width. `sizes` is `(min-width: <width>px) <width>px, 100vw`. The files are the width and twice it, plus the steps of the width ladder below twice the width.
+- *`fullWidth`*: the container's full width on every screen, for heroes and banners. `sizes` is `100vw`, and the files are the whole ladder up to the image's own width. `width` doesn't set the size: the `width` attribute is the image's own width (or its crop's), and CSS stretches it. To crop a `fullWidth` image, give the shape as `aspect` (`aspect="1200/630"`), not a `width` and a `height`: with both, the files get the crop's shape but the box keeps the asked height, so the page reserves the wrong space and the file is cropped twice ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). `getImage()` returns the same wrong `height`.
+- *`fixed`*: exactly `width` × `height` CSS pixels, for avatars and icons. The files are exactly 1× and 2× the width (48 and 96 pixels for a 48-pixel avatar), as a density `srcset` (`1x`, `2x`), with no `sizes`.
 
 The ladder is `image({ breakpoints })`, `[320, 480, 640, 960, 1280, 1600, 2048]` by default. A step within a tenth of a width the layout names is left out: an image shown 900 wide gets no 960-pixel file beside its 900 one. No file is ever wider than the source can cover, so a small image never gets an upscaled file.
 
@@ -296,9 +296,9 @@ Each descriptor carries a placeholder: the image shrunk to 16 pixels wide, as a 
 
 Some images get none:
 
-- **A transparent image**, since the blur would show through it. Any pixel that isn't fully opaque counts.
-- **An SVG**, which is served as it is.
-- **A `remoteImage()`** and a **share card**, whose pixels the build never reads.
+- *A transparent image*, since the blur would show through it. Any pixel that isn't fully opaque counts.
+- *An SVG*, which is served as it is.
+- *A `remoteImage()`* and a *share card*, whose pixels the build never reads.
 
 To turn it off, pass `placeholder: false` to the macro (no placeholder is made for that source), set it in a preset, or pass `placeholder={false}` to `<Img>`. `image({ placeholder: false })` turns it off for every source that doesn't set its own.
 
@@ -373,17 +373,17 @@ Sizes are whole pixels. A `width` or `height` with a fraction (`width={1000 / 3}
 
 It takes a `preset`, `layout`, `width`, `height`, `aspect`, `position`, `sizes` and `art`, plus `quality` and `formats`. It returns a `Laid`:
 
-| Field      | What it is                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------- |
-| `src`      | The `<img>`'s fallback file: the last format, at least as wide as the box.                              |
-| `srcset`   | The `<img>`'s own `srcset`, in the last format.                                                         |
-| `sizes`    | The `sizes` the layout works out, or yours.                                                             |
-| `width`    | The box's width, for the `width` attribute.                                                             |
-| `height`   | The box's height.                                                                                       |
-| `sources`  | The `<source>` rows (`LaidSource`: `media`, `type`, `srcset`, `sizes`, `width`, `height`), twins first. |
-| `cover`    | `true` when the box has its own shape and the files are cut to it.                                      |
-| `preloads` | The preloads a `priority` image writes (`LaidPreload`: `href`, `type`, `srcset`, `sizes`, `media`).     |
-| `dark`     | With `image({ theme })`, the dark file laid out as its own picture.                                     |
+| Field | What it is |
+| --- | --- |
+| `src` | The `<img>`'s fallback file: the last format, at least as wide as the box. |
+| `srcset` | The `<img>`'s own `srcset`, in the last format. |
+| `sizes` | The `sizes` the layout works out, or yours. |
+| `width` | The box's width, for the `width` attribute. |
+| `height` | The box's height. |
+| `sources` | The `<source>` rows (`LaidSource`: `media`, `type`, `srcset`, `sizes`, `width`, `height`), twins first. |
+| `cover` | `true` when the box has its own shape and the files are cut to it. |
+| `preloads` | The preloads a `priority` image writes (`LaidPreload`: `href`, `type`, `srcset`, `sizes`, `media`). |
+| `dark` | With `image({ theme })`, the dark file laid out as its own picture. |
 
 The types `Laid`, `LaidSource`, `LaidPreload`, `GetImageOptions` and `LayoutRequest` are exported from `@ogygia/image`.
 

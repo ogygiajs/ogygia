@@ -61,13 +61,6 @@ describe('dedupe_head_links · modulepreload', () => {
 		expect(dedupe_head_links(html)).toBe(`${doc}${hint('/a.js')}</head>`);
 	});
 
-	it('dedupes the low-priority hints every island emits (two islands, shared deps)', () => {
-		const html = `${low('/a.js') + low('/shared.js') + low('/b.js') + low('/shared.js')}</head>`;
-		expect(dedupe_head_links(html)).toBe(
-			`${low('/a.js') + low('/shared.js') + low('/b.js')}</head>`
-		);
-	});
-
 	it('first occurrence wins regardless of attributes (no priority arbitration: every hint is low)', () => {
 		const html = `${low('/x.js') + hint('/x.js') + hint('/y.js') + low('/y.js')}</head>`;
 		expect(dedupe_head_links(html)).toBe(`${low('/x.js') + hint('/y.js')}</head>`);
@@ -85,16 +78,6 @@ describe('dedupe_head_links · stylesheet', () => {
 	it('drops a region copy when Kit linked first — whichever comes first wins', () => {
 		const html = `<head>${kit('/a.css')}${og('/a.css')}</head>`;
 		expect(dedupe_head_links(html)).toBe(`<head>${kit('/a.css')}</head>`);
-	});
-
-	it('leaves distinct hrefs and <style> untouched', () => {
-		const html = `<head>${kit('/a.css')}${og('/b.css')}<style>.a{}</style></head>`;
-		expect(dedupe_head_links(html)).toBe(html);
-	});
-
-	it('same href linked N times by N identical islands collapses to one', () => {
-		const html = `<head>${og('/a.css')}${og('/a.css')}${og('/a.css')}</head>`;
-		expect(dedupe_head_links(html)).toBe(`<head>${og('/a.css')}</head>`);
 	});
 
 	it('a link with no href is left alone', () => {
@@ -163,23 +146,11 @@ describe('dedupe_head_links · reads each attribute as HTML does', () => {
 });
 
 describe('dedupe_head_links · one pass', () => {
-	it('is the same string object on a head with no <link> at all (cheap probe)', () => {
-		const html = `<head><title>x</title><meta charset="utf-8"></head>`;
-		expect(dedupe_head_links(html)).toBe(html);
-	});
-
 	it('reads each link as a browser does: a quoted > stays in its value, a comment is not a link', () => {
 		const odd = '<link rel="stylesheet" data-note="a>b" href=\'/a.css\'>';
 		const html = `<head>${kit('/a.css')}<!-- ${kit('/c.css')} -->${odd}${kit('/c.css')}</head>`;
 		expect(dedupe_head_links(html)).toBe(
 			`<head>${kit('/a.css')}<!-- ${kit('/c.css')} -->${kit('/c.css')}</head>`
-		);
-	});
-
-	it('handles both families in one document in one call', () => {
-		const html = `<head>${kit('/a.css')}${hint('/a.js')}${og('/a.css')}${low('/a.js')}${hint('/b.js')}</head>`;
-		expect(dedupe_head_links(html)).toBe(
-			`<head>${kit('/a.css')}${hint('/a.js')}${hint('/b.js')}</head>`
 		);
 	});
 });

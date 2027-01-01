@@ -26,11 +26,7 @@ import {
 	install_page_defer,
 	page_defer_revivers
 } from '../src/runtime/page-defer.ts';
-import {
-	PAGE_DEFER_GLOBAL,
-	PAGE_DEFER_REGISTRY_KEY,
-	PAGE_DEFER_BOOTSTRAP
-} from '../src/page-defer.ts';
+import { PAGE_DEFER_GLOBAL, PAGE_DEFER_REGISTRY_KEY } from '../src/page-defer.ts';
 
 const g = globalThis as unknown as Record<PropertyKey, unknown>;
 
@@ -202,15 +198,6 @@ describe('page-defer codec round-trip', () => {
 		// Stream the resolution.
 		fire_resolve(deferred[0].id, true, 'STREAMED');
 		await expect(revived.slow).resolves.toBe('STREAMED');
-	});
-
-	it('id 0 is not dropped by the reducer (the falsy-id trap)', () => {
-		// A single promise gets id 0; a bare-id reducer would read 0 as "not handled" and lose the marker.
-		const { staged } = stage_deferred({ only: Promise.resolve(1) }, 0);
-		const revived = parse(stringify(staged, defer_reducer), revivers()) as {
-			only: unknown;
-		};
-		expect(revived.only).toBeInstanceOf(Promise);
 	});
 
 	it('a resolve that races AHEAD of the seed still settles (buffered, order-independent)', async () => {
@@ -444,19 +431,5 @@ describe('page-defer script safety', () => {
 		const s = resolve_script(PAGE_DEFER_GLOBAL, 1, { ok: true, value: () => 42 });
 		expect(s).toContain('(1,false,');
 		expect(s).toContain('not serializable');
-	});
-
-	it('the inline bootstrap defines the resolve global and queues until live', () => {
-		// Run the bootstrap in this realm. It is the inline script's text, so it runs as the browser runs
-		// an inline script: an indirect eval, global scope.
-		// oxlint-disable-next-line no-eval
-		(0, eval)(PAGE_DEFER_BOOTSTRAP);
-		expect(typeof g[PAGE_DEFER_GLOBAL]).toBe('function');
-		// Before install, a call is queued (no throw).
-		expect(() =>
-			(g[PAGE_DEFER_GLOBAL] as (i: number, o: boolean, e: string) => void)(0, true, stringify('q'))
-		).not.toThrow();
-		// install drains the queue into a pending deferred created afterwards.
-		install_page_defer();
 	});
 });

@@ -1,0 +1,27 @@
+KeyedRegistry, with the planted bug old_removal_takes_new: the removal of a set the key has since replaced lets the newer definition go
+It breaks KeyHolds.
+
+1. It starts.
+     sets = <<>>
+     korder = <<>>
+     open = <<TRUE, TRUE>>
+     kv = <<0, 0>>
+2. Set.
+     sets: <<>>
+       -> <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+     korder: <<>>
+       -> <<1>>
+     kv: <<0, 0>>
+       -> <<1, 0>>
+3. Set.
+     sets: <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+       -> <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE], [o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+     kv: <<1, 0>>
+       -> <<2, 0>>
+4. Remove.
+     sets: <<[o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE], [o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+       -> <<[o |-> 1, k |-> 1, removed |-> TRUE, refused |-> FALSE], [o |-> 1, k |-> 1, removed |-> FALSE, refused |-> FALSE]>>
+     korder: <<1>>
+       -> <<>>
+     kv: <<2, 0>>
+       -> <<0, 0>>

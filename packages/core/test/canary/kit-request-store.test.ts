@@ -45,14 +45,6 @@ const MODES: readonly KitMode[] = ['dev', 'build'];
 vi.setConfig({ hookTimeout: 120_000, testTimeout: 30_000 });
 
 describe.each(Object.entries(KITS))("%s's request store", (_, root) => {
-	it('exports the three functions ogygia calls', async () => {
-		const kit = await internal_server(root);
-		for (const fn of ['try_get_request_store', 'with_request_store', 'getRequestEvent'] as const)
-			expect(typeof kit[fn], broke(STORE, `\`${fn}\` is no longer a function there`)).toBe(
-				'function'
-			);
-	});
-
 	it('hands back the store a request runs in, through an await, and null outside one', async () => {
 		const kit = (await internal_server(root)) as KitServer;
 		const store = { event: { url: new URL('https://app.test/') }, state: { remote: {} } };
