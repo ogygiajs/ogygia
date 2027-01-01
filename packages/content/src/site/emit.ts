@@ -18,13 +18,10 @@ function xml_escape(s: string): string {
 	);
 }
 
-/** Is `href` a page of this site: root-relative (`/work`), not protocol-relative (`//host`)? */
 function own_page(href: string): boolean {
 	return href.startsWith('/') && !href.startsWith('//');
 }
 
-/** Every page of this site the tree names, in order, nested groups included: each leaf, and each
- *  link to one of the site's own pages. */
 function own_hrefs(items: NavTree, out: string[] = []): string[] {
 	for (const item of items) {
 		if (item.kind === 'group') own_hrefs(item.items, out);
