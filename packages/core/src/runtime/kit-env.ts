@@ -11,8 +11,6 @@
  * @packageDocumentation
  */
 
-/** Why a module reads an empty env: no `env.js` was loaded for its app (no region said it needs
- *  one), or the load failed. */
 type Missing = 'absent' | 'unfetched';
 
 /** What the runtime loaded of one app's `env.js` (./env-need.ts): its env, or that it could not be
