@@ -5457,6 +5457,10 @@
 			"reason": "a message's wording, constant text; said in packages/compiler/test/client-secret-check.test.ts"
 		},
 		{
+			"id": "packages/core/src/region-snippet.ts > make > thread_head > head:0~5a9bda > title:0~4eebb0",
+			"reason": "Svelte's title callback: its input is Svelte's server renderer, which does not clone; one push, constant work, once per live snippet with a title; proven in packages/core/test/region-snippet-title.test.ts (#2689)"
+		},
+		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > set_own_inner_html",
 			"reason": "browser only: hands a region's own markup to the sink through the boot link, one call; proven in packages/core/test/browser/repair-web-component-upgrade.test.ts"
 		},
