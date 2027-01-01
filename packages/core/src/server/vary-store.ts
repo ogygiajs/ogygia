@@ -32,7 +32,8 @@
  * - `evict`, in this order, whoever starts it: it is held in the store's evicts from its start
  *   until the backend answers; the mark ("running", short-lived) on a shared backend; the local
  *   fence; the flights; the backend; the mark again ("done", 24 h, or the "running" mark of an
- *   evict it found running, put back for that evict to end); then `evicted`. So a joiner let go by
+ *   evict it found running, put back for that evict to end); then `evicted`, told even of an evict
+ *   the backend did not confirm, with the resources it names. So a joiner let go by
  *   step 3 opens a ticket that already reads the new mark and stamp.
  * - A take-back (a commit that may have written and did not store): the store's, not its
  *   ticket's. It evicts the page, waits for every put the commit issued to settle, and evicts it
@@ -940,7 +941,7 @@ class Store<E> implements VaryStore<E> {
 		const deadline = evict_deadline(this.shared);
 		io.timeout(() => io.close(), deadline);
 		let failed: unknown = null;
-		let ids: readonly string[] | Stale;
+		let ids: readonly string[] = 'resource' in sel ? [sel.resource.id] : [];
 		try {
 			const id = this.shared ? random.uuid() : null;
 			const mark = this.#key(evict_mark_of(rk));
@@ -948,18 +949,20 @@ class Store<E> implements VaryStore<E> {
 			if (rk === null) this.fence.bump();
 			else this.fence.bump([rk]);
 			this.#walks.drop((k) => rk === null || `${k.kind}\0${k.host}\0${k.id}` === rk);
-			ids =
+			const got =
 				ran === STALE
 					? STALE
-					: await this.#send_evict(sel, rk, since, io).catch((error: unknown) => {
-							this.#doubt(rk, since);
-							throw error;
+					: await this.#send_evict(sel, rk, since, io).catch((error: unknown): Stale => {
+							failed = error;
+							return STALE;
 						});
-			if (ids === STALE || ran === STALE) {
+			if (got === STALE || ran === STALE) {
 				this.#doubt(rk, since);
-				throw new Error(`the backend did not finish the evict within ${deadline} ms`);
+				failed ??= new Error(`the backend did not finish the evict within ${deadline} ms`);
+			} else {
+				ids = got;
+				if (id !== null) failed = ran.failed ?? (await this.#mark_done(mark, id, ran.prior, io));
 			}
-			if (id !== null) failed = ran.failed ?? (await this.#mark_done(mark, id, ran.prior, io));
 		} finally {
 			life.close();
 		}
@@ -971,6 +974,7 @@ class Store<E> implements VaryStore<E> {
 					host: ''
 				}
 		);
+		// @why an evict the backend did not confirm may still have dropped its pages (its answer lost on the way back), so what is told of it (the edges, the bus, the regions) is told all the same, of the resources it names (test: packages/postrender/test/comments-b-postrender.test.ts › an evict whose backend call fails still purges the edge and tells the bus, since the store may have dropped the pages before the answer was lost (#2985))
 		if (this.#evicted !== undefined)
 			try {
 				await this.#evicted(sel, resources);
