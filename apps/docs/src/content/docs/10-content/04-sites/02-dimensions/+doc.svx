@@ -1,17 +1,17 @@
 ---
 title: Versioning and i18n
-summary: dimensions() runs one site across several versions, languages or both. Each one gets its own sidebar under a URL prefix, a switcher keeps the reader on the same page, and an untranslated page shows the default language instead of a 404.
+summary: dimensions() runs a single site across multiple versions, languages, or both. Each edition gets its own sidebar under a URL prefix, a switcher keeps readers on the same page, and untranslated pages fall back to the default language instead of returning a 404.
 related:
   - content/sites/outline
   - content/sites/site
   - content/macros/loaders
 ---
 
-Docs for `v1` and `v2`, or a site in English and German, usually share one structure: the same page exists once per edition. Building a separate site for each edition repeats the sidebar, the search and every link between them. `dimensions()` treats a version or a language as an *axis* of one site instead. Each combination of values is a *coordinate* (`{ version: 'v1', locale: 'de' }`), each coordinate has its own outline, and the coordinate is written at the front of the URL.
+Documentation for `v1` and `v2`, or a site translated into English and German, usually shares a single structure where the same page exists across editions. Building separate sites for each edition duplicates your sidebar, search configuration, and cross-links. `dimensions()` models each version or language as an *axis* of one site instead. Every combination of axis values forms a *coordinate* (such as `{ version: 'v1', locale: 'de' }`) with its own outline, encoded as leading segments in the URL.
 
-The *[Playground ↗](/playground)* has a version switcher (v1, v2) and a language switcher (English, Hindi) in its header; its v1 and Hindi corpora are small on purpose, so you can watch the fallback and the switcher at work.
+The *[Playground ↗](/playground)* includes both a version switcher (`v1`, `v2`) and a language switcher (English, Hindi) in its header; its `v1` and Hindi corpora are intentionally sparse so you can see fallback behavior and the switcher in action.
 
-If your versions are different content with different structures, give them separate sites; dimensions are for one structure read in several editions.
+If your versions have completely different content structures, separate sites are simpler; use `dimensions()` when one site structure is published in multiple editions.
 
 ```ts title=src/lib/docs.server.ts
 import { content, dimensions, site } from '@ogygia/content';
@@ -41,18 +41,18 @@ export const docs = site({
 
 ## Axes
 
-`dimensions({ axes, resolve })` takes the axes as an object keyed by name, and a `resolve` function that returns the outline for one coordinate. Each axis takes:
+`dimensions({ axes, resolve })` takes a map of named axes and a `resolve` function that returns the outline for any coordinate. Each axis accepts:
 
 | Option | Default | What it does |
 | --- | --- | --- |
-| `values` | required | Every value, in the order the switcher lists them. |
-| `default` | the first of `values` | The value served at the bare address, with nothing in the URL. |
-| `fallback` | `false` | `true` shows the default value's page when a page is missing in another value. See [Fall back](#fallback). |
-| `label` | the axis name, capitalized | The switcher's label. |
+| `values` | required | All allowed values, in the order they appear in the switcher. |
+| `default` | the first element of `values` | The value served at the bare URL without a prefix segment. |
+| `fallback` | `false` | When `true`, missing pages in non-default values render the default value's page instead of 404ing. See [Fall back](#fallback). |
+| `label` | the axis name, capitalized | Label shown in the switcher UI. |
 
-`dimensions()` checks the axes when you call it. No axes at all throws [`content_dimensions_no_axis`](/e/content_dimensions_no_axis), and a `default` that isn't in `values` throws [`content_axis_default_missing`](/e/content_axis_default_missing).
+`dimensions()` validates your axes immediately: passing an empty `axes` object throws [`content_dimensions_no_axis`](/e/content_dimensions_no_axis), and specifying a `default` that is not in `values` throws [`content_axis_default_missing`](/e/content_axis_default_missing).
 
-Two axes compose. Here every version has an English and a German corpus, and `resolve` picks the right one:
+Multiple axes compose cleanly. In the example below, each version has both English and German corpora, and `resolve` selects the matching collection:
 
 ```ts title=src/lib/docs.server.ts
 import { content, dimensions, site } from '@ogygia/content';
@@ -99,7 +99,7 @@ export const docs = site({
 
 ## URLs
 
-The default value of each axis is left out of the URL. Every other value is a leading segment, in the order the axes are declared. With the two axes above:
+The default value of each axis is omitted from the URL, while non-default values appear as leading path segments in the order the axes were declared. With the `version` and `locale` axes above:
 
 | Address | Coordinate |
 | --- | --- |
@@ -108,19 +108,19 @@ The default value of each axis is left out of the URL. Every other value is a le
 | `/docs/v1/routing` | v1, English |
 | `/docs/v1/de/routing` | v1, German |
 
-The segments must come in declaration order: `/docs/de/v1/routing` reads as German v2 with a page called `v1/routing`. A default value written out is not a coordinate either, so `/docs/en/routing` looks for a page called `en/routing` and is a 404. Because a leading segment that matches a value is always read as a coordinate, don't give a page an address that starts with one of the values.
+Segments must appear in declaration order: `/docs/de/v1/routing` is parsed as German `v2` looking for a page named `v1/routing`. Writing out a default value explicitly is not recognized as a coordinate either, so `/docs/en/routing` looks for a page named `en/routing` and returns a 404. Because any leading segment matching a non-default axis value is interpreted as a coordinate, avoid giving pages slugs that begin with an axis value.
 
-Nothing changes in your routes. The same `[...slug]` catch-all serves every coordinate, and [`docs.load` and `docs.entries`](/docs/content/sites/site#mount) read the coordinate off the slug.
+Your route files do not need any changes. The same `[...slug]` catch-all route serves every coordinate, and [`docs.load` and `docs.entries`](/docs/content/sites/site#mount) extract the coordinate from the slug automatically.
 
 ## Fallbacks {#fallback}
 
-Missing translations are the usual state of a translated site. On an axis with `fallback: true`, a page that is missing in a value is shown from the default value, at the address that was asked for, instead of a 404. Every page therefore exists at every coordinate of that axis, and the switcher can always link to the same page.
+Partial translations are normal on multilingual sites. On an axis with `fallback: true`, requesting a page that does not exist in a non-default value serves the default value's page at the requested URL instead of returning a 404. Every page therefore exists across every coordinate of that axis, and the switcher can always link directly to the corresponding page.
 
-The page view says when it happened: `view.fallback` is `{ axis, from, to }` (`{ axis: 'locale', from: 'de', to: 'en' }`), or `null` for a page native to its coordinate. `<Doc>` shows a note above the body on its own, naming both values, styled by the `.og-fallback` class. `view.coordinate` holds the coordinate the address names; the page below puts the version in the eyebrow above the title.
+The page view reports when fallback occurs: `view.fallback` is `{ axis, from, to }` (for example, `{ axis: 'locale', from: 'de', to: 'en' }`), or `null` when the page is native to its coordinate. `<Doc>` automatically renders a banner above the body naming both values, styled via `.og-fallback`. `view.coordinate` holds the active coordinate; the example below displays the version in the eyebrow above the page title.
 
-Turn fallback on for languages, and usually not for versions. A page missing from `v1` most often didn't exist in v1, and a 404 says so.
+Enable fallback for languages, and typically leave it off for versions. A page absent from `v1` usually did not exist in `v1`, so a 404 is the right response.
 
-A fallback page belongs to the coordinate that serves it. It shows in that coordinate's sidebar, beside the page it follows in the default coordinate. Its previous and next pages stay in that coordinate, and so do its old addresses: a `redirect_from` on the English page also redirects `/de/<old>` to `/de/<new>`.
+A fallback page behaves as a full member of the coordinate serving it: it appears in that coordinate's sidebar next to the page it follows in the default coordinate, its previous and next links stay inside that coordinate, and its redirects apply there too (a `redirect_from` on the English page also redirects `/de/<old>` to `/de/<new>`).
 
 ```svelte title=src/routes/docs/[...slug]/+page.svelte
 <script lang="ts">
@@ -139,17 +139,17 @@ A fallback page belongs to the coordinate that serves it. It shows in that coord
 
 ## Links stay in the reader's coordinate {#links}
 
-Every link a page shows stays in the version and language of the page. A `related` page, the "keep reading" cards and a bare prose link (`[Routing](routing)`) all go to `/docs/v1/routing` when the reader is on a `v1` page, even when `v1` and `v2` share one collection. A bare link that names a coordinate (`[v1 routing](v1/routing)`) goes to that coordinate. A bare link can't name the default coordinate, which has no prefix, so from a non-default page link to the default with a root-relative href (`/docs/routing`).
+All links rendered by a page remain within the reader's current version and language. `related` links, "keep reading" cards, and bare prose links (`[Routing](routing)`) all resolve to `/docs/v1/routing` while viewing a `v1` page, even if `v1` and `v2` share a collection. A bare link that explicitly includes a coordinate prefix (`[v1 routing](v1/routing)`) navigates to that coordinate. Because the default coordinate has no prefix, link back to it from a non-default coordinate using a root-relative path (`/docs/routing`).
 
-`docs.outline` is still an ordinary `Outline`: `tree(base, ctx)` gives the default coordinate's tree in read context `ctx`. For another coordinate's tree, call `docs.nav({ slug })`. A read context with a key named like an axis (`tree(base, { locale: 'fr' })`) warns [`content_tree_coordinate_in_context`](/e/content_tree_coordinate_in_context) in dev, since it's most often a coordinate passed the old way.
+`docs.outline` still implements the standard `Outline` interface: `tree(base, ctx)` returns the default coordinate's tree in read context `ctx`, while `docs.nav({ slug })` returns another coordinate's tree. Passing a read context whose key matches an axis name (such as `tree(base, { locale: 'fr' })`) logs [`content_tree_coordinate_in_context`](/e/content_tree_coordinate_in_context) in development, since it usually indicates a coordinate passed by mistake.
 
 ## Switcher
 
-`docs.switcher(slug, { base? })` returns the picker for the coordinate in `slug`: one entry per axis with its `axis` name (what `<Switcher for>` matches), its `label`, its `current` value and its `options`. Each option has a `value`, an `href`, `current`, and `missing`. The `href` is the same page in that value, or the fallback page when the axis falls back. When the page doesn't exist there at all, the `href` is that coordinate's first page and `missing` is `true`, so a link never dead-ends. On a site without dimensions, `switcher()` returns `null`.
+`docs.switcher(slug, { base? })` builds the picker data for the coordinate in `slug`: one entry per axis containing its `axis` name (matched by `<Switcher for>`), `label`, `current` value, and `options`. Each option includes `value`, `href`, `current`, and `missing`. The `href` points to the same page in that value (or its fallback page when fallback is enabled). If the page does not exist in that coordinate at all, `href` points to that coordinate's first page and `missing` is `true`, so switcher links never dead-end. On a site without dimensions, `switcher()` returns `null`.
 
-You rarely call it yourself. `docs.meta({ slug })`, and the `meta` remote as `meta(slug)`, include it, and `DocsShell` renders it with the `<Switcher>` component: a dropdown per axis that navigates on choice. `DocsShell` shows a switcher for every axis: `version` beside the brand, and every other axis with the search and theme toggle. On a phone, the sheet shows the switcher and the top `links` in a row above the nav tree (`.og-sheet-chrome`, the links in `.og-sheet-links`).
+You rarely need to call `switcher()` directly. `docs.meta({ slug })` and the `meta(slug)` remote include it automatically, and `DocsShell` renders it using `<Switcher>` (a dropdown per axis that navigates on selection). `DocsShell` places a `version` axis beside the brand and all other axes alongside search and the theme toggle. On mobile, the navigation sheet displays the switchers and top `links` in a header bar above the nav tree (`.og-sheet-chrome`, with links inside `.og-sheet-links`).
 
-In the [shell layout](/docs/content/sites/shell#docs-shell), pass the current slug to the `meta` remote, so the shell gets that coordinate's sidebar and switcher. To place a switcher yourself, render it in the [`tools` region](/docs/content/sites/shell#regions); `for` limits it to the axes you name. Replacing `tools` drops what it held (search, the switchers, the theme toggle, `actions`), so put back the ones you want:
+In your [shell layout](/docs/content/sites/shell#docs-shell), pass the current slug to the `meta` remote so the shell receives that coordinate's sidebar and switcher. To position a switcher manually, render it inside the [`tools` snippet](/docs/content/sites/shell#regions) and use `for` to select specific axes. Note that replacing `tools` replaces the default search box, switchers, theme toggle, and `actions`, so include any of those you want to keep:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -187,21 +187,21 @@ In the [shell layout](/docs/content/sites/shell#docs-shell), pass the current sl
 
 ## Cross-version behavior {#matrix}
 
-Each read decides which coordinate it serves:
+Each site API handles coordinates according to its role:
 
-- *`nav` and `meta`* build the tree for the coordinate in the slug you pass; a bare prefix like `'v1/'` works too. With no slug they serve the default coordinate. As prerendered [remotes](/docs/content/sites/remotes), each distinct slug is one stored answer.
-- *`page`* resolves the coordinate from the slug and falls back where the axis allows.
-- *`entries()`* lists every address at every coordinate, fallback pages included, so a page that exists in one coordinate only still prerenders there. Old addresses from `redirect_from` get their coordinate's prefix and follow fallback: when the German page falls back to the English one, `/de/old` redirects to `/de/new`, and `links()` reports a link to it as redirected.
-- *Search* indexes the default coordinate only, so a fallback page is never a second hit for the same text, and every hit links to a default-coordinate page.
-- *The sitemap and `llms.txt`* list the default coordinate's pages. *Raw markdown* serves every coordinate.
-- *The sidebar* of a coordinate holds its fallback pages, each beside the page it follows in the default coordinate.
-- *Prev and next, `related` links, the "keep reading" cards and bare prose links* stay inside the page's coordinate ([above](#links)). A related entry that only another version or language holds is left out, and dev warns [`content_related_in_other_coordinate`](/e/content_related_in_other_coordinate).
+- *`nav` and `meta`* build the sidebar tree for the coordinate encoded in the `slug` you pass (a bare prefix like `'v1/'` works too), defaulting to the default coordinate when omitted. When exposed as prerendered [remotes](/docs/content/sites/remotes), each distinct slug produces its own prerendered response.
+- *`page`* resolves the coordinate from the slug and applies fallback when the axis enables it.
+- *`entries()`* enumerates every address across all coordinates, including fallback pages, so pages unique to a non-default coordinate are still prerendered. `redirect_from` aliases receive their coordinate prefix and follow fallback: if a German page falls back to English, `/de/old` redirects to `/de/new`, and `links()` flags links to it as redirected.
+- *Search* indexes only the default coordinate, avoiding duplicate hits from fallback pages and ensuring every search result points to a canonical page.
+- *The sitemap and `llms.txt`* list only the default coordinate's pages, whereas *raw markdown* endpoints serve every coordinate.
+- *Sidebars* include fallback pages positioned alongside the page they follow in the default coordinate.
+- *Previous/next links, `related` links, "keep reading" cards, and bare prose links* stay within the current coordinate (see [above](#links)). If a `related` entry only exists in another coordinate, it is omitted and dev logs [`content_related_in_other_coordinate`](/e/content_related_in_other_coordinate).
 
 ## Sources
 
-`resolve` returns a collection, a list of [outline](/docs/content/sites/outline#spec) items, an `outline()` value, or a promise of any of them. It's called once per coordinate, the first time that coordinate is read, and the answer is kept. A `resolve` that throws isn't kept, so the next read of that coordinate tries again.
+`resolve` can return a collection, an array of [outline](/docs/content/sites/outline#spec) items, an `outline()` instance, or a promise resolving to any of them. It runs lazily the first time a coordinate is read and caches the result. If `resolve` throws, the failure is not cached so the next read can retry.
 
-Where a version's content comes from is up to you. A folder per version works, and so does a tag of a repository whose docs are `.md` files: the [`git` loader](/docs/content/macros/loaders#git) reads the tag at build time, with no copy in your repo. `git()` reads the checkout's `.md` and `.svx` files and `+meta.json` sidecars, and the collection's `page` and `meta` patterns pick from them, so a `+doc.svx` corpus such as this site's own older tags works too. Here v1 is the `docs` folder of such a repository at its `v1.4.0` tag, with `page` and `meta` set for plain `.md` files as the loaders page shows:
+You can source each version however you like: local directories per version, or Git tags from a repository via the [`git` loader](/docs/content/macros/loaders#git) at build time without duplicating files into your repo. `git()` reads `.md` and `.svx` files plus `+meta.json` sidecars, and `page` and `meta` patterns filter them, so both plain `.md` repos and `+doc.svx` corpora (like older tags of this site) work out of the box. Here, `v1` is pulled from the `docs` directory at tag `v1.4.0`:
 
 ```ts title=src/lib/docs.server.ts
 import { content, dimensions, site } from '@ogygia/content';
@@ -231,8 +231,8 @@ export const docs = site({
 
 ## Do and don't
 
-- *Do* model versions and languages as axes of one site, so there's one structure to maintain.
-- *Do* turn on `fallback` for languages, so a missing translation shows the original instead of breaking the URL.
-- *Do* pass the current slug to `meta`, or every page gets the default coordinate's sidebar.
-- *Don't* start a page's address with one of an axis's values; it's read as a coordinate.
-- *Don't* expect search to find text that only exists in a non-default version. It indexes the default coordinate.
+- *Do* model versions and languages as axes of one site so you maintain a single navigation and routing structure.
+- *Do* enable `fallback` for language axes so untranslated pages display the default language instead of 404ing.
+- *Do* pass the current slug to `meta()` in your layout; omitting it gives every page the default coordinate's sidebar.
+- *Don't* start a page slug with an axis value, because leading axis segments are always parsed as coordinates.
+- *Don't* expect search to match content that only exists in a non-default version; search indexes the default coordinate only.

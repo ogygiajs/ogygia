@@ -1,27 +1,27 @@
 ---
 title: Content
-summary: '@ogygia/content keeps what an ogygia app publishes as typed collections, from markdown, JSON, a CMS or another repository, and arranges them into pages and whole docs sites. The corpus stays on the server, and only plain data and rendered HTML reach the browser.'
+summary: '@ogygia/content organizes what an ogygia app publishes into typed collections from markdown, JSON, a CMS, or another repository, and arranges them into pages and complete docs sites while keeping the corpus on the server.'
 related:
   - content/collections
   - content/sites/site
   - regions/held-regions
 ---
 
-`@ogygia/content` is where an ogygia app keeps what it publishes: docs, blog posts, changelogs, product pages, entries in a CMS. You define a *collection* once, from a folder of markdown, JSON files, a CMS or a feed, and every entry comes out typed by your schema with an `id`, its `data`, and a `body` that renders as a [region](/docs/regions/overview). An island imported inside a markdown file hydrates like any other island, and the rest of the prose ships none.
+`@ogygia/content` manages the published content in an ogygia app, whether that is documentation, blog posts, changelogs, product pages, or entries from a CMS. You define a *collection* once from a folder of markdown files, JSON documents, a CMS, or a live feed. Every entry comes out typed by your schema with an `id`, its validated `data`, and a `body` that renders as a [region](/docs/regions/overview). Any island imported inside a markdown file hydrates just like any other island, while the surrounding prose ships zero JavaScript.
 
-On top of collections, `site()` arranges them into a site: a sidebar, prev/next links, full-text search, a sitemap, `llms.txt` and a shell around each page. This docs site is built with it.
+On top of collections, `site()` arranges your entries into a complete site with a sidebar, previous/next links, full-text search, a sitemap, `llms.txt`, and a page shell. This documentation site is built with it.
 
-The whole design rests on one split. The corpus (compiled markdown, often megabytes) lives in server modules and never enters a browser bundle. What crosses to the browser is plain data, or a body already rendered to HTML.
+The entire architecture rests on a single boundary: the corpus (compiled markdown, which can easily grow to megabytes) stays inside server modules and never enters a browser bundle. Only plain data and bodies already rendered to HTML cross the wire to the browser.
 
 ## Install
 
-Install the package and list its `content()` plugin beside `ogygia()`. The `markdown` option turns on `.md` and `.svx` files; a collection of JSON or CMS data needs only `content()`. Its peer dependencies are `@ogygia/core` and `@ogygia/compiler` (plus Kit, Svelte and Vite, which you have), and `ogygia` already brings both. mdsvex, which compiles the markdown and highlights its code, comes with the package.
+Install the package and add its `content()` plugin alongside `ogygia()`. Passing the `markdown` option enables `.md` and `.svx` compilation; if you only have JSON or CMS collections, plain `content()` is enough. Its peer dependencies are `@ogygia/core` and `@ogygia/compiler` (in addition to SvelteKit, Svelte, and Vite, which you already have), and the `ogygia` package already includes both. mdsvex, which compiles the markdown and highlights code blocks, comes bundled with `@ogygia/content`.
 
-Markdown compiles through the svelte config, which takes the plugin's `preprocess()` and `extensions()`; keep the rest of your config (your adapter, say) as it is. They take no options: every setting lives in `content({ markdown })`. Kit must load `svelte.config.js` after the plugin list is built; importing it at the top of `vite.config.ts` makes the plugin throw [`content_config_read_first`](/e/content_config_read_first).
+Markdown compilation runs through your Svelte config, which uses the plugin's `preprocess()` and `extensions()` helpers; leave the rest of your config (such as your adapter) as it is. Neither helper takes options because all settings live in `content({ markdown })` inside `vite.config.ts`. SvelteKit must load `svelte.config.js` after the Vite plugin list has been constructed; importing `svelte.config.js` at the top of `vite.config.ts` causes the plugin to throw [`content_config_read_first`](/e/content_config_read_first).
 
-The macros (`import.meta.og.loader`, `code`, `md`, `regions`) bring their own types: add the second line to `src/ogygia.d.ts`.
+The build-time macros (`import.meta.og.loader`, `code`, `md`, and `regions`) ship their own TypeScript definitions, so add the second reference line to `src/ogygia.d.ts`.
 
-Nothing goes in `hooks.server.ts`. A coding agent with the ogygia skill (shipped at `node_modules/ogygia/skill/SKILL.md`) writes all of this for you, and its "Scaffold a docs site" section builds a whole docs site.
+Nothing is required in `hooks.server.ts`. If you use a coding agent with the ogygia skill (shipped at `node_modules/ogygia/skill/SKILL.md`), it can generate all of this setup for you, and its "Scaffold a docs site" section builds a full documentation site from scratch.
 
 ```bash
 pnpm add @ogygia/content
@@ -61,7 +61,7 @@ export default {
 
 ## First collection {#first}
 
-Define the collection in a server module. The loader macro reads every `.svx` and `.md` file under the folder, and the schema checks each file's frontmatter:
+Define your collection in a server module. The loader macro discovers every `.svx` and `.md` file in the folder, and the schema validates each file's frontmatter:
 
 ```ts title=src/lib/posts.server.ts
 import { content } from '@ogygia/content';
@@ -73,7 +73,7 @@ export const posts = content({
 });
 ```
 
-A page can't import a server module, so it reads a post through a [remote function](/docs/data-state/remote-functions). Awaiting the body renders it to HTML on the server, which is the form of a body that can cross to the browser. This needs Kit's remote functions (`kit.experimental.remoteFunctions`), Svelte's async mode (`compilerOptions.experimental.async`), and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook):
+Because a page component cannot import a server module directly, it reads a post through a [remote function](/docs/data-state/remote-functions). Awaiting `e.body` renders the entry to HTML on the server so it can safely cross to the browser. This pattern requires SvelteKit's remote functions (`kit.experimental.remoteFunctions`), Svelte's async mode (`compilerOptions.experimental.async`), and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook):
 
 ```ts title=src/lib/posts.remote.ts
 import { query } from '$app/server';
@@ -88,7 +88,7 @@ export const post = query(v.string(), async (id) => {
 });
 ```
 
-The page renders the body with `<Region>`. A component imported with a mark inside the markdown is an island, and nothing else in the post ships JavaScript:
+On the page, pass the body to `<Region>`. Any component imported with a mark inside the markdown file hydrates as an island, while the rest of the post remains static HTML with no JavaScript:
 
 ```svelte title=src/routes/blog/[slug]/+page.svelte
 <script lang="ts">
@@ -116,31 +116,31 @@ date: 2026-01-01
 Everything here is static HTML, except this button: <Like />
 ```
 
-[Collections](/docs/content/collections) covers 404s, prerendering, lists for the browser and the rest of the read surface.
+See [Collections](/docs/content/collections) for 404 handling, prerendering, browser lists, and the full read API.
 
 ## Package contents {#map}
 
 | Part | What it's for |
 | --- | --- |
-| [Collections](/docs/content/collections) | `content()`: typed entries from any source, schemas, filters for drafts and previews, relations and backlinks, lists for the browser, live sources. |
-| [Markdown](/docs/content/markdown) | How `.md` and `.svx` compile: frontmatter, heading ids, callouts, tab groups, highlighted code, diff marks, islands in prose, and extending the pipeline. |
-| [Blocks](/docs/content/blocks) | Pages a visual editor or a CMS builds as a tree of components, rendered through a registry, each page loading only the blocks it uses. |
-| [Loaders](/docs/content/macros/loaders) | `import.meta.og.loader.markdown`, `.folder`, `.json` and `.git`: a collection from files in one line, or from another repository. |
-| [Code highlighting](/docs/content/macros/code) and [Inline markdown](/docs/content/macros/md) | A highlighted snippet, or a markdown passage, rendered at build time for a component. |
-| [Block registry](/docs/content/macros/regions) | A block registry made from a folder of components. |
-| [Docs sites](/docs/content/sites/site) | `site()`: collections arranged into a docs site or blog, with read functions for the nav, a page, search and prerendering. |
-| [Sidebar](/docs/content/sites/outline) | The sidebar tree and page order, from file names or arranged by hand. |
-| [Versioning and i18n](/docs/content/sites/dimensions) | One site across versions or locales, with a switcher. |
-| [Theming](/docs/content/sites/shell) | `DocsShell`, `BlogShell`, `Doc`, `Sidebar` and the rest, with opt-in themes, and swapping how markdown elements render. |
-| [Remote functions](/docs/content/sites/remotes) | `remotes(site)`: the site's nav, page and search as Kit remote functions. |
-| [Search](/docs/content/sites/search) | Full-text search on the server or in a worker, with a no-JavaScript fallback. |
-| [Sitemap and RSS](/docs/content/sites/emit) | `sitemap.xml`, `llms.txt`, RSS and raw markdown per page. |
-| [Link checking](/docs/content/sites/checks) | A broken link in the prose fails the build, not the reader. |
-| [Configuration](/docs/content/api/config) | Every import path, every plugin and markdown option with its default, presets and the build caches. |
+| [Collections](/docs/content/collections) | `content()`: typed entries from any source, schemas, filters for drafts and previews, relations and backlinks, browser lists, and live sources. |
+| [Markdown](/docs/content/markdown) | How `.md` and `.svx` files compile: frontmatter, heading ids, callouts, tab groups, highlighted code, diff marks, islands in prose, and extending the pipeline. |
+| [Blocks](/docs/content/blocks) | Pages assembled as a tree of components by a visual editor or CMS, rendered through a registry so each page loads only the blocks it uses. |
+| [Loaders](/docs/content/macros/loaders) | `import.meta.og.loader.markdown`, `.folder`, `.json`, and `.git`: build a collection from local files or another Git repository in one line. |
+| [Code highlighting](/docs/content/macros/code) and [Inline markdown](/docs/content/macros/md) | Highlighted code snippets or markdown passages rendered at build time inside a component. |
+| [Block registry](/docs/content/macros/regions) | Build a block registry automatically from a folder of components. |
+| [Docs sites](/docs/content/sites/site) | `site()`: arrange collections into a docs site or blog with read functions for navigation, pages, search, and prerendering. |
+| [Sidebar](/docs/content/sites/outline) | Generate the sidebar tree and page ordering from file names or configure them by hand. |
+| [Versioning and i18n](/docs/content/sites/dimensions) | Run a single site across multiple versions or locales with a built-in switcher. |
+| [Theming](/docs/content/sites/shell) | `DocsShell`, `BlogShell`, `Doc`, `Sidebar`, and related components, with opt-in themes and custom markdown element overrides. |
+| [Remote functions](/docs/content/sites/remotes) | `remotes(site)`: expose a site's navigation, pages, and search as SvelteKit remote functions. |
+| [Search](/docs/content/sites/search) | Full-text search on the server or in a web worker, with a no-JavaScript fallback. |
+| [Sitemap and RSS](/docs/content/sites/emit) | Emit `sitemap.xml`, `llms.txt`, RSS feeds, and raw markdown per page. |
+| [Link checking](/docs/content/sites/checks) | Catch broken links in prose at build time rather than in production. |
+| [Configuration](/docs/content/api/config) | Every import path, plugin option, and markdown setting with its default value, presets, and build caches. |
 
 ## Integrations {#with-others}
 
-- *[@ogygia/postrender](/docs/postrender/overview).* A page built from a collection is usually the same for every visitor, so postrender can store it on its first request. A CMS webhook calls `store.evict({ path })` when an entry changes.
-- *[@ogygia/router](/docs/router/overview).* When paths come from a collection rather than from files, a route table can map them, and a page's `entries` lists the ids to prerender: `'/blog/[slug]': page(Post, { load, entries: async () => (await posts.refs()).map((p) => ({ slug: p.id })) })`.
-- *[@ogygia/image](/docs/image/overview).* With its plugin listed, a local image in markdown becomes a responsive `<Img>`, and a frontmatter path to an image becomes an image you can render. See [Markdown images](/docs/image/markdown).
-- *[@ogygia/devtools](/docs/devtools/overview).* The profiler shows how long the markdown and the shell take in a server render.
+- *[@ogygia/postrender](/docs/postrender/overview).* Because collection pages are usually identical for every visitor, postrender can cache them on the first request. When an entry changes in a CMS, a webhook can call `store.evict({ path })` to refresh it.
+- *[@ogygia/router](/docs/router/overview).* When routes come from a collection rather than the filesystem, a route table can map them and use `entries` to list the ids to prerender: `'/blog/[slug]': page(Post, { load, entries: async () => (await posts.refs()).map((p) => ({ slug: p.id })) })`.
+- *[@ogygia/image](/docs/image/overview).* With its plugin enabled, local images in markdown become responsive `<Img>` components, and image paths in frontmatter resolve to renderable images. See [Markdown images](/docs/image/markdown).
+- *[@ogygia/devtools](/docs/devtools/overview).* The profiler tracks how much time markdown rendering and the site shell take during each server render.

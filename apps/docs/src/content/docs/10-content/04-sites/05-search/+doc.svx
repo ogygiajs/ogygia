@@ -1,15 +1,15 @@
 ---
 title: Search
-summary: The site indexes every page section by section, so a hit lands on the right heading. Ship the index as a static file and search on the visitor's device, or query it on the server, with a page that still searches when JavaScript is off.
+summary: Sites index every page section by section so search results jump directly to the matching heading. Serve the index statically for client-side worker search, query it on the server, and include a no-JavaScript fallback page.
 related:
   - content/sites/shell
   - content/sites/remotes
   - content/sites/emit
 ---
 
-A docs site's search has to find the paragraph you half remember and take you to it. The site layer indexes each page's prose split at its headings, so every section is its own document and a hit links straight to the heading it matched.
+Good documentation search should find the exact paragraph you half-remember and take you straight to it. `site()` splits every page's prose at its headings so each section is indexed as its own document, linking each hit directly to the matching heading anchor.
 
-Where the query runs is up to you. The usual choice for a prerendered site is to ship the index as a static `search.json` and search it on the visitor's device, in a web worker: it costs nothing to serve, no server sees what anyone types, and a query needs no network. Query on the server instead when the corpus is private, too big to ship, or changes per request. Both use the same documents and the same ranking. This site works the first way: press ⌘K. With `DocsShell`, one route is all it takes:
+You decide where queries run. For prerendered sites, the standard approach is to emit a static `search.json` file and run queries inside a web worker on the visitor's device: it costs nothing to host, keeps queries completely private, and runs with zero network latency. When your corpus is private, too large to ship, or updated dynamically per request, run queries on the server instead. Both modes share the same section documents and ranking algorithm. This documentation site uses the static worker approach (press ⌘K to try it). With `DocsShell`, a single route file wires it up:
 
 ```ts title=src/routes/docs/search.json/+server.ts
 import { docs } from '$lib/docs.server';
@@ -20,26 +20,26 @@ export const GET = docs.emit.search();
 
 ## Static index {#static}
 
-`docs.emit.search()` is a GET handler that answers with the index. Mount it at `search.json` under the site's mount prefix and prerender it, as in the route above.
+`docs.emit.search()` returns a SvelteKit `GET` handler that serves the search index. Mount it at `search.json` under your site's base path and prerender it as shown above.
 
-That's all `DocsShell` needs: its search box loads `{base}/search.json` the first time someone shows intent to search. The engine is [Orama](https://orama.com), which comes with `@ogygia/content`, so there's nothing else to install.
+That is all `DocsShell` requires: its search box fetches `{base}/search.json` the first time a visitor signals intent to search. Search runs on [Orama](https://orama.com), which ships bundled with `@ogygia/content` with no extra packages to install.
 
 ## Search palette {#palette}
 
-`<Search>` is the search box `DocsShell` and `BlogShell` show, and you can place it anywhere as an island: `import { Search } from '@ogygia/content' with { wake: 'idle' }`. It comes in two halves so a visitor who never searches pays almost nothing:
+`<Search>` is the search box built into `DocsShell` and `BlogShell`, and you can mount it anywhere as an island via `import { Search } from '@ogygia/content' with { wake: 'idle' }`. It is split into two parts so visitors who never search pay almost nothing:
 
-- *The trigger* is rendered on the server: a real link to the search page, labeled with `placeholder`, with a ⌘K hint. ⌘K or Ctrl+K opens the palette and closes it again. `/` opens it too, unless you're typing in a field or an editor.
-- *The palette* loads on the first sign of intent: the pointer over the trigger, focus on it, a click or a key. It's a dialog with a search field and a result list, and it starts a worker that fetches the index and builds it off the main thread. Typing searches once you pause. When the palette's code can't load, a click follows the link to the search page instead.
+- *The trigger* renders on the server as a real link to the search page, labeled with `placeholder` and displaying a ⌘K shortcut hint. Pressing ⌘K or Ctrl+K toggles the palette, and pressing `/` opens it whenever focus is not inside a text field or editor.
+- *The palette* lazy-loads on first intent: hovering over the trigger, focusing it, clicking it, or pressing a shortcut key. It opens a modal dialog with a search input and results list, spawning a web worker that downloads and builds the index off the main thread. Queries run as you pause typing. If the palette script fails to load, clicking the trigger falls back to navigating directly to the search page.
 
 | Prop | Default | What it does |
 | --- | --- | --- |
-| `base` | the shell's `base` | The mount prefix: hits link under it, and the index is fetched from `{base}/search.json`. |
-| `endpoint` | `{base}/search.json` | Where the index is, if you mounted `emit.search()` somewhere else. |
-| `action` | `{base}/search` | The trigger's link, the [page that works without JavaScript](#no-js). |
-| `placeholder` | `'Search'` | The trigger's label and the field's placeholder. |
-| `limit` | `10` | The most hits shown, from the built-in index or from `query`. |
-| `query` | none | A function `(q) => Promise<SearchHit[]>` that answers instead of the worker. See [Query on the server](#server). |
-| `mode` | `'dialog'` | `'inline'` drops the trigger and the keys and shows the field and list in place, as the phone sheet does. |
+| `base` | the shell's `base` | Mount prefix applied to hit links and used to locate `{base}/search.json`. |
+| `endpoint` | `{base}/search.json` | Custom URL for the static index if `emit.search()` is mounted elsewhere. |
+| `action` | `{base}/search` | Destination URL for the trigger link, pointing to the [no-JavaScript search page](#no-js). |
+| `placeholder` | `'Search'` | Trigger button label and search input placeholder. |
+| `limit` | `10` | Maximum number of hits displayed, whether from the worker index or a custom `query`. |
+| `query` | none | Custom `(q) => Promise<SearchHit[]>` function used instead of the web worker. See [Query on the server](#server). |
+| `mode` | `'dialog'` | Set to `'inline'` to omit the trigger and keyboard shortcuts and render the input and results inline (used inside the mobile sheet). |
 
 ```svelte title=src/lib/Header.svelte
 <script lang="ts">
@@ -56,9 +56,9 @@ That's all `DocsShell` needs: its search box loads `{base}/search.json` the firs
 
 ## Server search {#server}
 
-The `search` remote from [`remotes()`](/docs/content/sites/remotes) runs `docs.search` on the server for each query. Hand it to the search box as `query`, and the palette asks the server instead of starting a worker; the index never ships.
+The `search` remote from [`remotes()`](/docs/content/sites/remotes) executes `docs.search` on the server for every query. Pass it to `<Search>` as the `query` prop to query the server instead of spawning a worker or shipping an index.
 
-`query` is a function, and a function can't be passed to an island from the server ([#2272](https://github.com/ogygiajs/ogygia/issues/2272)). So put the search box inside a small island of your own, which imports the remote itself, and place that island where the search box goes. With `DocsShell`, that's its [`tools` region](/docs/content/sites/shell#regions).
+Because `query` is a function and functions cannot be serialized across the server-to-island boundary ([#2272](https://github.com/ogygiajs/ogygia/issues/2272)), wrap `<Search>` in a small island component that imports the `search` remote directly, then mount that island in your layout (for `DocsShell`, inside the [`tools` snippet](/docs/content/sites/shell#regions)):
 
 ```ts title=src/lib/docs.remote.ts
 import { remotes } from '@ogygia/content/server';
@@ -105,13 +105,13 @@ export const { meta, page, search } = remotes(docs, {
 </DocsShell>
 ```
 
-The phone bottom bar's search still uses the worker, so it needs `search.json` too: keep the index mounted, or pass your own [`bar`](/docs/content/sites/shell#regions).
+Note that the mobile bottom bar's built-in search still uses the worker index, so either keep `search.json` mounted or supply a custom [`bar` snippet](/docs/content/sites/shell#regions).
 
 ## No-JS search {#no-js}
 
-The trigger is a real link to `{base}/search`, so a page without JavaScript (or before the palette loads) can still search. `<SearchPage>` is that page: a GET form that sends the term as `q`, and the hits rendered on the server with a count, or a "no results" line. Its props are `q`, `hits`, `title` (default `'Search'`), `placeholder` and `action` (default: the current URL).
+Because the search trigger is a standard link to `{base}/search`, visitors with JavaScript disabled (or clicking before the palette loads) still get a working search experience. `<SearchPage>` renders a `GET` form submitting the query as `q`, along with server-rendered hits and a result count (or an empty state message). Its props are `q`, `hits`, `title` (default `'Search'`), `placeholder`, and `action` (defaulting to the current URL).
 
-The results need a server, so the route can't be prerendered: its load reads `q` from the URL and calls `docs.search` with the mount prefix.
+Rendering dynamic search results requires a server, so disable prerendering on this route and call `docs.search` in `+page.server.ts`:
 
 ```ts title=src/routes/docs/search/+page.server.ts
 import { docs } from '$lib/docs.server';
@@ -141,43 +141,43 @@ export const load = async ({ url }) => {
 />
 ```
 
-On a site with no server at all, prerender the page without a load (`<SearchPage />` on its own). It's then only a form: it gives the trigger somewhere to go, and with JavaScript the palette takes over. The [Playground ↗](/playground) does this.
+On a fully static site with no server runtime, prerender `<SearchPage />` without a `+page.server.ts` load. It provides a valid target for the trigger link, and when JavaScript is enabled the palette intercepts it. The [Playground ↗](/playground) uses this setup.
 
 ## Indexing {#index}
 
-`docs.emit.search()` and `docs.search` build the same documents:
+Both `docs.emit.search()` and `docs.search` index the exact same section documents:
 
-- *A markdown page* is split at its `##`, `###` and `####` headings. Each section is one document that links to its heading; the text before the first heading is one more that links to the page. The text is the page's prose with the frontmatter, code blocks, HTML tags and markdown syntax taken out; inline code stays as words. The split follows the headings the markdown parser finds: a `##` line in a code fence, an HTML comment, an HTML block or a `<script>` starts no section, and a heading inside `:::` tabs and containers starts its own.
-- *A page with no markdown source* (a JSON entry, say) is one document made of its `summary` and every other text field in its data.
-- *Each document* also carries the page title and the top-level section label.
+- *Markdown pages* are split at `##`, `###`, and `####` headings. Each section becomes a document linking to its heading anchor, and the introductory prose before the first heading becomes a document linking to the page itself. Frontmatter, fenced code blocks, HTML tags, and markdown formatting are stripped while inline code words are preserved. Splitting follows the headings recognized by the markdown parser, so `##` lines inside code fences, HTML comments, HTML blocks, or `<script>` tags do not start sections, while headings inside `:::` callouts and tabs do.
+- *Non-markdown pages* (such as JSON entries) become a single document containing `summary` and every other string field in `data`.
+- *Every document* also includes the page's `title` and its top-level `section` label.
 
-The index covers what the public sees: pages hidden by the collection's `filter` are left out even in a preview. On a [site with dimensions](/docs/content/sites/dimensions#matrix), only the default version and language are indexed.
+Indexing always uses the public view, excluding draft pages hidden by a collection's `filter` even in preview mode. On a [dimensioned site](/docs/content/sites/dimensions#matrix), only the default version and language are indexed.
 
-`docs.search(q, options)` takes `limit` (default `10`), `base` (default: the site's `base`) and `in`, a list of collections to search. `in` narrows a site that holds, say, docs and a blog to one of them; each distinct list gets its own index on the server. The static index always holds every collection.
+`docs.search(q, options)` accepts `limit` (default `10`), `base` (defaulting to the site's `base`), and `in` (an array of collections to restrict the search). On a site combining docs and a blog, `in` scopes queries to one collection, caching a separate server index per distinct collection list. The static `search.json` index always includes all collections.
 
-The server builds its index on the first query and keeps it. When the content changes (a [live source](/docs/content/collections#live), an edit in dev), the next query builds it again; a build that fails isn't kept.
+On the server, the index builds lazily on the first query and stays cached in memory. When content updates (from a [live source](/docs/content/collections#live) or a dev edit), the next query rebuilds it; failed builds are never cached.
 
 ## Ranking
 
-The default engine matches with a typo tolerance of one letter and weighs a match in the page title three times and in a heading twice as much as one in the text. It then reorders the hits. A hit moves up when its page title holds the whole query (more) or every word of it (less), and when its heading holds every word. The page's opening text gets one more lift when the title holds the query, so it usually comes before its own sections, and searching for a page's name usually finds that page first.
+The built-in Orama engine matches with a typo tolerance of 1 character, weighting matches in page titles 3× and section headings 2× relative to body text. Results are then re-ranked: hits get a larger boost when the page title contains the full query and a smaller boost when the title or heading contains all query words. A page's introductory section receives an additional boost when the title matches the query, helping the main page appear ahead of its subheadings when searching by page name.
 
-Each hit is plain data:
+Each search hit is a plain object:
 
 | Field | What it holds |
 | --- | --- |
-| `href` | The link, with `base` in front and `#heading` for a section. |
-| `slug` | The page's address. |
-| `title` | The page title. |
-| `section` | The page's top-level section label. |
-| `heading` | The heading of the matched section; empty for the page's opening text. |
-| `excerpt` | About 150 characters around the first match, HTML-escaped, with `<mark>` around each matched word. Render it with `{@html}`. |
-| `score` | The rank, highest first. |
+| `href` | Full link including `base` and `#heading` for section matches. |
+| `slug` | The page's site slug. |
+| `title` | Page title. |
+| `section` | Top-level sidebar section label. |
+| `heading` | Matched section heading, or empty for the page's opening prose. |
+| `excerpt` | Roughly 150 characters surrounding the first match, HTML-escaped with `<mark>` tags wrapping matched words. Render using `{@html}`. |
+| `score` | Relevance score, ordered highest first. |
 
 ## Custom UI {#client}
 
-`SearchClient` is the worker the palette uses, for a search UI of your own. It's browser-only, so create it in an island. `new SearchClient({ base?, endpoint?, limit? })` starts the worker and fetches the index. `client.query(q)` answers with hits (an empty term answers `[]`), `client.ready` resolves once the index is built and rejects with the reason when it can't be, and `client.destroy()` stops the worker.
+`SearchClient` exposes the web worker client behind `<Search>` so you can build a custom search UI. Because it is browser-only, instantiate it inside an island. `new SearchClient({ base?, endpoint?, limit? })` spawns the worker and downloads the index. `client.query(q)` returns matching hits (empty queries immediately resolve to `[]`), `client.ready` settles when the index is built or rejects on failure, and `client.destroy()` terminates the worker.
 
-Every query settles. A failed download, a crashed worker or `destroy()` rejects every query that waits and every later one, with the reason; create a new client to try again. Queries answer in the order the worker finishes them, so keep the latest term and drop an answer for an older one, as below.
+Every pending query is guaranteed to settle: a failed fetch, a worker crash, or calling `destroy()` rejects all in-flight and subsequent queries with the underlying error (create a fresh `SearchClient` to retry). Because responses arrive in completion order, track the latest query string and discard stale responses:
 
 ```svelte title=src/lib/FindAsYouType.svelte
 <script lang="ts">
@@ -220,11 +220,11 @@ Every query settles. A failed download, a crashed worker or `destroy()` rejects 
 
 ## Other engines {#engine}
 
-`site({ search: { engine } })` replaces Orama for `docs.search`, the search remote and the search page: a hosted service, another library, a test double. An engine is two functions. `init()`, optional, runs before each index build (once per `in` scope, and again after content changes), so make it cheap to call twice: load once and keep it. `build(sections)` takes the section documents (`id`, `slug`, `anchor`, `title`, `section`, `heading`, `text`) and returns an index whose `query(q, { limit, base })` answers with hits.
+Pass `site({ search: { engine } })` to swap out Orama for `docs.search`, the `search` remote, and `<SearchPage>`, whether you want a hosted search service, another library, or a test double. A `SearchEngine` has two methods: an optional `init()` called before each index build (once per `in` scope and again after content changes, so keep it idempotent and cheap), and `build(sections)`, which receives the section documents (`id`, `slug`, `anchor`, `title`, `section`, `heading`, `text`) and returns an index exposing `query(q, { limit, base })`.
 
-The worker behind the search box always uses Orama over `search.json`. With another engine, search on the server.
+Note that the browser worker behind `<Search>` always uses Orama over `search.json`; if you plug in a custom engine, pair it with server search.
 
-`createSearch(outline, engine)`, `buildDocs(outline)`, `splitSections`, `stripProse` and `oramaEngine()` are exported too, for building an index outside a site.
+`createSearch(outline, engine)`, `buildDocs(outline)`, `splitSections`, `stripProse`, and `oramaEngine()` are also exported for building search outside `site()`.
 
 ```ts title=src/lib/docs.server.ts
 import {
@@ -268,14 +268,14 @@ export const docs = site({
 
 ## Error handling {#errors}
 
-- *The index can't be fetched*: the worker reports [`content_search_index_fetch_failed`](/e/content_search_index_fetch_failed) with the URL and status. Mount `emit.search()` at `{base}/search.json`, or point `endpoint` at it.
-- *The palette can't load its index*: it logs [`content_search_unavailable`](/e/content_search_unavailable) and shows the reason in place of results. The next term loads the index again: at once the first time, then waiting longer while it keeps failing.
-- *One query fails*: the palette logs [`content_search_query_failed`](/e/content_search_query_failed) and shows the error for that term. With a server `query` that failed once (a server that was down), the next term asks again.
-- *The worker crashes*, or the page refuses to start it: the next term starts a new worker and loads the index again, with the same growing wait while it keeps failing.
+- *Index fetch fails*: the worker reports [`content_search_index_fetch_failed`](/e/content_search_index_fetch_failed) with the URL and HTTP status. Verify that `emit.search()` is mounted at `{base}/search.json` or update `endpoint`.
+- *Palette cannot load the index*: it logs [`content_search_unavailable`](/e/content_search_unavailable) and displays the error in place of results. The next search retries immediately once, then backs off progressively if failures persist.
+- *Single query fails*: the palette logs [`content_search_query_failed`](/e/content_search_query_failed) and shows the error for that term. If a server `query` fails transiently, the next query retries normally.
+- *Worker crashes or fails to spawn*: the next query starts a new worker and reloads the index, using the same exponential backoff on repeated failures.
 
 ## Sections for your own index
 
-The index reads each page once. A page that `markdown()` compiled brings the plain text its compile read, split by heading, so building the index parses nothing again. That text is a file of its own in the build cache: a page module only imports it when the index reads the page, so a page search never reads carries none of it. A page from a source of your own (a CMS that hands back markdown) is parsed once, when the index reads it. To feed the same sections to another engine, pass an entry to `splitSections`, or to `stripProse` for the page's plain text in one string. Both are async:
+Search indexing reads each page once. Pages compiled by `markdown()` already carry the plain-text sections extracted during compilation, so indexing never re-parses them. That extracted text lives in its own build-cache file and is only imported when indexing runs, so pages that search never reads carry zero overhead. Custom sources (like a CMS returning raw markdown) are parsed once when indexed. To feed those same sections into an external search service, call the async helpers `splitSections(entry)` or `stripProse(entry)`:
 
 ```ts
 import { splitSections, stripProse } from '@ogygia/content';
@@ -287,11 +287,11 @@ for (const { heading, text } of await splitSections(entry)) {
 const all = await stripProse(entry);
 ```
 
-The text is what a reader sees: code blocks, tags and markdown marks are left out, and a `:::` container or tab group reads as its content.
+The extracted text matches what a reader sees: code blocks, HTML tags, and markdown syntax are removed, while the contents of `:::` callouts and tab groups are preserved.
 
 ## Do and don't
 
-- *Do* ship the static index for a prerendered site. It's free to serve and keeps every keystroke on the visitor's device.
-- *Do* mount the index at `{base}/search.json`, where the search box looks for it.
-- *Do* pass `base` to `docs.search`, or hit links miss the mount prefix.
-- *Don't* build an index from raw bodies yourself. The section split is what lets a hit land on the right heading.
+- *Do* serve the static index on prerendered sites: it costs nothing to host and keeps every keystroke on the visitor's device.
+- *Do* mount `emit.search()` at `{base}/search.json`, where `<Search>` looks by default.
+- *Do* pass `base` to `docs.search` (or configure `site({ base })`) so result links include the mount prefix.
+- *Don't* index raw HTML bodies manually; section splitting is what lets search results link straight to the right heading.
