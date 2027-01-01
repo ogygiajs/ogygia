@@ -6,18 +6,28 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import { GREW_OVER_BASE } from './size-pages.ts';
 
 const E2E = parse(
 	readFileSync(fileURLToPath(new URL('../workflows/e2e.yml', import.meta.url)), 'utf8')
 ) as { jobs: { size: { steps: { name?: string; run?: string }[] } } };
 const STEP = E2E.jobs.size.steps.find((s) => s.name === 'Measure this PR against it')!.run!;
-const BASELINE = 'A change.\nSize baseline: the router grew, on purpose\n';
+const BASELINE = dedent`
+	A change.
+	Size baseline: the router grew, on purpose
+`;
 
 /** What the size job's compare step exits with when the size tool exits `code`, under `body`. */
 function step_exit(code: number, body: string): number {
 	const bin = mkdtempSync(join(tmpdir(), 'size-step-'));
-	writeFileSync(join(bin, 'node'), `#!/bin/sh\nexit ${code}\n`);
+	writeFileSync(
+		join(bin, 'node'),
+		dedent`
+			#!/bin/sh
+			exit ${code}
+		`
+	);
 	chmodSync(join(bin, 'node'), 0o755);
 	const res = spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', STEP], {
 		env: { PATH: `${bin}:${process.env.PATH}`, HOME: bin, PR_BODY: body },
