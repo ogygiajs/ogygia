@@ -613,6 +613,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/rewrite/src/pass.ts > late_owners",
+			"reason": "once per streamed document, at its end: one walk of the head sheets it sent, linear in their owners; test/rewrite.test.ts › sheet owners (#2582) runs it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > late_owners > filter:0~19c985",
+			"reason": "one sheet's owners against the ones its tag named; test/rewrite.test.ts › sheet owners (#2582) runs it"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > Outside > #put",
 			"reason": "at most four calls per chunk with a rewritten element (the waiting items, the stand-in style, the meta, the sheets), each a short insertion; it writes to the live response (not replayable); test/used-by.test.ts and test/rewrite.test.ts prove each placement"
 		},
@@ -12167,6 +12175,30 @@
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > defineBackend:0~eeba51 > put > map:0~645c19 > catch:0~271bee",
 			"reason": "only when Workers KV refuses an index key write with a 429 (another writer wrote that key within the second): the refusal is let go, constant work; proven in test/comments-a-backends.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry",
+			"reason": "the evict's second pass, per key its first pass reached: reads the key's entry from Workers KV and deletes it and its index keys; its input is the KV namespace, which does not clone or replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry > map:0~adcf77",
+			"reason": "the index keys of an entry the second pass drops: one key name per tag, constant work each; runs only when the entry that landed carries tags; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > drop_entry > map:0~cbf763",
+			"reason": "one Workers KV delete per index key of an entry the second pass drops; its input is the KV namespace, which does not clone; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1",
+			"reason": "the evict's second pass, scheduled once per evict after KV_LAG_MS (KV's read lag) on the backend's scope; a timer callback with no replayable input; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1 > again",
+			"reason": "the evict's second pass itself: the first pass again over the same prefixes, then a drop per key it reached; reads and writes Workers KV, which does not replay; proven in packages/postrender/test/comments-a-backends.test.ts (a Workers KV put that lands while its page is evicted is taken out by the evict\u2019s second pass, #3277)"
+		},
+		{
+			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > evict_by_index_prefixes > timeout:0~fcb0a1 > catch:0~645194",
+			"reason": "only when Workers KV fails the second pass: says postrender_evict_failed, constant work; the first pass already answered the evict"
 		},
 		{
 			"id": "packages/postrender/src/backends/cloudflare-kv.ts > cloudflareKv > now",
