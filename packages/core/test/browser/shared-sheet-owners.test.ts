@@ -82,3 +82,22 @@ test('a sheet the next page writes again names that page’s island as an owner 
 	expect(document.querySelector('[data-og-fp="fp-b"]')).not.toBeNull();
 	expect(sheets(), 'kept for island b').toEqual([SHEET]);
 });
+
+test('a rewrite sheet sent before a later region asked for it stays while that region is kept (#2692)', async () => {
+	document.head.insertAdjacentHTML(
+		'beforeend',
+		'<style data-og-head="demo-card.page" data-og-owner="fp-early">.s-854{color:red}</style>'
+	);
+	// (the tail names the region a later streamed chunk rendered, after the sheet's tag was sent)
+	document.body.innerHTML = `${region('fp-early')}${region('fp-late')}<script type="application/json" data-og-owners="data-og-head">${JSON.stringify({ 'demo-card.page': ['fp-late'] })}\x3C/script>`;
+	bootDev();
+	serve({ '/rewrite-sheet-2692-b': { body: region('fp-late') } });
+
+	await go('/rewrite-sheet-2692-b');
+	expect(document.querySelector('[data-og-fp="fp-early"]')).toBeNull();
+	expect(
+		document.head.querySelector('style[data-og-head="demo-card.page"]'),
+		'kept for the region still on the page'
+	).not.toBeNull();
+	document.head.querySelectorAll('[data-og-head]').forEach((n) => n.remove());
+});
