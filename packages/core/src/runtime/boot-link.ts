@@ -63,6 +63,8 @@ import { ABSOLUTE_URL_SCHEME } from './region-endpoint-url.ts';
 import { is_warmed_module, warm_island_module } from './island-warm.ts';
 import { register_island_graph } from './island-graph-preload.ts';
 import { note_entry_location } from './entry-locations.ts';
+import { NEED_ENV, provide_need } from './region-needs.ts';
+import { import_again } from './import-again.ts';
 import {
 	is_deferred,
 	ours_on_kit_document,
@@ -72,6 +74,7 @@ import {
 import { props_sidecar_of } from './sidecar.ts';
 import {
 	init_shadow_registries,
+	noscript_ready,
 	parse_page_document,
 	parse_region_html,
 	set_inner_html,
@@ -101,6 +104,11 @@ import { OgygiaError, warn } from '../messages/core.ts';
 import { wire_codec } from './wire-on-use.ts';
 import { srcset_candidates } from '../srcset.ts';
 import { VIEW_LINK, type ViewLink } from './view-id.ts';
+
+provide_need(
+	NEED_ENV,
+	import_again(() => import('./env-need.ts'))
+);
 
 type Lakes = typeof import('./lakes.ts');
 type Forms = typeof import('./form-continuity.ts');
@@ -213,6 +221,7 @@ export type BootLink = [
 	scrolled: typeof import('./scrolled.ts').scrolled,
 	answer_slots: typeof import('./slot-keep.ts').answer_slots,
 	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots,
+	noscript_ready: typeof import('./html-sink.ts').noscript_ready,
 	view?: ViewLink
 ];
 
@@ -321,6 +330,7 @@ export function make_boot_link(): BootLink {
 		sleep_watch,
 		scrolled,
 		answer_slots,
-		give_answer_slots
+		give_answer_slots,
+		noscript_ready
 	];
 }

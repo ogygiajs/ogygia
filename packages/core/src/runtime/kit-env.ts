@@ -23,7 +23,41 @@ export const KIT_ENV_RUNTIME_SELECTOR = 'script[data-ogygia-runtime]';
 // oxlint-disable-next-line ogygia/markup-from-vocabulary -- the attribute of a response's mark, as above; the test holds it to RESPONSE_MARK
 export const KIT_ENV_MARK_ATTR = 'data-og-mark';
 
-type Missing = 'absent' | 'unreadable' | 'other-build';
+type Missing = 'absent' | 'unreadable' | 'other-build' | 'unfetched';
+
+/** What the runtime loaded of one app's `env.js` (runtime/env-need.ts): its env, or that it could
+ *  not be loaded. */
+export type FetchedEnv =
+	| { readonly kind: 'env'; readonly env: Record<string, unknown> }
+	| { readonly kind: 'failed'; readonly cause: unknown };
+
+/** Where the runtime keeps each app's `env.js`, by its home ({@link env_home}; `''`: the document's
+ *  own app where no home is in the URL, as in dev). One global, as a federated peer's reader is its
+ *  own build's copy of this module, and reads what the host's runtime loaded for it. */
+export const KIT_ENV_STORE: unique symbol = Symbol.for('ogygia.kit-env') as never;
+
+/** The store of each app's loaded `env.js`, made on the first ask. */
+export function env_store(): Map<string, FetchedEnv> {
+	const g = globalThis as unknown as Record<symbol, Map<string, FetchedEnv> | undefined>;
+	return (g[KIT_ENV_STORE] ??= new Map());
+}
+
+const HOME_RE = /^(.*)\/(?:immutable\/|ogygia\/og-)/;
+
+/** The home of the app a built file belongs to: the folder above its `immutable/` (Kit's chunks, an
+ *  island's file) or its `ogygia/og-…` (an island's identity, the runtime): `<assets>/<app dir>`,
+ *  absolute, `url` read against `base` (the document's own URL when none). Null for a URL with
+ *  neither (dev), or one that does not parse. */
+export function env_home(url: string, base?: string): string | null {
+	let href: string;
+	try {
+		href = new URL(url, base ?? (typeof location === 'undefined' ? undefined : location.href)).href;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- not a URL: no home, the document's own app
+	} catch {
+		return null;
+	}
+	return HOME_RE.exec(href.split(/[?#]/, 1)[0]!)?.[1] ?? null;
+}
 
 function missing(why: Missing, cause?: unknown): Record<string, unknown> {
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a warning whose own chunk did not load is lost: the env still reads empty, and Kit's module still evaluates
@@ -46,10 +80,14 @@ export function env_channel(doc: Document): Element | null {
 
 const is_record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object';
 
-/** The public env the server sent this document, as Kit would have put it in its payload, when
- *  `build` wrote it. An empty env, said with `kit_env_missing`, where the document carries none, it
- *  does not read back, or another build wrote it. */
-export function kit_env(build: string): Record<string, unknown> {
+/** The public env of the app the module at `at` belongs to, as Kit would have put it in its payload:
+ *  the `env.js` the runtime loaded for it before the module ran (runtime/env-need.ts), else the
+ *  channel the server sent this document, when `build` wrote it. An empty env, said with
+ *  `kit_env_missing`, where its `env.js` did not load, or there is neither. */
+export function kit_env(build: string, at = ''): Record<string, unknown> {
+	const fetched = env_store().get(env_home(at) ?? '');
+	if (fetched?.kind === 'env') return fetched.env;
+	if (fetched?.kind === 'failed') return missing('unfetched', fetched.cause);
 	const el = typeof document === 'undefined' ? null : env_channel(document);
 	if (el === null) return missing('absent');
 	let sent: unknown;

@@ -65,6 +65,7 @@ import { report_thrown } from '../report-thrown.ts';
 import { kit_hydrates_page, publish_kit_hydrates } from './kit-boot.ts';
 import {
 	init_shadow_registries,
+	noscript_ready,
 	parse_region_html,
 	vouch_remote_answer,
 	type VerifiedHtml
@@ -79,7 +80,8 @@ import {
 	joins_batch,
 	OTHER_BUILD_DENIALS,
 	RegionAnswerLater,
-	RegionAnswerRefused
+	RegionAnswerRefused,
+	RegionEndpointForeign
 } from './region-endpoint-url.ts';
 import { fetch_hole } from './hole-fetch.ts';
 import { recover_from_stale_deps } from './stale-deps.ts';
@@ -168,6 +170,7 @@ import {
 	sheet_of,
 	use_code_sheets,
 	use_sheets,
+	wait_on_sheets,
 	type RegionSheet
 } from './region-sheets.ts';
 import { resolved_urls } from './resolved-url.ts';
@@ -371,12 +374,16 @@ const kit_boot_failed = (err: unknown): boolean =>
  * ships the links and the runtime lifts them to the head — where they load once and stick. (A link
  * left in the body would also fail to load inside a `<template>` batch parcel.) The page facts it
  * carries are taken out too, and wait for the region that paints it ({@link take_answer}).
+ *
+ * `region` will paint it, and `owner` is its lifetime: the wait for its sheets is the region's, not
+ * the page's, and while it waits they count as the region's sheets (./region-sheets.ts
+ * `wait_on_sheets`). A region a navigation keeps on screen (a hole in a layout) keeps them and still
+ * waits for them on the next page; once `owner` closes, `ready` gives `STALE`, and the answer is
+ * never painted.
  */
-export function region_fragment(html: VerifiedHtml): RegionAnswer {
+export function region_fragment(html: VerifiedHtml, region: Element, owner: Life): RegionAnswer {
 	const frag = parse_region_html(html);
 	devalue_lane_stale();
-	const visit = runtime_session.visit;
-	const page = visit.scope;
 	const facts: string[] = [];
 	for (const script of frag.querySelectorAll(PAGE_FACTS_SELECTOR)) {
 		script.remove();
@@ -409,7 +416,9 @@ export function region_fragment(html: VerifiedHtml): RegionAnswer {
 				l as HTMLLinkElement
 			])
 		);
-		const until_settled = (sheet: RegionSheet) => sheet.$wait('loaded').then(() => undefined);
+		// @why a sheet whose download failed can never load, so its `$wait` gives STALE: the answer paints without it, as soon as the download ends (test: packages/core/test/browser/region-sheet-failed.test.ts › an answer after a failed region sheet fetches it again, and paints styled without the 5 s wait)
+		const until_settled = (sheet: RegionSheet): Promise<void> =>
+			sheet.$wait('loaded').then(() => undefined);
 		for (const link of links) {
 			const href = link.getAttribute('href');
 			link.remove();
@@ -451,21 +460,19 @@ export function region_fragment(html: VerifiedHtml): RegionAnswer {
 			place_sheet(el, `style[${OGYGIA_REGION_CSS}="${q}"],link[rel=stylesheet][href="${q}"]`)
 		);
 	}
-	const ready = pending.length
-		? page
-				.task(
-					() =>
-						new Promise<void>((resolve) => {
-							const wait = page.child();
-							wait.later(resolve, 5000);
-							// oxlint-disable-next-line ogygia/no-silent-failures -- every pending wait above resolves, failed or not
-							void Promise.all(pending).then(() => {
-								wait.close();
-								resolve();
-							});
-						})
-				)
-				.then(() => undefined)
+	const ready: Promise<void | Stale> = pending.length
+		? owner.task(
+				() =>
+					new Promise<void>((resolve) => {
+						const wait = owner.child();
+						wait.later(resolve, 5000);
+						// oxlint-disable-next-line ogygia/no-silent-failures -- every pending wait above resolves, failed or not
+						void Promise.all(pending).then(() => {
+							wait.close();
+							resolve();
+						});
+					})
+			)
 		: Promise.resolve();
 	if (answerParsed)
 		for (const node of frag.querySelectorAll(`[${OG_HEAD}], style[${OG_STAND_INS}]`)) {
@@ -489,34 +496,44 @@ export function region_fragment(html: VerifiedHtml): RegionAnswer {
 			}
 		}
 	};
-	if (!parsed) {
-		keep_pristine();
-		return { frag, ready, sheets, facts, visit };
+	if (!parsed) keep_pristine();
+	const answer_ready: Promise<void | Stale> = parsed
+		? Promise.all([ready, parsed]).then(([sheets_in]) =>
+				sheets_in === STALE ? STALE : keep_pristine()
+			)
+		: ready;
+	if (sheets.length) {
+		const done = wait_on_sheets(region, sheets, owner);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- only ends the hold on the sheets: the region's own wait on `ready` gets the rejection
+		void answer_ready.then(done, done);
 	}
-	return { frag, ready: Promise.all([ready, parsed]).then(keep_pristine), sheets, facts, visit };
+	return { frag, ready: answer_ready, sheets, facts };
 }
 
 /** A region's answer, parsed ({@link region_fragment}): it paints once `ready`. */
 export type RegionAnswer = {
 	readonly frag: DocumentFragment;
-	readonly ready: Promise<void>;
+	/** Its sheets are in (or their wait is over) and `answerParsed` is done; `STALE` once the region
+	 *  that was to paint it closed. */
+	readonly ready: Promise<void | Stale>;
 	/** The head nodes it uses, already in the head so they load before it paints. */
 	readonly sheets: readonly Element[];
-	/** The page facts it brought, for the page it was parsed on (`visit`). */
+	/** The page facts it brought, for the page it paints into ({@link take_answer}). */
 	readonly facts: readonly string[];
-	readonly visit: PageVisit;
 };
 
 /**
  * `region` paints `answer`: it uses the answer's sheets (./region-sheets.ts `use_sheets`), and the
- * answer's page facts wait for the next hydrate of the page it was parsed on. An answer dropped before
+ * answer's page facts wait for the next hydrate of the page on screen, the one it paints into, which
+ * a navigation that kept the region may have swapped in since the answer came
+ * (test/browser/layout-hole-sheet-nav.test.ts). An answer dropped before
  * it paints (a newer one painted first, its hole moved away from its address, the region left) is
  * never taken: its facts reach no page, and no region uses its sheets, so a navigation takes them out
  * like any sheet no region uses (test/browser/dropped-answer-facts.test.ts).
  */
 export function take_answer(region: Element, answer: RegionAnswer): void {
 	use_sheets(region, answer.sheets);
-	answer.visit.facts.push(...answer.facts);
+	runtime_session.visit.facts.push(...answer.facts);
 }
 
 /** TEST: the pristine server markup {@link region_fragment} stashed on a nested island, if any. */
@@ -564,6 +581,7 @@ class OgygiaRegion extends HTMLElement {
 	#app: IslandHandle | null = null;
 	#mounted: Life | null = null;
 	#tell_mount(): Life | null {
+		this.#tell_unmount();
 		if (!regionMount && !regionUnmount) return null;
 		return (this.#mounted = client_region_mount(this, this.#life));
 	}
@@ -715,6 +733,8 @@ class OgygiaRegion extends HTMLElement {
 			this.#ssr_html = pristine ?? snapshot_markup(this);
 			// (a pristine copy predates this connect: the live DOM may already differ, so it compares)
 			if (pristine != null) mark_region_changed(this);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- noscript_ready never rejects: a failed load is said by the parse that waits on it (test: noscript-scan-unloaded)
+			if (this.#ssr_html !== null) void noscript_ready(this.#ssr_html);
 		}
 		if (this.#ssr_html !== null) this.#watch();
 		if (!deferred && HAS & F_LAKES && lakes.wait_for_boundary(this, boundary)) return;
@@ -1130,7 +1150,12 @@ class OgygiaRegion extends HTMLElement {
 			return;
 		}
 		const revalidate = is_frozen(this) || this.#answer.$kind === 'answered';
-		const answer = region_fragment(html);
+		const scan = noscript_ready(html);
+		if (scan) {
+			$await(turn.wait(scan));
+			if (this.#paint.epoch !== painting) return;
+		}
+		const answer = region_fragment(html, this, this.#life);
 		$await(turn.wait(answer.ready));
 		if (this.#paint.epoch !== painting) return;
 		this.#painted(painting);
@@ -1138,7 +1163,7 @@ class OgygiaRegion extends HTMLElement {
 		if (v !== undefined) note_shown(this, v);
 		take_answer(this, answer);
 		const frag = answer.frag;
-		const kept = HAS & F_LAKES && lakes.keeps_copy(this) ? frag.cloneNode(true) : null;
+		const kept = HAS & F_LAKES ? lakes.answer_copy(this, frag) : null;
 		this.#shown = { html, address, kept };
 		if (HAS & F_LAKES) {
 			lakes.settle_in(frag);
@@ -1217,9 +1242,14 @@ class OgygiaRegion extends HTMLElement {
 			if (import.meta.env.DEV) {
 				warn('region_endpoint_foreign', { endpoint });
 			}
-			if (HAS & F_LAKES && revalidate)
-				lakes.after_refresh_failed(this, () => this.#wake_waiting_regions());
-			return;
+			return this.#fetch_failed(
+				turn,
+				new RegionEndpointForeign(endpoint),
+				endpoint,
+				revalidate,
+				1,
+				0
+			);
 		}
 		if (!this.#fetch_started) this.#fetch_started = clock.mono();
 		this.#bind(endpoint);
@@ -1277,7 +1307,8 @@ class OgygiaRegion extends HTMLElement {
 		const deny = refused && err.reason === 'forbidden' ? err.deny || 'no reason given' : undefined;
 		const other_build = deny !== undefined && OTHER_BUILD_DENIALS.has(deny.split(':', 1)[0]);
 		const denied = other_build ? denied_before + 1 : denied_before;
-		const ends = (refused && !other_build) || !this.isConnected;
+		const ends =
+			(refused && !other_build) || err instanceof RegionEndpointForeign || !this.isConnected;
 		const rule = other_build ? region_other_build : region_fetch;
 		const next = ends
 			? GIVE_UP
@@ -1332,7 +1363,12 @@ class OgygiaRegion extends HTMLElement {
 	}
 
 	#gave_up(): void {
-		this.#hole.$go(this.#answered_here() ? 'idle' : 'failed');
+		if (!this.#answered_here()) {
+			this.#hole.$go('failed');
+			return;
+		}
+		// @why an endpoint on another origin gives up before any fetch moves the hole, so an answered hole re-minted there is already at rest (test: packages/core/test/browser/hole-fetch-gates.test.ts › an answered hole a live tick re-mints on another origin keeps its answer and stays at rest: region_fetch_failed is said once, holeFailed is not told (#3103))
+		if (this.#hole.$kind !== 'idle') this.#hole.$go('idle');
 	}
 
 	#said_failed(
@@ -1413,6 +1449,11 @@ class OgygiaRegion extends HTMLElement {
 		const from = this.#wake.$kind;
 		if (this.#app || (from !== 'cold' && from !== 'armed')) return;
 		const tries = this.#wake.now.kind === 'armed' ? this.#wake.now.tries : 0;
+		const live = HAS & F_FRAMES && HAS & F_LIVE ? this.#live_run : null;
+		const tick_of = (): unknown => (live!.now as { pending?: unknown }).pending;
+		const tick = live !== null && live.$kind === 'hydrating' ? tick_of() : null;
+		const holds = (): boolean =>
+			(live!.$kind === 'hydrating' || live!.$kind === 'live') && tick_of() === tick;
 		this.#wake.$go('waking', { tries });
 		const mine = this.#wake.epoch;
 		const visit = this.#wake.visit();
@@ -1467,8 +1508,20 @@ class OgygiaRegion extends HTMLElement {
 			}
 			if (HAS & F_WIRE_CLASSES) $await(turn.wait(wire_classes.page_values_ready(this)));
 			times.loaded = now_ms();
-			const wake = (OgygiaRegion.#wake_given ??= OgygiaRegion.#wake_link());
-			await core.wake_island(this, entry, mod, visit, turn, times, wake);
+			if (tick !== null) {
+				const link = (OgygiaRegion.#live_given ??= OgygiaRegion.#live_link());
+				await core.wake_live?.(this, entry, mod, turn, link, tick);
+				if (DEVTOOLS && holds() && live!.$kind === 'live')
+					dt_emit({
+						domain: 'runtime',
+						name: 'region.hydrate.done',
+						...dt_ids(this),
+						ms: now_ms() - t0
+					});
+			} else {
+				const wake = (OgygiaRegion.#wake_given ??= OgygiaRegion.#wake_link());
+				await core.wake_island(this, entry, mod, visit, turn, times, wake);
+			}
 		} catch (err) {
 			const download = failed_download(err);
 			const next =
@@ -1498,12 +1551,19 @@ class OgygiaRegion extends HTMLElement {
 				hydrate_settled(this);
 				if (failure) this.#wake.$go('failed', failure);
 				else if (again) this.#wake_again(again.error, again.next, tries + 1);
+				else if (tick !== null)
+					this.#wake.$go(holds() && live!.$kind === 'live' ? 'awake' : 'cold');
 				else {
 					const app = this.#app as IslandHandle | null;
 					this.#wake.$go(app ? 'awake' : 'cold');
 					app?.woke?.();
 				}
 				if (this.#wake.$kind !== 'awake') mounted?.close();
+				if (tick !== null && holds()) {
+					const module = (live!.now as { module: string }).module;
+					if (failure) live!.$go('failed', { module, error: failure.error });
+					else if (!again && live!.$kind === 'hydrating') live!.$go('idle');
+				}
 			}
 		}
 	}
@@ -1525,6 +1585,11 @@ class OgygiaRegion extends HTMLElement {
 		this.#app?.dispose();
 		this.#app = null;
 		note_unmount(this);
+	}
+
+	#sleep(): void {
+		this.#tell_unmount();
+		if (this.#wake.$kind !== 'cold') this.#wake.$go('cold');
 	}
 
 	#wake_again(error: unknown, next: number, tries: number): void {
@@ -1555,6 +1620,8 @@ class OgygiaRegion extends HTMLElement {
 		const arrival = this.#live_last === null ? 'first' : 'next';
 		this.#live_last = desc;
 		$await(this.#box.ask((turn) => this.#apply_live(desc, arrival, turn)));
+		const waking = this.#hydrate_run;
+		if (waking !== null) await waking.run;
 	}
 
 	#live_put_back(turn: Turn): Promise<void> | undefined {
@@ -1593,6 +1660,7 @@ class OgygiaRegion extends HTMLElement {
 			use_code_sheets,
 			hydrate_turn,
 			region_changed,
+			noscript_ready,
 			hydrating: (el) => {
 				set_hydrating(el, (el as OgygiaRegion).#life);
 			},
@@ -1618,6 +1686,7 @@ class OgygiaRegion extends HTMLElement {
 			live: (el) => (el as OgygiaRegion).#live,
 			paint: (el) => (el as OgygiaRegion).#paint,
 			box: (el) => (el as OgygiaRegion).#box,
+			life: (el) => (el as OgygiaRegion).#life,
 			renew: (el) => {
 				if (el instanceof OgygiaRegion) el.#box.post((t) => el.#renew(t));
 			},
@@ -1630,19 +1699,24 @@ class OgygiaRegion extends HTMLElement {
 			use_code_sheets,
 			init_shadow_registries,
 			vouch_remote_answer,
+			noscript_ready,
 			frameAddress,
 			older_by,
-			island_entry_of,
-			viewport_class,
-			LoadSlot,
-			load_island,
 			hydrate_core: () => hydrate_core.get(),
-			devalue_for_wake,
-			dom_ready,
 			kit_boot_failed,
-			say_island_failed,
 			told_failed: (el, error) => (el as OgygiaRegion).#tell_failed(error, now_ms(), undefined),
-			tell_mount: (el) => (el as OgygiaRegion).#tell_mount()
+			tell_unmount: (el) => (el as OgygiaRegion).#tell_unmount(),
+			wake: (el) => {
+				const r = el as OgygiaRegion;
+				if (r.#wake.$kind === 'cold') r.#wake.$go('armed', { tries: 0 });
+				// oxlint-disable-next-line ogygia/no-silent-failures -- a wake; its hydrate says its own failure
+				void r.#fire_hydrate();
+			},
+			sleep: (el) => (el as OgygiaRegion).#sleep(),
+			render_failed: (el, error) => {
+				const r = el as OgygiaRegion;
+				if (r.#wake.$kind === 'awake') r.#wake.$go('failed', { error });
+			}
 		};
 	}
 
@@ -1662,7 +1736,7 @@ class OgygiaRegion extends HTMLElement {
 		const hole = this.#hole_run;
 		if (hole !== null && hole.$kind !== 'idle') hole.$go('idle');
 		this.#sends_nothing();
-		if (this.#wake.$kind !== 'cold') this.#wake.$go('cold');
+		this.#sleep();
 		const paint = this.#paint_run;
 		if (paint !== null && paint.$kind !== 'idle') paint.$go('idle');
 		note_left(this, () =>

@@ -91,6 +91,12 @@ export function normalize(root: {
 		}
 		const tag = el.tagName.toLowerCase();
 		if (tag === 'script') return;
+		// (a region sheet by its built file, inlined or linked: a full load inlines it, and a router
+		// or hole answer, whose page's style policy already went out, links it: #3324)
+		if ((tag === 'style' || tag === 'link') && el.hasAttribute('data-ogygia-region-css')) {
+			out.push(`${'  '.repeat(depth)}${region_sheet(el, written_page(el) ?? base)}`);
+			return;
+		}
 		if (tag === 'link' && /\b(modulepreload|preload|prefetch)\b/.test(el.getAttribute('rel') ?? ''))
 			return;
 		if (el.hasAttribute('data-ogygia-announcer')) return;
@@ -166,6 +172,18 @@ export function normalize(root: {
 	return out.join('\n');
 }
 
+/** A region sheet as one normalized line: its built file's path and its other attributes. */
+function region_sheet(el: Element, from: string): string {
+	const file =
+		el.localName === 'link' ? el.getAttribute('href') : el.getAttribute('data-ogygia-region-css');
+	const path = file !== null && URL.canParse(file, from) ? new URL(file, from).pathname : file;
+	const attrs = [...el.attributes]
+		.filter((a) => !['nonce', 'href', 'rel', 'data-ogygia-region-css'].includes(a.name))
+		.map((a) => `${a.name}="${a.value}"`)
+		.sort();
+	return `<region-sheet ${[`file="${path}"`, ...attrs].join(' ')}>`;
+}
+
 /**
  * Differences a filed bug explains: `applies` says the two normalized DOMs show it, `forgive`
  * takes it out of one (given the other, for a shape that is told by what the other side lacks). A
@@ -222,9 +240,11 @@ function cut_short(answer: Answer | undefined): boolean {
 	return answer?.render_cut !== undefined;
 }
 
-/** True when the page at `path` that `realm` loaded last, or a region answer `realm` was sent after
- *  that load, was {@link cut_short}. A page the router shows again from its cache arrived at its last
- *  fetch, so region answers for pages shown between count for it (a known limit). */
+/** True when the page at `path` that `realm` loaded last, or a region answer sent for `realm` after
+ *  that load, was {@link cut_short}: one `realm` asked, or one a server asked while answering it (a
+ *  peer's, its cut recorded on the server's hop). A page the router shows again from its cache
+ *  arrived at its last fetch, so region answers for pages shown between count for it (a known
+ *  limit). */
 function cut_for(world: World, realm: string, path: string): boolean {
 	const load = last_load(world, realm, path);
 	if (load === undefined) return false;
@@ -232,7 +252,7 @@ function cut_for(world: World, realm: string, path: string): boolean {
 		cut_short(load) ||
 		world.network.exchanges.some(
 			(e) =>
-				e.from === realm &&
+				(e.from === realm || e.for === realm) &&
 				e.id > load.id &&
 				new URL(e.url).pathname === '/__ogygia__' &&
 				cut_short(e)
@@ -1432,7 +1452,7 @@ function visit_changed(world: World, tab: Tab, from: number): boolean {
  *  region's await hands the query's own error to the page; gen 10, seed 31, `Unknown type �egion`),
  *  and a date's refusal to print one a changed byte made invalid (devalue revives `00:0�:25` as an
  *  invalid date, and an island's `toISOString()` throws: palaestra seed 610517516, #2107).
- *  An uncaught TypeError is never excused. */
+ *  An uncaught TypeError is never excused here (a changed remote answer's: `remote_answer_changed`). */
 const EXPLAINED =
 	/ogygiajs\.dev\/e\/|Unable to preload CSS|Failed to fetch|network error|stream was cut|Failed to perform request|SyntaxError|Invalid or unexpected token|Unexpected token|Status [45]\d\d|offline|connection lost|Invalid [\w.]+ response|Failed to read the 'on\w+' property| in JSON at position \d+|Error: Unknown type |RangeError: Invalid time value/;
 
@@ -1455,6 +1475,22 @@ const NOT_DOWNLOADED =
  */
 function deploy_took(world: World, tab: Tab, line: string): boolean {
 	return NOT_DOWNLOADED.test(line) && world.skewed_for(tab.realm);
+}
+
+/** Whether `line` is a TypeError of a document a Kit remote function's answer came to changed.
+ *  Kit's remote client reads its answer's fields unchecked: a changed byte that renames one
+ *  (`{"type":"result","data":…}` as `"dat\ufffd"`) keeps the JSON valid, and the client throws
+ *  reading the field that is not there (palaestra seeds 1000164492 and 1000201433,
+ *  test/found/remote-answer-key-changed.test.ts). A TypeError of any other document is never
+ *  excused. */
+function remote_answer_changed(world: World, tab: Tab, line: string): boolean {
+	return (
+		line.includes('TypeError') &&
+		world.network.exchanges.some(
+			(e) =>
+				e.from === tab.realm && e.tampered && new URL(e.url).pathname.startsWith('/_app/remote/')
+		)
+	);
 }
 
 /** `tab` as the document that said `line` (each line is judged by its own document's faults: an
@@ -1486,7 +1522,8 @@ export function page_errors(tab: Tab, world?: World, since?: number): Broken | n
 				!(excused && EXPLAINED.test(l)) &&
 				!points_own(world, by.realm, l) &&
 				!element_download_failed(world, by, l) &&
-				!deploy_took(world, by, l)
+				!deploy_took(world, by, l) &&
+				!remote_answer_changed(world, by, l)
 			);
 		}
 	);

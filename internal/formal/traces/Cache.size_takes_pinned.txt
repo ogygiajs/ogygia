@@ -19,14 +19,14 @@ It breaks PinnedStays.
        -> <<[v |-> 1, aged |-> FALSE]>>
 3. Set.
      made: <<[k |-> 1, st |-> 0, pin |-> TRUE]>>
-       -> <<[k |-> 1, st |-> 0, pin |-> TRUE], [k |-> 2, st |-> 0, pin |-> FALSE]>>
+       -> <<[k |-> 1, st |-> 0, pin |-> TRUE], [k |-> 2, st |-> 0, pin |-> TRUE]>>
      uses: <<1>>
        -> <<1, 2>>
      held: <<[v |-> 1, aged |-> FALSE]>>
        -> <<[v |-> 1, aged |-> FALSE], [v |-> 2, aged |-> FALSE]>>
 4. Set.
-     made: <<[k |-> 1, st |-> 0, pin |-> TRUE], [k |-> 2, st |-> 0, pin |-> FALSE]>>
-       -> <<[k |-> 1, st |-> 0, pin |-> TRUE], [k |-> 2, st |-> 0, pin |-> FALSE], [k |-> 3, st |-> 0, pin |-> FALSE]>>
+     made: <<[k |-> 1, st |-> 0, pin |-> TRUE], [k |-> 2, st |-> 0, pin |-> TRUE]>>
+       -> <<[k |-> 1, st |-> 0, pin |-> TRUE], [k |-> 2, st |-> 0, pin |-> TRUE], [k |-> 3, st |-> 0, pin |-> FALSE]>>
      last: <<>>
        -> <<[v |-> 1, why |-> "size"]>>
      uses: <<1, 2>>

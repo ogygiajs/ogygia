@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/postrender/edge'
-summary: 'The key grammar, the node lookup, egress, the log record and the other wire formats every edge half and origin share.'
+summary: 'API reference for the cache-key grammar, node lookup, egress helpers, log record encoding, and shared wire formats used by origin and edge halves.'
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Edges](/docs/postrender/edges) and [Wire formats](/docs/postrender/reference/wire) explain them.
+This reference is generated from the package's `.d.ts` files on every build, so all signatures, descriptions, and examples match the source. See [Edges](/docs/postrender/edges) and [Wire formats](/docs/postrender/reference/wire) for conceptual guides.
 
 > MODULE: @ogygia/postrender/edge

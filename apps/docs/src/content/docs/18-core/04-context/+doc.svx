@@ -1,13 +1,13 @@
 ---
 title: Contexts and facts
-summary: 'app is the server process as one plugin sees it, and ctx is one request. Through them a plugin reads its options, calls shared hooks, signs messages and capability URLs, marks a render as per-visitor, and reads and writes the request facts every plugin shares.'
+summary: 'app represents the server process for a plugin, and ctx represents a single request. Together they provide access to options, shared hooks, signing and capability URLs, per-visitor read tracking, and shared request facts.'
 related:
   - core/server
   - postrender/what-gets-stored
   - core/helpers
 ---
 
-Every server hook gets one of two contexts. `app` is the server process as one plugin sees it: `setup` receives it, and every `ctx.app` is the same object. `ctx` is one request as one plugin sees it, made fresh for each request. Both are scoped to the plugin, so `app.options` and `ctx.state` are this plugin's own, and what `app.sign` signs only this plugin can check.
+Every server hook receives one of two context objects. `app` is the plugin's view of the server process: it is passed to `setup` and exposed on every request as `ctx.app`. `ctx` is created fresh for each request. Both objects are scoped to your plugin, meaning `app.options` and `ctx.state` are private to your plugin, and signatures produced by `app.sign` can only be verified by the same plugin.
 
 ```ts title=src/server.ts
 import { defineServer } from '@ogygia/core/plugin';
@@ -25,62 +25,62 @@ export default defineServer<{ header: string }>({
 
 | Member | What it is |
 | --- | --- |
-| `name`, `options` | The plugin's package name, and the options from its `definePlugin`, as JSON. |
-| `notify`, `ask` | Call a [shared hook](/docs/core/server#shared-hooks) on every plugin, or ask for the first answer. |
-| `facts(request)` | A request's [facts](#request-facts), made on first touch. For your plugin's own code outside a hook that holds the `Request`. |
-| `current()` | The facts of the request the running code belongs to (a load, a render), found through Kit's request store, or `null` outside a request. |
-| `perVisitor(request, reason)` | Say the running render read something per visitor, such as a flag decided for its visitor. The [read set](#per-visitor-reads) of the running render and the request get `reason`. |
-| `observeReads(event)` | From now on, count the personal things `event`'s code reads as per-visitor reads ([Per-visitor reads](#per-visitor-reads)). Once per request. |
-| `sign(message)`, `verify(message, signature)` | Sign a string with the app's region key as an HMAC, in this plugin's own domain, and check one in constant time ([Signing](#signing)). |
-| `deny(why)` | The refusal ogygia's own endpoints answer a bad signature with: a `403` with `cache-control: no-store`, `x-ogygia-deny: <why>` and `x-ogygia-key`, the fingerprint of the key it checked with. `why` is `expired`, `renew-window`, `foreign-key` or `sig`. |
-| `capability` | `mint` and `open` a signed URL for an endpoint the plugin serves ([Capabilities](#capabilities)). |
-| `devtools(event)` | Record a server event into the current request's [devtools](/docs/devtools/dock/events) stream. Nothing happens unless devtools is on for that browser. |
-| `keepAlive(work)` | Keep a promise alive past the response of the running request, through the platform's `waitUntil` when it has one. Outside a request, or without one, it runs on in the process. Never throws. |
-| `warn(message)` | `console.warn` the message once, prefixed with `[<plugin name>]`. It remembers the last 1,024 messages. |
-| `visitor`, `browserId`, `requestOrigin`, `linkRequest` | The request's visitor, its browser id, and the request it was made for, if any ([Request model](/docs/core/request-model#plugin-api)). |
-| `vary`, `reads`, `recompute`, `varyChanged`, `unobserved`, `lateState` | Record a vary, see what a request has read so far, ask a vary's owner for its value, evict by vary, run code without recording its reads, and report a late state change ([Request model](/docs/core/request-model#plugin-api)). |
-| `credentialed`, `listedQuery`, `listedQueryNames` | Whether a request carries a credential, its query split by `vary.query`, and every parameter `vary.query` lists. |
-| `eventOf(request)`, `requestScope(request)`, `building()` | The Kit event of a request chain's root, the request's owner scope (closed when its answer ends), and whether Kit is prerendering. |
-| `stores`, `views` | The app's [vary stores](/docs/core/vary-store) and the [view ingest](/docs/core/views#edge-hits). |
+| `name`, `options` | The plugin's package name and its JSON options from `definePlugin`. |
+| `notify`, `ask` | Invoke a [shared hook](/docs/core/server#shared-hooks) across all plugins or ask for the first answer. |
+| `facts(request)` | Look up (or lazily create) the [request facts](#request-facts) for a `Request`. Useful for plugin code outside a hook that holds a `Request`. |
+| `current()` | Return the facts of the currently executing request (such as inside a load function or render) via SvelteKit's request store, or `null` outside a request. |
+| `perVisitor(request, reason)` | Mark the active render and its request as having read per-visitor input, adding `reason` to their [read sets](#per-visitor-reads). |
+| `observeReads(event)` | Start tracking personal inputs read from `event` as per-visitor reads ([Per-visitor reads](#per-visitor-reads)). Call at most once per request. |
+| `sign(message)`, `verify(message, signature)` | Sign a string with the app's region key using an HMAC scoped to this plugin's domain, and verify a signature in constant time ([Signing](#signing)). |
+| `deny(why)` | Build the standard refusal response ogygia's own endpoints return for bad signatures: a `403` with `cache-control: no-store`, `x-ogygia-deny: <why>`, and `x-ogygia-key` (the checked key's fingerprint). `why` is `'expired'`, `'renew-window'`, `'foreign-key'`, or `'sig'`. |
+| `capability` | `mint` and `open` signed capability URLs for plugin-served endpoints ([Capabilities](#capabilities)). |
+| `devtools(event)` | Append a server event to the current request's [devtools](/docs/devtools/dock/events) stream. No-op unless devtools is active for that browser. |
+| `keepAlive(work)` | Keep a promise alive after the current request's response finishes, using the platform's `waitUntil` when available and otherwise letting it finish in-process. Never throws. |
+| `warn(message)` | Call `console.warn` once per unique message, prefixed with `[<plugin name>]`. Remembers up to 1,024 messages. |
+| `visitor`, `browserId`, `requestOrigin`, `linkRequest` | Access the request's visitor, its browser ID, and any parent request it was created for ([Request model](/docs/core/request-model#plugin-api)). |
+| `vary`, `reads`, `recompute`, `varyChanged`, `unobserved`, `lateState` | Record a vary, inspect reads recorded so far, query a vary owner for its value, evict by vary, run code without recording reads, and report a late state change ([Request model](/docs/core/request-model#plugin-api)). |
+| `credentialed`, `listedQuery`, `listedQueryNames` | Check whether a request carries credentials, split its query parameters according to `vary.query`, and list all parameters declared in `vary.query`. |
+| `eventOf(request)`, `requestScope(request)`, `building()` | Retrieve the root SvelteKit `RequestEvent` for a request chain, the request's owner scope (closed when its response ends), and whether Kit is currently prerendering. |
+| `stores`, `views` | Access the app's [vary stores](/docs/core/vary-store) and the [view ingest](/docs/core/views#edge-hits). |
 
 ## `ctx`
 
 | Member | What it is |
 | --- | --- |
-| `event` | Kit's own `RequestEvent`, untouched. |
-| `path` | The decoded pathname. A path that doesn't decode is answered `400` before `request` runs. |
-| `forPage` | `true` when the request renders on behalf of a page it isn't, such as a remote function call or the region endpoint: its URL may be the page's, but it isn't a request for the page. |
-| `state`, `options`, `app` | This plugin's per-request state from `state()`, its options, and its `app`. |
+| `event` | SvelteKit's untouched `RequestEvent`. |
+| `path` | The decoded request pathname. Paths that fail to decode receive a `400` before `request` runs. |
+| `forPage` | `true` when the request renders on behalf of a page it is not directly serving (such as a remote function call or the region endpoint), where the URL may point to the page even though it is not a page request. |
+| `state`, `options`, `app` | This plugin's per-request state from `state()`, its JSON options, and its `app` context. |
 | `facts` | The request's shared [facts](#request-facts). |
-| `routeConfig(key)` | This request's value for a key this plugin [claimed](/docs/core/build#route-config): a [route table](/docs/core/helpers#route-config-for-routers) that claims the path answers first, then the Kit page route's merged `config`. `undefined` when nothing sets it, or for an endpoint. |
-| `renderHole(endpoint)` | Render one signed server island in place, with this request's event, so its cookies ride along. Its HTML, or `null` when it can't render now (the fallback stays, and the browser fetches it). |
-| `perVisitor(reason)` | Say this render belongs to one visitor. The first reason is kept. |
+| `routeConfig(key)` | Read this request's value for a key the plugin [claimed](/docs/core/build#route-config). A [route table](/docs/core/helpers#route-config-for-routers) matching the path takes precedence, followed by the Kit page route's merged `config`. Returns `undefined` if unset or on an endpoint. |
+| `renderHole(endpoint)` | Render a signed server island inline using this request's event so its cookies are forwarded. Returns the rendered HTML, or `null` if it cannot render inline (leaving the fallback for the browser to fetch). |
+| `perVisitor(reason)` | Mark this render as belonging to a single visitor. The first reason recorded is preserved. |
 
-`handle(ctx, next)` gets a smaller context with only `event`, `options` and `app`, since nothing about the request is decided when it runs.
+Note that `handle(ctx, next)` receives a reduced context containing only `event`, `options`, and `app`, since request classification has not happened yet.
 
 ## Request facts
 
-Facts are what a request has learned so far, shared by every plugin and by core. The code that learns a fact writes it, and the code that needs it reads it, without either one importing the other. They're kept per `Request` object, made on first touch and gone with the request, and they live in one place for the whole process, so a plugin and core still share them when the app ends up with two copies of the module.
+Request facts store everything learned about a request so far, shared across all plugins and core without requiring them to import each other. Facts are keyed by `Request` object, initialized lazily on first access, and garbage-collected with the request. They are stored in a process-wide registry so plugins and core still share the same facts even if an app ends up with duplicate copies of the module.
 
 | Fact | Type | Meaning |
 | --- | --- | --- |
-| `storable` | `boolean` | This render may be stored and served to others later. A plugin sets it before the render, in `page`. The holes it mints then get long-lived URLs, and data-source receipts are kept. |
-| `reads` | `Reads` | What the render read. `reads.varies` holds every [vary](/docs/core/request-model#varies) it read, keyed (with its value) or per-visitor (`null`). `reads.perVisitor` names the first per-visitor read, or is `null`, and `reads.pageData` says it read its page. |
-| `streamed` | `boolean` | The page streams load promises after the document. |
-| `private` | `boolean` | The response belongs to one browser, which turned devtools on. Never store or share it. |
-| `answerForm` | `boolean` | An app's own [HTML pass](/docs/core/server#request-stages-pass) renders this router-fetched page as an answer, a form a store keyed by path doesn't hold. |
-| `sources` | `string[] \| null` | Data-source receipts (`s:<id>:<fp>`) the render filed. Collected only once a plugin sets a list here. |
-| `assignments` | `Record<string, string>` | Every flag decided for this request, name to variant. Federation carries them to other apps as claims. |
-| `codeOrigins` | `string[]`, optional | Origins island code on this page may load from, learned during the render, such as a peer fragment's runtime origin. |
-| `cut` | `string \| null` | The first reason the render isn't whole, or `null` when it is. A streamed answer is cut as `stream_left` when the visitor left, and `stream_card` when an error card went out in it. A cut render goes to its visitor and is never kept for anyone else. |
-| `status` | `number \| null` | The answer's status as the visitor gets it (a `200` whose etag the browser had is a `304`), set as it leaves. |
-| `ended` | `'body' \| 'cancelled' \| 'unread' \| null` | How the answer's body ended: read to its end, cancelled (the visitor left), or never read (a `HEAD`, a `304`). `null` while it streams. |
-| `grant` | `Grant \| 'refused' \| null` | What the page store allows shared caches ([Grants](/docs/core/caching#grants)). Core reads it when it writes the cache headers. |
-| `appCacheControl` | `string \| null`, optional | The `cache-control` the app set, recorded before any plugin's `response` stage. |
-| `edge`, `edgeProof`, `edgeTarget` | | What the edge in front keyed the request on, whether its connection proved it (mTLS), and whether the page store has an edge in front ([Edge proof](/docs/core/caching#edge-proof)). |
-| `persisted` | `{ owner, name, why }[]` | The cookie lines core wrote for owners' state when it built the response headers. Set before `done`, and read-only for plugins. |
+| `storable` | `boolean` | Indicates that this render may be stored and served to other visitors later. Set by a plugin in `page` before rendering so minted holes receive long-lived URLs and data-source receipts are collected. |
+| `reads` | `Reads` | Summary of what the render read. `reads.varies` records every [vary](/docs/core/request-model#varies) read, either keyed with its value or per-visitor (`null`). `reads.perVisitor` holds the first per-visitor read reason (or `null`), and `reads.pageData` indicates whether `page.data` was accessed. |
+| `streamed` | `boolean` | `true` when the page streams deferred load promises after the main document. |
+| `private` | `boolean` | `true` when the response belongs to a single browser with devtools enabled. Never store or share it. |
+| `answerForm` | `boolean` | `true` when a custom [HTML pass](/docs/core/server#request-stages-pass) renders a router-fetched page in answer form, which a path-keyed page store does not hold. |
+| `sources` | `string[] \| null` | Data-source receipts (`s:<id>:<fp>`) recorded during the render. Populated only once a plugin initializes an array here. |
+| `assignments` | `Record<string, string>` | Feature flag assignments evaluated for this request, mapping flag names to variants. Federation forwards these to peer apps as claims. |
+| `codeOrigins` | `string[]`, optional | Additional origins from which island code on this page may load, discovered during rendering (such as a federated fragment's runtime origin). |
+| `cut` | `string \| null` | The first reason a render is incomplete, or `null` if it completed cleanly. Streamed responses are marked `stream_left` if the visitor disconnects and `stream_card` if an error card was emitted. Cut renders are still delivered to their visitor but never stored for others. |
+| `status` | `number \| null` | Final status code delivered to the visitor (for example, a `200` whose ETag matched the browser's becomes `304`), set as the response leaves. |
+| `ended` | `'body' \| 'cancelled' \| 'unread' \| null` | How the response body terminated: read to completion (`'body'`), cancelled because the visitor disconnected (`'cancelled'`), or never read (`'unread'`, as with `HEAD` or `304`). Remains `null` while streaming. |
+| `grant` | `Grant \| 'refused' \| null` | Caching allowance set by the page store ([Grants](/docs/core/caching#grants)), which core reads when writing cache headers. |
+| `appCacheControl` | `string \| null`, optional | The `cache-control` header set by the app, snapshotted before any plugin's `response` hook runs. |
+| `edge`, `edgeProof`, `edgeTarget` | | What the upstream edge keyed the request on, whether the connection proved it (mTLS), and whether the page store sits behind an edge ([Edge proof](/docs/core/caching#edge-proof)). |
+| `persisted` | `{ owner, name, why }[]` | Cookie entries core wrote for vary owners when building response headers. Populated before `done` and read-only for plugins. |
 
-A plugin adds facts of its own the same way it adds shared hooks, by declaration merging. Make them optional, since every other request has none:
+You can add custom facts via declaration merging, just like shared hooks. Always make custom properties optional since requests that do not touch your plugin will not set them:
 
 ```ts title=src/server.ts
 import { defineServer } from '@ogygia/core/plugin';
@@ -100,25 +100,25 @@ export default defineServer({
 
 ## Per-visitor reads
 
-A render that read a cookie, a flag or a visitor's header can't be stored for everyone, and the plugins that store renders (postrender, the server island cache) need to know. Every render has a read set, and so does the request. `reads.perVisitor` holds the first per-visitor input, such as `flag:<name>`, `cookie:<name>`, `header:<name>`, `locals.<key>` or a plugin's own reason, or `null` when there was none. With the [request model](/docs/core/request-model) on, a cookie or header you list in `vary.cookies` or `vary.headers` isn't per-visitor. The render is kept once per value instead, and `reads.varies` holds every vary with its value.
+A render that depends on a cookie, feature flag, or personal request header cannot be cached and served to everyone, and caching plugins (like postrender and the server island cache) need to know when that happens. Both the active render and the request maintain a read set. `reads.perVisitor` records the first per-visitor input encountered, such as `flag:<name>`, `cookie:<name>`, `header:<name>`, `locals.<key>`, or a custom plugin reason, or `null` if none occurred. When the [request model](/docs/core/request-model) is enabled, cookies and headers declared in `vary.cookies` or `vary.headers` are not treated as uncacheable per-visitor reads; instead, renders are cached per value and `reads.varies` records every vary alongside its value.
 
-- `ctx.perVisitor(reason)`, `app.perVisitor(request, reason)` and `reads.vary(name)` add one by hand. Use them when your plugin decides something for the visitor that the render then reads.
-- `app.observeReads(event)` makes core watch `event` for the rest of the request. A cookie, a personal header such as `authorization`, `user-agent`, `accept-language` or a forwarded address (or reading the headers whole), a `locals` value that isn't its default, the client address, per-request `platform` data, and a `fetch` that carries the visitor's cookies each count as a per-visitor read.
+- Call `ctx.perVisitor(reason)`, `app.perVisitor(request, reason)`, or `reads.vary(name)` manually whenever your plugin makes a per-visitor decision that affects the render.
+- Call `app.observeReads(event)` to have core automatically monitor `event` for the remainder of the request. Accessing a cookie, a personal header (such as `authorization`, `user-agent`, `accept-language`, or forwarded address headers, or iterating all headers), a non-default `locals` property, the client address, per-request `platform` data, or calling `fetch` with the visitor's cookies all register as per-visitor reads.
 
-[What gets stored](/docs/postrender/what-gets-stored) shows how postrender uses them.
+See [What gets stored](/docs/postrender/what-gets-stored) for how postrender acts on these signals.
 
 ## Signing
 
-`app.sign(message)` signs a string with the app's region key, the same key that signs server island URLs, and `app.verify(message, signature)` checks one in constant time. The key never leaves core. Each plugin signs in its own domain: what one plugin signs never checks for another plugin, and never passes as a region signature.
+`app.sign(message)` signs a string with the app's region key (the same key used for server island URLs), and `app.verify(message, signature)` checks it in constant time. The raw key never leaves core. Every plugin signs within its own isolated domain, so a signature created by one plugin will never verify under another plugin or pass as a region signature.
 
-A message that starts with `cap|` belongs to [capabilities](#capabilities), so `sign` and `verify` refuse it with [`plugin_capability_message`](/e/plugin_capability_message).
+Messages beginning with `cap|` are reserved for [capabilities](#capabilities); passing one to `sign` or `verify` throws [`plugin_capability_message`](/e/plugin_capability_message).
 
 ## Capabilities
 
-A capability is a signed URL for an endpoint your plugin serves, such as a fragment the browser fetches later. It follows the rules of the app's own server island URLs: the same lifetime, an expiry in unix seconds, the same refusal once it expired, and the same renewal the runtime already does for a server island.
+A capability is a signed URL for an endpoint served by your plugin, such as a dynamic fragment fetched later by the browser. Capabilities follow the same rules as ogygia's own server island URLs: they share the same lifetime, carry a Unix-seconds expiry, return the same refusal once expired, and participate in the runtime's automatic renewal flow.
 
-- `app.capability.mint(message)` signs a capability minted now. `message` is a function of the expiry, so the expiry is part of what's signed. It returns `{ exp, sig, k }`, with `k` the signing key's fingerprint. Put all three in the URL as query parameters of those names, after your own.
-- `app.capability.open(event, message)` checks a request for one, by the URL's `exp`, `sig` and `k`. It charges the visitor's region budgets the way a server island request does: the probe budget before the signature is checked, the render budget after. It returns `{ ok: true, headers }` to answer with, or `{ ok: false, response }`, the `403` or `429` to send back.
+- `app.capability.mint(message)` signs a new capability. Pass `message` as a function of the expiry string so the expiry is bound into the signature. It returns `{ exp, sig, k }`, where `k` is the signing key's fingerprint; append all three as query parameters after your own parameters.
+- `app.capability.open(event, message)` validates an incoming capability request using its `exp`, `sig`, and `k` query parameters. It charges the visitor's region rate budgets just like a server island request (probe budget before signature verification, render budget after). It returns either `{ ok: true, headers }` to attach to your response, or `{ ok: false, response }` containing the `403` or `429` refusal to send back.
 
 ```ts title=src/server.ts
 import {
@@ -155,4 +155,4 @@ export function quoteUrl(app: ServerApp, id: string): string {
 }
 ```
 
-An expired capability is refused with `x-ogygia-deny: expired`, and the runtime retries it once with `&renew=1`. Within the renewal window `open` accepts it and returns an `x-ogygia-capability` header with the same URL, freshly signed, which the runtime uses from then on. A capability minted on a page that may be stored lives as long as a stored page can. One minted by another deployment, with another key, is refused as `foreign-key` rather than as a bad signature.
+When a capability expires, `open` refuses it with `x-ogygia-deny: expired`, and the browser runtime automatically retries once with `&renew=1`. Within the renewal window, `open` accepts the retry and returns an `x-ogygia-capability` header containing a freshly signed URL that the runtime adopts going forward. Capabilities minted during a storable page render inherit the stored page's lifetime, and capabilities signed by a different deployment's key are refused as `foreign-key` rather than a generic signature mismatch.

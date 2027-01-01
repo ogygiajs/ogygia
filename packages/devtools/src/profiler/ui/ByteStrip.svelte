@@ -63,6 +63,17 @@
 	);
 	let lit = $state<StripKind | null>(null);
 	let tip = $state<{ s: StripSegment; x: number; y: number } | null>(null);
+	const left = $derived.by(() =>
+		tip && strip.chunks
+			? {
+					l0: left_at(tip.s.start, strip.chunks),
+					l1: left_at(Math.max(tip.s.start, tip.s.end - 1), strip.chunks)
+				}
+			: { l0: undefined, l1: undefined }
+	);
+	const arrives = $derived(
+		tip && nav ? arrival_ms(tip.s, strip.total, nav.res_start, nav.res_end) : null
+	);
 	const pct = (n: number) => (strip.total ? (n / strip.total) * 100 : 0);
 	const name_of = (s: StripSegment) =>
 		s.kind === 'island' && s.label ? (names[s.label] ?? s.label.slice(0, 8)) : (s.label ?? '');
@@ -91,15 +102,11 @@
 		<b>{LABEL[tip.s.kind]}{name_of(tip.s) ? ` · ${name_of(tip.s)}` : ''}</b><br />
 		{fmt_bytes(tip.s.end - tip.s.start)} · {pct(tip.s.end - tip.s.start).toFixed(1)}% of the
 		document · bytes {tip.s.start.toLocaleString()}–{tip.s.end.toLocaleString()}
-		{#if strip.chunks}{@const l0 = left_at(tip.s.start, strip.chunks)}{@const l1 = left_at(
-				Math.max(tip.s.start, tip.s.end - 1),
-				strip.chunks
-			)}{#if l0 !== undefined && l1 !== undefined}<br />left the server {fmt_ms(l0)}{l1 !== l0
-					? ` → ${fmt_ms(l1)}`
-					: ''} ms into the render{/if}{/if}
-		{#if nav}{@const a = arrival_ms(tip.s, strip.total, nav.res_start, nav.res_end)}<br />arrives {fmt_ms(
-				a.first
-			)} → {fmt_ms(a.last)} ms after the click (steady download assumed){/if}
+		{#if strip.chunks}{#if left.l0 !== undefined && left.l1 !== undefined}<br />left the server {fmt_ms(
+					left.l0
+				)}{left.l1 !== left.l0 ? ` → ${fmt_ms(left.l1)}` : ''} ms into the render{/if}{/if}
+		{#if nav && arrives}<br />arrives {fmt_ms(arrives.first)} → {fmt_ms(arrives.last)} ms after the click
+			(steady download assumed){/if}
 	</div>
 {/if}
 {#if strip.chunks}

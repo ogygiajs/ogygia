@@ -7,7 +7,6 @@
 </script>
 
 <h1>Page {data.n}</h1>
-{#each blocks as block, i (i)}
-	{@const Block = registry[block.type]}
+{#each blocks.map((block) => ({ block, Block: registry[block.type] })) as { block, Block }, i (i)}
 	<Block title={block.title} items={block.items} />
 {/each}

@@ -1285,6 +1285,57 @@ describe('an evict the backend did not confirm', () => {
 		]);
 	});
 
+	it('a tag clear the backend refused hides the pages that carry that tag, and still serves a page tagged only with another (#3214)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await ticket(await t.get(visit('a'))).settle('tagged a', reads('a'), ['ta']);
+		await ticket(await t.get(visit('b'))).settle('tagged b', reads('b'), ['tb']);
+		tick();
+		a.mode.evict = 'refuse';
+		await t.store.evict({ tags: ['ta'] }).catch(() => {});
+		a.mode.evict = 'ok';
+		expect([
+			is_hit(await t.get(visit('a')), 'tagged a'),
+			is_hit(await t.get(visit('b')), 'tagged b')
+		]).toEqual([false, true]);
+	});
+
+	it('a tag clear the backend refused hides a page stored without its tags (written before entries carried them), whatever its tags were (#3214)', async () => {
+		const a = answering();
+		const untagged: VaryBackend<string> = {
+			...a.backend,
+			get: async (k) => {
+				const e = await a.backend.get(k);
+				if (e === null || e.kind !== 'leaf') return e;
+				const { tags: _, ...old } = e as typeof e & { tags?: unknown };
+				return old as typeof e;
+			}
+		};
+		const t = store({ backend: untagged });
+		await ticket(await t.get(visit('b'))).settle('tagged b', reads('b'), ['tb']);
+		tick();
+		a.mode.evict = 'refuse';
+		await t.store.evict({ tags: ['ta'] }).catch(() => {});
+		a.mode.evict = 'ok';
+		expect(is_hit(await t.get(visit('b')), 'tagged b')).toBe(false);
+	});
+
+	it('a tag clear the backend confirms after one it refused serves that tag’s pages stored after it again (#3214)', async () => {
+		const a = answering();
+		const t = store({ backend: a.backend });
+		await ticket(await t.get(visit('a'))).settle('before', reads('a'), ['ta']);
+		tick();
+		a.mode.evict = 'refuse';
+		await t.store.evict({ tags: ['ta'] }).catch(() => {});
+		a.mode.evict = 'ok';
+		tick();
+		await t.store.evict({ tags: ['ta'] });
+		tick();
+		const after = await t.get(visit('a'));
+		if (!is_hit(after, 'before')) await ticket(after).settle('after', reads('a'), ['ta']);
+		expect(await t.get(visit('a'))).toEqual({ hit: 'after', walk: [['f', 'a']] });
+	});
+
 	it('an evict whose backend call never answers settles within 2 s, and a GET after it is not served the page from before it (#3200, #3202)', async () => {
 		const a = answering();
 		const t = store({ backend: a.backend });
@@ -1351,6 +1402,65 @@ describe('an evict the backend did not confirm', () => {
 		}
 		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
 		expect(t.store.evicts_running()).toBe(0);
+	});
+
+	it('a GET is not served a stale page whose put was said failed and landed after its take-back’s last evict (#3089)', async () => {
+		const inner = answering();
+		const g = gated(inner.backend);
+		const t = store({ backend: g.backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('stale', reads('a'), []);
+		await flush();
+		tick();
+		await t.store.evict({ resource: RES });
+		// the client gives up on every put (a timeout): it may still be in flight on the server
+		const lost = g.puts.splice(0);
+		for (const p of lost) p.fail(new Error('ETIMEDOUT'));
+		await kept;
+		await flush();
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2);
+		expect(t.store.evicts_running()).toBe(0);
+		// the take-back's evicts answered; now the puts land on the server
+		for (const p of lost) await inner.backend.put(p.key, p.entry, p.o);
+		tick();
+		expect(is_hit(await t.get(visit('a')), 'stale')).toBe(false);
+	});
+
+	it('a late answer to a take-back’s first evict does not clear the doubt its second, refused evict left (#3253)', async () => {
+		const inner = memory_backend<string>();
+		const answers: (() => void)[] = [];
+		const mode: { evict: 'ok' | 'late' | 'refuse' } = { evict: 'ok' };
+		const g = gated({
+			...inner,
+			evict: (sel) => {
+				if (mode.evict === 'refuse') return refuse();
+				const done = inner.evict(sel);
+				return mode.evict === 'ok'
+					? done
+					: new Promise((resolve) => answers.push(() => resolve(done)));
+			}
+		});
+		const t = store({ backend: g.backend });
+		const tk = ticket(await t.get(visit('a')));
+		const kept = tk.settle('stale', reads('a'), []);
+		await flush();
+		tick();
+		await t.store.evict({ resource: RES });
+		// the commit ends with its puts out: the take-back's first evict runs, and its answer is late
+		mode.evict = 'late';
+		await vi.advanceTimersByTimeAsync(COMMIT_TIMEOUT_MS * 2 + evict_deadline(false));
+		expect(answers.length).toBe(1);
+		// the puts land after that evict ran; the take-back's second evict is refused
+		mode.evict = 'refuse';
+		for (const p of g.puts.splice(0)) p.go();
+		await kept;
+		await flush();
+		// the first evict's answer comes now: it ran before the puts landed
+		mode.evict = 'ok';
+		for (const answer of answers.splice(0)) answer();
+		await flush();
+		tick();
+		expect(is_hit(await t.get(visit('a')), 'stale')).toBe(false);
 	});
 });
 

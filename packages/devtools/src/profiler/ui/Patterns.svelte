@@ -135,12 +135,11 @@
 							{#if s.calls && !s.wait_ms && s.hits === undefined}&nbsp;· ×{s.calls}{/if}
 						</span>
 						{#if s.context}
-							{@const shown = dedent(s.context.lines)}
 							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 							<pre
 								class="ctx"
 								tabindex="0"
-								aria-label="source around line {s.line}">{#each shown as ln, i (i)}<span
+								aria-label="source around line {s.line}">{#each dedent(s.context.lines) as ln, i (i)}<span
 										class="cl"
 										class:hot={s.context.start + i === s.line}
 										><span class="cn">{s.context.start + i}</span>{ln}

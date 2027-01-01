@@ -46,6 +46,10 @@ const KIT2_EXPLICIT_PUBLIC = '\0virtual:__sveltekit/env/public/client';
 export const KIT_PUBLIC_ENV_CLIENT_RE: RegExp =
 	/\/generated\/(?:build|dev)\/env\/public\/client\.js$|^\0virtual:(?:env\/dynamic\/public|__sveltekit\/env\/public\/client)$/;
 const KIT_ENV_READER = `import { kit_env as __og_kit_env } from 'ogygia:boot/kit-env';\n`;
+/** The id of the reader a patched module imports: a chunk closure that holds it reads Kit's dynamic
+ *  public env in the browser (link/island-deps.ts `env`, what the server's `needs="env"` stamps). */
+export const KIT_ENV_READER_ID_RE: RegExp = /(?:^|\0)ogygia:boot\/kit-env$/;
+const READ = '__og_kit_env(import.meta.url)';
 const DYNAMIC_READ_RE = /=\s*env\./;
 const EXPORTS_ENV_RE = /\bexport const env\b/;
 const STRING_OR_COMMENT_G =
@@ -102,7 +106,7 @@ export const KIT_PATCHES: readonly KitPatch[] = [
 		patch: public_env_patch({
 			read_capturing_payload_holder: /const \{ env \} = (globalThis\.__sveltekit_dev);/,
 			reads_a_dynamic_variable: DYNAMIC_READ_RE,
-			read_when_dynamic: (g) => `const { env } = ${g} ?? { env: __og_kit_env() };`,
+			read_when_dynamic: (g) => `const { env } = ${g} ?? { env: ${READ} };`,
 			read_when_static_or_kept: (g) => `const { env } = ${g} ?? { env: {} };`
 		})
 	},
@@ -114,7 +118,7 @@ export const KIT_PATCHES: readonly KitPatch[] = [
 		patch: public_env_patch({
 			read_capturing_payload_holder: /const env = (payload)\.env;/,
 			reads_a_dynamic_variable: DYNAMIC_READ_RE,
-			read_when_dynamic: (g) => `const env = ${g}.env ?? __og_kit_env();`,
+			read_when_dynamic: (g) => `const env = ${g}.env ?? ${READ};`,
 			read_when_static_or_kept: null
 		})
 	},
@@ -126,7 +130,7 @@ export const KIT_PATCHES: readonly KitPatch[] = [
 		patch: public_env_patch({
 			read_capturing_payload_holder: new RegExp(`export const env = (${KIT2_GLOBAL})\\.env;`),
 			reads_a_dynamic_variable: EXPORTS_ENV_RE,
-			read_when_dynamic: (g) => `export const env = ${g}?.env ?? __og_kit_env();`,
+			read_when_dynamic: (g) => `export const env = ${g}?.env ?? ${READ};`,
 			read_when_static_or_kept: null
 		})
 	},
@@ -139,7 +143,7 @@ export const KIT_PATCHES: readonly KitPatch[] = [
 		patch: public_env_patch({
 			read_capturing_payload_holder: new RegExp(`const env = (${KIT2_GLOBAL})\\.env;`),
 			reads_a_dynamic_variable: DYNAMIC_READ_RE,
-			read_when_dynamic: (g) => `const env = ${g}?.env ?? __og_kit_env();`,
+			read_when_dynamic: (g) => `const env = ${g}?.env ?? ${READ};`,
 			read_when_static_or_kept: (g) => `const env = ${g}?.env;`
 		})
 	}
@@ -231,10 +235,25 @@ export function kit_public_env_module(
 	`}`;
 }
 
-/** `ogygia:boot/kit-env`: the runtime's reader at `file`, bound to the build's identity. */
-export function kit_env_reader_module(file: string, build: string): string {
+/** `ogygia:server/kit-env-url`: where this app's Kit serves its public env (`env_url`), `null` with no
+ *  Kit. Its own module, importing nothing of Kit's, so a server that only asks where `env.js` is
+ *  (a region's `needs`) never waits on Kit's env modules. */
+export function kit_env_url_module(major: number | null, env_url: string): string {
+	return `export function kit_env_url() { return ${JSON.stringify(major === null ? null : env_url)}; }\n`;
+}
+
+/** Where Kit serves its public env module (`<base>/<app dir>/env.js`, Kit's `get_public_env`): a
+ *  path on the app's own origin. */
+export function kit_env_path(base: string, app_dir: string): string {
+	return `${base}/${app_dir}/env.js`;
+}
+
+/** `ogygia:boot/kit-env`: the runtime's reader at `file`, bound to the build's identity (a patched
+ *  module hands it its own URL: the app it belongs to), and where this app's Kit serves `env.js`. */
+export function kit_env_reader_module(file: string, build: string, env_url: string): string {
 	return dedent`
 		import { kit_env as read } from ${JSON.stringify(file)};
-		export const kit_env = () => read(${JSON.stringify(build)});
+		export const kit_env = (at) => read(${JSON.stringify(build)}, at);
+		export const kit_env_url = ${JSON.stringify(env_url)};
 	`;
 }

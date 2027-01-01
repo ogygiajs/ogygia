@@ -1,17 +1,17 @@
 ---
 title: Cloudflare
-summary: Serve your pages from Cloudflare's edge with a Worker that keeps each visitor's copy in its own cache. Origin grants and purges by tag, and Authenticated Origin Pulls proves each request came through the Worker.
+summary: 'Serve cached pages from Cloudflare''s edge with a Worker backed by the Cache API. Origin grants and purges by tag, while Authenticated Origin Pulls proves every request came through your Worker.'
 related:
   - postrender/edges
   - postrender/release-checklist
   - postrender/backends/cloudflare-kv
 ---
 
-On Cloudflare, the edge half is a Worker that runs on your site's routes. When a visitor asks for a page, the Worker works out which copy they should get, serves it from its own cache, and fetches it from origin on a miss. It can also fill `stitch: 'edge'` server islands itself, so the visitor gets a whole page in one response.
+On Cloudflare, the edge half is a Worker deployed on your site's routes. For each incoming request, the Worker determines which variant the visitor should receive, serves it from its local Cache API store on a hit, and fetches from origin on a miss. It can also stitch `stitch: 'edge'` server islands in-process so visitors receive a complete personalized page in a single response.
 
-You set up three things: the Worker, the origin half in your app, and Authenticated Origin Pulls so origin can tell the Worker's requests from anyone else's.
+Setting this up involves three pieces: the Worker itself, the origin half in your app, and Authenticated Origin Pulls so origin can distinguish your Worker's requests from direct traffic.
 
-## Worker {#worker}
+## Worker
 
 ```ts title=worker/index.ts
 import { cloudflare } from '@ogygia/postrender/edge/cloudflare';
@@ -29,27 +29,27 @@ export default cloudflare({
 
 | Option | Meaning |
 | --- | --- |
-| `origin` | The origin hostname the Worker fetches. It must be proxied, in this zone, with zone-level Authenticated Origin Pulls on. |
-| `programs` | Interpreters by program kind, for values worked out by a pure program (flags' `decidePure`). If a value's program has no interpreter here, the Worker forwards that page to origin and it stays private at Cloudflare. |
-| `entries` | Readers by cookie name, for values read from an entry of a signed cookie (flags' `readEntry` for `og-a`). |
-| `strip` | Tracking parameters to delete before the lookup ([Stripped parameters](/docs/postrender/edges#strip)). |
-| `maxWalk` | How many node lookups the Worker makes for one page. Default 6 (`CLOUDFLARE_MAX_WALK`). |
-| `esi`, `endpoint` | `esi: true` fills `stitch: 'edge'` holes in the Worker. `endpoint` is the app's islands endpoint (`<base>/__ogygia__`), the only path an include may name. |
-| `observe` | A callback that gets the Worker's own trace of each request. |
+| `origin` | The origin hostname the Worker fetches. It must be proxied in this zone with zone-level Authenticated Origin Pulls enabled. |
+| `programs` | Interpreters keyed by program kind for pure-program varies (such as `decidePure` from flags). If a page uses a program without an interpreter here, the Worker forwards the request to origin and the page stays private at Cloudflare. |
+| `entries` | Readers keyed by cookie name for values stored inside a signed cookie (such as `readEntry` for `og-a`). |
+| `strip` | Tracking parameters removed before cache lookup ([Stripped parameters](/docs/postrender/edges#stripped-parameters)). |
+| `maxWalk` | Maximum node lookups per page request. Defaults to 6 (`CLOUDFLARE_MAX_WALK`). |
+| `esi`, `endpoint` | Setting `esi: true` resolves `stitch: 'edge'` holes inside the Worker. `endpoint` is your app's islands endpoint (`<base>/__ogygia__`), the only path an ESI include is allowed to target. |
+| `observe` | Optional callback receiving the Worker's trace for each request. |
 
-The Worker holds no secret.
+The Worker stores no secrets.
 
-Deploy it on a route that covers the whole site, such as `www.example.com/*`. Don't run it only on `workers.dev`. The Cache API doesn't work there, so the Worker logs [`postrender_edge_cache_unavailable`](/e/postrender_edge_cache_unavailable) and keeps nothing.
+Attach the Worker to a custom domain route covering your site, such as `www.example.com/*`. Do not deploy it solely on `workers.dev`, where the Cache API is unavailable; on `workers.dev`, the Worker logs [`postrender_edge_cache_unavailable`](/e/postrender_edge_cache_unavailable) and caches nothing.
 
-### Request limits {#worker-limits}
+### Request limits
 
-Each request gets one budget of 50 Cache API calls and fetches (`CLOUDFLARE_REQUEST_BUDGET`). That's the Free plan's limit, and it holds on every plan. Node reads, the page read and each hole's read all come out of it, and one call is kept back for the page's own fetch to origin.
+Each request operates within a shared budget of 50 Cache API calls and subrequest fetches (`CLOUDFLARE_REQUEST_BUDGET`), matching Cloudflare's Free plan limit across all plans. Node reads, the page lookup, and every hole lookup draw from this budget, with one call reserved for the page's origin fetch.
 
-The Worker fills up to four holes a page (`CLOUDFLARE_MAX_INCLUDES`). A fifth keeps its fallback, and the browser fetches it.
+The Worker resolves up to four holes per page (`CLOUDFLARE_MAX_INCLUDES`). A fifth hole keeps its fallback markup so the browser fetches it instead.
 
-The Worker writes to its cache after it has answered, under `waitUntil`. A fill that's still reading after 30 seconds (`CLOUDFLARE_MAX_FILL_MS`) stops and stores nothing. That's this target's `maxFillMs`.
+Cache writes happen asynchronously via `waitUntil` after the response starts streaming. Any fill still reading after 30 seconds (`CLOUDFLARE_MAX_FILL_MS`, this target's `maxFillMs`) aborts and writes nothing to cache.
 
-## Origin half {#origin}
+## Origin half
 
 ```ts title=src/lib/server/postrender.ts
 import { mtls, postrender } from '@ogygia/postrender';
@@ -74,43 +74,43 @@ export const store = postrender({
 
 | Option | Meaning |
 | --- | --- |
-| `zoneId` | The zone. |
-| `apiToken` | A token that can purge the zone's cache and read its settings. It stays at origin. |
-| `plan` | `'free'`, `'pro'`, `'business'` or `'enterprise'`. It sets the purge rate: 5 calls a minute on Free, then 5, 10 or 50 a second. Default `'free'`. |
-| `site` | The public site. The Worker's routes must cover it. |
-| `origin` | The proxied origin hostname the Worker fetches. |
+| `zoneId` | Your Cloudflare zone ID. |
+| `apiToken` | An API token with permission to purge the zone's cache and read its settings. This token stays strictly at origin. |
+| `plan` | `'free'`, `'pro'`, `'business'`, or `'enterprise'`. Sets the purge rate limit: 5 calls per minute on Free, then 5, 10, or 50 calls per second. Defaults to `'free'`. |
+| `site` | Your public site URL, which the Worker's routes must cover. |
+| `origin` | The proxied origin hostname fetched by the Worker. |
 
-When origin lets Cloudflare keep an answer, it adds two headers that the Worker reads and then strips: `og-tags` with the tags, and `og-edge-cache: ttl=,swr=,sie=,until=,read=` with the lifetimes.
+When origin grants a response to Cloudflare, it attaches two internal headers that the Worker consumes and strips before replying to the browser: `og-tags` (containing invalidation tags) and `og-edge-cache: ttl=,swr=,sie=,until=,read=` (carrying freshness metadata).
 
-Purges go out 100 tags a call. Cloudflare doesn't state how long a purge takes to land, so the target assumes 5 seconds. That figure isn't verified yet.
+Purges batch up to 100 tags per API call. Because Cloudflare does not publish a hard propagation bound, the target assumes 5 seconds (unverified in production).
 
-## Edge proof {#proof}
+## Edge proof
 
-1. Turn on zone-level Authenticated Origin Pulls with a certificate of your own, and pin its SHA-256 in `edgeOrigin`.
-2. Have origin, or a proxy you run in front of it, ask for and verify client certificates.
-3. Add a WAF custom rule that blocks requests to the origin hostname unless they come from this zone's Worker (an expression on `cf.worker.upstream_zone`). Otherwise another zone's Worker could reach origin with Cloudflare's certificate.
+1. Enable zone-level Authenticated Origin Pulls with a custom client certificate and pin its SHA-256 in `edgeOrigin`.
+2. Configure your origin server (or a reverse proxy in front of it) to request and verify client certificates.
+3. Add a WAF custom rule blocking requests to your origin hostname unless they come from this zone's Worker (matching on `cf.worker.upstream_zone`). Without this rule, a Worker in another zone could reach origin presenting Cloudflare's certificate.
 
-Two of these facts aren't verified yet. One is that a Worker's `fetch()` to a proxied origin in the same zone presents the zone's certificate, and the other is that the rule blocks another zone's Worker. Both are on the [release checklist](/docs/postrender/release-checklist#cloudflare).
+Two details remain unverified against live Cloudflare infrastructure: that a Worker's `fetch()` to a proxied origin in the same zone presents the zone's custom AOP certificate, and that the WAF rule blocks Workers from other zones. Both are tracked on the [release checklist](/docs/postrender/release-checklist#cloudflare).
 
-## Configuration check {#check}
+## Configuration check
 
-`check()` reads the zone through Cloudflare's API. It refuses with [`postrender_cloudflare_config_unsafe`](/e/postrender_cloudflare_config_unsafe), naming the field, unless all of these hold:
+`check()` queries your zone through the Cloudflare API and fails with [`postrender_cloudflare_config_unsafe`](/e/postrender_cloudflare_config_unsafe) (naming the failing field) unless all of these conditions hold:
 
-- zone-level Authenticated Origin Pulls is on (`origin_tls_client_auth/settings`);
-- the SHA-256 of an active zone certificate is one of your pins (`origin_tls_client_auth`);
+- zone-level Authenticated Origin Pulls is enabled (`origin_tls_client_auth/settings`);
+- the SHA-256 of an active zone certificate matches one of your configured pins (`origin_tls_client_auth`);
 - a Worker route covers `<site host>/*` (`workers/routes`);
-- a WAF custom rule blocks requests to `origin` by `cf.worker.upstream_zone` (`rulesets`).
+- a WAF custom rule restricts requests to `origin` using `cf.worker.upstream_zone` (`rulesets`).
 
-The field names and shapes it reads aren't verified against the live API yet. It doesn't read the zone's other scripts or the Logpush job's settings. Those are on the release checklist.
+The exact API response field names and shapes have not yet been verified against the live Cloudflare API, and `check()` does not inspect other Worker scripts or Logpush job settings; those items are tracked on the release checklist.
 
-## Views {#views}
+## Views
 
-An edge hit never reaches origin, so origin can't count it. Cloudflare's logs can. The Worker writes one `console.log` record per request (`og1&…`), first the page's, then each hole's. Send Workers Trace Events through Logpush to an endpoint of your app, and pass each batch to `store.views({ target: 'cloudflare', lines })` ([Views from CDN logs](/docs/postrender/views)). Each record is at most 2,000 bytes (`LOG_RECORD_BYTES.cloudflare`).
+Because edge cache hits never reach origin, origin relies on Cloudflare logs to count them. The Worker emits one `console.log` line per request (`og1&…`), logging the page first followed by any stitched holes. Forward Workers Trace Events via Logpush to an endpoint in your app and pass each batch to `store.views({ target: 'cloudflare', lines })` ([Views from CDN logs](/docs/postrender/views)). Each log record is capped at 2,000 bytes (`LOG_RECORD_BYTES.cloudflare`).
 
-The field names the receiver reads (`Logs[].Message`, `ClientRequestSource`) aren't verified yet.
+The exact field names parsed by the receiver (`Logs[].Message`, `ClientRequestSource`) are not yet verified against live Logpush payloads.
 
 ## Limits
 
-- Each data center learns nodes on its own, so a cold data center makes one trip to origin per page.
-- Each data center has its own cache. A purge by tag reaches all of them.
-- A page that read something the edge can't work out (a flag decided by a vendor's service, say) stays private here, and is kept at origin.
+- Each Cloudflare data center learns lookup nodes independently, so a cold data center makes one initial trip to origin per page.
+- Each data center maintains its own cache, though tag purges clear all of them globally.
+- Any page that reads a vary the Worker cannot evaluate (such as a vendor-evaluated flag) remains private at Cloudflare and is cached only at origin.

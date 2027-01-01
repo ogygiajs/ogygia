@@ -105,6 +105,16 @@ export class RegionAnswerRefused extends Error {
 	}
 }
 
+/** The error a hole whose endpoint is on another origin ends with: never asked, never asked again
+ *  (the page wrote an endpoint the runtime will not fetch), so it fails for good. */
+export class RegionEndpointForeign extends Error {
+	override name = 'RegionEndpointForeign';
+
+	constructor(endpoint: string) {
+		super(`foreign region endpoint (${endpoint})`);
+	}
+}
+
 /** The error a 429 throws: the endpoint's budget for this visitor is spent. `wait_ms`: how long its
  *  `Retry-After` says to wait, or null when it sent none (a proxy's 429, a server without one). */
 export class RegionAnswerLater extends Error {

@@ -32,12 +32,17 @@
  * - `evict`, in this order, whoever starts it: it is held in the store's evicts from its start
  *   until the backend answers; the mark ("running", short-lived) on a shared backend; the local
  *   fence; the flights; the backend; the mark again ("done", 24 h, or the "running" mark of an
- *   evict it found running, put back for that evict to end); then `evicted`. So a joiner let go by
+ *   evict it found running, put back for that evict to end); then `evicted`, told even of an evict
+ *   the backend did not confirm, with the resources it names. So a joiner let go by
  *   step 3 opens a ticket that already reads the new mark and stamp.
  * - A take-back (a commit that may have written and did not store): the store's, not its
  *   ticket's. It evicts the page, waits for every put the commit issued to settle, and evicts it
  *   again; its page is retracting from its start until that last evict answered, past the
  *   ticket's end, so a put that outlives its ticket never lands after the page's last evict.
+ *   A put the backend answered with a failure whose outcome is unknown may still land after that
+ *   evict: its page stays doubted in this process until the page it carried would have expired,
+ *   and no evict's answer ends that doubt sooner. Another process has no such doubt, and serves
+ *   such a page until its TTL (a stated limit, #3109).
  *   The platform's `waitUntil` is handed it too, so a host does not freeze it half done.
  *   Limit: a store call that never answers (a put or an evict) keeps its page out of hits in this
  *   process, and every commit of it refused, until the store ends: fresh renders, never a stale
@@ -108,12 +113,21 @@ export const VARY_MOVED_STREAK = 10;
 export const VARY_DOUBTS_MAX = 1_024;
 
 type Running = { prior: string | null; failed: unknown };
+
+type Doubt = { at: number; until: number };
+
+type CommitCalls<E> = CommitIO<E> & {
+	readonly puts: Promise<unknown>[];
+	readonly lost_until: number;
+};
 const UNMARKED: Running = { prior: null, failed: null };
 
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
 const BULK_EVICT_MARK = 'og.ev.*';
+const resource_doubt = (rk: string): string => `r${rk}`;
+const tag_doubt = (tag: string): string => `t${tag}`;
 const evict_mark_of = (rk: string | null): string =>
 	rk === null ? BULK_EVICT_MARK : `og.ev.${rk}`;
 const RUNNING_MARK_TTL_SEC = 60;
@@ -324,7 +338,8 @@ class Store<E> implements VaryStore<E> {
 	readonly #running = new Map<string, Registry<VaryTicket<E>>>();
 	readonly #evicts: Registry<string | null> = registry();
 	readonly #retracts: Registry<string> = registry();
-	readonly #doubts = new Map<string, number>();
+	readonly #doubts = new Map<string, Doubt>();
+	readonly #doubt_moves = world.keyed<string>();
 	#doubt_all = -Infinity;
 	readonly #backend: VaryBackend<E>;
 	readonly #caps: BackendCaps;
@@ -436,32 +451,65 @@ class Store<E> implements VaryStore<E> {
 	}
 
 	// @why an evict the backend did not confirm may have left every copy from before it, and a copy lives until its own expiry (a ttl may be a year), so a doubt has no end of its own: an evict the backend confirmed ends it, and a copy it covers expires on its own (test: test/vary-store.test.ts › a GET a day after an evict the backend refused is not served the page from before it, while that page’s week-long ttl runs (#3200))
-	#doubt(rk: string | null, at: number): void {
-		if (rk === null) {
+	#doubt(key: string | null, at: number, until = -Infinity): void {
+		if (key === null) {
 			this.#doubt_all = Math.max(this.#doubt_all, at);
-			for (const [k, a] of this.#doubts) if (a <= this.#doubt_all) this.#doubts.delete(k);
+			this.#doubt_moves.bump();
+			for (const [k, d] of this.#doubts) if (d.at <= this.#doubt_all) this.#doubts.delete(k);
 			return;
 		}
 		if (at <= this.#doubt_all) return;
-		const was = this.#doubts.get(rk) ?? -Infinity;
-		this.#doubts.delete(rk);
-		this.#doubts.set(rk, Math.max(at, was));
+		const was = this.#doubts.get(key);
+		this.#doubts.delete(key);
+		this.#doubts.set(key, {
+			at: Math.max(at, was?.at ?? -Infinity),
+			until: Math.max(until, was?.until ?? -Infinity)
+		});
+		this.#doubt_moves.bump([key]);
 		// @why past VARY_DOUBTS_MAX the least recently doubted resource folds into the store-wide doubt: that hides more pages from before it, which only loses them (test: test/vary-store.test.ts › evicts refused for many resources hold a bounded set of doubts, and still hide every page from before them)
 		const oldest = this.#doubts.values().next();
 		if (this.#doubts.size > VARY_DOUBTS_MAX && oldest.done !== true)
-			this.#doubt(null, oldest.value);
+			this.#doubt(null, oldest.value.at);
 	}
 
-	#confirm(rk: string | null, since: number): void {
-		if (rk !== null && (this.#doubts.get(rk) ?? Infinity) <= since) this.#doubts.delete(rk);
+	#doubts_of(sel: EvictSel): readonly string[] | null {
+		if ('resource' in sel) return [resource_doubt(resource_key(sel.resource))];
+		if ('tags' in sel) return sel.tags.map(tag_doubt);
+		if ('varies' in sel) return sel.varies.map((name) => tag_doubt(vary_tag(name)));
+		return null;
+	}
+
+	#doubt_sel(sel: EvictSel, at: number): void {
+		const keys = this.#doubts_of(sel);
+		if (keys === null) this.#doubt(null, at);
+		else for (const key of keys) this.#doubt(key, at);
+	}
+
+	// @why a confirmed evict proves gone only the copies from before it was sent, so it ends no doubt raised since (test: test/vary-store.test.ts › a late answer to a take-back’s first evict does not clear the doubt its second, refused evict left (#3253))
+	// @why a put whose outcome is unknown may land after any evict, so its doubt outlasts every confirm until the page it carried expires (test: test/vary-store.test.ts › a GET is not served a stale page whose put was said failed and landed after its take-back’s last evict (#3089))
+	#confirm(sel: EvictSel, since: number, sent: number): void {
+		for (const key of this.#doubts_of(sel) ?? []) {
+			if (!this.#doubt_moves.fresh(sent, [key])) continue;
+			const d = this.#doubts.get(key);
+			if (d !== undefined && d.at <= since && this.now() >= d.until) this.#doubts.delete(key);
+		}
 	}
 
 	#doubted(resource: Resource, e: VaryEntry<E>): boolean {
 		if (e.kind !== 'leaf') return false;
 		if (e.read <= this.#doubt_all) return true;
-		return (
-			this.#doubts.size > 0 && e.read <= (this.#doubts.get(resource_key(resource)) ?? -Infinity)
-		);
+		if (this.#doubts.size === 0) return false;
+		if (e.read <= (this.#doubts.get(resource_doubt(resource_key(resource)))?.at ?? -Infinity))
+			return true;
+		const tags = e.tags;
+		// @why an entry written before entries carried their tags cannot say which tag clears cover it, so any tag doubt newer than its read hides it (test: test/vary-store.test.ts › a tag clear the backend refused hides a page stored without its tags (written before entries carried them), whatever its tags were (#3214))
+		if (tags === undefined) {
+			for (const [key, d] of this.#doubts) if (key[0] === 't' && e.read <= d.at) return true;
+			return false;
+		}
+		for (const tag of tags)
+			if (e.read <= (this.#doubts.get(tag_doubt(tag))?.at ?? -Infinity)) return true;
+		return false;
 	}
 
 	#moved(t: VaryTicket<E>): boolean {
@@ -753,11 +801,12 @@ class Store<E> implements VaryStore<E> {
 		this.#opened.get(request)?.headers_left();
 	}
 
-	#guard(signal: AbortSignal): CommitIO<E> & { readonly puts: Promise<unknown>[] } {
+	#guard(signal: AbortSignal): CommitCalls<E> {
 		const backend = this.#backend;
 		const key = (k: string) => this.#key(k);
 		const puts: Promise<unknown>[] = [];
 		const put_may_have_written: boolean[] = [];
+		let lost_until = -Infinity;
 		const late = <T>(p: Promise<T>): Promise<T | Stale> =>
 			p.then((v) => (signal.aborted ? STALE : v));
 		return {
@@ -774,7 +823,9 @@ class Store<E> implements VaryStore<E> {
 							put_may_have_written[i] = wrote;
 						},
 						(error: unknown) => {
-							put_may_have_written[i] = (error as { written?: unknown } | null)?.written !== false;
+							const unknown = (error as { written?: unknown } | null)?.written !== false;
+							put_may_have_written[i] = unknown;
+							if (unknown) lost_until = Math.max(lost_until, p.entry.expires);
 						}
 					)
 				);
@@ -783,6 +834,9 @@ class Store<E> implements VaryStore<E> {
 			writes: () => Promise.all(puts).then(noop),
 			get mayHaveWritten() {
 				return put_may_have_written.includes(true);
+			},
+			get lost_until() {
+				return lost_until;
 			}
 		};
 	}
@@ -857,7 +911,7 @@ class Store<E> implements VaryStore<E> {
 
 	async #kept(
 		t: VaryTicket<E>,
-		io: CommitIO<E>,
+		io: CommitCalls<E>,
 		out: BodyOut<E> | typeof EMPTY | Stale
 	): Promise<void> {
 		await this.#hold('kept', t);
@@ -906,13 +960,14 @@ class Store<E> implements VaryStore<E> {
 	}
 
 	// @why a take-back is the store's, not its ticket's: it retracts its page until every put of the commit settled and the evict after them answered or was given up, past the ticket's end; one not confirmed doubts the page from its render's read (test: test/vary-store.test.ts › a GET after a clear is not served the page from before it when that page’s put lands after its ticket’s end and its take-back)
-	async #take_back(t: VaryTicket<E>, io: CommitIO<E>): Promise<void> {
+	async #take_back(t: VaryTicket<E>, io: CommitCalls<E>): Promise<void> {
 		const life = this.scope.child();
 		this.#retracts.add(t.rk, life);
 		const sel = { resource: t.resource };
 		try {
 			await this.#again(sel, t.read);
 			$await(life.task(() => io.writes()));
+			if (io.lost_until > this.now()) this.#doubt(resource_doubt(t.rk), t.read, io.lost_until);
 			await this.#hold('again', t);
 			await this.#again(sel, t.read);
 		} finally {
@@ -940,7 +995,7 @@ class Store<E> implements VaryStore<E> {
 		const deadline = evict_deadline(this.shared);
 		io.timeout(() => io.close(), deadline);
 		let failed: unknown = null;
-		let ids: readonly string[] | Stale;
+		let ids: readonly string[] = 'resource' in sel ? [sel.resource.id] : [];
 		try {
 			const id = this.shared ? random.uuid() : null;
 			const mark = this.#key(evict_mark_of(rk));
@@ -948,18 +1003,20 @@ class Store<E> implements VaryStore<E> {
 			if (rk === null) this.fence.bump();
 			else this.fence.bump([rk]);
 			this.#walks.drop((k) => rk === null || `${k.kind}\0${k.host}\0${k.id}` === rk);
-			ids =
+			const got =
 				ran === STALE
 					? STALE
-					: await this.#send_evict(sel, rk, since, io).catch((error: unknown) => {
-							this.#doubt(rk, since);
-							throw error;
+					: await this.#send_evict(sel, since, io).catch((error: unknown): Stale => {
+							failed = error;
+							return STALE;
 						});
-			if (ids === STALE || ran === STALE) {
-				this.#doubt(rk, since);
-				throw new Error(`the backend did not finish the evict within ${deadline} ms`);
+			if (got === STALE || ran === STALE) {
+				this.#doubt_sel(sel, since);
+				failed ??= new Error(`the backend did not finish the evict within ${deadline} ms`);
+			} else {
+				ids = got;
+				if (id !== null) failed = ran.failed ?? (await this.#mark_done(mark, id, ran.prior, io));
 			}
-			if (id !== null) failed = ran.failed ?? (await this.#mark_done(mark, id, ran.prior, io));
 		} finally {
 			life.close();
 		}
@@ -971,6 +1028,7 @@ class Store<E> implements VaryStore<E> {
 					host: ''
 				}
 		);
+		// @why an evict the backend did not confirm may still have dropped its pages (its answer lost on the way back), so what is told of it (the edges, the bus, the regions) is told all the same, of the resources it names (test: packages/postrender/test/comments-b-postrender.test.ts › an evict whose backend call fails still purges the edge and tells the bus, since the store may have dropped the pages before the answer was lost (#2985))
 		if (this.#evicted !== undefined)
 			try {
 				await this.#evicted(sel, resources);
@@ -993,15 +1051,11 @@ class Store<E> implements VaryStore<E> {
 		return { prior: mark_runs(was) ? was : null, failed };
 	}
 
-	async #send_evict(
-		sel: EvictSel,
-		rk: string | null,
-		since: number,
-		io: Scope
-	): Promise<readonly string[] | Stale> {
+	async #send_evict(sel: EvictSel, since: number, io: Scope): Promise<readonly string[] | Stale> {
+		const at = this.#doubt_moves.stamp();
 		const sent = this.#backend.evict(backend_evict_of(sel));
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the task below hears the refusal while the evict is waited on, and a later one was already doubted at its give-up
-		sent.then(() => this.#confirm(rk, since), noop);
+		sent.then(() => this.#confirm(sel, since, at), noop);
 		return io.task(() => sent);
 	}
 

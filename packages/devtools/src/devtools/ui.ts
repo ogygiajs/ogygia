@@ -29,6 +29,7 @@ import {
 } from '@ogygia/core/internal/instruments';
 import { STALE, type Life, type RunOf } from '@ogygia/machine';
 import { OgygiaError } from '../messages/runtime.ts';
+import { is_dock_key } from './dock-key.ts';
 
 /** The dock's code: after a failed download, asked for again under a fresh URL. */
 const import_app = import_again(() => import('./ui-app.ts'));
@@ -180,7 +181,7 @@ function mount_launcher(opts?: { csr_true?: boolean }): void {
 	addEventListener(
 		'keydown',
 		(e: KeyboardEvent) => {
-			if (e.altKey && (e.key === 'o' || e.key === 'O')) {
+			if (is_dock_key(e)) {
 				e.preventDefault();
 				open();
 			}
@@ -222,7 +223,8 @@ function apply_url_switch(): void {
 		const url = new URL(location.href);
 		const want = switch_in_url(url);
 		if (want === null) return;
-		write_switch(want);
+		if (want) write_switch(true);
+		else devtools_off();
 		history.replaceState(history.state, '', without_switch(url).href);
 		// oxlint-disable-next-line ogygia/no-silent-failures -- no URL or history (an embedded frame): the cookie alone
 	} catch {}

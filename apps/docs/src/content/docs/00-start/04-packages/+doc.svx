@@ -1,17 +1,17 @@
 ---
 title: Packages
-summary: The ogygia package is the region system, and content, images, flags, the server router, postrender, federation, devtools and the build helpers are separate packages. Install the ones you use and list each plugin once beside ogygia() in your Vite config.
+summary: The core ogygia package covers the region system, while content, images, flags, routing, postrender, federation, devtools, and build helpers live in separate packages you install as needed.
 related:
   - start/install
   - reference/api
   - core/plugins
 ---
 
-The `ogygia` package is the region system: islands, server islands, lakes, held regions, the SPA router, macros and the server handle. Every other feature is a separate package. You install only what you use, so an app that never reads a flag carries none of the flag code.
+The `ogygia` package gives you the core region system: client islands, server islands, lakes, held regions, the SPA router, build-time macros, and the server handle. Everything else lives in its own optional package. That way you only install what you actually need, and an app that doesn't use feature flags never pulls in flag code.
 
-All of them except `@ogygia/tsdown-plugin-svelte` release together under one version number. Keep each of those `@ogygia/*` packages on the same version as `ogygia`.
+Every `@ogygia/*` package except `@ogygia/tsdown-plugin-svelte` releases in lockstep under the same version number, so keep them matched to your `ogygia` version.
 
-Turning one on takes an install and one line in your Vite config, as here for flags:
+Enabling a package usually just takes installing it and adding its plugin to `vite.config.ts`, like this for feature flags:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -24,50 +24,50 @@ export default defineConfig({
 });
 ```
 
-## Feature packages {#the-feature-packages}
+## Feature packages
 
-Each of these adds something your pages can do. Each has its own section in these docs.
+These packages add new capabilities to your pages, and each has its own section in the docs.
 
-| Package | Plugin, from `<package>/vite` | What it is for |
+| Package | Plugin (from `<package>/vite`) | What it does |
 | --- | --- | --- |
-| [`@ogygia/content`](/docs/content/overview) | `content({ markdown, presets })` | Typed collections from markdown, JSON or a CMS; blocks; docs sites with nav and search. |
-| [`@ogygia/image`](/docs/image/overview) | `image({ presets, … })` | Responsive images made on request: AVIF and WebP, a `srcset`, a blur placeholder, share cards. |
-| [`@ogygia/router`](/docs/router/overview) | `router()` | The server router: pages, layouts, loads, actions and endpoints as one typed table. |
-| [`@ogygia/postrender`](/docs/postrender/overview) | None. `postrender()` from `@ogygia/postrender` makes a store you pass to `ogygia.handle({ postrender })`. | Pages stored whole on their first request and served as bytes, from your server or a CDN. |
-| [`@ogygia/flags`](/docs/flags/overview) | `flags()` | Kill switches, rollouts and A/B tests, decided on the server. |
-| [`@ogygia/federation`](/docs/federation/overview) | `federation()` | Another team's app rendered into your pages, as signed regions. |
-| [`@ogygia/devtools`](/docs/devtools/overview) | `devtools({ dock, profiler })` | The in-page dock and the SSR profiler. |
-| [`@ogygia/testing`](/docs/testing/overview) | `testing()`, in the app you test | The devtools' measurements as Playwright checks: hydration, interactions, server time, page weight. |
-| [`@ogygia/rewrite`](/docs/rewrite/overview) | `rewrite()` | Your own pass over the HTML, such as a web-component server render, that islands survive. |
+| [`@ogygia/content`](/docs/content/overview) | `content({ markdown, presets })` | Typed collections from Markdown, JSON, or a CMS; page-builder blocks; docs sites with navigation and search. |
+| [`@ogygia/image`](/docs/image/overview) | `image({ presets, … })` | On-demand responsive images with AVIF/WebP output, `srcset`, blur placeholders, and social share cards. |
+| [`@ogygia/router`](/docs/router/overview) | `router()` | Server router that defines pages, layouts, loads, actions, and endpoints in one typed table. |
+| [`@ogygia/postrender`](/docs/postrender/overview) | None. Call `postrender()` from `@ogygia/postrender` to create a store and pass it to `ogygia.handle({ postrender })`. | Caches full rendered pages on first request and serves them straight from your server or a CDN. |
+| [`@ogygia/flags`](/docs/flags/overview) | `flags()` | Server-evaluated kill switches, rollouts, and A/B tests. |
+| [`@ogygia/federation`](/docs/federation/overview) | `federation()` | Renders another team's app inside your pages as signed regions. |
+| [`@ogygia/devtools`](/docs/devtools/overview) | `devtools({ dock, profiler })` | In-page inspector dock and SSR profiler. |
+| [`@ogygia/testing`](/docs/testing/overview) | `testing()` (in the app under test) | Turns devtools measurements into Playwright assertions for hydration, interactions, server timing, and page weight. |
+| [`@ogygia/rewrite`](/docs/rewrite/overview) | `rewrite()` | Runs custom HTML transforms (such as SSR for web components) without breaking islands. |
 
-## Build helpers {#the-build-helpers}
+## Build helpers
 
-These change how your app is built rather than what a page can do. Most apps need none of them. Each has its own section in these docs. Note where each factory is imported from: not all of them use `/vite`.
+Build helpers optimize how your app is bundled rather than adding page features. Most apps don't need them right away. Each has its own docs section, and note the import path, since not all of them come from `/vite`.
 
-| Package | Plugin | What it is for |
+| Package | Plugin | What it does |
 | --- | --- | --- |
-| [`@ogygia/datashake`](/docs/datashake/overview) | `datashake()` from `@ogygia/datashake/vite` | A page ships only the `page.data` keys its islands read. |
-| [`@ogygia/bake`](/docs/bake/overview) | `bake()` from `@ogygia/bake` | `import.meta.og.bake(fn)`: run a function at build time and inline its result. |
-| [`@ogygia/barrels`](/docs/barrels/overview) | `barrels()` from `@ogygia/barrels/vite` | Barrel imports (`import { Button } from '$lib/components'`) rewritten to the files they name. |
-| [`@ogygia/jumpstart`](/docs/jumpstart/overview) | `jumpstart()` from `@ogygia/jumpstart` | The server build in a few files, for a fast cold start on serverless hosts. |
+| [`@ogygia/datashake`](/docs/datashake/overview) | `datashake()` from `@ogygia/datashake/vite` | Trims `page.data` down to only the keys your islands actually read. |
+| [`@ogygia/bake`](/docs/bake/overview) | `bake()` from `@ogygia/bake` | Adds `import.meta.og.bake(fn)` to run a function at build time and inline its result. |
+| [`@ogygia/barrels`](/docs/barrels/overview) | `barrels()` from `@ogygia/barrels/vite` | Rewrites barrel imports (`import { Button } from '$lib/components'`) to direct file imports. |
+| [`@ogygia/jumpstart`](/docs/jumpstart/overview) | `jumpstart()` from `@ogygia/jumpstart` | Bundles the server output into a handful of files for faster serverless cold starts. |
 
-## Tools {#the-tools}
+## Tools
 
-These have no plugin.
+These packages are libraries or build tools without a Vite plugin.
 
-| Package | What it is for |
+| Package | What it does |
 | --- | --- |
-| [`@ogygia/insights`](/docs/api/insights) | The analysis engine behind the dock, the profiler's report and `@ogygia/testing`, for your own tooling. |
-| [`@ogygia/core`](/docs/core/overview) | The shared core that `ogygia` re-exports and every plugin builds on. You install it only to write a plugin. |
-| [`@ogygia/tsdown-plugin-svelte`](/docs/tsdown-plugin-svelte/overview) | Ships a library's Svelte components from a tsdown build, as `svelte-package` does. Has its own version number. |
+| [`@ogygia/insights`](/docs/api/insights) | The analysis engine behind the dock, the profiler report, and `@ogygia/testing`, available if you want to build custom tooling. |
+| [`@ogygia/core`](/docs/core/overview) | The shared core that `ogygia` re-exports and every plugin builds on. You only need to install it directly when authoring a plugin. |
+| [`@ogygia/tsdown-plugin-svelte`](/docs/tsdown-plugin-svelte/overview) | Packages and ships a library's Svelte components from a `tsdown` build, similar to `svelte-package`. Versioned independently. |
 
-`ogygia` depends on `@ogygia/core` and `@ogygia/compiler` (the region transform and the Vite plugin); core brings in `@ogygia/machine` (the state machines its runtime is built on). You don't import the compiler or the machine in an app.
+Under the hood, `ogygia` depends on `@ogygia/core` and `@ogygia/compiler` (the region transform and Vite plugin), and core depends on `@ogygia/machine` (the state machines powering the runtime). You won't need to import the compiler or machine packages directly in an app.
 
-## Plugin setup {#turn-a-feature-on}
+## Plugin setup
 
-Install the package, then list its plugin once in the `plugins` array of your Vite config, beside `ogygia()`. `ogygia()` comes first, the feature plugins follow, and `sveltekit()` goes last. Each plugin is a Vite plugin of its own, and `ogygia()` finds it in that list.
+To enable a package, install it and add its plugin once to your Vite `plugins` array. Put `ogygia()` first, any feature plugins next, and `sveltekit()` last. Each package exports a normal Vite plugin, and `ogygia()` discovers it automatically from that list.
 
-`ogygia.handle()` in `hooks.server.ts` already runs the server half of every listed plugin, and the page runtime starts every browser half. What the Vite config can't hold is anything live or specific to your app: a flag vendor's client, your federation keys, your route table, a store client. So most packages also ask for a line in `hooks.server.ts`, and each package's overview says which. A package with nothing to do in the build, such as `@ogygia/postrender`, has no Vite plugin at all: you install it and pass it to `ogygia.handle()`.
+Once a plugin is listed, `ogygia.handle()` in `hooks.server.ts` automatically runs its server side, and the runtime boots its browser side. Anything that depends on live runtime objects (like a flag vendor's SDK client, federation keys, your route table, or a cache store) can't live in `vite.config.ts`, so most packages also ask for a line in `hooks.server.ts`. Check each package's overview for details. Packages with no build-time work, like `@ogygia/postrender`, skip Vite entirely and plug straight into `ogygia.handle()`.
 
 ::: code-group
 
@@ -98,18 +98,18 @@ export default defineConfig({
 });
 ```
 
-## Plugin rules {#rules-every-plugin-follows}
+## Plugin rules
 
-The build checks each of these and fails with a message that names the fix:
+The build validates plugin configuration upfront and tells you how to fix any mistakes:
 
-- *Call the factory.* Write `flags()`, not `flags` ([`plugin_factory_not_called`](/e/plugin_factory_not_called)).
-- *List each plugin once* ([`plugin_listed_twice`](/e/plugin_listed_twice)).
-- *List it beside `ogygia()`.* A plugin listed without `ogygia()` fails the build ([`plugin_without_ogygia`](/e/plugin_without_ogygia)), and so does one that needs another plugin you didn't list ([`plugin_needs_plugin`](/e/plugin_needs_plugin)).
-- *List it before `sveltekit()`* ([`plugin_after_sveltekit`](/e/plugin_after_sveltekit)).
+- **Call the factory.** Pass `flags()`, not `flags` ([`plugin_factory_not_called`](/e/plugin_factory_not_called)).
+- **List each plugin only once** ([`plugin_listed_twice`](/e/plugin_listed_twice)).
+- **Include `ogygia()` alongside them.** Listing a feature plugin without `ogygia()` fails the build ([`plugin_without_ogygia`](/e/plugin_without_ogygia)), and the same goes if a plugin requires another plugin you haven't added ([`plugin_needs_plugin`](/e/plugin_needs_plugin)).
+- **Keep them before `sveltekit()`** ([`plugin_after_sveltekit`](/e/plugin_after_sveltekit)).
 
-Options are plain JSON too, since they reach the plugin's server half at run time. That one is only half checked: a value `JSON.stringify` throws on, such as a cycle or a `BigInt`, fails the build ([`plugin_options_not_json`](/e/plugin_options_not_json)), but a function or class instance is dropped with nothing said ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 10). Live objects go in `hooks.server.ts`, through the package's own API.
+Plugin options also need to be plain JSON, because they get serialized and passed to the server side at runtime. Values that make `JSON.stringify` throw (like circular references or a `BigInt`) fail the build ([`plugin_options_not_json`](/e/plugin_options_not_json)), though functions and class instances are currently dropped silently ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 10). Pass live objects in `hooks.server.ts` through the package's own API instead.
 
-The `plugins` list is ordinary code, so you can list a plugin only where you want it, such as the devtools outside production.
+Because `plugins` is just a regular JavaScript array, you can conditionally include plugins per environment, such as only loading devtools outside production:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -126,13 +126,13 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-## Combining packages {#several-packages-in-one-app}
+## Combining packages
 
-When several packages need a handle, order them in the `sequence()` like this: any [`rewrite()`](/docs/rewrite/overview) handles first, then `ogygia.handle()`, then the server router. The page store isn't a handle of its own: you pass it to `ogygia.handle({ postrender: store })`. A rewrite handle has to run before `ogygia.handle()`, and listing it after fails with [`rewrite_after_ogygia`](/e/rewrite_after_ogygia). The route table answers inside the request ogygia has already set up. In the example, `components` is a `rewrite()` handle.
+When multiple packages contribute server handles, order them in `sequence()` like this: any [`rewrite()`](/docs/rewrite/overview) handles first, then `ogygia.handle()`, and then the server router. Postrender isn't a standalone handle; you pass its store to `ogygia.handle({ postrender: store })`. Any rewrite handle has to run before `ogygia.handle()` (putting it after fails with [`rewrite_after_ogygia`](/e/rewrite_after_ogygia)), while the server router runs inside the request context that ogygia has already set up. In the example below, `components` is a `rewrite()` handle.
 
-The packages also read from each other with no wiring from you. A flag read tells postrender which value the page depends on, so it keeps one copy per variant of a test. A route table sets postrender's setting per page. A federated fragment is a region, so a publish on another team clears the stored pages that included it. Each package's overview has a "with other packages" part that shows these.
+Packages also cooperate automatically without extra glue code. Reading a feature flag tells postrender which variant the page depends on, so it caches one copy per variant. A route table can configure postrender settings per page. And because a federated fragment is just a region, when another team publishes an update, cached pages containing that fragment are invalidated automatically. Each package's overview has a section showing how it connects with the rest of the ecosystem.
 
-To write a package of your own on the same API, see [Plugins](/docs/core/plugins).
+If you want to build your own package on the same plugin API, see [Plugins](/docs/core/plugins).
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';

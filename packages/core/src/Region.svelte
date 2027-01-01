@@ -24,6 +24,7 @@ remote call); `placeholder` shows while it is not ready yet. Placed regions (`wa
 	import { record_server_event } from './events/server-registry.ts';
 	import type { DeferredRegion, DualRegion, InlineRegion, RegionValue } from './region.ts';
 	import { location_of } from './region-parts/locate.ts';
+	import { region_needs } from '#region-server';
 	import { RegionPlan } from './region-parts/plan.svelte.ts';
 	import { IslandWire } from './region-parts/island-wire.svelte.ts';
 	import { IslandGraph } from './region-parts/island-graph.svelte.ts';
@@ -87,6 +88,8 @@ remote call); `placeholder` shows while it is not ready yet. Placed regions (`wa
 			return f.id;
 		}
 	}
+	const held_in_arm = $derived(rp.resolved as InlineRegion | DualRegion);
+	const deferred_in_arm = $derived(rp.resolved as DeferredRegion);
 	const held_props_script = $derived.by(() => {
 		const f = rp.resolved;
 		if (!f || f.kind !== 'deferred' || !f.hydrate || !f.url) return '';
@@ -113,9 +116,8 @@ remote call); `placeholder` shows while it is not ready yet. Placed regions (`wa
 
 <svelte:head>{@html head?.html ?? ''}</svelte:head>
 {#if island}
-	{@const Component = island.component}
-	{#if plan.inline}{#if Component}<Component {...island.props_ready}
-				>{@render children?.()}</Component
+	{#if plan.inline}{#if island.component}<island.component {...island.props_ready}
+				>{@render children?.()}</island.component
 			>{:else if island.late_load}<LateIsland
 				load={island.late_load}
 				props={island.props_ready!}
@@ -129,6 +131,7 @@ remote call); `placeholder` shows while it is not ready yet. Placed regions (`wa
 			data-og-fp={island.skipped_fp}
 			data-og-skipped
 			src={island.src || undefined}
+			needs={island.needs}
 		></ogygia-region>{@html island.props_inline}{:else}<ogygia-region
 			style="display:contents"
 			entry={island.module_url}
@@ -136,23 +139,20 @@ remote call); `placeholder` shows while it is not ready yet. Placed regions (`wa
 			margin={island.wake.margin || undefined}
 			data-ogygia-keep={rp.settings.keep || undefined}
 			data-og-fp={island.fp || undefined}
-			src={island.src || undefined}><Component {...island.props_body} /></ogygia-region
+			src={island.src || undefined}
+			needs={island.needs}><island.component {...island.props_body} /></ogygia-region
 		><!-- svelte-ignore hydration_html_changed -->{@html island.props_inline}{/if}
 {:else if HAS_FRAMES && hole}
 	<HoleRegion {rp} {hole} props={__props} fallback={ogygiaFallback} />
 {:else if HAS_LAKES && plan.family === 'lake'}
 	<LakeRegion {rp} props={__props} {children} />
 {:else if rp.arm === 'inline'}
-	{@const held = rp.resolved as InlineRegion}
-	{@const Component = held.component}
-	<Component {...held.props}
-		>{#if children}{@render children()}{/if}</Component
+	<held_in_arm.component {...held_in_arm.props}
+		>{#if children}{@render children()}{/if}</held_in_arm.component
 	>
 {:else if rp.arm === 'dual'}
-	{@const held = rp.resolved as DualRegion}
-	{@const Component = held.component}
-	<Component {...held.props}
-		>{#if children}{@render children()}{/if}</Component
+	<held_in_arm.component {...held_in_arm.props}
+		>{#if children}{@render children()}{/if}</held_in_arm.component
 	>
 {:else if HAS_LIVE && live && (rp.arm === 'live' || rp.arm === 'live-baked')}
 	{#if rp.arm === 'live-baked'}{@render baked!()}{:else}<ogygia-region
@@ -162,17 +162,19 @@ remote call); `placeholder` shows while it is not ready yet. Placed regions (`wa
 			>{#if placeholder}{@render placeholder()}{:else if children}{@render children()}{/if}</ogygia-region
 		>{/if}
 {:else if HAS_FRAMES && rp.arm === 'deferred'}
-	{@const d = rp.resolved as DeferredRegion}
-	{#key identity(d)}
+	{#key identity(deferred_in_arm)}
 		<ogygia-region
 			style="display:contents"
-			entry={d.module || ''}
+			entry={deferred_in_arm.module || ''}
 			render="defer"
 			when="load"
-			wake={d.hydrate || undefined}
-			hydrate-margin={d.hydrateMargin || undefined}
-			endpoint={d.url}
-			src={location_of(d.module || '') || undefined}
+			wake={deferred_in_arm.hydrate || undefined}
+			hydrate-margin={deferred_in_arm.hydrateMargin || undefined}
+			endpoint={deferred_in_arm.url}
+			src={location_of(deferred_in_arm.module || '') || undefined}
+			needs={deferred_in_arm.hydrate && deferred_in_arm.module && !plan.csr
+				? region_needs(deferred_in_arm.module)
+				: undefined}
 			>{#if placeholder}{@render placeholder()}{:else if children}{@render children()}{/if}</ogygia-region
 		><!-- svelte-ignore hydration_html_changed -->{@html held_props_script}
 	{/key}

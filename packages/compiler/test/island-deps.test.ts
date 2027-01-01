@@ -816,7 +816,10 @@ describe('collectIslandDepModulepreloads', () => {
 // closure (static + dynamic), named by the id-hash Kit mints them with, so the handle can seed an
 // SSR-resolved remote only for a page with an island that can call it.
 describe("Kit's public env map (KIT-PUBLIC-ENV)", () => {
-	const KIT_ENV = '/app/.svelte-kit/generated/build/env/public/client.js';
+	const KIT_ENV_MODULE = '/app/.svelte-kit/generated/build/env/public/client.js';
+	// the reader a patched module imports: only a module that reads a dynamic variable imports it
+	const READER = '\0ogygia:boot/kit-env';
+	const KIT_ENV = [KIT_ENV_MODULE, READER];
 	const chunk = (fileName: string, moduleIds: string[], dynamicImports: string[] = []) => ({
 		type: 'chunk',
 		fileName,
@@ -830,19 +833,27 @@ describe("Kit's public env map (KIT-PUBLIC-ENV)", () => {
 		Object.fromEntries(chunks.map((c) => [c.fileName, c]));
 
 	test("an island whose closure holds Kit's $app/env/public reads it, behind a dynamic import too", () => {
-		expect(collectIslandDepModulepreloads(bundle([facade([KIT_ENV])])).env[FACADE]).toBe(true);
+		expect(collectIslandDepModulepreloads(bundle([facade(KIT_ENV)])).env[FACADE]).toBe(true);
 		const lazy = bundle([
 			facade(['/app/src/lib/A.svelte'], ['_app/immutable/chunks/lazy.js']),
-			chunk('_app/immutable/chunks/lazy.js', [KIT_ENV])
+			chunk('_app/immutable/chunks/lazy.js', KIT_ENV)
 		]);
 		expect(collectIslandDepModulepreloads(lazy).env[FACADE]).toBe(true);
 	});
 
 	test("an island whose closure holds Kit 2's $env/dynamic/public, or its explicit $app/env/public, reads it (#2211)", () => {
 		for (const id of ['\0virtual:env/dynamic/public', '\0virtual:__sveltekit/env/public/client'])
-			expect(collectIslandDepModulepreloads(bundle([facade([id])])).env[FACADE], id).toBe(true);
+			expect(collectIslandDepModulepreloads(bundle([facade([id, READER])])).env[FACADE], id).toBe(
+				true
+			);
 		for (const id of ['\0virtual:env/dynamic/private', '\0virtual:env/static/public'])
 			expect(collectIslandDepModulepreloads(bundle([facade([id])])).env[FACADE], id).toBe(false);
+	});
+
+	test("an island whose closure holds Kit's env module with only static variables (left as Kit wrote it, so no reader) needs no env", () => {
+		expect(collectIslandDepModulepreloads(bundle([facade([KIT_ENV_MODULE])])).env[FACADE]).toBe(
+			false
+		);
 	});
 
 	test('an island without it reads none, and the server answers so; an unknown entry fails open', () => {

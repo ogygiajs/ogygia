@@ -16,6 +16,7 @@
 	import { run_profile, profile_for, profiles_version } from './profile-store.ts';
 	import { page_anchors, type Anchor } from './profile-anchors.ts';
 	import { highlighter } from './highlight.ts';
+	import { PROFILER_BASE } from './profiler-base.ts';
 
 	interface Props {
 		tick?: number;
@@ -25,7 +26,6 @@
 
 	let { tick = 0, focus = $bindable(null), selected = $bindable(null) }: Props = $props();
 
-	const BASE = '/__profiler';
 	let path = $state('/');
 	let runs = $state(5);
 	let available = $state<boolean | null>(null);
@@ -39,7 +39,7 @@
 	onMount(() => {
 		path = location.pathname;
 		// Probe: a mounted profiler answers its base (200/redirect); an un-mounted one 404s.
-		fetch(BASE, { method: 'GET', redirect: 'manual' })
+		fetch(PROFILER_BASE, { method: 'GET', redirect: 'manual' })
 			.then((r) => (available = r.status !== 404))
 			.catch(() => (available = false));
 		return () => {
@@ -69,7 +69,7 @@
 		started = performance.now();
 		const p = path.startsWith('/') ? path : `/${path}`;
 		try {
-			if ((await run_profile(p, runs, BASE, owner)) === null) return; // the tab was left
+			if ((await run_profile(p, runs, PROFILER_BASE, owner)) === null) return; // the tab was left
 			bump++;
 		} catch (e) {
 			error = `The profile failed: ${e instanceof Error ? e.message : String(e)}`;
@@ -98,6 +98,7 @@
 			set.add(el.getAttribute('data-og-fp'));
 		return set;
 	});
+	const here = (fp: string | null) => fp !== null && on_page.has(fp);
 	function short_url(u: string) {
 		try {
 			const x = new URL(u, location.href);
@@ -150,8 +151,8 @@
 		<div class="notice">
 			<p class="h">The SSR profiler isn't mounted.</p>
 			<p>Turn it on in <code>vite.config.ts</code>:</p>
-			<pre>ogygia(&#123; profiler: true &#125;)</pre>
-			<p><code>ogygia.handle()</code> mounts it for you — then reload this page.</p>
+			<pre>devtools(&#123; profiler: true &#125;)</pre>
+			<p>Its server half mounts it for you; then reload this page.</p>
 		</div>
 	{:else}
 		<div class="row">
@@ -348,9 +349,8 @@
 					>
 					<tbody>
 						{#each prof.islands as i, k (i.fp ?? i.name + k)}
-							{@const here = i.fp !== null && on_page.has(i.fp)}
 							<tr
-								class:here
+								class:here={here(i.fp)}
 								onmouseenter={() => (focus = el_of(i.fp))}
 								onmouseleave={() => (focus = null)}
 								onclick={() => {
@@ -372,7 +372,7 @@
 											recovered</span
 										>{/if}</td
 								>
-								<td class="muted">{here ? '' : 'not on this page now'}</td>
+								<td class="muted">{here(i.fp) ? '' : 'not on this page now'}</td>
 							</tr>
 						{/each}
 					</tbody>

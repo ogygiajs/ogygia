@@ -3,7 +3,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { scope } from '@ogygia/machine';
 import { RouteWatch } from '../src/vite/route-watch.ts';
-import type { FileEvent } from '../src/kit.ts';
+import { route_reader, route_server_nodes, type FileEvent } from '../src/kit.ts';
+import { memory_fs, type MemoryFs } from '../src/fs.ts';
+import { fc } from '@ogygia/config/sim';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -52,4 +54,57 @@ test('a file heard twice on one server before its second read (once per environm
 	watch.heard('/app/src/routes/+page.ts', 'update', at);
 	vi.advanceTimersByTime(1_000);
 	expect(state.reads).toBe(3);
+});
+
+// A route folder made while dev runs (#2209): the folder's first file, a layout, is heard as a
+// create; the page written after it is an add the watcher drops (new folder); the layout may be
+// deleted at any time after. Seeded: each run draws when the page is written and when (if ever) the
+// layout goes, and the watch runs over Kit's route reader on files in memory.
+const ROUTES = '/app/src/routes';
+const LAYOUT = `${ROUTES}/work/+layout.ts`;
+const PAGE = `${ROUTES}/work/+page.svelte`;
+// @why the second read comes twice the watcher's 50 ms drop window after the event (test: test/vite-hooks.test.ts › a save the watcher reports half-written is read again once it is written)
+const WATCHER_QUIET_MS = 100;
+const route_ids = (files: MemoryFs): string[] =>
+	route_server_nodes(route_reader(files), ROUTES).map((r) => r.id);
+
+test('a page whose add the watcher drops in a new folder is served once any later read lists the folder, in every ordering', () => {
+	fc.assert(
+		fc.property(
+			fc.integer({ min: 1, max: 200 }),
+			fc.option(fc.integer({ min: 1, max: 200 }).filter((t) => t !== 100)),
+			(page_at, layout_gone_at) => {
+				const files = memory_fs({ [`${ROUTES}/+page.svelte`]: '<h1>Home</h1>' });
+				const routes = route_reader(files);
+				const replayed: string[] = [];
+				const watch = new RouteWatch<string>(
+					(file, event) => (routes.touch(file, event) ? ['ogygia:server/route-csr'] : []),
+					() => {},
+					(server, file, event) => void replayed.push(`${server} ${event} ${file}`)
+				);
+				const at = { scope: scope(), server: 'a' };
+				expect(route_server_nodes(routes, ROUTES).map((r) => r.id)).toEqual(['/']);
+				setTimeout(() => files.set(PAGE, '<h1>Work</h1>'), page_at);
+				if (layout_gone_at !== null)
+					setTimeout(() => {
+						files.set(LAYOUT, null);
+						watch.heard(LAYOUT, 'delete', at);
+					}, layout_gone_at);
+				files.set(LAYOUT, 'export const ssr = true;');
+				watch.heard(LAYOUT, 'create', at);
+				vi.advanceTimersByTime(1_000);
+				at.scope.close();
+				const last_listing = layout_gone_at ?? WATCHER_QUIET_MS;
+				if (page_at > last_listing) return;
+				const dev = route_server_nodes(routes, ROUTES).map((r) => r.id);
+				expect(dev).toEqual(route_ids(files));
+				expect(dev).toContain('/work');
+				if (layout_gone_at === null) expect(replayed).toEqual([`a create ${LAYOUT}`]);
+			}
+		),
+		{
+			seed: Number(process.env.OGYGIA_FUZZ_SEED ?? 2209),
+			numRuns: Number(process.env.OGYGIA_FUZZ_RUNS ?? 300)
+		}
+	);
 });

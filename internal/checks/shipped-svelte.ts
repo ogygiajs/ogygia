@@ -11,7 +11,10 @@
 //     `<!-- … -->` is a tool directive (`svelte-ignore`, a formatter ignore), the top-level
 //     `@component` doc, or one line `<!-- @why <fact> (test: <file> › <name>) -->` directly above
 //     what it explains, whose test exists. A package joins CLEAN_PACKAGES once its markup holds
-//     no other comment; until then its markup comments are counted, not failed.
+//     no other comment; until then its markup comments are counted, not failed;
+//   - holds no `{@const}` tag once its package is in CONST_FREE_PACKAGES: Svelte 5.63 deprecates
+//     the tag, so it warns in every app whose Svelte compiles the component, and its replacement
+//     (declaration tags) does not exist on the Svelte floor.
 //
 //   node internal/checks/shipped-svelte.ts     name each finding, failing when there is one
 import { execFileSync } from 'node:child_process';
@@ -28,6 +31,18 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 /** The packages whose components hold no unstructured comment, script or markup. Each one also
  *  holds `ogygia/structured-comments` as an error on its `.svelte` files (`.oxlintrc.json`). */
 export const CLEAN_PACKAGES: ReadonlySet<string> = new Set(['core']);
+
+/** The packages whose components hold no `{@const}` tag (#3054). */
+export const CONST_FREE_PACKAGES: ReadonlySet<string> = new Set([
+	'content',
+	'core',
+	'devtools',
+	'image',
+	'router'
+]);
+
+export const CONST_TAG =
+	'a `{@const}` tag, which Svelte 5.63 deprecates (it warns in the app that compiles this component): read the value in the script, or where it is needed (#3054)';
 
 /** A markup comment a tool reads, kept as it is. */
 const MARKUP_DIRECTIVE = /^\s*(svelte-ignore|prettier-ignore|oxfmt-ignore)\b/;
@@ -139,6 +154,26 @@ export function markup_findings(source: string, filename: string): string[] {
 	return out;
 }
 
+/** Each `{@const}` tag in the markup, as `line: why`. */
+export function const_tag_findings(source: string, filename: string): string[] {
+	const ast = parse(source, { modern: true, filename }) as unknown as { fragment: unknown };
+	const out: string[] = [];
+	const walk = (n: unknown): void => {
+		if (!n || typeof n !== 'object') return;
+		if (Array.isArray(n)) {
+			for (const x of n) walk(x);
+			return;
+		}
+		const node = n as { type?: unknown; start?: number };
+		if (node.type === 'ConstTag' && typeof node.start === 'number')
+			out.push(`${line_at(source, node.start)}: ${CONST_TAG}`);
+		for (const [key, value] of Object.entries(node))
+			if (key !== 'metadata' && value && typeof value === 'object') walk(value);
+	};
+	walk(ast.fragment);
+	return out;
+}
+
 const package_of = (file: string): string => file.split('/')[1];
 
 /** How many markup comments break the policy in each package not yet clean. */
@@ -206,6 +241,8 @@ export async function find_all(root: string = ROOT): Promise<string[]> {
 		for (const f of source_findings(source, abs)) found.push(`${file}:${f}`);
 		if (CLEAN_PACKAGES.has(package_of(file)))
 			for (const f of markup_findings(source, abs)) found.push(`${file}:${f}`);
+		if (CONST_FREE_PACKAGES.has(package_of(file)))
+			for (const f of const_tag_findings(source, abs)) found.push(`${file}:${f}`);
 		for (const f of compile_findings(await as_shipped(source, abs, pre), abs))
 			found.push(`${file}: ${f}`);
 	}

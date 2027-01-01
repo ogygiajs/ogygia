@@ -6,7 +6,7 @@
 	 * is a regression (b slower than a) and reads red.
 	 */
 	import { fmt_ms } from './format.ts';
-	import type { Comparison } from '../compare.ts';
+	import { drill_row_key, type Comparison } from '../compare.ts';
 
 	let { base, cmp }: { base: string; cmp: Comparison } = $props();
 
@@ -30,6 +30,8 @@
 			.filter((r) => Math.abs(r.d_self) >= 0.05 || Math.abs(r.d_total) >= 0.5)
 			.slice(0, 40)
 	);
+	const order = $derived(cmp.order);
+	const fix = $derived(cmp.fix_check);
 	const fns = $derived(cmp.functions.filter((r) => Math.abs(r.d_self) >= 0.05).slice(0, 40));
 	const mb = (b: number) => {
 		if (!b) return '—';
@@ -69,15 +71,15 @@
 	</tbody>
 </table>
 
-{#if cmp.order}
-	{@const o = cmp.order}
+{#if order}
 	<!-- the run order trap: the later report ran on the heap the earlier one's renders filled -->
 	<p class="same-render">
-		<b>Run order changes this result.</b> Both ran on one server, and {o.earlier.toUpperCase()} kept {o.kept_mb}
+		<b>Run order changes this result.</b> Both ran on one server, and {order.earlier.toUpperCase()} kept
+		{order.kept_mb}
 		MB alive on every render.
-		{o.earlier === 'a' ? 'B' : 'A'} ran {o.requests_between} requests later on that fuller heap (more
-		garbage collection, slower allocation), so it reads slower than its code is. Restart the server between
-		the two, or profile them in the other order, before trusting the difference.
+		{order.earlier === 'a' ? 'B' : 'A'} ran {order.requests_between} requests later on that fuller heap
+		(more garbage collection, slower allocation), so it reads slower than its code is. Restart the server
+		between the two, or profile them in the other order, before trusting the difference.
 	</p>
 {/if}
 
@@ -94,26 +96,26 @@
 	</p>
 {/if}
 
-{#if cmp.fix_check && !cmp.render_same}
-	{@const f = cmp.fix_check}
+{#if fix && !cmp.render_same}
 	<!-- did the fix pay: what the fixed patterns promised against the render's measured change -->
-	<p class="fix-check {f.verdict}">
+	<p class="fix-check {fix.verdict}">
 		<b>
-			{#if f.verdict === 'as-expected'}The fix paid off as expected{:else if f.verdict === 'less'}The
+			{#if fix.verdict === 'as-expected'}The fix paid off as expected{:else if fix.verdict === 'less'}The
 				fix saved less than expected{:else}The fix saved more than expected{/if}
-		</b>: the patterns that went away or shrank were expected to save about {fmt_ms(f.predicted_ms)} ms
-		per render, and the median render got {f.measured_ms >= 0
-			? `${fmt_ms(f.measured_ms)} ms faster`
-			: `${fmt_ms(-f.measured_ms)} ms slower`}.
-		{#if f.verdict === 'less' && f.skewed}
+		</b>: the patterns that went away or shrank were expected to save about {fmt_ms(
+			fix.predicted_ms
+		)} ms per render, and the median render got {fix.measured_ms >= 0
+			? `${fmt_ms(fix.measured_ms)} ms faster`
+			: `${fmt_ms(-fix.measured_ms)} ms slower`}.
+		{#if fix.verdict === 'less' && fix.skewed}
 			Most likely the run order above, not the fix: B ran on the heap A filled, so it reads slower
 			than its code is. Restart the server and profile B again first.
-		{:else if f.skewed}
+		{:else if fix.skewed}
 			B ran on the heap A filled (see above), so the real saving is likely larger still.
-		{:else if f.verdict === 'less'}
+		{:else if fix.verdict === 'less'}
 			The time most likely moved: look for lines and patterns that got worse below, or a wait that
 			grew. If nothing did, profile both again with more renders; the runs may just be noisy.
-		{:else if f.verdict === 'more'}
+		{:else if fix.verdict === 'more'}
 			The change removed more than the patterns saw: a cost that sat under the reporting floor, or
 			less garbage to collect.
 		{/if}
@@ -166,7 +168,7 @@
 			></thead
 		>
 		<tbody>
-			{#each cmp.drill as r, i (r.path.join('\0') + '\0' + i)}
+			{#each cmp.drill as r, i (drill_row_key(r.path, i))}
 				<tr>
 					<td class="status {r.status}">{r.status}</td>
 					<td class="fn">

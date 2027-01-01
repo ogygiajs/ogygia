@@ -270,6 +270,30 @@ export function scope_bindings(node: SvelteNode): Set<string> {
 	return out;
 }
 
+/** Calls `visit` on each identifier under `node` that reads a name `node` does not bind itself
+ *  (a parameter, a declaration, a catch clause's or a loop's name inside it shadows one), with the
+ *  node that holds it; a key, a property name or a label is no read. */
+export function each_free_reference(
+	node: SvelteNode,
+	visit: (id: SvelteNode, parent: SvelteNode | null) => void
+): void {
+	const scopes: Set<string>[] = [];
+	walk(node as WalkNode, {
+		enter(n, parent, key) {
+			if (SCOPE_TYPES.has(n.type)) scopes.push(scope_bindings(n as SvelteNode));
+			else if (
+				n.type === 'Identifier' &&
+				is_reference(n as SvelteNode, parent as SvelteNode | null, key) &&
+				!scopes.some((s) => s.has(n.name))
+			)
+				visit(n as SvelteNode, parent as SvelteNode | null);
+		},
+		leave(n) {
+			if (SCOPE_TYPES.has(n.type)) scopes.pop();
+		}
+	});
+}
+
 /** The names `expr` reads from outside itself, in source order: what a hoisted closure must be
  *  handed (`import.meta.og.$`'s captures). */
 export function free_references(expr: SvelteNode): string[] {

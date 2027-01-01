@@ -52,7 +52,21 @@ describe.skipIf(builds_of(PALAESTRA).length === 0)(
 						version: string;
 					}
 				).version;
-			expect(version(join(PALAESTRA, '.svelte-kit', 'output'))).toBe(BUILD_IDS[0]);
+			expect(
+				version(join(PALAESTRA, '.svelte-kit', 'output')),
+				'the app was built again after `pnpm sim:builds` (a plain `vite build` names its version by the moment): run `pnpm sim:builds` again'
+			).toBe(BUILD_IDS[0]);
 		});
 	}
 );
+
+// (the deploy tests, deploy.node.test.ts and the check above skip with no sim builds: were the check
+// job's build step to make none, they would all pass testing nothing, #2998)
+describe.runIf(process.env.CI)('in CI', () => {
+	it('both sim builds of the palaestra are there, so the deploy tests run', () => {
+		expect(
+			builds_of(PALAESTRA).map((b) => b.id),
+			'the check job’s “Build the palaestra twice (rules on)” step (`pnpm sim:builds`) should have made them'
+		).toEqual([...BUILD_IDS]);
+	});
+});

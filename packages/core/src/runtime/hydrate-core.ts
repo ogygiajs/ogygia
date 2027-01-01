@@ -83,6 +83,11 @@ export const kit_page_thread = (signal: AbortSignal): Promise<unknown> | null =>
 export const apply_live: SourceLive['apply_live'] | null = live_on
 	? (live as unknown as SourceLive).apply_live
 	: null;
+/** A held region's wake step, once its island's code is in (./live-program.ts), `null` without
+ *  the live feature. */
+export const wake_live: SourceLive['wake_live'] | null = live_on
+	? (live as unknown as SourceLive).wake_live
+	: null;
 
 if (wire_on) wire.install();
 
@@ -1159,7 +1164,15 @@ export function kit_page_wait(el: Element, visit: Life): Promise<unknown> | null
 	return kit_page_thread(visit.signal);
 }
 
-async function snippets_settled(region: Element, visit: Life): Promise<void> {
+function snippets_pending(region: Element): boolean {
+	return !!(region as Element & { [SNIPPET_BOOTS]?: Promise<unknown>[] })[SNIPPET_BOOTS]?.length;
+}
+
+async function snippets_settled(
+	region: Element,
+	visit: Life,
+	head_mark: HeadMark | null
+): Promise<void> {
 	const host = region as Element & { [SNIPPET_BOOTS]?: Promise<unknown>[] };
 	const wait = visit.child();
 	const cap = new Promise<void>((r) => wait.defer(r));
@@ -1174,7 +1187,10 @@ async function snippets_settled(region: Element, visit: Life): Promise<void> {
 			await Promise.race([Promise.allSettled(batch), cap]);
 			await Promise.resolve(); // (their effects, and the snippets they render, register)
 		}
+		if (head_mark && !visit.closed)
+			head!.record_island_head(boot_link()[L_RUNTIME_SESSION], head_mark);
 	} finally {
+		head_mark?.stop();
 		wait.close();
 		delete host[SNIPPET_BOOTS];
 	}
@@ -1192,6 +1208,8 @@ export type WakeLink = {
 	use_code_sheets: typeof import('./region-sheets.ts').use_code_sheets;
 	hydrate_turn: typeof import('./schedule.ts').hydrate_turn;
 	region_changed: typeof import('./drift-watch.ts').region_changed;
+	/** The noscript scan's load, when the server markup a repair parses holds a `<noscript>`. */
+	noscript_ready: typeof import('./html-sink.ts').noscript_ready;
 	/** Dev: a Svelte hydration warning raised from here on is this island's. */
 	hydrating: (el: Element) => void;
 	/** Rules: the island mounted. */
@@ -1202,6 +1220,11 @@ export type WakeLink = {
 	 *  tells the hooks and devtools, as a failed wake does. */
 	render_failed: (el: Element, error: unknown) => void;
 };
+
+function scan_due(el: HTMLElement, link: WakeLink): Promise<unknown> | undefined {
+	const ssr_html = link.ssr_html(el);
+	return ssr_html !== null && link.region_changed(el) ? link.noscript_ready(ssr_html) : undefined;
+}
 
 function throw_mount_failure(app: IslandHandle): void {
 	const failed = app.mount_failure?.();
@@ -1236,13 +1259,19 @@ export async function wake_island(
 	// a slow network, beside the visitor's next click (#260). A visitor who came while it waited
 	// for its turn: their replay too, and a turn after it.
 	let visitor: Promise<unknown> | null;
+	let scanned = false;
 	do {
 		visitor = link.visitor(el);
 		// (a replay that failed says so itself)
 		if (visitor) $await(turn.wait(visitor.catch(nothing)));
+		const scan = scanned ? undefined : scan_due(el, link);
+		if (scan) {
+			$await(turn.wait(scan));
+			scanned = true;
+		}
 		$await(turn.wait(link.hydrate_turn(el)));
 		if (link.app(el)) return;
-	} while (link.visitor(el) !== visitor);
+	} while (link.visitor(el) !== visitor || (!scanned && scan_due(el, link) !== undefined));
 	times.turn = clock.mono();
 	const ssr_html = link.ssr_html(el);
 	// Was the island touched while it slept (runtime/drift-watch.ts)? Read HERE, before the
@@ -1253,15 +1282,28 @@ export async function wake_island(
 	const app = hydrate_island(el, entry, mod, ssr_html, touched, (error) =>
 		link.render_failed(el, error)
 	);
-	link.hydrated(el, app);
-	if (!app) return;
-	link.mounted(el);
-	const t_done = clock.mono();
-	// (Svelte's `hydrate()` runs `$effect` and onMount in a microtask it queued during the call; one
-	// awaited now runs after it — mounted means they ran)
-	await Promise.resolve();
-	const t_mounted = clock.mono();
-	$await(turn.wait(snippets_settled(el, visit)), throw_mount_failure(app));
+	// @why a live snippet's entry hydrates once its import lands, after the host's hydrate step recorded its head, so the snippets' head is recorded once they settle (test: apps/palaestra/e2e/routerless.spec.ts › a waking snippet’s head takes the page copy’s place: one title, one meta (#2689))
+	const snippet_head =
+		app && head_on && !(KIT_PAGES && kit_hydrates_page()) && snippets_pending(el)
+			? head!.mark_head()
+			: null;
+	let t_done: number;
+	let t_mounted: number;
+	let settled: Promise<void> | null = null;
+	try {
+		link.hydrated(el, app);
+		if (!app) return;
+		link.mounted(el);
+		t_done = clock.mono();
+		// (Svelte's `hydrate()` runs `$effect` and onMount in a microtask it queued during the call; one
+		// awaited now runs after it — mounted means they ran)
+		await Promise.resolve();
+		t_mounted = clock.mono();
+		settled = snippets_settled(el, visit, snippet_head);
+	} finally {
+		if (settled === null) snippet_head?.stop();
+	}
+	$await(turn.wait(settled), throw_mount_failure(app));
 	const failed = app.mount_failure?.();
 	if (failed) {
 		link.taken_down(el);

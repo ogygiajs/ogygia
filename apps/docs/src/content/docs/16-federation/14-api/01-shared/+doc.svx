@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/federation/shared'
-summary: The reference for SharedState, one page-wide value that islands from separate builds share.
+summary: API reference for SharedState, the page-wide reactive store shared by islands from separate builds.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Shared state](/docs/federation/shared-state) explains how to use it.
+This page is generated directly from the package's `.d.ts` files on every build, so the signatures, descriptions, and examples below always match the source. See [Shared state](/docs/federation/shared-state) for a full walkthrough.
 
 > MODULE: @ogygia/federation/shared

@@ -65,6 +65,7 @@ import {
 	L_NOTE_ENTRY_LOCATION,
 	L_PAGE_CLASSES_FOR,
 	L_PAGE_APPLIED,
+	L_NOSCRIPT_READY,
 	L_PARSE_PAGE_DOCUMENT,
 	L_PRIORITY,
 	L_REGIONS_IN_SHADOW,
@@ -108,8 +109,12 @@ const warm_island_module = (entry: string, base?: string) =>
 	nav_link()[L_WARM_ISLAND_MODULE](entry, base);
 const runs_entry = (attrs: import('./region-attrs.ts').RegionAttrs) =>
 	nav_link()[L_RUNS_ENTRY](attrs);
-const note_entry_location = (entry: string, src: string | null, base?: string) =>
-	nav_link()[L_NOTE_ENTRY_LOCATION](entry, src, base);
+const note_entry_location = (
+	entry: string,
+	src: string | null,
+	base?: string,
+	needs?: string | null
+) => nav_link()[L_NOTE_ENTRY_LOCATION](entry, src, base, needs);
 const register_island_graph = (text: string, base: string) =>
 	nav_link()[L_REGISTER_ISLAND_GRAPH](text, base);
 const yield_task = () => nav_link()[L_YIELD_TASK]();
@@ -416,6 +421,8 @@ export function apply_late_templates(root: ParentNode): void {
 				install_head_style(sheet);
 			}
 			slot.replaceChildren(content);
+		} else if (import.meta.env.DEV) {
+			warn('late_slot_missing', { slot: id });
 		}
 		tpl.remove();
 	}
@@ -580,7 +587,7 @@ function warm_modules(href: string, html: string) {
 	for (const t of tags(html, 'ogygia-region')) {
 		const entry = t.attrs.get('entry');
 		if (!entry || !runs_entry({ getAttribute: (name) => t.attrs.get(name) ?? null })) continue;
-		note_entry_location(entry, t.attrs.get('src') ?? null, href);
+		note_entry_location(entry, t.attrs.get('src') ?? null, href, t.attrs.get('needs') ?? null);
 		warm_island_module(entry, href);
 	}
 }
@@ -699,6 +706,12 @@ export async function navigate(
 
 		const own = nav_link()[L_VOUCH_PAGE_ANSWER](dest, html);
 		if (own === null) return null;
+		const scan = nav_link()[L_NOSCRIPT_READY](own);
+		if (scan)
+			$await(
+				attempt.task(() => scan),
+				null
+			);
 		const doc = nav_link()[L_PARSE_PAGE_DOCUMENT](own);
 		resolve_head_urls(doc.head, dest);
 
@@ -1023,7 +1036,8 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 	let mine = soft.epoch;
 	const was = r?.nav.now;
 
-	const staged = stage<Document | { kept: string } | 'whole' | null>(soft.visit(), {
+	const refresh = soft.visit();
+	const staged = stage<Document | { kept: string } | 'whole' | null>(refresh, {
 		name: 'soft refresh',
 		build: async ({ signal }) => {
 			const fetched = await fetch_page(url.href, signal);
@@ -1033,6 +1047,12 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 			const own = nav_link()[L_VOUCH_PAGE_ANSWER](landed, fetched.html);
 			if (own === null) return 'whole';
 			if (landed.pathname + landed.search !== url.pathname + url.search) return 'whole';
+			const scan = nav_link()[L_NOSCRIPT_READY](own);
+			if (scan)
+				$await(
+					refresh.task(() => scan),
+					null
+				);
 			const doc = nav_link()[L_PARSE_PAGE_DOCUMENT](own);
 			if (kit_meta_of(doc) !== false) {
 				const ok = fetched.status >= 200 && fetched.status < 300;

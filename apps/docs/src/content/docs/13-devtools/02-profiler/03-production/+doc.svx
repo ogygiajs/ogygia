@@ -1,17 +1,17 @@
 ---
 title: Production
-summary: Whether the profiler should ship in a build, and how to run it in one when it does, behind a secret, a login and your own access control. Serverless hosts, source maps and every message it prints are here too.
+summary: Deciding whether to include the profiler in a build, locking it down with a secret, login, and access control, plus serverless hosts, source maps, and error codes.
 related:
   - devtools/profiler/configuration
   - devtools/profiler/storage
   - devtools/profiler/scripts
 ---
 
-A build with the plugin listed runs the same profiler as the dev server, behind a lock. Until you give it a secret of 16 bytes or more, nobody can log in or record. With one, its pages ask for a login, and scripts send the secret in a header.
+A build compiled with the profiler plugin runs the exact same profiler as the dev server, except locked down by default. Until you provide a secret of at least 16 bytes, nobody can log in or record. Once configured, browser access requires logging in, and scripts authenticate via a request header.
 
-## Recommended setup {#recommended}
+## Recommended setup
 
-The recommended default is to leave devtools out of production builds entirely, and to profile a build made for staging or preview instead:
+For most teams, the safest setup is to exclude devtools from production builds completely and profile a staging or preview build instead:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -30,18 +30,18 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-`vite build` builds in `production` mode, so that deploy has no profiler and no dock at all. `vite build --mode staging` builds the same app with them, for a deploy only your team can open.
+Running `vite build` uses `production` mode, stripping both the profiler and the dock completely. Running `vite build --mode staging` produces the same optimized build with devtools compiled in for an internal staging environment.
 
-## Advanced setup {#advanced}
+## Advanced setup
 
-Keeping the profiler in a production build is the advanced option: it lets you profile the real deploy, on its real hardware and data. [Public deploys](#public-deploys) explains what a public deploy can see. If you choose it, this is the checklist:
+Keeping the profiler compiled into a production build is an advanced option when you need to profile real production hardware and live data. Review [Public deploys](#public-deploys) first, and follow this checklist if you enable it:
 
-- Set a [secret](#secret) of 16 bytes or more, and keep it out of URLs and logs.
-- Put your own access control in front of the whole deploy: a VPN, an IP allow-list, or your host's password protection.
-- Leave `serverTiming` off on a deploy the public can reach. While it's on, or while a recording runs, any request can read the host and path of its upstream calls. If those names are private, record on a staging deploy that only your team can open.
-- Give your adapter the real client address ([Login](#in-production)), so the key limit is per visitor.
-- Give a [site sink](/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances) its own `key`, set where the app builds: without one, the profiler's secret goes to the sink's host as a bearer token on every post ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 24).
-- Keep the dock out with `dock: mode !== 'production'`, so visitors' pages carry no launcher.
+- Configure a [secret](#secret) of at least 16 bytes and keep it out of URLs and logs.
+- Place your own network access control in front of the deployment (a VPN, IP allow-list, or platform password protection).
+- Keep `serverTiming` disabled on publicly reachable deployments. When `serverTiming` is enabled (or while a recording runs), responses can expose upstream hostnames and paths. If those are sensitive, profile on an internal staging deploy instead.
+- Configure your adapter to expose the real client IP ([Login](#login)) so rate limits apply per caller.
+- Give any [site sink](/docs/devtools/profiler/storage#site-sink) its own `key` at build time; otherwise the profiler's own secret is sent to the sink as a bearer token on every request ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 24).
+- Disable the dock in production with `dock: mode !== 'production'` so visitors never receive the dock launcher.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -65,61 +65,61 @@ export default defineConfig(({ mode }) => ({
 OGYGIA_PROFILER_SECRET=$(openssl rand -hex 32)
 ```
 
-The request log runs whether anyone logs in or not, invisibly, so the dashboard has history the moment you do.
+The lightweight request log runs quietly in the background even before anyone logs in, so the dashboard already has recent route history ready when you open it.
 
 ## Secret
 
-The secret comes from the `secret` option, or from `OGYGIA_PROFILER_SECRET`, read when the profiler loads on the server's first request (with `onDemand`, the first request to `/__profiler`). It must be at least 16 bytes. What `/__profiler` answers depends on the secret:
+The profiler reads its secret from the `secret` plugin option or from `OGYGIA_PROFILER_SECRET` when it initializes on the first request (or first `/__profiler` visit with `onDemand`). The secret must be at least 16 bytes long. Behavior at `/__profiler` depends on what it finds:
 
-- *No secret*: a plain-text 404, "ogygia profiler is installed but disabled". (Its text says `ogygia({ profiler: { secret } })`; the option is `devtools({ profiler: { secret } })`, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
-- *A secret under 16 bytes*: the server prints [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) when the profiler loads, nobody can log in, send `x-profiler-key` or profile with `x-profile`, and `/__profiler` is passed on to your app, which usually answers its own 404 page ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). When the profiler seems missing, send the server one request and then check its log.
-- *16 bytes or more*: the login page.
+- *No secret:* Returns a plain-text `404` ("ogygia profiler is installed but disabled") that says to set `OGYGIA_PROFILER_SECRET` or `devtools({ profiler: { secret } })`.
+- *Secret shorter than 16 bytes:* Logs [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) on load, blocks all logins, `x-profiler-key`, and `x-profile` requests, and answers `/__profiler` with a plain-text `404` ("ogygia profiler is installed but closed") that gives the secret's length and the 16 bytes it needs.
+- *16 bytes or more:* Displays the login page.
 
-Prefer the environment variable. A `secret` written in `vite.config.ts` is baked into the server build, which is what you want only on a host whose running function sees no environment variables ([Serverless hosts](#serverless-and-edge)).
+Prefer `OGYGIA_PROFILER_SECRET` at runtime. Passing `secret` in `vite.config.ts` bakes it into the server bundle, which is only necessary on serverless platforms where runtime functions cannot read console environment variables ([Serverless hosts](#serverless-hosts)).
 
-The secret also keys the encrypted [`.ogp` exports](/docs/devtools/profiler/storage#exports) and signs sessions and window ids. Changing it ends every session and makes older `.ogp` files need their old key.
+This same secret encrypts [`.ogp` exports](/docs/devtools/profiler/storage#exports) and signs session cookies and window IDs. Rotating it invalidates all active sessions and requires using the old secret to open older `.ogp` files.
 
-## Login {#in-production}
+## Login
 
-Open `/__profiler` and log in with the secret. The profiler sets a session cookie, so links inside a report keep working without asking again.
+Visit `/__profiler` and sign in with your secret. A session cookie is issued so navigating within reports works without re-authenticating.
 
-- *Sessions* are a random id the server signs (HMAC-SHA256 under a key derived from the secret). A session lasts 12 hours. The cookie, `og_profiler`, is `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS, and scoped to the profiler's path.
-- *Logout* (`POST /__profiler/logout`) ends the session on the instance that answers it. Another instance accepts it until it expires. Changing the secret ends every session everywhere.
-- *Don't put the secret in a URL*, where a log, a cache or a shared link could keep it. There's no `?key=` parameter: a browser uses the cookie, and a script uses the [`x-profiler-key` header](/docs/devtools/profiler/scripts#auth). A `?key=` is ignored, and the redirect to the login copies it into the login page's `next=` address, so it ends up in logs anyway.
-- *Wrong keys lock the address out.* Wrong keys through the login form, `x-profiler-key` and `x-profile` share one budget per client address: after ten in 15 minutes, every key from that address is refused, the right one included, until the window passes. The login form then answers `429` with `retry-after: 900`; a request with `x-profiler-key` is redirected to the login (a `303`) as if it had no key; and an `x-profile` request is answered without a profile. A browser that's already logged in isn't affected: its session cookie is checked before any key. A browser that has logged in before isn't held to its address either: the profiler gives it a trusted-device cookie that lasts 90 days, and its wrong keys count only against itself, so a stranger on the same address can't lock it out. Changing the secret ends every trusted device. Scripts that send `x-profiler-key` or `x-profile` carry no such cookie, and neither does a browser that has none yet (its first login, cleared cookies, a private window, or any browser after the secret changed), so a stranger on the same address can still lock those out for 15 minutes. Every check runs in constant time.
-- *The budget is per client address*, as Kit's `getClientAddress()` reports it. Behind a proxy or a CDN, tell your adapter where the real address is (adapter-node's `ADDRESS_HEADER` and `XFF_DEPTH`). Otherwise every request carries the proxy's address, and on a platform with no client address at all every caller shares one budget, so ten wrong keys from anyone lock you out too.
-- *A second cookie, `og_profiler_beacon`,* is site-wide and carries no secret. It tells the server to put the visit-reporting script into your documents, so the [browser metrics](/docs/devtools/profiler/browser) of a report fills in while you use the site. It's signed for your session and ends with it.
+- *Sessions:* Each session is a random ID signed with HMAC-SHA256 using a key derived from your secret, valid for 12 hours. The `og_profiler` cookie is `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS, and scoped to the profiler's path.
+- *Logout:* `POST /__profiler/logout` revokes the session on the responding instance (other instances will still honor the signed cookie until expiry; rotating the secret invalidates all sessions across every instance).
+- *Never put the secret in a URL:* Secrets in URLs leak into server logs, proxies, and browser history. There is no `?key=` query parameter; browsers use cookies and scripts use the [`x-profiler-key` header](/docs/devtools/profiler/scripts#authentication). Any `?key=` parameter is ignored and gets copied into the login redirect's `next=` URL, exposing it in logs for nothing.
+- *Brute-force lockout:* Failed attempts across the login form, `x-profiler-key`, and `x-profile` share a single per-IP budget: after 10 bad keys within 15 minutes, all keys from that address (even the right one) are rejected until the window expires. The login form responds with `429` and `retry-after: 900`; `x-profiler-key` requests redirect to login (`303`) as if unauthenticated; and `x-profile` requests are served unprofiled. Already logged-in browsers are unaffected because the session cookie is checked first. Furthermore, browsers that have previously logged in receive a 90-day trusted-device cookie so their failed attempts only count against themselves, preventing another user on the same IP from locking them out. Rotating the secret clears all trusted devices. Note that scripts using `x-profiler-key`/`x-profile` and first-time or private-window browsers do not carry this cookie, so a stranger sharing their IP can still trigger a 15-minute lockout for them. All secret comparisons run in constant time.
+- *Client address resolution:* Rate-limit budgets key off SvelteKit's `getClientAddress()`. Behind a reverse proxy or CDN, configure your adapter to read the real client IP (such as `ADDRESS_HEADER` and `XFF_DEPTH` in `adapter-node`). Otherwise every request shares the proxy's IP, or falls into one global bucket on platforms without client IP support.
+- *Browser beacon cookie:* Logging in also sets a site-wide `og_profiler_beacon` cookie (signed for your session and expiring with it, containing no secret). It instructs the server to embed the visit-reporting script on pages you browse so [browser metrics](/docs/devtools/profiler/browser) populate automatically.
 
-When a browser sends a session cookie the server doesn't accept, or loops back to the login right after logging in, the server prints [`devtools_profiler_session_rejected`](/e/devtools_profiler_session_rejected) with what the request carried (never a cookie's value), and the login page says why: no cookie reached the server (a proxy or CDN dropped it), several session cookies, or a secret that differs between instances.
+If a browser sends an invalid session cookie or gets stuck in a login redirect loop, the server logs [`devtools_profiler_session_rejected`](/e/devtools_profiler_session_rejected) with diagnostic metadata (never cookie values), and the login page explains the cause: cookies stripped by a proxy/CDN, duplicate session cookies, or mismatched secrets across instances.
 
-The bare report page (`/__profiler/report/<id>`) is reachable without a login, so a [share link](/docs/devtools/profiler/storage#share-links) opens for anyone who has its password. The page shows a stored report only to a logged-in visitor; every other route, including the report's `.json`, `.dump`, `.html` and raw profile, needs the login.
+The report shell route (`/__profiler/report/<id>`) is accessible without authentication so password-protected [share links](/docs/devtools/profiler/storage#share-links) can decrypt and render client-side. Stored report data and all other routes (`.json`, `.dump`, `.html`, and raw `.cpuprofile`) strictly require authentication.
 
 ## Public deploys
 
-Two things reach a deploy anyone can open:
+If you deploy the profiler on a publicly reachable host, be aware of two surface areas:
 
-- *Upstream names.* With `serverTiming` on, any request gets back the slowest outbound calls in its `Server-Timing` header, and a request that sends an `x-og-trace` header, with no login, gets a summary of them. Each call is named by its host and path only, never its query string or fragment: `api.example.com/reviews`. On the dev server that's every request. In a build it's every request made while a page profile runs, and a request profiled with `x-profile`.
-- *Scripts and new logins can be locked out.* Ten wrong `x-profile` headers, which need no login, use up the budget for an address for 15 minutes, and behind an unconfigured proxy that budget is everyone's. A browser that's logged in, or has logged in before, keeps working ([Login](#in-production)).
+- *Upstream host and path names:* When `serverTiming` is enabled, any response can include the slowest outbound hosts and paths in `Server-Timing`, and any caller sending `x-og-trace` receives a summary without logging in (query strings and fragments are always stripped, e.g., `api.example.com/reviews`). In dev this applies to every request; in a build it applies to requests served during a page profile and requests profiled with `x-profile`.
+- *IP-based lockouts:* Ten bad `x-profile` headers (which require no login) exhaust an IP's 15-minute budget, which affects all callers behind an unconfigured proxy. Logged-in or previously trusted browsers continue working ([Login](#login)).
 
-A build that keeps the profiler follows [the checklist](#advanced).
+Follow [the advanced checklist](#advanced-setup) whenever keeping the profiler in a production build.
 
-The always-on request log and an idle profiler expose nothing: without the secret, every profiler route stays closed. Or leave the profiler out of the build, the [recommended default](#recommended).
+When idle with no secret set, the request log and profiler expose nothing and all profiler routes remain closed. Better yet, omit the profiler from production builds altogether as in the [recommended setup](#recommended-setup).
 
-The dev server has no lock at all: anyone who can reach it can use the profiler, read your source lines through it, and record. Don't expose `vite dev --host` on a network you don't trust.
+On the dev server there is no authentication at all: anyone who can reach it can run profiles, view reports, and inspect project source files. Never expose `vite dev --host` on an untrusted network.
 
-## Serverless hosts {#serverless-and-edge}
+## Serverless hosts
 
-The live dashboard expects a long-lived Node server: it needs the V8 inspector and memory that lasts between requests. Serverless Node platforms (AWS Lambda, Amplify, Vercel, Netlify) can still record, because the inspector runs in-process, but the report lives on an instance that may be gone before you open it. Edge runtimes such as Workers have no inspector, so nothing beyond the request log runs there.
+The live dashboard is built around a persistent Node process with in-memory state. Serverless Node hosts (AWS Lambda, Amplify, Vercel, Netlify) still support recording because the V8 inspector runs in-process, but the instance that captured a report may shut down before you open it. Edge runtimes like Cloudflare Workers lack `node:inspector` altogether, so only the request log runs there.
 
-Three things make a serverless host work:
+Three practices make serverless profiling smooth:
 
-1. *Take the report with you.* The run page asks for the report back in its own answer and [keeps it in your browser](/docs/devtools/profiler/storage#ephemeral-hosts-the-browser-keeps-the-report), so a report you profiled opens even when its instance is gone. Tick *.ogp* on the dashboard to download it as a file too.
-2. *Or share a store.* With Redis or Postgres every instance writes its reports to the same place ([Report storage](/docs/devtools/profiler/storage#shared-report-storage)).
-3. *Load it on demand.* [`onDemand: true`](/docs/devtools/profiler/configuration#on-demand) keeps cold starts from paying for the profiler until someone opens it.
+1. *Keep reports in your browser:* The `/run` page fetches the report dump directly (`format=keep`) and [stores it in IndexedDB](/docs/devtools/profiler/storage#browser-copies), so you can inspect it even after the server instance vanishes. You can also check *.ogp* on the dashboard to download an encrypted copy immediately.
+2. *Attach a shared store:* Using Redis or Postgres lets every instance read and write to one shared report list ([Report storage](/docs/devtools/profiler/storage#stores)).
+3. *Enable on-demand loading:* Setting [`onDemand: true`](/docs/devtools/profiler/configuration#on-demand) avoids paying the profiler import cost on ordinary cold starts.
 
-A page profile fits inside the host's request limit ([Limits](/docs/devtools/profiler/recording#limits)), and the trap and sampling don't run there.
+Page profiles automatically scale their time budget to fit within serverless timeouts ([Limits](/docs/devtools/profiler/recording#limits)), and background trap/sampling loops are disabled automatically.
 
-*Build-time secrets.* Some hosts (Amplify, Lambda behind a build step) hand console variables to the build only, and the running function doesn't see them. For a build that keeps the profiler on such a host (a staging deploy, or the [advanced option](#advanced)), pass the secret through the config, and don't make the `profiler` option depend on the variable:
+*Build-time secrets:* Some hosts (like Amplify or Lambda behind a CI build) only expose console environment variables at build time, not inside the running function. On those hosts, pass the secret in `vite.config.ts` without conditioning the `profiler` object on the variable's presence:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -146,46 +146,46 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-For the advanced setup, list `devtools({ dock: mode !== 'production', profiler: { … } })` without the `mode` check instead, as in [Advanced setup](#advanced).
+For the advanced production setup, use `devtools({ dock: mode !== 'production', profiler: { … } })` without the `mode` check as shown in [Advanced setup](#advanced-setup).
 
-A guard like `profiler: env.SECRET && { secret }` turns the whole profiler off when the variable is missing at build time, and `/__profiler` then falls through to your own routing (often an i18n redirect to the home page), which looks like a broken profiler. A configured profiler with an empty secret instead answers `/__profiler` with a plain "installed but disabled" 404, and the build prints [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty), so the two cases are easy to tell apart. A secret under 16 bytes behaves like the guard ([Secret](#secret)).
+Avoid writing `profiler: env.SECRET && { secret }`: if the variable is missing at build time, that turns the profiler off completely so `/__profiler` falls through to your app's router (often triggering an i18n redirect to `/` that looks like a broken route). Leaving `profiler` enabled with an empty secret instead returns a clear "installed but disabled" 404 and prints [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty) during the build. Note that a secret shorter than 16 bytes still falls through to your app ([Secret](#secret)).
 
-## Source maps {#sharper-names-with-source-maps}
+## Source maps
 
-Production bundles rename and inline code, so without source maps a stack frame points at a chunk file. With the profiler on, the *server* build writes hidden source maps on its own: `.map` files beside the server chunks, with no `//# sourceMappingURL` comment. The profiler reads them to map each frame back to its source file, line and original name. When that worked, the report header says *sourcemapped*.
+Production bundles rename and inline functions, leaving raw stack frames pointing at opaque chunk files. With the profiler enabled, the *server* build automatically generates hidden source maps (`.map` files beside server chunks with no `//# sourceMappingURL` comment). The profiler reads them to map frames back to original filenames, line numbers, and symbol names, marking the report header as *sourcemapped* when successful.
 
-- *The maps stay on the server.* A browser never loads a server chunk. The client build also makes hidden maps, but they never reach a deploy: as soon as the client build has written its output, ogygia moves them into `.svelte-kit/ogygia-client-maps/`, a folder no adapter copies. The maps for chunks that hold your own code go into the server module below, and the folder is removed. Nothing in the client output points at a map, and no map is served.
-- *Browser traces get your lines too.* A browser CPU trace from a build names minified functions in hashed chunks. The profiler maps them through the kept client maps, so a slow click reads `save (SlowSave.svelte:5)`.
-- *The maps survive any adapter.* An adapter copies what the server code imports, not files read by path: Vercel's adapter leaves the `.map` files behind, and adapter-node re-bundles the chunks with maps that point at files it doesn't ship. So the build also writes the maps, which source module sits at which chunk line, and your `src/` source text into one gzipped server module that only the profiler imports, the first time it reads a profile. No request ever loads it.
-- *The cost is disk space.* A server output grows from about 6 MB to 12 MB on the playground. The maps module keeps only your own `src/` text (not your packages' text, not imported `.json`), so 34 MB of maps on a large app ship as 4 MB, and reading a profile unpacks it once into about 11 MB of memory.
-- *Your own setting wins.* If you set `build.sourcemap` yourself (`false` to turn maps off, `true` for maps everywhere), ogygia leaves it alone.
+- *Maps never leak to visitors:* Browsers never fetch server chunks. The client build also emits hidden maps, which ogygia immediately relocates into `.svelte-kit/ogygia-client-maps/` (outside adapter output). Maps covering your app's own code are packed into the server module below, and the temporary folder is deleted. No client asset references or serves a map.
+- *Browser traces get real names too:* Browser CPU profiles from a build contain minified names in hashed chunks. The profiler resolves them using those saved client maps, turning minified frames into readable entries like `save (SlowSave.svelte:5)`.
+- *Adapter-proof bundling:* Adapters only copy files imported by server code, often dropping loose `.map` files (Vercel) or re-bundling chunks (adapter-node). To survive any adapter, the build packs the maps, module-to-chunk line mappings, and your `src/` text into a single gzipped server module that only the profiler imports when first reading a profile. Normal requests never touch it.
+- *Disk and memory footprint:* Server output grows modestly (roughly 6 MB to 12 MB on the playground). Because only your own `src/` text is stored (excluding `node_modules` and imported `.json`), 34 MB of raw maps on a large app compresses down to ~4 MB on disk and unpacks once into ~11 MB of memory when viewing a profile.
+- *Respects your config:* If you explicitly configure `build.sourcemap` (`false` or `true`), ogygia leaves your setting untouched.
 
-## Builds without source maps {#a-build-without-sourcemaps}
+## Builds without source maps
 
-In a build that turned maps off (`build.sourcemap: false`), a frame names only its bundled chunk (`chunks/frames.js:12`). With the profiler on, the build still writes `ogygia-modules.json` beside the server chunks, recording which source module sits at which lines of each chunk, so the profiler files each frame by what it is: its own code (taken out), ogygia's runtime and bundled packages, or your app.
+If you explicitly disable source maps (`build.sourcemap: false`), stack frames only reference bundled chunks (like `chunks/frames.js:12`). Even then, with the profiler enabled, the build emits `ogygia-modules.json` beside the server chunks mapping line ranges to source modules, letting the profiler classify every frame as profiler overhead (excluded), ogygia/dependencies, or your app code.
 
-A script module's chunk lines are also matched to its source lines by their text, from the source the build carries. That survives stripped types, dropped comments, a statement wrapped over several lines and two lines folded into one; a line changed beyond matching is placed by its distance from the nearest line that matched. It covers loads, helpers and endpoints, but not components, whose compiled markup isn't their source: a component's line keeps the chunk's number, though its `{#each}` is still read from the `.svelte` file.
+Script modules also have their chunk lines matched back to original source lines by text comparison against bundled `src/` text. This tolerates stripped TypeScript types, removed comments, multi-line wraps, and joined statements, falling back to relative distance from the nearest matched line when heavily transformed. It covers `load` functions, helpers, and endpoints, though Svelte components retain their chunk line numbers since compiled markup differs from `.svelte` source (their `{#each}` loops are still read from the `.svelte` file).
 
-The [slow patterns](/docs/devtools/profiler/slow-patterns) work on such a build too. A server build isn't minified, so a chunk's line reads like your code, and each line says where it came from: `src/lib/format.ts (built chunks/format.js:131)`. On the test pages a build without maps finds every planted slow habit a mapped one does. Only a build made without the profiler on, which carries neither maps nor source, gets a forecast that calls itself partial: a ceiling, and the real time after the fixes will be lower.
+[Slow patterns](/docs/devtools/profiler/slow-patterns) work on unmapped builds too. Because server builds aren't minified, chunk lines stay readable and include their origin, such as `src/lib/format.ts (built chunks/format.js:131)`. On ogygia's test suite, unmapped builds catch every planted slow pattern a mapped build catches. Only builds compiled without the profiler plugin (lacking both maps and source) produce a partial forecast that acts as an upper bound.
 
-## Error handling {#errors}
+## Error handling
 
-Everything the profiler prints is a message code, with a page under `/e/<code>`:
+Every diagnostic message printed by the profiler uses a coded link under `/e/<code>`:
 
 | Code | When |
 | --- | --- |
-| [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) | The profiler loaded with a secret under 16 bytes. Its pages stay closed. |
-| [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty) | The build has a `secret` option that is empty, because the variable it reads wasn't set where the build ran. |
-| [`devtools_profiler_session_rejected`](/e/devtools_profiler_session_rejected) | A browser's session cookie wasn't accepted, or it looped back right after logging in. |
-| [`devtools_profiler_mount_failed`](/e/devtools_profiler_mount_failed) | The profiler couldn't load on the first request (a dev server mid-edit, a broken install). Requests are answered without it, and the next one tries again. A runtime without `node:inspector` gets `devtools_profiler_runtime_unsupported` instead. |
-| [`devtools_profiler_runtime_unsupported`](/e/devtools_profiler_runtime_unsupported) | The runtime lacks `node:inspector`, `perf_hooks` or `process.cpuUsage`. Recordings are refused. |
-| [`devtools_profiler_background_stopped`](/e/devtools_profiler_background_stopped) | A trap or sampling window failed, so that loop stopped. |
-| [`devtools_profiler_store_init_failed`](/e/devtools_profiler_store_init_failed) | The store's `init()` threw. Reports stay in memory, and the next use tries the store again. |
-| [`devtools_profiler_put_report_failed`](/e/devtools_profiler_put_report_failed) | The store failed to save a report. Printed only with `OGYGIA_PROFILER_DEBUG` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 19). |
-| [`devtools_profiler_get_report_failed`](/e/devtools_profiler_get_report_failed) | The store failed to read a report back, which is then answered as not found. Printed only with `OGYGIA_PROFILER_DEBUG`. |
-| [`devtools_profiler_upload_too_large`](/e/devtools_profiler_upload_too_large) | An uploaded or posted report unpacked past 256 MB. Answered `413`. |
-| [`devtools_profiler_sink_undelivered`](/e/devtools_profiler_sink_undelivered) | The sink refused a post after every try. Its rows are dropped. |
-| [`devtools_profiler_alloc_sampling_unavailable`](/e/devtools_profiler_alloc_sampling_unavailable) | The runtime refused allocation sampling, so the recording has no GC attribution. Printed only with `OGYGIA_PROFILER_DEBUG`. |
-| [`devtools_profiler_gc_attribution_failed`](/e/devtools_profiler_gc_attribution_failed) | Working out who caused the GC threw. Printed only with `OGYGIA_PROFILER_DEBUG`. |
+| [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) | The profiler loaded with a secret shorter than 16 bytes; all profiler routes stay closed. |
+| [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty) | The build's `secret` option resolved to an empty string because its build-time env var was unset. |
+| [`devtools_profiler_session_rejected`](/e/devtools_profiler_session_rejected) | A browser presented a rejected session cookie or looped back to login right after signing in. |
+| [`devtools_profiler_mount_failed`](/e/devtools_profiler_mount_failed) | The profiler failed to import on the first request (for instance, during a dev edit or broken install). Requests proceed normally and the next request retries. Runtimes missing `node:inspector` log `devtools_profiler_runtime_unsupported` instead. |
+| [`devtools_profiler_runtime_unsupported`](/e/devtools_profiler_runtime_unsupported) | The runtime lacks `node:inspector`, `perf_hooks`, or `process.cpuUsage`; recordings are refused. |
+| [`devtools_profiler_background_stopped`](/e/devtools_profiler_background_stopped) | A background trap or sampling window failed, halting that loop. |
+| [`devtools_profiler_store_init_failed`](/e/devtools_profiler_store_init_failed) | The configured store's `init()` threw. Reports fall back to memory and the store is retried on the next operation. |
+| [`devtools_profiler_put_report_failed`](/e/devtools_profiler_put_report_failed) | Saving a report to the store failed. The report stays in memory. |
+| [`devtools_profiler_get_report_failed`](/e/devtools_profiler_get_report_failed) | Reading a report from the store failed, returning not found. Logged only with `OGYGIA_PROFILER_DEBUG`. |
+| [`devtools_profiler_upload_too_large`](/e/devtools_profiler_upload_too_large) | An uploaded or posted report decompressed past 256 MB; answered with `413`. |
+| [`devtools_profiler_sink_undelivered`](/e/devtools_profiler_sink_undelivered) | The site sink rejected a batch after all retries; those rows were dropped. |
+| [`devtools_profiler_alloc_sampling_unavailable`](/e/devtools_profiler_alloc_sampling_unavailable) | The runtime declined allocation sampling, so the report omits GC attribution. Logged only with `OGYGIA_PROFILER_DEBUG`. |
+| [`devtools_profiler_gc_attribution_failed`](/e/devtools_profiler_gc_attribution_failed) | Computing GC attribution threw an error. Logged only with `OGYGIA_PROFILER_DEBUG`. |
 
-A store that fails to save a report never breaks the recording: the report stays in this instance's memory. Without `OGYGIA_PROFILER_DEBUG` nothing is printed then, so set it while you set up a store.
+Store write failures never abort a recording: the finished report remains in the instance's memory, and the failure is logged as `devtools_profiler_put_report_failed`.

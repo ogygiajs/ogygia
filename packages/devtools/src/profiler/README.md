@@ -16,15 +16,16 @@ Turn it on in `vite.config.ts` — nowhere else:
 
 ```ts
 import { ogygia } from 'ogygia/vite';
+import { devtools } from '@ogygia/devtools/vite';
 
 export default defineConfig({
-	plugins: [ogygia({ profiler: true }), sveltekit()]
+	plugins: [ogygia(), devtools({ profiler: true }), sveltekit()]
 });
 ```
 
-`ogygia.handle()` mounts it for you, so `src/hooks.server.ts` stays a plain
+Its server half mounts it for you, so `src/hooks.server.ts` stays a plain
 `sequence(...)`. Pass options instead of `true` to tune it —
-`ogygia({ profiler: { secret, path, sampleInterval } })`. In production, set a
+`devtools({ profiler: { secret, path, sampleInterval } })`. In production, set a
 secret of at least 16 bytes so the UI is reachable:
 
 ```bash
@@ -95,8 +96,8 @@ structured `findings` (each with a stable `code`), the `budget`, per-component
   are **on in dev, off in production** by default. Pass `{ serverTiming: true }`
   to force them on.
 - **The UI is gated.** In production it 404s without the secret; matching is
-  timing-safe. Recorded profiles live only in memory (the last few, gzipped) and
-  are never written to disk.
+  timing-safe. Recorded profiles live in memory (the last few, gzipped) unless
+  you pass a `store`, which keeps them across restarts.
 
 ## Platform support
 
@@ -120,18 +121,9 @@ profiler({
 });
 ```
 
-## Sharper names in production (optional)
+## Sharper names in production
 
-Build with server source maps so bundled frames map back to source files and
-anonymous functions recover their names:
-
-```ts
-// vite.config.ts
-export default defineConfig({
-	build: process.env.PROFILER_SOURCEMAPS ? { sourcemap: true } : undefined
-	// ...
-});
-```
-
-Then `PROFILER_SOURCEMAPS=1 vite build`. The report header shows "sourcemapped"
-when it worked.
+With the profiler on, the server build writes hidden source maps (`.map` files
+beside the server chunks, with no `sourceMappingURL` comment), so bundled frames
+map back to source files and anonymous functions recover their names. Nothing
+to configure. The report header shows "sourcemapped" when it worked.

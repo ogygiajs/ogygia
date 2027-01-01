@@ -53,7 +53,7 @@ test.describe('inline region css under Kit’s inlineStyleThreshold', () => {
 		);
 	});
 
-	test('browser: inlined and linked islands compute the same styles; the hole answer’s inlined sheet is hoisted and applied', async ({
+	test('browser: inlined and linked islands compute the same styles; the hole answer’s kept sheet comes as a link to its built file and applies (#2738)', async ({
 		page
 	}) => {
 		const errs: string[] = [];
@@ -94,7 +94,7 @@ test.describe('inline region css under Kit’s inlineStyleThreshold', () => {
 		check('hole fallback gone', (await page.locator('[data-inline-css-fallback]').count()) === 0);
 		const hole = page.locator('[data-inline-css-hole]');
 		check(
-			'hole content styled from its hoisted inline sheet (word-spacing 5px)',
+			'hole content styled from its linked sheet (word-spacing 5px)',
 			(await hole.evaluate((el) => getComputedStyle(el).wordSpacing)) === '5px'
 		);
 		const heads = await page.evaluate(() =>
@@ -104,9 +104,13 @@ test.describe('inline region css under Kit’s inlineStyleThreshold', () => {
 			}))
 		);
 		check(
-			'hole sheet hoisted into <head> as an inline style',
-			heads.some((h) => h.css.includes('.inline-css-hole')),
+			'hole sheet not inlined: it lands after the page went out (#2738)',
+			!heads.some((h) => h.css.includes('.inline-css-hole')),
 			heads.map((h) => h.id).join(',')
+		);
+		check(
+			'hole sheet hoisted into <head> as a link to its built file',
+			(await page.locator('head link[rel="stylesheet"][data-ogygia-region-css]').count()) > 0
 		);
 		check(
 			'no sheet inlined twice',

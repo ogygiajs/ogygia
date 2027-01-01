@@ -43,6 +43,7 @@ import { OgygiaError } from './messages/island.ts';
 import { callback_refused, is_refusal } from './callback-refused.ts';
 import { OG_SLOT, OG_STATIC, OGYGIA_REGION_CSS, SLOT_HTML } from './wire-markup.ts';
 import { escape_attr } from './escape.ts';
+import { next_any_tag, tags, type FoundTag } from './markup-walk.ts';
 import { slot as shared } from '@ogygia/machine';
 
 /** Devalue custom-type name a region snippet crosses under (wire-stable; was `OgygiaS`). */
@@ -104,6 +105,14 @@ function hold_host(el: Element, booted: Promise<unknown>) {
  * The ONE factory. Build a region snippet from its descriptor (+ the live entry when we're at its
  * definition site and it's in the same bundle). Handles both modes and both legs.
  */
+// @why Svelte writes the one title a render keeps last in its head; handed to the outer render's title, it replaces the page's as a child component's does (test: apps/palaestra/e2e/routerless.spec.ts › a waking snippet’s head takes the page copy’s place: one title, one meta (#2689))
+function lift_title(head: string): [rest: string, title: string] {
+	let last: FoundTag | null = null;
+	for (const t of tags(head, 'title')) last = t;
+	if (last === null || next_any_tag(head, last.next) !== null) return [head, ''];
+	return [head.slice(0, last.start), head.slice(last.start)];
+}
+
 function make(desc: RegionSnippetDescriptor, live_entry: Component | null = null): RegionSnippet {
 	if (desc.m === 'slot') {
 		// (found by the id's exact text, no selector built from wire data: test slot-id-any-text)
@@ -138,7 +147,7 @@ function make(desc: RegionSnippetDescriptor, live_entry: Component | null = null
 	// path byte-for-byte. `renderer.global.mode`/`child` are internal svelte APIs; the feature-detect
 	// degrades safely if they move.
 	if (!BROWSER && desc.m === 'live') {
-		type HeadChild = { push(html: string): void };
+		type HeadChild = { push(html: string): void; title?(fn: (t: HeadChild) => void): void };
 		type ServerRenderer = {
 			push(html: string): void;
 			child(fn: (r: ServerRenderer) => unknown): unknown;
@@ -152,8 +161,16 @@ function make(desc: RegionSnippetDescriptor, live_entry: Component | null = null
 		// the descriptor (the props-gated path in Region.svelte covers only island hosts). Same threading
 		// pattern svelte uses for async/boundary head; feature-detected so it degrades to body-only if the
 		// internal `head` renderer moves. A same-href hint the props path also emits is deduped downstream.
-		const thread_head = (r: ServerRenderer, head: string | undefined) => {
-			if (head && typeof r.head === 'function') r.head((child) => child.push(head));
+		const thread_head = (r: ServerRenderer, head: string, dev_css: string) => {
+			if (typeof r.head !== 'function') return;
+			const [rest, title] = lift_title(head);
+			if (!rest && !title && !dev_css) return;
+			r.head((child) => {
+				child.push(rest + dev_css);
+				if (!title) return;
+				if (typeof child.title === 'function') child.title((t) => t.push(title));
+				else child.push(title);
+			});
 		};
 		// DEV: the synth ENTRY's own scoped `<style>` (a snippet body carries the host's styles) reaches
 		// the client only by executing its module — but a FROZEN snippet on a csr=false page never imports
@@ -178,14 +195,14 @@ function make(desc: RegionSnippetDescriptor, live_entry: Component | null = null
 						props,
 						context: with_host(kit_render_context(), host)
 					});
-					thread_head(r, (out.head || '') + dev_css_link);
+					thread_head(r, out.head || '', dev_css_link);
 					r.push(WRAP_OPEN + out.body + WRAP_CLOSE);
 				});
 			} else {
 				const out = live_entry
 					? ssr_render(live_entry, { props, context: with_host(kit_render_context(), host) })
 					: { head: '', body: '' };
-				thread_head(renderer, (out.head || '') + dev_css_link);
+				thread_head(renderer, out.head || '', dev_css_link);
 				renderer.push(WRAP_OPEN + out.body + WRAP_CLOSE);
 			}
 		}) as unknown as RegionSnippet;

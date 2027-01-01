@@ -50,3 +50,21 @@ test('a late chunk whose slot id holds a quote swaps into that slot', async () =
 	);
 	expect(doc.querySelector('og-late-slot #came')).not.toBeNull();
 });
+
+test('a late chunk whose slot is gone is dropped and, in dev, said as late_slot_missing (#2972)', async () => {
+	const said =
+		'<script>window.__said=[];console.warn=function(m){window.__said.push(String(m))}</script>';
+	const frame = document.createElement('iframe');
+	frames.push(frame);
+	const loaded = new Promise<Document>((resolve) => {
+		frame.addEventListener('load', () => resolve(frame.contentDocument!), { once: true });
+	});
+	frame.srcdoc = `<!doctype html><html><head>${said}${LATE_BOOT_SCRIPT}</head><body>${late_chunk('gone', '<p>late</p>')}</body></html>`;
+	document.body.append(frame);
+	const doc = await loaded;
+	const lines = (doc.defaultView as unknown as { __said: string[] }).__said;
+	expect([doc.querySelectorAll('template').length, lines]).toEqual([
+		0,
+		['[ogygia] https://ogygiajs.dev/e/late_slot_missing?slot=gone']
+	]);
+});

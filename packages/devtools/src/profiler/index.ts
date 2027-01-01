@@ -2,7 +2,7 @@
  * The drop-in, production-safe SSR profiler for SvelteKit. Configured ENTIRELY in
  * vite.config.ts — never wired in hooks:
  *
- *     ogygia({ profiler: true })          // or { profiler: { secret, path, … } }
+ *     devtools({ profiler: true })        // or { profiler: { secret, path, … } }
  *
  * `ogygia.handle()` reads that config (through the plugins' server halves,
  * `ogygia:server/server-plugins`) and dynamically imports + mounts this internally, so hooks.server.ts stays
@@ -78,6 +78,8 @@ import {
 const LOGIN_FAILED_PARAM = 'session';
 /** The origin a login's `next` is read against: one it keeps never names another. */
 const SAME_ORIGIN = 'http://same.origin';
+// @why `URL.hostname` keeps IPv6's brackets, and a browser keeps a cookie without Secure from plain http to loopback (test: test/profiler-cookie-secure.test.ts › plain http to this machine, or any dev server, gets them without Secure, so a browser keeps them)
+const LOOPBACK: ReadonlySet<string> = new Set(['127.0.0.1', '[::1]']);
 /** A region entry's id prefix on the dev server (core's ids.ts `islandVirtualId`). */
 const REGION_ENTRY_ID = 'ogygia:region/entry/';
 import {
@@ -323,7 +325,11 @@ export interface ProfilerOptions {
 	secret?: string;
 	/** Base path for the UI. Default '/__profiler'. */
 	path?: string;
-	/** Sampling interval in microseconds for recordings. Default 500. */
+	/**
+	 * Microseconds between CPU samples in a recording window (the Record button), at most 1,000.
+	 * Page profiles take their own `interval`, `x-profile` header profiles sample every 100 µs,
+	 * and the trap and the sampler take their own `interval`. Default 500.
+	 */
 	sampleInterval?: number;
 	/** How many finished profiles to keep in memory (each gzipped). Default 6. */
 	maxReports?: number;
@@ -874,6 +880,7 @@ const LIVE_PROFILER = Symbol.for('ogygia.profiler.live');
 
 interface WindowCapture {
 	profile: CpuProfile;
+	interval_us: number;
 	heap: HeapNode | null;
 	mem: MemSample[];
 	net: NetCall[];
@@ -1991,6 +1998,7 @@ class Profiler {
 			for (const s of spans) if (s.ms < 0) s.open = true;
 			return {
 				profile: profile as CpuProfile,
+				interval_us,
 				heap: heap_head,
 				mem,
 				net,
@@ -2436,7 +2444,7 @@ class Profiler {
 			id,
 			created: cap.t0,
 			duration_ms: round2(cap.duration_ms),
-			sample_interval_us: this.sample_interval,
+			sample_interval_us: cap.interval_us,
 			requests,
 			loop_delay: cap.loop,
 			cpu_percent: cap.cpu_percent,
@@ -2837,11 +2845,19 @@ class Profiler {
 		return null;
 	}
 
+	// @why Kit's cookies are Secure but on a dev server or plain http to this machine, and a proxy that ends TLS hands the app `http:` while the visitor is on https (test: test/profiler-cookie-secure.test.ts › behind a proxy that ends TLS (the app sees http://example.com), every profiler cookie is Secure)
+	#secure(event: RequestEvent): string {
+		const { protocol, hostname } = event.url;
+		const here =
+			hostname === 'localhost' || hostname.endsWith('.localhost') || LOOPBACK.has(hostname);
+		return protocol === 'https:' || !(this.dev || here) ? '; Secure' : '';
+	}
+
 	async #device_cookie(event: RequestEvent): Promise<string> {
 		const nonce = random_id(18);
 		const exp = String(Date.now() + DEVICE_MS);
 		const value = `d1.${nonce}.${exp}.${await this.#device_mac(nonce, exp)}`;
-		const secure = event.url.protocol === 'https:' ? '; Secure' : '';
+		const secure = this.#secure(event);
 		return `${DEVICE_COOKIE}=${value}; Path=${this.base}; HttpOnly; SameSite=Strict${secure}; Max-Age=${DEVICE_MS / 1000}`;
 	}
 
@@ -2889,7 +2905,7 @@ class Profiler {
 
 	/** Cookie header that starts / clears a profiler session (Set-Cookie value). */
 	#session_cookie(token: string, event: RequestEvent): string {
-		const secure = event.url.protocol === 'https:' ? '; Secure' : '';
+		const secure = this.#secure(event);
 		const clear = token === '' ? '; Max-Age=0' : '';
 		// SameSite=Lax (not Strict): the login POST is a fetch and the follow-up to the profiler is a
 		// navigation; behind a proxy/CDN (Amplify) a Strict cookie can be dropped on that hop, which
@@ -2907,7 +2923,7 @@ class Profiler {
 		session: { nonce: string; exp: string } | null,
 		event: RequestEvent
 	): Promise<string> {
-		const secure = event.url.protocol === 'https:' ? '; Secure' : '';
+		const secure = this.#secure(event);
 		if (!session) return `og_profiler_beacon=; Path=/; HttpOnly; SameSite=Lax${secure}; Max-Age=0`;
 		const value = await this.#flag_value(session.nonce, session.exp);
 		const age = Math.max(0, Math.floor((Number(session.exp) - Date.now()) / 1000));
@@ -6301,8 +6317,7 @@ class Profiler {
 				await store.prune?.(Math.max(this.max_reports * 8, 200));
 			})
 			.catch((err) => {
-				if (process.env.OGYGIA_PROFILER_DEBUG)
-					console.error(new OgygiaError('devtools_profiler_put_report_failed'), err);
+				console.error(new OgygiaError('devtools_profiler_put_report_failed'), err);
 			});
 	}
 
@@ -7012,13 +7027,12 @@ class Profiler {
 		if (this.ui_enabled && on_ui_path) {
 			return this.#ui(event);
 		}
-		// Enabled by config but NO secret set in production → the UI is off. Someone still hit the UI
-		// path; OWN the response with a clear 404 instead of falling through — otherwise the app's own
-		// routing (e.g. an i18n catch-all) can silently redirect `/__profiler` to the home page, which
-		// looks like the profiler is broken. This tells the developer exactly what to set.
-		if (!this.#disabled && !this.ui_enabled && !this.dev && this.secret === '' && on_ui_path) {
+		if (!this.#disabled && !this.ui_enabled && !this.dev && on_ui_path) {
+			const bytes = Buffer.byteLength(this.secret, 'utf8');
 			return new Response(
-				`ogygia profiler is installed but disabled: set OGYGIA_PROFILER_SECRET (or \`ogygia({ profiler: { secret } })\`) to enable the UI in production.`,
+				bytes === 0
+					? `ogygia profiler is installed but disabled: set OGYGIA_PROFILER_SECRET (or \`devtools({ profiler: { secret } })\`) to enable the UI in production.`
+					: `ogygia profiler is installed but closed: its secret is ${bytes} bytes, under the 16 bytes a production profiler needs. Set a longer OGYGIA_PROFILER_SECRET (or \`devtools({ profiler: { secret } })\`).`,
 				{
 					status: 404,
 					headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
@@ -7425,7 +7439,7 @@ class Profiler {
 
 /**
  * Build a profiler handle. INTERNAL — the profiler is configured in vite.config.ts
- * (`ogygia({ profiler: true })`) and `ogygia.handle()` constructs + mounts this itself.
+ * (`devtools({ profiler: true })`) and devtools' server half constructs + mounts this itself.
  * Kept as a named export only so the handle's lazy import can reach it; it is not a
  * public entry point.
  *
