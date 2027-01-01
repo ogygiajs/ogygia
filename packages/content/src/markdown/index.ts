@@ -7,7 +7,7 @@
  * import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
  * import { preprocess, extensions } from '@ogygia/content/vite';
  *
- * export default { extensions: extensions(), preprocess: [vitePreprocess(), ...preprocess()] };
+ * export default { extensions: extensions(), preprocess: [...preprocess(), vitePreprocess()] };
  * ```
  */
 
@@ -18,7 +18,7 @@ import { bridge } from '../bridge.ts';
 import type { MarkdownHighlightOptions } from './highlight.ts';
 import type { MetaParser, VariantGenerator } from './code.ts';
 import { OgygiaError } from '../messages/build.ts';
-import { extensions, markdown_group } from './preprocess.ts';
+import { extensions, markdown_group, MARKDOWN_GROUP_NAME } from './preprocess.ts';
 
 export { infostring, slash_meta } from './code.ts';
 export { diff_markers, inline_markers } from './markers.ts';
@@ -147,7 +147,7 @@ export type MarkdownOptions = MarkdownHighlightOptions & {
  *
  * ```js
  * extensions: extensions(),
- * preprocess: [vitePreprocess(), ...preprocess()],
+ * preprocess: [...preprocess(), vitePreprocess()],
  * ```
  *
  * Pass options directly to override (`ogygiaPreprocess({ headingAnchors: false })`).
@@ -201,7 +201,7 @@ export function ogygiaPresetPreprocess(): PreprocessorGroup {
 	};
 
 	return {
-		name: 'ogygia-markdown',
+		name: MARKDOWN_GROUP_NAME,
 		async markup(input: { content: string; filename?: string }) {
 			const m = PRESET_MARKER_RE.exec(input.content);
 			if (!m) return default_group.markup?.(input);

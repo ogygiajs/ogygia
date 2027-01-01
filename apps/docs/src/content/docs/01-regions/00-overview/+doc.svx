@@ -1,6 +1,6 @@
 ---
 title: Regions
-summary: Every marked import becomes a region, a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. Client islands, server islands, lakes and held regions are four settings of that one idea.
+summary: Every marked import becomes a region, a slice of the page with its own rules for where its HTML comes from and when its JavaScript runs. Client islands, server islands, lakes, and held regions are all variations of that single idea.
 related:
   - regions/client-islands
   - regions/server-islands
@@ -8,9 +8,9 @@ related:
   - regions/held-regions
 ---
 
-The parts of a real page want different things. A menu needs JavaScript. A greeting that names the visitor has to be rendered for each request. A long block of prose inside an interactive widget should never reach the bundle. A search result may be a component the server picks at runtime.
+Different parts of a real page have different needs. A navigation menu needs client-side JavaScript. A personalized greeting has to render per request. A long block of static prose inside an interactive drawer shouldn't bloat the client bundle. A search result might be a component the server picks dynamically at runtime.
 
-ogygia handles all of these with one idea, the *region*: a part of the page with its own rule for where its HTML comes from and when it wakes up. You make one by adding import attributes to a component import, or, for a held region, by calling `region()`. The tag in your markup doesn't change.
+ogygia models all of these with a single concept: the *region*. A region is a part of the page with its own rules for where its HTML comes from and when its JavaScript wakes up. You create one by adding import attributes to a component import, or by calling `region()` for a held region. In your template markup, the component tag stays completely unchanged.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -24,27 +24,35 @@ ogygia handles all of these with one idea, the *region*: a part of the page with
 <Greeting />
 ```
 
-Every kind is wrapped in the same `<ogygia-region>` element, and every kind whose HTML comes later is fetched from the same signed endpoint, so there is one way to hydrate, one way to sign a request and one way to pass props. Once you know how one kind behaves, the others work the same way with different settings.
+Under the hood, every region kind uses the same `<ogygia-region>` wrapper element, and every deferred region fetches its HTML from the same signed endpoint. That means there is one hydration path, one request-signing mechanism, and one prop serialization model. Once you understand how one kind works, the others are just different combinations of the same settings.
 
-The wrapper takes no box of its own: the server writes it `display: contents`, so the region's own elements are what a flex or grid parent lays out, and CSS on the wrapper itself (margin, padding, size) does nothing. One case does take a box: an empty region waiting on a `visible` wake (or a deferred region fetched when visible) is drawn inline until it wakes, so the browser can see when it reaches the screen. In a flex row or a grid that box takes one gap or one cell until then. The style goes in the wrapper's `style` attribute, so a CSP that limits inline styles needs `style-src-attr 'unsafe-inline'` (or `style-src 'unsafe-inline'`). The rule that boxes an empty region is one `<style>` in the page's head; ogygia adds its `'sha256-…'` hash to a `style-src` (or `style-src-elem`, or `default-src`) policy it finds in the response's CSP header or in a `<meta http-equiv="content-security-policy">`, so you don't list it yourself. Chromium leaves the box-less wrapper out of the accessibility tree, which a visitor can't notice, since the wrapper has no role, and a printed page may move by a pixel where the wrapper used to break a line.
+### Layout and visibility details
 
-A region with no box has nothing of its own to watch, so `wake="visible"` watches what it draws. It reads plain light DOM only: a box-less web component (a custom element, a shadow host or a `<slot>`) or a box-less element whose `::before` or `::after` draws counts as on screen, so wrap a web component in an element with a box for exact laziness. An element with no box and nothing in it counts as on screen too, since a closed shadow root may draw there. One case is not seen at all: an element that already has children or sits inline, and gets a shadow root after the page loads; give it a box. A piece that gains or loses its box later is seen again, since each piece's size is watched. Its elements are watched where they are, each judged by its own box even when its children overflow it, as `IntersectionObserver` always does; an element with no size yet (an image before it loads) counts once it touches the screen, and a hidden one (`display: none`, a closed `<dialog>`) counts as unseen, though what it holds is still watched, so the region wakes when it is shown and something in it reaches the screen. A hidden piece that holds any text counts as on screen, since nothing would say when its text shows; one that holds only elements stays asleep until one of them shows on the screen. A hidden tab panel around a region keeps it asleep the same way; a closed `<details>` around one does not, and it wakes at once. Its text, if its top levels hold text and not only elements, is placed by the box that held it when the watch last looked. Two shapes still wake early, never late: a region with more than 128 elements in its top levels, or with elements nested in more than three levels of `display: contents`, counts as on screen at once, hidden content included (a closed dialog or menu counts here, since nothing says when its far parts show); and text in a tall container wakes when the container does (text that reflows later, after a resize or a font swap, can spill past that box, which is rare). To wake exactly, wrap the region's text in an element and keep its top levels shallow and under 128 elements.
+By default, the `<ogygia-region>` wrapper is rendered with `display: contents`, so it doesn't introduce an extra layout box. Your component's own elements participate directly in flex or grid layouts, and styles like margin, padding, or dimensions on the wrapper itself have no effect.
 
-## Render and wake {#set-where-the-html-comes-from-and-when-it-wakes}
+The one exception is an empty region waiting on `wake: 'visible'` (or a deferred region using `fetch: 'visible'`). Until it wakes, ogygia renders it inline so the browser can actually observe when it enters the viewport. Inside a flex row or grid, that temporary box occupies one slot or gap until the region wakes. Because `display: contents` is applied as an inline `style` attribute, a Content Security Policy that restricts inline styles needs `style-src-attr 'unsafe-inline'` (or `style-src 'unsafe-inline'`). The rule that gives empty regions a box lives in a single `<style>` tag in `<head>`, and ogygia automatically appends its `'sha256-…'` hash to any `style-src`, `style-src-elem`, or `default-src` directive it finds in your CSP header or `<meta http-equiv="content-security-policy">` tag. (Chromium omits `display: contents` wrappers from the accessibility tree, which has no visible impact since the wrapper has no ARIA role, though printed pages may shift by a pixel where the wrapper used to sit.)
 
-Three import attributes set a region's behavior. Each answers one question:
+Because a `display: contents` wrapper has no box of its own, `wake: 'visible'` observes the elements rendered inside it instead. A few browser quirks are worth knowing if you rely on exact visibility timing:
+
+- **Light DOM and web components:** Visibility observation only inspects light DOM. A box-less web component (custom element, shadow host, or `<slot>`), a box-less element whose `::before` or `::after` pseudo-element paints, or an empty box-less element (which might host a closed shadow root) is treated as immediately visible. If you want true lazy hydration on a web component, wrap it in an element that has a layout box. Conversely, an inline element or element with existing children that attaches a shadow root *after* page load won't be detected unless you give it a box.
+- **Hidden and resizing elements:** Each child element is observed by its own layout box (just like standard `IntersectionObserver`, even if descendants overflow it), and size changes are tracked so elements that gain or lose a box later are re-checked. Zero-size elements (like an unloaded image) trigger once they intersect the viewport. Hidden elements (`display: none`, a closed `<dialog>`, or a hidden tab panel) stay asleep until they become visible and reach the viewport, unless a hidden element contains text nodes directly (in which case it wakes right away, since the browser can't tell when bare text becomes visible). A closed `<details>` around a region does not keep it asleep and wakes it immediately.
+- **Early-wake safeguards:** Two shapes wake early rather than risking never waking at all: a region with more than 128 top-level elements or more than three nested levels of `display: contents` (including hidden subtrees like closed dialogs or menus), and top-level text inside a tall container (which wakes when the container intersects, even if a later resize or font swap reflows the text). For exact visibility triggers, wrap top-level text in an element and keep the region's top level shallow and under 128 elements.
+
+## Render and wake
+
+Three import attributes control how a region behaves, each answering one question:
 
 | Attribute | Question | Values |
 | --- | --- | --- |
-| `render` | Where does the HTML come from? | `'static'` (default): rendered in the page's own server pass · `'deferred'`: fetched from the server later · `'live'`: rendered in the page, then refreshed when the island around it mounts it again |
-| `wake` | Does it ship JavaScript, and when does it run? | `'load'` · `'idle'` · `'visible'` · `'interaction'` · a media query · `'none'` (never: a lake) |
-| `fetch` | When does a deferred region's HTML arrive? | `'load'` (default) · `'idle'` · `'visible'` · `'interaction'` · a media query |
+| `render` | Where does the HTML come from? | `'static'` (default): rendered during the page's server pass · `'deferred'`: fetched from the server after load · `'live'`: rendered in the page, then refreshed whenever the surrounding island remounts it |
+| `wake` | Does it ship JavaScript, and when does it run? | `'load'` · `'idle'` · `'visible'` · `'interaction'` · a media query · `'none'` (never, making it a lake) |
+| `fetch` | When does a deferred region fetch its HTML? | `'load'` (default) · `'idle'` · `'visible'` · `'interaction'` · a media query |
 
-`wake` and `fetch` share one set of timing words, explained in [Timing and nesting](/docs/regions/timing-nesting). A deferred region has no JavaScript of its own, so it takes `fetch`, never `wake`. Writing both fails the build ([`hole_wake_removed`](/e/hole_wake_removed)), and so does `fetch` without `render: 'deferred'` ([`region_import_invalid`](/e/region_import_invalid)). `render: 'static'` on its own marks nothing and fails the build too ([`region_import_invalid`](/e/region_import_invalid)): it's what you get when you leave `render` out.
+`wake` and `fetch` share the same set of timing values, covered in [Timing and nesting](/docs/regions/timing-nesting). Since a deferred region ships no JavaScript of its own, it uses `fetch` instead of `wake`. Combining `render: 'deferred'` with `wake` fails the build ([`hole_wake_removed`](/e/hole_wake_removed)), and using `fetch` without `render: 'deferred'` also fails ([`region_import_invalid`](/e/region_import_invalid)). Writing `render: 'static'` on its own fails too ([`region_import_invalid`](/e/region_import_invalid)), because static rendering is already the default when you omit `render`.
 
-`render: 'live'` goes on a lake inside an island, so it belongs in the island's own file. With `render: 'live'`, `wake` is when the lake refetches its HTML; it ships no JavaScript. [Lakes](/docs/regions/lakes#live) shows it.
+`render: 'live'` is used on lakes inside an island, so it goes in the island's own file. With `render: 'live'`, `wake` controls when the lake refetches its HTML, and it still ships zero JavaScript. See [Lakes](/docs/regions/lakes#live-lakes) for details.
 
-In the example, the page places a chart that wakes when it scrolls into view and an unread count the server fills when the browser is idle. `Sidebar` is an island that wakes at once, and inside it `Ticker` is a live lake and `Prose` a plain one.
+Here's a page that combines a chart waking on scroll, an unread count fetched during browser idle time, and a sidebar island that contains both a live lake and a static lake:
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -78,32 +86,32 @@ In the example, the page places a chart that wakes when it scrolls into view and
 <Prose />
 ```
 
-## Region kinds {#pick-a-kind-of-region}
+## Region kinds
 
-Each kind is one setting of those attributes, or a call to `region()`:
+Each of the four region kinds is just a specific combination of those attributes, or a call to `region()`:
 
-| Kind | You write | What it is |
+| Kind | How you write it | What it does |
 | --- | --- | --- |
-| [Client island](/docs/regions/client-islands) | `with { wake: 'visible' }` | Rendered in the page's server pass, then hydrated on a schedule. Use it for anything interactive. |
-| [Server island](/docs/regions/server-islands) | `with { render: 'deferred' }` | A hole in the page that the server fills on each request. It can be personal, and it ships no JavaScript. |
-| [Lake](/docs/regions/lakes) | `with { wake: 'none' }` | Static HTML inside an island, kept out of the island's bundle. With `render: 'live'`, it refreshes. |
-| [Held region](/docs/regions/held-regions) | `region(Card, props)` | A region as a value: made in a load or a remote function, sent over the wire, placed with `<Region of>`. |
+| [Client island](/docs/regions/client-islands) | `with { wake: 'visible' }` | Renders during the page's server pass, then hydrates on a schedule. Use it for anything interactive. |
+| [Server island](/docs/regions/server-islands) | `with { render: 'deferred' }` | Leaves a hole in the page that the server fills per request. Can be personalized, and ships no JavaScript. |
+| [Lake](/docs/regions/lakes) | `with { wake: 'none' }` | Static HTML nested inside an island, kept out of the island's JS bundle. Add `render: 'live'` to let it refresh. |
+| [Held region](/docs/regions/held-regions) | `region(Card, props)` | A region passed around as a value: created in a `load` or remote function, sent over the wire, and rendered with `<Region of>`. |
 
-Markup you don't mark isn't a region at all. It's plain server HTML compiled into the page, which is the default and the cheapest thing you can ship. Children and snippets you pass into an island are one more shape: they cross as regions, as [Snippets](/docs/regions/snippets) explains.
+Anything you leave unmarked isn't a region at all. It compiles into plain server HTML as part of the page, which is the default and the lightest thing you can ship. Children and snippets passed into an island are one more case: they cross the boundary as regions too, as explained in [Snippets](/docs/regions/snippets).
 
-## Other attributes {#add-the-other-attributes}
+## Other attributes
 
-A few more attributes adjust a region. They go in the same `with { … }`, except `preset` and `region: 'raw'`, which must each be the only attribute on their import:
+A few extra attributes let you fine-tune a region. They go in the same `with { … }` object, except for `preset` and `region: 'raw'`, which each have to be the sole attribute on their import:
 
-- *`keep: 'name'`*: the island keeps its live state across SPA navigations instead of remounting. It needs a `wake`: on a hole or a lake it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Persistent islands](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands).
-- *`preset: 'name'`*: use a named bundle of settings from `ogygia({ presets })`. Presets also hold the options that aren't allowed inline, such as `margin` and `maxAge`. See [`presets`](/docs/reference/api#ogygiavite-presets).
-- *`prefetch`*: warm a deferred region's HTML before its `fetch` moment. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Server islands](/docs/regions/server-islands#prefetch).
-- *`region: 'raw'`*: a held region with no schedule of its own. See [Held regions](/docs/regions/held-regions).
-- *`stitch`*: render a deferred region into a stored page as it is served. `'serve'` fills the hole on your server each time the stored page is served; `'edge'` writes an ESI include (an edge-side include tag) for your CDN to fill, so the stored page stays cached at the edge. In a preset, `true` means `'serve'`. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Personalization](/docs/postrender/personal-parts#stitch-serve).
+- **`keep: 'name'`**: preserves the island's live DOM and state across SPA navigations instead of remounting. Requires a `wake` schedule; using it on a server island or lake fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Persistent islands](/docs/data-state/state-context#persistence-across-navigations-keep-a-whole-island).
+- **`preset: 'name'`**: applies a named configuration bundle from `ogygia({ presets })`. Presets also unlock options that aren't allowed inline, like `margin` and `maxAge`. See [`presets`](/docs/reference/api#ogygiavite-presets).
+- **`prefetch`**: fetches a deferred region's HTML ahead of time before its `fetch` trigger fires. Requires `render: 'deferred'` ([`region_import_invalid`](/e/region_import_invalid)). See [Server islands](/docs/regions/server-islands#prefetching).
+- **`region: 'raw'`**: marks a component for use as a held region without attaching a schedule. See [Held regions](/docs/regions/held-regions).
+- **`stitch`**: renders a deferred region into a cached page when it's served. `'serve'` fills the hole on your server on each request, while `'edge'` emits an ESI (Edge Side Includes) tag so your CDN can fill it while keeping the outer page cached at the edge. Inside a preset, `true` is shorthand for `'serve'`. Requires `render: 'deferred'` ([`region_import_invalid`](/e/region_import_invalid)). See [Personalization](/docs/postrender/personal-parts#origin-stitching).
 
-Any other key on a `.svelte` import fails the build with the list of keys it takes ([`region_attribute_unknown`](/e/region_attribute_unknown)). Keys on other imports, like `with { type: 'json' }`, are left alone. If another tool already uses these names, `ogygia({ importKeys })` renames `wake`, `fetch`, `render`, `preset` and `region` in your `with { … }` clauses. Preset definitions keep the standard names (`wake`, `render`, `fetch`).
+Any unrecognized attribute on a `.svelte` import fails the build and lists the valid keys ([`region_attribute_unknown`](/e/region_attribute_unknown)). Attributes on non-Svelte imports, like `with { type: 'json' }`, are left untouched. If another tool in your stack already claims these attribute names, you can rename `wake`, `fetch`, `render`, `preset`, and `region` in your `with { … }` clauses using `ogygia({ importKeys })` (preset definitions in `vite.config.ts` always keep the standard names).
 
-In the example, the config defines two presets, and the page places a chart that uses one and a player kept across navigations.
+Here's an example defining two presets in `vite.config.ts`, then using one for a chart alongside a persistent audio player:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -142,24 +150,24 @@ export default defineConfig({
 <Player />
 ```
 
-## Guarantees {#what-every-region-promises}
+## Guarantees
 
-The settings vary, but every kind keeps the same promises:
+Even though the settings differ, every region kind upholds the same core guarantees:
 
-- *Server HTML first.* A client island or a lake renders its real HTML on the server, and its JavaScript attaches to that HTML instead of replacing it. A server island renders its fallback, and its HTML arrives once JavaScript runs.
-- *One hydration.* A region hydrates once and adopts its server DOM in place, with no flash. A region nested in an island joins that island's hydration.
-- *Signed requests.* Every later fetch of a region's HTML goes through an endpoint guarded by a signature made at render time. The browser holds a ticket for one region, not an open door to render any component.
-- *Props cross by value.* Props are serialized into the page, so a prop has to be data, and state that must stay live lives inside the region. [Pass data into an island](/docs/regions/client-islands#props) lists what crosses.
+- **Server HTML first.** Client islands and lakes render their real HTML on the server, and client JavaScript attaches to that markup instead of replacing it. Server islands render their fallback first, then swap in server HTML once the page loads.
+- **Single hydration.** Each region hydrates once in place, adopting its server DOM without a flash. Regions nested inside an island hydrate together with that island.
+- **Signed requests.** Every deferred HTML fetch goes through an endpoint verified by a render-time signature. The browser only gets a signed ticket for that specific component and props, never an open endpoint to render arbitrary components.
+- **Props cross by value.** Props are serialized into the page, so they have to be plain data, and any live client state belongs inside the region. See [Pass data into an island](/docs/regions/client-islands#props) for what can cross.
 
-## Rules {#rules-that-apply-to-every-kind}
+## Rules
 
-The marks are static: the build reads them, so a mark can't come from a variable, and a dynamic `import()` with region attributes fails the build ([`dynamic_region_import`](/e/dynamic_region_import)). To load a component on click, gate a marked import with `{#if}`, or use a plain `await import()` inside an island.
+Region attributes are analyzed statically at build time, so they can't be driven by runtime variables, and dynamic `import()` calls with region attributes fail the build ([`dynamic_region_import`](/e/dynamic_region_import)). If you want to load a component on demand after a click, gate a marked static import with `{#if}`, or use a regular `await import()` inside an island.
 
-A mark goes on a component you place, so `import * as ui` ([`region_import_namespace`](/e/region_import_namespace)), `import type` ([`region_import_type_only`](/e/region_import_type_only)) and a dotted tag like `<Menu.Item>` ([`region_dotted_tag`](/e/region_dotted_tag)) can't take one. Import the component itself by name.
+Marks only apply to direct component imports, so namespace imports like `import * as ui` ([`region_import_namespace`](/e/region_import_namespace)), `import type` ([`region_import_type_only`](/e/region_import_type_only)), and dotted tags like `<Menu.Item>` ([`region_dotted_tag`](/e/region_dotted_tag)) aren't supported. Import the component directly by name instead.
 
-These two pages apply to every kind:
+Two deeper reference guides apply across every region kind:
 
-- [Timing and nesting](/docs/regions/timing-nesting): the schedules, and what happens when regions sit inside each other.
-- [Constraints](/docs/reference/constraints): what crosses a region's boundary and what doesn't.
+- [Timing and nesting](/docs/regions/timing-nesting): wake schedules and how nested regions interact.
+- [Constraints](/docs/reference/constraints): what can and can't cross a region boundary.
 
-Most pages start with a client island, so read [Client islands](/docs/regions/client-islands) next.
+Most pages start with a client island, so head to [Client islands](/docs/regions/client-islands) next.

@@ -1,25 +1,25 @@
 ---
 title: Visitor identity
-summary: Every call to another team's app is signed with who the visitor is, their browser id and the flag values the peer needs. The peer knows the visitor and shows the same variants as your page, without a cookie of its own.
+summary: Every request to another team's app is signed with the current visitor, their browser ID, and any flag values the peer needs. The peer sees the same visitor and experiment variants as your page without needing its own cookies.
 related:
   - router/context
   - core/request-model
   - federation/keys
 ---
 
-When your page shows another team's fragment, that team's app needs to know who's looking. It might show their orders, or put them in the same experiment arm your page did. But the request comes from your server, not the visitor's browser, so it has none of the visitor's cookies.
+When your page embeds a fragment from another team, that team's server often needs to know who is viewing the page so it can render their orders or place them in the same experiment arm. Because the request originates from your server rather than the visitor's browser, none of the visitor's cookies travel with it.
 
-So each call carries *claims*. The signature says which app is *calling*, and the claims say who is *browsing*. Every call your app makes to a peer for a visitor's request signs three things into it:
+To bridge that gap, every federated call carries signed *claims*. While the cryptographic signature proves which app is *calling*, the claims declare who is *browsing*. Whenever your app calls a peer on behalf of an incoming request, it signs three pieces of data into the call:
 
-- the visitor: whatever your `ogygia.handle({ visitor })` returns for the request, such as `{ sub: 'u_42', roles: ['admin'] }` (core's [visitor](/docs/core/request-model#the-visitor));
-- `vid`: the request's [browser id](/docs/core/request-model#the-browser-id), when it has one;
-- `vary`: the values your app carries to the peer for what its pages read, such as flags ([Carried varies](#carried-varies)).
+- the visitor object returned by your `ogygia.handle({ visitor })`, such as `{ sub: 'u_42', roles: ['admin'] }` (see core's [visitor](/docs/core/request-model#the-visitor));
+- `vid`: the request's [browser ID](/docs/core/request-model#the-browser-id), if present;
+- `vary`: the evaluated values your app carries to the peer for varies its pages read, such as feature flags ([Carried varies](#carried-varies)).
 
-The other team's app gets the visitor without a cookie of its own, and the claims never pass through the browser, so a visitor can't change them.
+The peer learns who the visitor is without managing its own session cookie, and because claims never pass through the browser, visitors cannot tamper with them.
 
 ## Reading claims
 
-On the receiving app, the claims are the visitor. `c.visitor` in the [exposed table](/docs/federation/exposing) returns them, and so does `visitor(event)` from `ogygia/server` anywhere in the render. The app's own `visitor` function doesn't run. A widget gets them as `info.user`.
+On the receiving app, those verified claims become the request's visitor. Inside an [exposed table](/docs/federation/exposing), `c.visitor` returns them, and `visitor(event)` from `ogygia/server` returns the same object anywhere during the render. The receiving app's own `visitor` callback does not run. Inside a widget handler, the claims arrive as `info.user`.
 
 ```ts title=src/lib/server/router.ts
 import { routes, page } from '@ogygia/router';
@@ -41,17 +41,17 @@ export const cmsRouter = routes(
 );
 ```
 
-`orders` stands for your own data module.
+Here `orders` represents your own data module.
 
-For a visitor who isn't signed in, the call carries `{}`, or `{ vid }` when the request has a browser id. The visitor is then that object, and your `visitor` function still doesn't run. With `open: true` on the receiving app, no claims count, signed or not ([Open endpoints](/docs/federation/keys#open-endpoints)). The claims are attached in process after the signature passed, and the raw `x-og-user` header is removed before your table runs, so no header can pose as a visitor there. A widget's `info.request` is the raw call with the header still in it ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 13), so a widget reads identity only from `info.user`.
+When a visitor is not signed in, the call carries `{}` (or `{ vid }` if the request has a browser ID). That object becomes the visitor on the peer, and the peer's own `visitor` function still does not run. If the receiving app sets `open: true`, all incoming claims are ignored regardless of whether they were signed ([Open endpoints](/docs/federation/keys#open-endpoints)). Claims are attached in-process only after signature verification succeeds, and the raw `x-og-user` header is stripped before your route table runs, preventing header spoofing. Note that a widget's `info.request` is the raw request and still contains that header ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 13), so widgets must always read identity from `info.user`.
 
-## Carried varies {#carried-varies}
+## Carried varies
 
-Say your page reads the flag `hero` and gets `bold`, and the cms fragment inside it reads `hero` too. If the cms decided on its own, the visitor could see `bold` in your part of the page and `control` in the cms part. So the shell sends its value along, and the cms uses it.
+Suppose your shell reads the `hero` feature flag and gets `bold`, and a cms fragment on the same page also reads `hero`. If the cms evaluated the flag independently, the visitor might see `bold` in your chrome and `control` inside the fragment. Carrying varies solves this by forwarding the shell's evaluated value so the cms uses the exact same one.
 
-That works in three steps. The peer lists which varies (such as flags) its fragments read. The shell carries their values in each call's claims. The peer's own vary owners, such as its flags instance, then work out each value from the claims, and get the same answer the shell did. Core calls a way of moving a value like this a [carrier](/docs/core/request-model#vary-owners-carriers).
+This works in three steps. First, the peer declares which varies (such as flags) its fragments read. Second, the shell attaches their evaluated values to each outbound call's claims. Third, the peer's own vary owners (such as its flags instance) read those values from the claims and produce the same result the shell saw. In core terminology, this transport mechanism is a [carrier](/docs/core/request-model#vary-owners-carriers).
 
-The peer lists its varies with `federate({ vary })`. Each entry is a vary's name, or something that has one, such as a flag. The catalog at `/og/fragment/__catalog` lists them under `vary`, so the shell's team can see what to carry.
+The peer declares its varies via `federate({ vary })`, where each entry is either a vary name or an object that exposes one, such as a flag. The catalog at `/og/fragment/__catalog` publishes them under `vary` so calling teams know what to forward.
 
 ```ts title=src/lib/server/federation.ts
 import { federate } from '@ogygia/federation';
@@ -66,7 +66,7 @@ export const fed = federate({
 });
 ```
 
-The shell lists the same varies on the peer. It carries each one it can work out a value for on this request, as long as that vary's owner allows it to cross to another app (a flag's does).
+On the shell side, list those same varies in the peer's configuration. The shell forwards every vary it can evaluate for the current request, provided that vary's owner permits cross-app forwarding (feature flags do).
 
 ```ts title=src/lib/server/peers.ts
 export const { cms } = federate({
@@ -82,20 +82,20 @@ export const { cms } = federate({
 });
 ```
 
-The claims come from the request and that list alone. It doesn't matter what the shell's page happened to read before the call, and working out the claims doesn't count as a read of the shell's page.
+Carried claims are computed strictly from the incoming request and that `vary` list. They do not depend on what the shell's own page happened to read before calling the peer, and evaluating them to build the claims does not mark them as read on the shell's page.
 
-The peer's answer lists what its render read, with the value it saw. The shell adds those to what its own page read, so a cache keeps the shell's page by exactly what the fragment used:
+In its response, the peer reports every vary its render actually read along with the value it observed. The shell merges those reads into its own page reads so caches key the page accurately:
 
-- When the peer read a vary the shell carried, with the value the shell carried, a cache can key on it. The shell's page and the peer's [kept document](/docs/federation/caching#document-cache) are kept once per value.
-- Anything else, a vary the shell didn't carry or one read with another value, makes the page per visitor, and nothing that read it is kept for anyone else. In dev, the shell warns once per peer and vary with [`federation_read_undeclared`](/e/federation_read_undeclared).
+- If the peer read a vary that the shell carried, and observed the same value the shell sent, caches can key on that value. Both the shell's page and the peer's [cached document](/docs/federation/caching#document-cache) are stored once per distinct value.
+- Anything else, such as a vary the shell did not carry or one that resolved to a different value, marks the page as per-visitor so it is never shared across visitors. In development, the shell logs [`federation_read_undeclared`](/e/federation_read_undeclared) once per peer and vary.
 
 ## Chains
 
-An app that is itself called can call a third team. Say the shell mounts the cms, and the cms places a dash widget. The cms signs its call to the dash with its *own* key. Its visitor is the claims it got, so its own calls sign them on. The values it carries to the dash are worked out by its own owners from the claims it got. The dash lists the cms's public key, so it trusts the cms for the call and the claims ride inside the cms's signature.
+An app that receives a federated call can itself call a third app. For instance, a shell might mount `cms`, which in turn renders a widget from `dash`. When `cms` calls `dash`, it signs the request with its *own* private key. Because `cms`'s visitor is already the claims it received from the shell, forwarding them happens automatically, and any varies `cms` carries to `dash` are evaluated by `cms`'s own owners against those claims. Since `dash` trusts `cms`'s public key, the claims travel securely inside `cms`'s signature.
 
 ## Limits
 
-- *Signed, not encrypted.* Anyone who can read the traffic between servers can read them. Use TLS between apps.
-- *Plain JSON.* They're sent as base64 JSON, so keep them small: an id, roles, a locale.
-- *The shell's word.* The receiving app trusts whatever a listed key signs. A shell that signs `roles: ['admin']` for everyone gets admin pages for everyone ([Threat model](/docs/federation/security)).
-- *A thaw notice carries none.*
+- *Signed, not encrypted.* Anyone able to inspect server-to-server traffic can read the claims, so always use TLS between apps.
+- *Plain JSON.* Claims are encoded as base64 JSON, so keep them compact: a user ID, roles, or a locale.
+- *Trust in the caller.* The receiving app trusts whatever claims a configured peer key signs. A shell that signs `roles: ['admin']` for every request will receive admin pages for every visitor ([Threat model](/docs/federation/security)).
+- *Excluded from thaw notices.* Thaw notices carry no visitor claims.

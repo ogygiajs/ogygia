@@ -6,19 +6,19 @@
 \* render read it.
 EXTENDS Prelude
 
-\* "reaches exactly the pages whose render called `getDoc('promo')`, at origin and at every edge."
-\* A request that came after a clear by source answered is never answered with a page whose render
-\* read that source before the clear.
+\* "clears every page whose render called `getDoc('promo')`, at origin and at every edge." A request
+\* that came after a clear by source answered is never answered with a page whose render read that
+\* source before the clear.
 NotBefore(answered, version, came) == answered => version >= came
 
-\* "a render that began before the evict can't store its copy after it" and "When a write's outcome
-\* is unknown, such as a timeout, the store evicts the key again, since the write may have landed."
-\* Once nothing is out, the store keeps no page whose render read a source at a version a clear has
-\* since replaced.
+\* "any render that started before the eviction is prevented from storing its result afterward" and
+\* "When the outcome is ambiguous (such as a timeout), the store evicts the key afterward in case
+\* the write actually landed." Once nothing is out, the store keeps no page whose render read a
+\* source at a version a clear has since replaced.
 NotKept(old, quiet) == quiet => ~old
 
-\* "Write, and index the key under its resource `id` and every tag." A stored page is filed under
-\* each source its render read.
+\* "Write the entry and index `key` under its resource `id` and each of its `tags`." A stored page
+\* is filed under each source its render read.
 Filed(stored, filed) == stored => filed
 
 \* "evicts by id, id prefix and tag reach exactly their entries". A clear of a source takes a page

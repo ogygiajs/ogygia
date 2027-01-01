@@ -1,23 +1,23 @@
 ---
 title: Plugins
-summary: 'definePlugin turns a plugin definition into the Vite plugin an app lists beside ogygia(). It names the plugin, points at its server and browser halves, carries JSON options, says which plugins it needs, and contributes to the build.'
+summary: 'definePlugin turns a plugin definition into the Vite plugin an app lists beside ogygia(). It declares the plugin name, server and browser halves, JSON options, required peer plugins, and build contributions.'
 related:
   - core/overview
   - core/build
   - core/server
 ---
 
-Every feature package beside `ogygia` is a plugin: content, flags, federation, the server router, devtools, testing and the rest. (The CLI, the tsdown plugin, insights and ogygia's own core, compiler and machine aren't. Postrender has a server half but no Vite plugin: you pass its store to `ogygia.handle({ postrender })`.) A plugin is the value `definePlugin` returns, a Vite plugin the app lists once beside `ogygia()`. When Vite loads its config, `ogygia()` finds every plugin in the list, checks it, runs its build contributions, and imports its server and browser halves into the app's bundles. For the app's side of this (installing a package and listing it), see [Packages](/docs/start/packages).
+Every feature package alongside `ogygia` is built as a plugin, including content, flags, federation, the server router, devtools, and testing. (The CLI, the tsdown plugin, insights, and ogygia's own core, compiler, and machine packages are not plugins; postrender has a server half but no Vite plugin, since you pass its store directly to `ogygia.handle({ postrender })`.) A plugin is the value returned by `definePlugin`, which produces a Vite plugin that the app adds next to `ogygia()`. When Vite loads its config, `ogygia()` discovers every plugin in the array, validates it, runs its build contributions, and wires its server and browser halves into the app's bundles. For the app-side setup, see [Packages](/docs/start/packages).
 
 ::: warning Early adopters
 
-This API is internal and can change in any release. [Core](/docs/core/overview) says what that means for a plugin you write today.
+This API is internal and can change in any release. See [Core](/docs/core/overview) for guidance on pinning versions when building a plugin today.
 
 :::
 
-## `definePlugin` {#the-plugin-defineplugin}
+## `definePlugin`
 
-`definePlugin` comes from `@ogygia/compiler/vite`, which `ogygia/vite` re-exports. The package's `./vite` export holds a factory that returns it, so the app calls the factory with its options:
+`definePlugin` is exported from `@ogygia/compiler/vite` and re-exported by `ogygia/vite`. A plugin package typically exposes a factory function from its `./vite` entry point so apps can pass options when registering it:
 
 ```ts title=src/vite.ts
 import {
@@ -46,19 +46,19 @@ export function stamp(
 
 | Field | What it is |
 | --- | --- |
-| `name` | The plugin's package name, which is its identity. It must resolve from the app (`<name>/package.json`), and each name can be listed once. |
-| `server` | The server half's location, a `file:` URL or an absolute path: `import.meta.resolve('./server.js')`. Optional. |
-| `client` | The browser half's location, the same way. Optional. |
-| `options` | Plain JSON, written into the server build. The server half reads it as `app.options` and `ctx.options`. The type parameter of `definePlugin<Options>` types it. |
-| `enforce` | `'pre'` or `'post'`: run before or after the other plugins, in every realm. Otherwise, list order. |
-| `needs` | Plugins this one works only beside: `{ name, call, from }` for each. |
-| `build(b)` | Build contributions, with the [build context](/docs/core/build). Runs once, when Vite loads its config. |
+| `name` | The plugin's package name, which serves as its unique identity. It must resolve from the app (`<name>/package.json`), and each name can only be listed once. |
+| `server` | Optional file location (`file:` URL or absolute path) for the server half, typically `import.meta.resolve('./server.js')`. |
+| `client` | Optional file location for the browser half, in the same format. |
+| `options` | Plain JSON serialized into the server build and exposed to the server half as `app.options` and `ctx.options`. Typed via `definePlugin<Options>`. |
+| `enforce` | Optional `'pre'` or `'post'` to run before or after other plugins across all realms. Defaults to list order. |
+| `needs` | Other plugins required alongside this one, each specified as `{ name, call, from }`. |
+| `build(b)` | Build-time contributions using the [build context](/docs/core/build). Runs once when Vite loads its config. |
 
-`definePlugin` returns a Vite plugin named after the plugin, carrying the definition under `Symbol.for('ogygia.plugin')`. That symbol is how `ogygia()` finds it, and since it's a registered symbol, a second copy of the compiler in one app still recognizes it. The Vite plugin itself only checks that `ogygia()` is listed too, and fails the build with [`plugin_without_ogygia`](/e/plugin_without_ogygia) when it isn't.
+`definePlugin` returns a Vite plugin named after your plugin, storing its definition under `Symbol.for('ogygia.plugin')`. Using a global registry symbol ensures `ogygia()` still recognizes the plugin even if two copies of the compiler end up in the same dependency tree. On its own, the returned Vite plugin only checks that `ogygia()` is present in the config and fails the build with [`plugin_without_ogygia`](/e/plugin_without_ogygia) if it is missing.
 
 ### Vite hooks of its own
 
-A plugin that needs Vite hooks of its own returns an array with its `definePlugin(…)` and a plain Vite plugin. `ogygia()` walks nested arrays and promises in `plugins`, so the app still lists one call. `content()` and `devtools()` work this way.
+If your plugin needs custom Vite hooks, return an array containing your `definePlugin(…)` alongside a standard Vite plugin. Because `ogygia()` flattens nested arrays and resolves promises in `plugins`, the app still adds a single call. Both `content()` and `devtools()` follow this pattern.
 
 ```ts title=src/vite.ts
 import { definePlugin } from '@ogygia/compiler/vite';
@@ -83,9 +83,9 @@ export function yaml(): Plugin[] {
 
 ## Plugin order
 
-Plugins run in one order everywhere: their build contributions, their server hooks on every request, and their browser hooks in the page. It's the order of the app's `plugins` list, with every `enforce: 'pre'` plugin moved to the front and every `enforce: 'post'` plugin to the back, each group keeping its list order.
+Plugins execute in a single consistent order across every realm: their build contributions, their server hooks on each request, and their browser hooks at runtime. That order follows the app's `plugins` array, with all `enforce: 'pre'` plugins moved to the front and all `enforce: 'post'` plugins moved to the back, preserving relative list order within each group.
 
-`ogygia()` and every plugin must come before `sveltekit()`, since Vite runs hooks in list order and theirs must see a module before Kit's do. A plugin after `sveltekit()` fails the build with [`plugin_after_sveltekit`](/e/plugin_after_sveltekit), and a factory listed without being called (`flags` instead of `flags()`) with [`plugin_factory_not_called`](/e/plugin_factory_not_called).
+Both `ogygia()` and every ogygia plugin must appear before `sveltekit()`. Vite runs hooks in list order, and ogygia needs to inspect modules before SvelteKit transforms them. Placing a plugin after `sveltekit()` fails the build with [`plugin_after_sveltekit`](/e/plugin_after_sveltekit), and passing a factory function without calling it (`flags` instead of `flags()`) fails with [`plugin_factory_not_called`](/e/plugin_factory_not_called).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -104,7 +104,7 @@ export default defineConfig({
 
 ## Needs
 
-`needs` names the plugins yours only works beside. An app that lists yours without one of them fails the build with [`plugin_needs_plugin`](/e/plugin_needs_plugin), which shows the line to add: the `call` to list, and `from` where to import it.
+Use `needs` to declare other plugins that must be registered alongside yours. If an app includes your plugin without one of its required peers, the build fails with [`plugin_needs_plugin`](/e/plugin_needs_plugin) and prints the exact import and call to add using `from` and `call`.
 
 ```ts title=src/vite.ts
 import {
@@ -127,17 +127,17 @@ export function stored(): OgygiaPlugin {
 }
 ```
 
-A need isn't installed or listed for the app: it's a check, so the app's config says what runs.
+Declaring a need never installs or registers the other plugin automatically. It is strictly a validation check so the app's config remains explicit about everything that runs.
 
 ## Options
 
-`options` is written into the server build with `JSON.stringify`, so only plain data survives it. Today the check is narrow: only a value `JSON.stringify` throws on, such as a cycle or a `BigInt`, fails the build with [`plugin_options_not_json`](/e/plugin_options_not_json). A function is dropped and a class instance loses its methods and prototype, with nothing said, so the server half just doesn't get them ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 10). Anything live, such as a store client or credentials, belongs in the app's `hooks.server.ts`. The usual shape is a function your server module exports for the app to call there, the way `ogygia.handle({ postrender: store })` takes the page store.
+Plugin `options` are serialized into the server build via `JSON.stringify`, meaning only plain JSON data makes it through. Currently, the build check is narrow: only values that cause `JSON.stringify` to throw (such as circular references or `BigInt`s) fail the build with [`plugin_options_not_json`](/e/plugin_options_not_json). Functions are silently dropped and class instances lose their methods and prototype, so the server half simply never receives them ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 10). Live objects such as store clients or credentials belong in the app's `hooks.server.ts` instead. The standard pattern is to export a setup function from your server module for the app to call there, similar to how `ogygia.handle({ postrender: store })` accepts a page store.
 
-Settle defaults in the factory, as `stamp()` does above, so the server half reads complete options. The server half types them through `defineServer<Options>`.
+Resolve option defaults inside your factory function, as `stamp()` does above, so the server half always receives a complete options object. Type those options on the server side with `defineServer<Options>`.
 
 ## Shipping
 
-A plugin's halves are files inside its own package, named by location, so each module exists once and needs no entry in the package's `exports`. Those stay yours to name: usually `./vite` for the factory, and whatever your app-facing API is.
+A plugin's server and browser halves live inside the package and are referenced by file location rather than package `exports`. That keeps each module singular and leaves your `exports` map free for your public API, typically `./vite` for the factory plus any app-facing utilities.
 
 ```text
 ogygia-plugin-stamp/
@@ -148,34 +148,34 @@ ogygia-plugin-stamp/
    └─ client.js      export default defineClient({ … })
 ```
 
-The location must be a file that exists where the factory runs, or the build fails with [`plugin_realm_not_file`](/e/plugin_realm_not_file); a location that isn't a string fails with [`plugin_realm_not_location`](/e/plugin_realm_not_location). Write the name of the file your package ships. If your build turns `server.ts` into `server.js`, write `./server.js` in the source too, or have the build rewrite the specifier: ogygia's own packages do the second with a small step in their tsdown config.
+Each location must point to an existing file where the factory executes, or the build fails with [`plugin_realm_not_file`](/e/plugin_realm_not_file). Passing a non-string fails with [`plugin_realm_not_location`](/e/plugin_realm_not_location). Make sure the specifier matches the shipped filename: if your build compiles `server.ts` to `server.js`, either write `./server.js` directly in your source or rewrite the specifier during bundling (ogygia's own packages handle this with a small step in their tsdown config).
 
-The build reads two things from the halves' files without running them. It reads which [shared hooks](/docs/core/server#shared-hooks) a server half implements from the keys of its `defineServer({ … })`, and which [runtime hooks](/docs/core/client#runtime-hooks) a browser half subscribes to from the keys of its `hooks`. So write the default export as `defineServer({ … })` or `defineClient({ … })` with an object literal. Parts of it may sit in module-level `const`s.
+At build time, ogygia statically inspects the files for both halves without executing them. It reads which [shared hooks](/docs/core/server#shared-hooks) a server half implements from the keys of `defineServer({ … })`, and which [runtime hooks](/docs/core/client#runtime-hooks) a browser half subscribes to from the keys of its `hooks` object. Write your default export as `defineServer({ … })` or `defineClient({ … })` with an object literal (extracting parts into module-level `const` bindings is fine).
 
 ## Build errors
 
-The build checks every plugin when Vite loads its config, and stops with a message code on the first problem:
+ogygia validates every plugin when Vite loads its config and stops on the first error with one of these codes:
 
 | Code | When |
 | --- | --- |
-| [`plugin_without_ogygia`](/e/plugin_without_ogygia) | A plugin is listed, and `ogygia()` isn't. |
-| [`plugin_after_sveltekit`](/e/plugin_after_sveltekit) | `ogygia()` or a plugin is listed after `sveltekit()`. |
-| [`plugin_factory_not_called`](/e/plugin_factory_not_called) | A function is listed in `plugins` instead of its result. |
-| [`plugin_name_missing`](/e/plugin_name_missing) | A definition has no `name`. |
-| [`plugin_listed_twice`](/e/plugin_listed_twice) | Two plugins have the same `name`. |
-| [`plugin_package_unresolved`](/e/plugin_package_unresolved) | No package by the plugin's `name` resolves from the app. |
-| [`plugin_realm_not_location`](/e/plugin_realm_not_location) | `server` or `client` isn't a string. |
-| [`plugin_realm_not_file`](/e/plugin_realm_not_file) | `server` or `client` doesn't point at a file. |
+| [`plugin_without_ogygia`](/e/plugin_without_ogygia) | A plugin is listed without `ogygia()`. |
+| [`plugin_after_sveltekit`](/e/plugin_after_sveltekit) | `ogygia()` or a plugin appears after `sveltekit()`. |
+| [`plugin_factory_not_called`](/e/plugin_factory_not_called) | A factory function was placed in `plugins` without calling it. |
+| [`plugin_name_missing`](/e/plugin_name_missing) | A plugin definition omits `name`. |
+| [`plugin_listed_twice`](/e/plugin_listed_twice) | Two plugins share the same `name`. |
+| [`plugin_package_unresolved`](/e/plugin_package_unresolved) | No package matching the plugin's `name` resolves from the app. |
+| [`plugin_realm_not_location`](/e/plugin_realm_not_location) | `server` or `client` is not a string. |
+| [`plugin_realm_not_file`](/e/plugin_realm_not_file) | `server` or `client` does not point to an existing file. |
 | [`plugin_options_not_json`](/e/plugin_options_not_json) | `JSON.stringify` throws on `options`. |
-| [`plugin_needs_plugin`](/e/plugin_needs_plugin) | A plugin in `needs` isn't listed. |
-| [`plugin_client_hooks_unread`](/e/plugin_client_hooks_unread) | The build can't read the `hooks` keys of a browser half. |
-| [`plugin_client_hook_unknown`](/e/plugin_client_hook_unknown) | A browser half subscribes to a name that isn't a runtime hook. |
+| [`plugin_needs_plugin`](/e/plugin_needs_plugin) | A plugin listed in `needs` is missing from `plugins`. |
+| [`plugin_client_hooks_unread`](/e/plugin_client_hooks_unread) | The build cannot statically read the `hooks` keys of a browser half. |
+| [`plugin_client_hook_unknown`](/e/plugin_client_hook_unknown) | A browser half subscribes to an unrecognized runtime hook name. |
 
-[Build context](/docs/core/build#build-errors) lists the errors a `build(b)` call can raise.
+For errors raised inside `build(b)`, see [Build context](/docs/core/build#build-errors).
 
 ## Moved sections
 
-These sections used to be on this page. Each now lives on its own page:
+These sections previously lived on this page and now have dedicated pages:
 
 - <a id="the-build-context-b" href="/docs/core/build">Build context</a>, in Build context
 - <a id="the-server-half-defineserver" href="/docs/core/server">defineServer</a>, in Server hooks

@@ -1,13 +1,13 @@
 ---
 title: Browser hooks
-summary: 'A plugin''s browser half is defineClient({ boot, hooks }). It boots once with the page''s runtime and subscribes to the runtime''s moments: a region woke, hydrated, failed or left, a server island answered, a navigation finished. A hook no plugin subscribes to is removed from the runtime.'
+summary: 'A plugin''s browser half is defineClient({ boot, hooks }). It initializes once with the page runtime and subscribes to runtime events such as region wakes, hydrations, server island responses, and navigations, with unused hooks folded out at build time.'
 related:
   - core/server
   - devtools/dock/events
   - testing/overview
 ---
 
-A plugin's browser half is the module its `client` location names. Its default export is `defineClient({ … })` from `@ogygia/core/plugin/client`. The build imports it into the runtime's boot, so it ships to every page the runtime boots on, and it subscribes to the moments of the runtime: a region woke, hydrated or failed, a server island answered, a navigation finished.
+A plugin's browser half lives in the file pointed to by its `client` field and exports `defineClient({ … })` from `@ogygia/core/plugin/client` as its default export. The build imports it directly into the runtime's boot module, so it loads on every page where the runtime boots and can listen to lifecycle events like regions waking, hydrating, or failing, server islands answering, and navigations completing.
 
 ```ts title=src/client.ts
 import { defineClient } from '@ogygia/core/plugin/client';
@@ -30,63 +30,63 @@ export default defineClient({
 });
 ```
 
-The browser half is in the boot's static graph, so every byte of it ships to every page. Keep it small, and load anything heavy on demand with a dynamic `import()` of its own.
+Because the browser half sits in the boot bundle's static import graph, every byte ships to every page. Keep the entry module tiny and pull in heavier code on demand with dynamic `import()`.
 
 ## Boot
 
-`boot({ kitPage })` runs once, as the runtime boots: after core's own features, before the first region wakes. Plugins boot in [plugin order](/docs/core/plugins#plugin-order).
+`boot({ kitPage })` runs once as the runtime initializes, after core's own features and before the first region wakes. Plugins boot in [plugin order](/docs/core/plugins#plugin-order).
 
-`kitPage` is `true` on a page Kit hydrates (`csr = true`). The runtime doesn't boot there and no runtime hook fires. A browser half boots on such a page only on the dev server.
+`kitPage` is `true` on pages hydrated by SvelteKit (`csr = true`). The ogygia runtime does not boot on those pages and no runtime hooks fire; browser halves only run `boot({ kitPage: true })` on Kit pages during dev.
 
 ## Runtime hooks
 
-`hooks` maps hook names to functions. Each gets one event object. Times are page times in milliseconds, as `performance.now()` gives them.
+`hooks` maps hook names to listener functions, each receiving a single event object. All timestamps are in milliseconds relative to page load, as returned by `performance.now()`.
 
 | Hook | When it runs | Event |
 | --- | --- | --- |
-| `regionWoke` | A region's schedule fired (`load`, `idle`, `visible`, `interaction`, `media`): it starts to wake, or a server island starts to fetch. | `el`, `when` |
-| `regionHydrate` | Svelte is about to hydrate a component over a region's server markup. | `el`. May return a function, which runs right after the hydrate. |
-| `regionMount` | A region's component started in the browser: told as its wake starts (before it loads), or as it mounts live. | `el`, `entry` (its component's stable module URL), `urls` (the files it runs from) |
-| `regionHydrated` | A region hydrated. | `el`, `t0` (it woke), `tLoaded` (its modules arrived), `tTurn` (its turn began), `tDone` (`data-hydrated` set), `ssrHtml` (the server markup) |
+| `regionWoke` | A region's schedule triggered (`load`, `idle`, `visible`, `interaction`, `media`) and it begins waking, or a server island begins fetching. | `el`, `when` |
+| `regionHydrate` | Svelte is about to hydrate a component over a region's server markup. | `el`. May return a cleanup/after callback, which runs immediately after hydration. |
+| `regionMount` | A region's component entered the browser lifecycle, emitted when its wake begins (before modules load) or when a live region mounts. | `el`, `entry` (the component's stable module URL), `urls` (the files it executes from) |
+| `regionHydrated` | A region finished hydrating. | `el`, `t0` (wake start), `tLoaded` (modules arrived), `tTurn` (hydration turn began), `tDone` (`data-hydrated` set), `ssrHtml` (the server markup) |
 | `regionFailed` | A region failed to hydrate. | `el`, `message`, `since`, `turn` |
-| `regionMismatched` | A region's markup changed between the server and its hydration. | `el`, `kind` (`recovered`: Svelte rendered again; `healed`: the runtime put the server markup back; `conflict`: a web component's own children were removed), `reason` |
-| `regionUnmount` | A region's component left the page. Told exactly once for each `regionMount`, with the same `entry` (below). | `el`, `entry` |
-| `answerParsed` | A region answer (a server island, a lake remount, a live region's update) was parsed, before anything reads it. | `fragment`, an inert `DocumentFragment`. May return a promise: nothing reads the fragment until it settles. |
-| `answerPlaced` | A parsed answer went into the page. | `el`, the region it went into |
-| `holeAnswered` | A server island's first answer replaced its fallback. | `el`, `start`, and `batch` (`left`, `at`, `size`) when it came in a batch |
-| `holeFailed` | A server island's answer never came, and no retry follows. | `el`, `id`, `reason` (`redirected`, `document`, `forbidden` or `error`), `finalPath`, `message`, `attempts`, `t` |
-| `holeBatchMissed` | A batch request carried fewer server islands than it was sent for. | `sent`, `delivered`, `status`, `refused`, `finalUrl`, `endpoints` |
-| `entryFallback` | A region's file failed to load, and its stable module URL was loaded fresh instead. | `entry`, `src` (what failed), `recovered` |
-| `reloadNeeded` | A chunk can load only after a reload: a download it imports failed, and the browser keeps that failure. Told once per page. | `url`, `error`, `regions` |
-| `navStarted` | An in-app navigation started, before its page is fetched. | `from`, `to`, `type` |
-| `navigated` | An in-app navigation finished. | `from`, `to`, `type`, `t`, `fetched`, `styled`, `swapped`, `href`, `reconciled` (the regions were kept in place) |
-| `criticalSettled` | The wait for the page's critical resources ended, so the region downloads it held back may start. | `outcome` (`arrived`, `input`, `cap` or `none`), `resources`, `waitedMs` |
-| `loadStarted` | A download ogygia started on its own left the load scheduler's queue. | `class` (`user`, `visible`, `ahead`, `speculative`), `kind` (`code` or `content`), `label`, `waitedMs` |
-| `warning` | Dev only: Svelte warned about hydration. | `code`, `message`, `file`, `fp`, `t` |
+| `regionMismatched` | A region's DOM changed between server rendering and hydration. | `el`, `kind` (`recovered`: Svelte re-rendered; `healed`: the runtime restored the server markup; `conflict`: a web component's own children were removed), `reason` |
+| `regionUnmount` | A region's component left the page. Fired exactly once per `regionMount`, with the matching `entry` (see below). | `el`, `entry` |
+| `answerParsed` | A region response (server island, lake remount, or live region update) was parsed, before anything reads it. | `fragment`, an inert `DocumentFragment`. May return a promise; nothing reads the fragment until all promises settle. |
+| `answerPlaced` | A parsed region response was inserted into the page. | `el`, the target region element |
+| `holeAnswered` | A server island's initial response replaced its fallback. | `el`, `start`, and `batch` (`left`, `at`, `size`) when delivered in a batch |
+| `holeFailed` | A server island failed to answer and will not be retried. | `el`, `id`, `reason` (`redirected`, `document`, `forbidden`, or `error`), `finalPath`, `message`, `attempts`, `t` |
+| `holeBatchMissed` | A batch request returned fewer server islands than requested. | `sent`, `delivered`, `status`, `refused`, `finalUrl`, `endpoints` |
+| `entryFallback` | A hashed region file failed to load and was retried via its stable module URL. | `entry`, `src` (the failed URL), `recovered` |
+| `reloadNeeded` | A chunk can only load after a full page reload because a dynamic import failed and the browser caches module load failures. Fired at most once per page. | `url`, `error`, `regions` |
+| `navStarted` | An in-app navigation began, before fetching the target page. | `from`, `to`, `type` |
+| `navigated` | An in-app navigation completed. | `from`, `to`, `type`, `t`, `fetched`, `styled`, `swapped`, `href`, `reconciled` (`true` if regions were preserved in place) |
+| `criticalSettled` | The wait for critical page resources ended and deferred region downloads may start. | `outcome` (`arrived`, `input`, `cap`, or `none`), `resources`, `waitedMs` |
+| `loadStarted` | A download initiated by ogygia left the load scheduler's queue. | `class` (`user`, `visible`, `ahead`, `speculative`), `kind` (`code` or `content`), `label`, `waitedMs` |
+| `warning` | Dev only: Svelte emitted a hydration warning. | `code`, `message`, `file`, `fp`, `t` |
 
-`regionMount` is told as a region's wake starts (or as a live region mounts), and every `regionMount` gets exactly one `regionUnmount`, so a plugin that keeps a set of mounted regions can pair them:
+`regionMount` fires when a region begins waking (or when a live region mounts), and every `regionMount` is guaranteed to be paired with exactly one `regionUnmount` so plugins tracking active regions never leak entries:
 
-- A region with a live island hears `regionUnmount` when it is taken off the page.
-- A region whose wake fails, or whose later render throws, hears `regionFailed` and then `regionUnmount` at once. Its teardown tells nothing more.
-- A region taken off the page while it wakes hears `regionUnmount` at its teardown, though its island never started.
-- A wake tried again after a failed download hears `regionUnmount` before its next `regionMount`.
-- A wake that ends with no island and no failure (it had nothing to mount) hears `regionUnmount` as it ends.
+- A live hydrated island fires `regionUnmount` when removed from the page.
+- A region whose wake fails, or whose later render throws, fires `regionFailed` followed immediately by `regionUnmount`; subsequent teardown emits nothing further.
+- A region removed from the page while still waking fires `regionUnmount` during teardown even though its component never started.
+- A wake retried after a failed download fires `regionUnmount` before its next `regionMount`.
+- A wake that finishes with neither an island nor a failure (nothing to mount) fires `regionUnmount` as it ends.
 
-[`@ogygia/core/plugin/client`](/docs/core/api/plugin-client) exports a type for each event (`RegionHydratedEvent`, `HoleFailedEvent` and so on) and `RuntimeHooks`, the whole map.
+[`@ogygia/core/plugin/client`](/docs/core/api/plugin-client) exports a dedicated type for every event (`RegionHydratedEvent`, `HoleFailedEvent`, and so on) along with the full `RuntimeHooks` map.
 
 ## Hook rules
 
-- Subscribers run in plugin order, the same order as the server hooks.
-- A hook is told. What it returns is ignored, with two exceptions. `regionHydrate` may return a function, and every subscriber's runs right after the hydrate, in plugin order. `answerParsed` may return a promise, and the runtime waits for every subscriber's before it reads the fragment.
-- A hook that throws, or whose promise rejects, is reported once per plugin and hook with [`client_hook_failed`](/e/client_hook_failed), and stops nothing else: the other subscribers run, and the page goes on. A rejected `answerParsed` promise is waited past. A `boot` that throws is reported the same way, and the other plugins still boot.
-- Every subscriber gets the same event object. On the dev server it's frozen, so a hook that writes to it fails, and the next subscriber sees it untouched.
-- Hooks are called as plain functions, without `this`.
+- Subscribers run in plugin order, matching server hooks.
+- Return values are ignored for almost all hooks, with two exceptions: `regionHydrate` may return a function that runs immediately after hydration in plugin order, and `answerParsed` may return a promise that the runtime awaits before reading the fragment.
+- If a hook throws or returns a rejected promise, it is reported once per plugin and hook with [`client_hook_failed`](/e/client_hook_failed) without disrupting anything else. Other subscribers still run, a rejected `answerParsed` promise does not stall placement, and a throwing `boot` does not prevent other plugins from booting.
+- All subscribers receive the same event object. In dev, the event object is frozen so mutating it fails immediately instead of leaking changes to downstream subscribers.
+- Hooks are invoked as plain functions with no `this` binding.
 
 ## Folding
 
-The build reads the keys of `hooks` from the file, without running it. A hook no plugin subscribes to is removed from the runtime, with every call to it, so an app pays only for the moments its plugins listen to.
+At build time, ogygia statically reads the keys of `hooks` from your client file without executing it. Any hook with no subscribers is completely stripped from the runtime along with its call sites, so apps pay nothing for unused hooks.
 
-So write `hooks` as an object literal of plain keys inside `defineClient({ … })`. The object, or the whole argument, may sit in a module-level `const`. A spread or a computed key fails the build with [`plugin_client_hooks_unread`](/e/plugin_client_hooks_unread), and a key that isn't a runtime hook with [`plugin_client_hook_unknown`](/e/plugin_client_hook_unknown), since a misspelled hook would never be called.
+Write `hooks` as an object literal with static keys inside `defineClient({ … })` (binding the `hooks` object or the entire argument to a module-level `const` is also supported). Using spreads or computed keys fails the build with [`plugin_client_hooks_unread`](/e/plugin_client_hooks_unread), and subscribing to an unknown hook name fails with [`plugin_client_hook_unknown`](/e/plugin_client_hook_unknown) to catch typos early.
 
 ```ts title=src/client.ts
 import {
@@ -106,4 +106,4 @@ const hooks: Partial<RuntimeHooks> = {
 export default defineClient({ hooks });
 ```
 
-A plugin that places regions the build never compiled, such as another app's, also calls [`b.foreignHydrate()`](/docs/core/build#foreign-hydration), so the runtime ships what those regions need. A browser half alone doesn't.
+If your plugin injects regions that this app's build never compiled (such as fragments from another app), also call [`b.foreignHydrate()`](/docs/core/build#foreign-hydration) in your Vite plugin so the runtime bundles the features those regions need. Registering a browser half alone does not enable foreign hydration.

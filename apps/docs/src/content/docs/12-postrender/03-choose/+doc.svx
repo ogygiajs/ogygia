@@ -1,15 +1,15 @@
 ---
 title: Route policy
-summary: 'Set config.postrender on a route, in Kit''s config or a router table, to keep its pages or not, keep them even for requests with credentials, change their freshness, or keep their data requests too.'
+summary: 'Use config.postrender in SvelteKit or an @ogygia/router table to opt routes in or out, allow credentials, adjust freshness, or cache data requests.'
 related:
   - postrender/what-gets-stored
   - postrender/freshness
   - router/pages
 ---
 
-Most routes need no policy. Every route keeps pages by default, and the store already refuses a render that read something personal. You only need a policy when a route must never be kept, when it's safe to keep even for a request with credentials, when it needs a different lifetime, or when you want its data requests kept too.
+Most routes do not need an explicit policy. Every route is eligible for caching by default, and the store automatically refuses any render that reads personal data. You only need a route policy when a route must never be cached, when it is safe to cache even for requests with credentials, when it needs custom freshness settings, or when you want its client-side data requests cached too.
 
-Here's a blog post route that's kept for five minutes and served stale for thirty seconds while it refreshes:
+Here is a blog post route cached for five minutes and served stale for thirty seconds while a background refresh runs:
 
 ```ts title=src/routes/blog/[slug]/+page.server.ts
 export const config = {
@@ -20,9 +20,9 @@ export const config = {
 };
 ```
 
-## Policy keys {#keys}
+## Policy keys
 
-The policy's type is `RoutePostrender`:
+The policy uses the `RoutePostrender` type:
 
 | Key | Values | Default |
 | --- | --- | --- |
@@ -30,11 +30,11 @@ The policy's type is `RoutePostrender`:
 | `fresh` | `{ ttl?, swr?, sie? }`, in seconds | the store's `fresh` |
 | `forms` | `['document']`, plus `'data'` and `'answer'` | `['document']` |
 
-ogygia reads it from Kit's `config` export while it builds, and merges it the way Kit merges `config`: layouts first, the page's own key last. Nothing is stripped from your module, and Kit accepts any key inside `config`.
+ogygia reads `config.postrender` at build time and merges it the same way SvelteKit merges `config`: layouts first, and the page's own export last. Nothing is stripped from your module, and SvelteKit allows arbitrary keys inside `config`.
 
-## Writing the policy {#written-out}
+## Writing the policy
 
-Since the build reads the policy straight from your file, write it out in full. Booleans, numbers, strings, and objects and arrays of those all work. A variable, a function call or a spread only gets a value once the app runs, so the build stops with [`kit_config_not_literal`](/e/kit_config_not_literal) and names the part it couldn't read, such as `config.postrender.fresh.ttl`.
+Because the build extracts the policy statically from your source file, every value must be written as a literal. Booleans, numbers, strings, and plain objects or arrays of those literals all work. Variables, function calls, and spreads are only evaluated at runtime, so the build stops with [`kit_config_not_literal`](/e/kit_config_not_literal) and points to the offending path, such as `config.postrender.fresh.ttl`.
 
 ```ts title=src/routes/blog/+page.server.ts
 const TTL = 300;
@@ -43,19 +43,19 @@ const TTL = 300;
 export const config = { postrender: { fresh: { ttl: TTL } } };
 ```
 
-The build knows to read `postrender` because `@ogygia/postrender` claims the key in its own `package.json`. List `@ogygia/postrender` in your app's `dependencies`. If it only comes in through another package, the build never reads the key, every Kit page follows the store's default, and the server warns once with [`route_config_key_unclaimed`](/e/route_config_key_unclaimed).
+The build knows to inspect the `postrender` key because `@ogygia/postrender` declares it in its `package.json`. Make sure `@ogygia/postrender` is listed directly in your app's `dependencies`. If it is only pulled in transitively through another package, the build skips the key, every SvelteKit route falls back to the store default, and the server logs [`route_config_key_unclaimed`](/e/route_config_key_unclaimed) once.
 
-## Opting a route out {#opt-out}
+## Opting a route out
 
 ```ts title=src/routes/checkout/+page.server.ts
 export const config = { postrender: { keep: false } };
 ```
 
-A route with `keep: false` is never looked up and never stored. Its requests are traced `bypass` with the code `route_off`. A page whose render reads the visitor is refused anyway. So `keep: false` is for a page that reads nothing personal but still has to render on every request, like a page with a server-side counter or a page that records something as it renders.
+A route with `keep: false` is never looked up and never stored; its requests are traced as `bypass` with the code `route_off`. Since renders that read visitor-specific data are already refused automatically, `keep: false` is mainly for routes that read nothing personal yet still need to run on every request, such as a page with a server-side hit counter or a render-time side effect.
 
-## Opting routes in {#opt-in}
+## Opting routes in
 
-To keep only the routes that ask, make the store with `routes: 'opt-in'`:
+To cache only routes that explicitly opt in, create the store with `routes: 'opt-in'`:
 
 ```ts title=src/lib/server/postrender.ts
 import { postrender } from '@ogygia/postrender';
@@ -67,45 +67,45 @@ export const store = postrender({ +++routes: 'opt-in'+++ });
 export const config = { postrender: { keep: true } };
 ```
 
-A route with no policy then keeps nothing. Any policy object opts the route in, unless it says `keep: false`. Opting in only makes a route eligible. Each render still has to pass the same checks before it's kept.
+With `routes: 'opt-in'`, routes without a policy are skipped. Any `postrender` policy object opts the route in unless it sets `keep: false`. Opting in simply makes the route eligible; each render still goes through the standard safety checks before it is stored.
 
-## Requests with credentials {#with-credentials}
+## Requests with credentials
 
-A request with credentials is served stored copies but never stores one. Credentials here means an `authorization` header, or a cookie that no owner owns and that you neither listed nor marked inert. Its render might have read the session in a way core didn't see.
+Requests carrying credentials can receive already-stored copies, but they never store new ones. Credentials include an `authorization` header or any cookie that has no registered owner and is neither listed as a vary nor marked inert. The store plays it safe here because the render might have used the session in a way core could not observe.
 
-If you know a route renders the same for everyone, you can tell the store:
+If you know a route renders identically for everyone regardless of credentials, allow it explicitly:
 
 ```ts title=src/routes/pricing/+page.server.ts
 export const config = { postrender: { keep: 'with-credentials' } };
 ```
 
-The render is still watched. If it reads the session, a cookie or `locals`, that's a per-visitor read and the page is refused. `'with-credentials'` only means the request's credentials on their own don't refuse it.
+Core still tracks what the render actually reads. If it touches the session, an unlisted cookie, or `locals`, that counts as a per-visitor read and the response is still refused. `'with-credentials'` only prevents the mere presence of credentials on the request from causing a refusal.
 
-For a cookie your render never reads, such as an analytics or consent cookie, list it once in `vary.inert` instead. Then it stops counting as a credential on every route ([Inert cookies](/docs/core/request-model#inert-cookies)).
+For cookies your renders never read at all, such as analytics or consent cookies, list them once in `vary.inert` instead so they stop counting as credentials across every route ([Inert cookies](/docs/core/request-model#inert-cookies)).
 
-## Freshness per route {#fresh}
+## Freshness per route
 
-`fresh` can shorten the store's `ttl` and `sie` for a route. It can't make them longer. `swr` is a separate serving mode, so a route can set it to anything, more or less than the store's.
+A route's `fresh` config can shorten the store's `ttl` and `sie`, though it cannot extend them. Because `swr` is a separate serving mode, a route can set `swr` to any value, higher or lower than the store's default.
 
 ```ts title=src/routes/news/+page.server.ts
 export const config = { postrender: { fresh: { ttl: 60, swr: 30, sie: 0 } } };
 ```
 
-[Freshness](/docs/postrender/freshness) explains what each one does.
+See [Freshness](/docs/postrender/freshness) for how each window behaves.
 
-## Forms {#forms}
+## Forms
 
-When a visitor navigates on the client, the browser fetches the page's data (`__data.json`) or a router answer instead of its document. `forms` lists which of these are kept, each as its own resource beside the document:
+During client-side navigation, the browser fetches a page's data (`__data.json`) or a router answer instead of the full HTML document. `forms` specifies which of these representations to cache alongside the document, each as its own resource:
 
 ```ts title=src/routes/products/[id]/+page.server.ts
 export const config = { postrender: { forms: ['document', 'data'] } };
 ```
 
-Every form of a page shares the page's resource tag, so `evict({ path })` reaches all of them. [Data and answers](/docs/postrender/data-and-remote) has the details.
+All forms of a page share the page's resource tag, so calling `evict({ path })` clears every form at once. See [Data and answers](/docs/postrender/data-and-remote) for details.
 
-## Route tables {#router}
+## Route tables
 
-An [`@ogygia/router`](/docs/router/overview) table takes the same object in its `config`, at table, layout and page level, merged in that order:
+An [`@ogygia/router`](/docs/router/overview) route table accepts the same `postrender` object inside `config` at the table, layout, and page levels, merged in that order:
 
 ```ts title=src/lib/server/app.ts
 import { page, routes } from '@ogygia/router';
@@ -121,8 +121,8 @@ export const app = routes(
 );
 ```
 
-See [Set page options with config](/docs/router/pages#config).
+See [Set page options with config](/docs/router/pages#page-options) for more on router configuration.
 
-## Invalid values {#invalid}
+## Invalid values
 
-If a value isn't a policy, such as an unknown key, a negative number or a form that doesn't exist, dev throws [`postrender_route_config_invalid`](/e/postrender_route_config_invalid) with the route and what's wrong. In production it's logged once per route, and the route keeps nothing.
+If a route policy contains an invalid value, such as an unknown key, a negative number, or an unrecognized form name, dev throws [`postrender_route_config_invalid`](/e/postrender_route_config_invalid) naming the route and the error. In production, the error is logged once per route and the route is not cached.

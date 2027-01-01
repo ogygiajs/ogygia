@@ -1,5 +1,5 @@
 # Region hydration grid · async=off · kind=deferred · at=woken-answer (full)
-# 3072 cases, 360 distinct outputs; per part: kept_body 1, head_gone 2, body_hydrated 126, body_after 126, live 25, thrown 1, said 3, unhandled 1.
+# 3072 cases, 360 distinct outputs; per part: kept_body 1, head_gone 2, body_hydrated 126, body_after 126, live 49, thrown 1, said 3, unhandled 1.
 # axes: csr=off|on page=ok|error env=dev|prod html=none|live baked=no|yes wake=none|load|idle|visible|interaction|media margin=none|3px module=none|held children=none|text|island|hole placeholder=none|text
 
 ################ kept_body · 1 distinct ################
@@ -659,7 +659,7 @@ csr=* page=ok env=* html=live baked=no wake=* margin=* module=* children=island 
 csr=* page=ok env=* html=live baked=no wake=* margin=* module=* children=hole placeholder=none
 
 ════ body_hydrated 126 · 768 cases ════
-<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live="" data-og-baked=""><b>live</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live="" data-og-baked="/__ogygia__?id=held-a"><b>live</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 ──── no hashes · 768:
 csr=* page=ok env=* html=live baked=yes wake=* margin=* module=* children=* placeholder=*
 
@@ -1291,18 +1291,18 @@ csr=* page=ok env=* html=live baked=no wake=* margin=* module=* children=island 
 csr=* page=ok env=* html=live baked=no wake=* margin=* module=* children=hole placeholder=none
 
 ════ body_after 126 · 768 cases ════
-<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live="" data-og-baked=""><b>live</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
+<!--[--><!--[--><!--[5--><!--[0--><ogygia-region style="display:contents" live="" data-og-baked="/__ogygia__?id=held-a"><b>live</b></ogygia-region><!--]--><!--]--><!--]--><!--]-->
 ──── no hashes · 768:
 csr=* page=ok env=* html=live baked=yes wake=* margin=* module=* children=* placeholder=*
 
-################ live · 25 distinct ################
+################ live · 49 distinct ################
 
 ════ live 1 · 1536 cases ════
 []
 ──── no hashes · 1536:
 csr=* page=ok env=* html=none baked=* wake=* margin=* module=* children=* placeholder=*
 
-════ live 2 · 64 cases ════
+════ live 2 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1314,10 +1314,10 @@ csr=* page=ok env=* html=none baked=* wake=* margin=* module=* children=* placeh
   "url": "/__ogygia__?id=held-a"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=none margin=none module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=none margin=none module=none children=* placeholder=*
 
-════ live 3 · 64 cases ════
+════ live 3 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1329,10 +1329,10 @@ csr=* page=ok env=* html=live baked=* wake=none margin=none module=none children
   "url": "/__ogygia__?id=held-a"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=none margin=none module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=none margin=none module=held children=* placeholder=*
 
-════ live 4 · 64 cases ════
+════ live 4 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1345,10 +1345,10 @@ csr=* page=ok env=* html=live baked=* wake=none margin=none module=held children
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=none margin=3px module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=none margin=3px module=none children=* placeholder=*
 
-════ live 5 · 64 cases ════
+════ live 5 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1361,10 +1361,10 @@ csr=* page=ok env=* html=live baked=* wake=none margin=3px module=none children=
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=none margin=3px module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=none margin=3px module=held children=* placeholder=*
 
-════ live 6 · 64 cases ════
+════ live 6 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1377,10 +1377,10 @@ csr=* page=ok env=* html=live baked=* wake=none margin=3px module=held children=
   "hydrate": "load"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=load margin=none module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=load margin=none module=none children=* placeholder=*
 
-════ live 7 · 64 cases ════
+════ live 7 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1393,10 +1393,10 @@ csr=* page=ok env=* html=live baked=* wake=load margin=none module=none children
   "hydrate": "load"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=load margin=none module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=load margin=none module=held children=* placeholder=*
 
-════ live 8 · 64 cases ════
+════ live 8 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1410,10 +1410,10 @@ csr=* page=ok env=* html=live baked=* wake=load margin=none module=held children
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=load margin=3px module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=load margin=3px module=none children=* placeholder=*
 
-════ live 9 · 64 cases ════
+════ live 9 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1427,10 +1427,10 @@ csr=* page=ok env=* html=live baked=* wake=load margin=3px module=none children=
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=load margin=3px module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=load margin=3px module=held children=* placeholder=*
 
-════ live 10 · 64 cases ════
+════ live 10 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1443,10 +1443,10 @@ csr=* page=ok env=* html=live baked=* wake=load margin=3px module=held children=
   "hydrate": "idle"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=idle margin=none module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=idle margin=none module=none children=* placeholder=*
 
-════ live 11 · 64 cases ════
+════ live 11 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1459,10 +1459,10 @@ csr=* page=ok env=* html=live baked=* wake=idle margin=none module=none children
   "hydrate": "idle"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=idle margin=none module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=idle margin=none module=held children=* placeholder=*
 
-════ live 12 · 64 cases ════
+════ live 12 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1476,10 +1476,10 @@ csr=* page=ok env=* html=live baked=* wake=idle margin=none module=held children
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=idle margin=3px module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=idle margin=3px module=none children=* placeholder=*
 
-════ live 13 · 64 cases ════
+════ live 13 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1493,10 +1493,10 @@ csr=* page=ok env=* html=live baked=* wake=idle margin=3px module=none children=
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=idle margin=3px module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=idle margin=3px module=held children=* placeholder=*
 
-════ live 14 · 64 cases ════
+════ live 14 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1509,10 +1509,10 @@ csr=* page=ok env=* html=live baked=* wake=idle margin=3px module=held children=
   "hydrate": "visible"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=visible margin=none module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=visible margin=none module=none children=* placeholder=*
 
-════ live 15 · 64 cases ════
+════ live 15 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1525,10 +1525,10 @@ csr=* page=ok env=* html=live baked=* wake=visible margin=none module=none child
   "hydrate": "visible"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=visible margin=none module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=visible margin=none module=held children=* placeholder=*
 
-════ live 16 · 64 cases ════
+════ live 16 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1542,10 +1542,10 @@ csr=* page=ok env=* html=live baked=* wake=visible margin=none module=held child
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=visible margin=3px module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=visible margin=3px module=none children=* placeholder=*
 
-════ live 17 · 64 cases ════
+════ live 17 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1559,10 +1559,10 @@ csr=* page=ok env=* html=live baked=* wake=visible margin=3px module=none childr
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=visible margin=3px module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=visible margin=3px module=held children=* placeholder=*
 
-════ live 18 · 64 cases ════
+════ live 18 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1575,10 +1575,10 @@ csr=* page=ok env=* html=live baked=* wake=visible margin=3px module=held childr
   "hydrate": "interaction"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=interaction margin=none module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=interaction margin=none module=none children=* placeholder=*
 
-════ live 19 · 64 cases ════
+════ live 19 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1591,10 +1591,10 @@ csr=* page=ok env=* html=live baked=* wake=interaction margin=none module=none c
   "hydrate": "interaction"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=interaction margin=none module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=interaction margin=none module=held children=* placeholder=*
 
-════ live 20 · 64 cases ════
+════ live 20 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1608,10 +1608,10 @@ csr=* page=ok env=* html=live baked=* wake=interaction margin=none module=held c
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=interaction margin=3px module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=interaction margin=3px module=none children=* placeholder=*
 
-════ live 21 · 64 cases ════
+════ live 21 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1625,10 +1625,10 @@ csr=* page=ok env=* html=live baked=* wake=interaction margin=3px module=none ch
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=interaction margin=3px module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=interaction margin=3px module=held children=* placeholder=*
 
-════ live 22 · 64 cases ════
+════ live 22 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1641,10 +1641,10 @@ csr=* page=ok env=* html=live baked=* wake=interaction margin=3px module=held ch
   "hydrate": "(min-width: 600px)"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=media margin=none module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=media margin=none module=none children=* placeholder=*
 
-════ live 23 · 64 cases ════
+════ live 23 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1657,10 +1657,10 @@ csr=* page=ok env=* html=live baked=* wake=media margin=none module=none childre
   "hydrate": "(min-width: 600px)"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=media margin=none module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=media margin=none module=held children=* placeholder=*
 
-════ live 24 · 64 cases ════
+════ live 24 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1674,10 +1674,10 @@ csr=* page=ok env=* html=live baked=* wake=media margin=none module=held childre
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=media margin=3px module=none children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=media margin=3px module=none children=* placeholder=*
 
-════ live 25 · 64 cases ════
+════ live 25 · 32 cases ════
 [
  {
   "id": "held-a",
@@ -1691,8 +1691,568 @@ csr=* page=ok env=* html=live baked=* wake=media margin=3px module=none children
   "hydrateMargin": "3px"
  }
 ]
-──── no hashes · 64:
-csr=* page=ok env=* html=live baked=* wake=media margin=3px module=held children=* placeholder=*
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=no wake=media margin=3px module=held children=* placeholder=*
+
+════ live 26 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=none margin=none module=none children=* placeholder=*
+
+════ live 27 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=none margin=none module=held children=* placeholder=*
+
+════ live 28 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=none margin=3px module=none children=* placeholder=*
+
+════ live 29 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=none margin=3px module=held children=* placeholder=*
+
+════ live 30 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "load",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=load margin=none module=none children=* placeholder=*
+
+════ live 31 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "load",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=load margin=none module=held children=* placeholder=*
+
+════ live 32 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "load",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=load margin=3px module=none children=* placeholder=*
+
+════ live 33 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "load",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=load margin=3px module=held children=* placeholder=*
+
+════ live 34 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "idle",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=idle margin=none module=none children=* placeholder=*
+
+════ live 35 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "idle",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=idle margin=none module=held children=* placeholder=*
+
+════ live 36 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "idle",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=idle margin=3px module=none children=* placeholder=*
+
+════ live 37 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "idle",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=idle margin=3px module=held children=* placeholder=*
+
+════ live 38 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "visible",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=visible margin=none module=none children=* placeholder=*
+
+════ live 39 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "visible",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=visible margin=none module=held children=* placeholder=*
+
+════ live 40 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "visible",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=visible margin=3px module=none children=* placeholder=*
+
+════ live 41 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "visible",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=visible margin=3px module=held children=* placeholder=*
+
+════ live 42 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "interaction",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=interaction margin=none module=none children=* placeholder=*
+
+════ live 43 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "interaction",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=interaction margin=none module=held children=* placeholder=*
+
+════ live 44 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "interaction",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=interaction margin=3px module=none children=* placeholder=*
+
+════ live 45 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "interaction",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=interaction margin=3px module=held children=* placeholder=*
+
+════ live 46 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "(min-width: 600px)",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=media margin=none module=none children=* placeholder=*
+
+════ live 47 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "(min-width: 600px)",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=media margin=none module=held children=* placeholder=*
+
+════ live 48 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "(min-width: 600px)",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=media margin=3px module=none children=* placeholder=*
+
+════ live 49 · 32 cases ════
+[
+ {
+  "id": "held-a",
+  "module": "/islands/held.js",
+  "props": {
+   "h": 1
+  },
+  "html": "<b>live</b>",
+  "url": "/__ogygia__?id=held-a",
+  "hydrate": "(min-width: 600px)",
+  "hydrateMargin": "3px",
+  "served": {
+   "address": "/__ogygia__?id=held-a",
+   "order": {
+    "v": 0
+   },
+   "from": "own"
+  }
+ }
+]
+──── no hashes · 32:
+csr=* page=ok env=* html=live baked=yes wake=media margin=3px module=held children=* placeholder=*
 
 ################ thrown · 1 distinct ################
 

@@ -1,8 +1,8 @@
 ---
 title: '@ogygia/router/api'
-summary: The typed fetch client for a route table's endpoints.
+summary: API reference for the typed fetch client targeting a route table's endpoints.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. Where a description differs from the guide, the guide is right; see [Where the API page is older than this guide](/docs/router/types#api-page).
+This reference is generated directly from the package's `.d.ts` files on every build, so signatures, descriptions, and examples always stay in sync with the source. Wherever a description differs from the guide, follow the guide; see [Where the API page is older than this guide](/docs/router/types#helpers-outside-the-table-where-the-api-page-is-older-than-this-guide).
 
 > MODULE: @ogygia/router/api

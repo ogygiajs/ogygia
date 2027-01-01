@@ -1,13 +1,13 @@
 ---
 title: Timing and nesting
-summary: The schedules that decide when an island's JavaScript runs and when a server island's HTML arrives, how ogygia queues the downloads, and the one rule for regions inside regions.
+summary: How wake and fetch schedules work, how ogygia prioritizes and queues downloads, and the nesting rule that governs regions inside other regions.
 related:
   - regions/client-islands
   - regions/server-islands
   - regions/lakes
 ---
 
-Every region depends on two things: *when* it wakes, and *what happens* when it sits inside another region. This page is the reference for both. The timing is one word on the import, `wake` for an island and `fetch` for a server island:
+Every region comes down to two questions: *when* does it wake up or fetch, and *what happens* when it's nested inside another region? This page is the reference for both. Timing is controlled with a single attribute on the import: `wake` for client islands, and `fetch` for server islands:
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -26,19 +26,19 @@ Every region depends on two things: *when* it wakes, and *what happens* when it 
 
 ## Schedules
 
-`wake` and `fetch` share one set of timing words, so you learn them once. `wake` is when an island's JavaScript runs. `fetch` is when a [server island](/docs/regions/server-islands)'s HTML arrives.
+`wake` and `fetch` share the exact same set of timing values, so you only have to learn them once. `wake` controls when a client island's JavaScript runs, while `fetch` controls when a [server island](/docs/regions/server-islands) requests its HTML.
 
-| Value | When it fires | Good for |
+| Value | When it fires | Best for |
 | --- | --- | --- |
-| `load` | Once the page has painted and your `fetchpriority="high"` images have loaded (at most 2.5 s) | UI above the fold that must work at once |
-| `idle` | When the browser is idle (`requestIdleCallback`) | Widgets that can wait a moment |
-| `visible` | When it scrolls into view | Anything below the fold |
-| `interaction` | On the first click, key press or focus inside it | UI most visitors never touch |
-| a media query | When the query first matches, like `'(max-width: 600px)'`; it stays live after that | UI for small screens only, or large ones only |
+| `load` | Once the page has painted and any `fetchpriority="high"` images have loaded (capped at 2.5 s) | Above-the-fold UI that needs to work right away |
+| `idle` | When the browser is idle (`requestIdleCallback`) | Non-urgent widgets that can wait a moment |
+| `visible` | When the region scrolls into the viewport | Anything below the fold |
+| `interaction` | On the first click, keypress, or focus inside the region | UI that most visitors never touch |
+| a media query | The first time the query matches (e.g. `'(max-width: 600px)'`); stays hydrated afterward | Mobile-only or desktop-only widgets |
 
-Any other word fails the build: [`region_import_invalid`](/e/region_import_invalid) in a `.svelte` file, [`wake_strategy_unknown`](/e/wake_strategy_unknown) in a `.ts` module. `wake: 'none'` makes a [lake](/docs/regions/lakes), which never wakes, so it has no place in this table. A server island's `fetch: 'load'` doesn't wait for the paint: its request starts from the page's head. On a server island, `fetch: 'interaction'` makes an [on-demand hole](/docs/regions/server-islands#on-demand) that fetches on the first hover, focus, touch or key press inside its fallback.
+Any unrecognized value fails the build: [`region_import_invalid`](/e/region_import_invalid) in `.svelte` files, or [`wake_strategy_unknown`](/e/wake_strategy_unknown) in `.ts` modules. Note that `wake: 'none'` creates a [lake](/docs/regions/lakes), which never hydrates. For server islands, `fetch: 'load'` doesn't wait for first paint; its request kicks off immediately from `<head>`. And `fetch: 'interaction'` creates an [on-demand hole](/docs/regions/server-islands#on-demand-loading) that fetches on the first hover, focus, touch, or keypress inside its fallback.
 
-Each of the four demos below is a real island with that schedule. The media-query one wakes only on a narrow screen. The example places one region for each word.
+Each demo below is a live island on this page running its respective schedule (the media-query demo only wakes on narrow viewports):
 
 <script>
   import LoadLive from '$lib/demos/LoadLive.svelte' with { wake: 'load' };
@@ -78,27 +78,27 @@ Each of the four demos below is a real island with that schedule. The media-quer
 <Panel />
 ```
 
-## Interaction wake {#interaction}
+## Interaction wake
 
-`wake: 'interaction'` is the laziest schedule. The island ships no JavaScript until someone uses it. A press, a key or focus inside it wakes it, and the interaction that woke it isn't lost:
+`wake: 'interaction'` is the most aggressive lazy-loading option: the island ships zero JavaScript until someone actually uses it. Any click, keypress, or focus inside the region wakes it up without dropping the user's input:
 
-- *The first click counts.* ogygia holds the click while the island wakes and replays it once the island is live, so a button, a checkbox or a link fires exactly once.
-- *Typed text stays.* Characters land in the field as usual, because it's real HTML. After hydration, the value, the selection and the focus are put back, and `bind:` picks them up.
-- *Hover warms it.* When the pointer enters the island, its code starts downloading, so by the time the press lands, the wake is usually immediate.
+- **The first click still counts.** ogygia captures the click while the island hydrates and replays it once it's live, so a button, checkbox, or link fires exactly once.
+- **Typed input is preserved.** Because the input is already real HTML, keystrokes land normally. After hydration, ogygia restores the input value, cursor selection, and focus, and `bind:` syncs cleanly.
+- **Hovering pre-warms the bundle.** When a pointer enters the island, ogygia begins downloading its code in the background so the actual click feels instantaneous.
 
-Click the button below. It has no JavaScript until you do, and your first click still counts.
+Try clicking the button below. Zero JavaScript has loaded for it yet, and your very first click still registers:
 
 <div class="doc-demo-grid">
   <div class="doc-demo"><InteractionWidget/></div>
 </div>
 
-### What a replayed click can't do {#replayed-click}
+### What a replayed click can't do
 
-The replayed click isn't a trusted browser gesture (`event.isTrusted` is `false`). So browser features that need a real gesture, like `window.open`, the clipboard and fullscreen, refuse it. A component that ignores untrusted clicks (`if (!event.isTrusted) return`) ignores the replay too, so narrow such a check.
+Because a replayed click is dispatched synthetically by JavaScript, its `event.isTrusted` property is `false`. Browser APIs that require a genuine user gesture, like `window.open`, the Clipboard API, and Fullscreen, will block it. Similarly, any handler that guards on `if (!event.isTrusted) return` will ignore the replay, so tighten that check if needed.
 
-`hydratedBy()` from `ogygia` tells a component which schedule woke it. It returns `'interaction'` when a visitor's input woke the island (an `interaction` island, or a scheduled one pressed before it was live, whose click is replayed too), and the schedule otherwise. An island nested in another hydrates with its parent, so it gets the parent's schedule. It returns `null` on the server and on `csr = true` pages. Call it during setup, like `getContext`.
+Inside a component, calling `hydratedBy()` from `ogygia` tells you which schedule woke it. It returns `'interaction'` whenever user input triggered hydration (either on an `interaction` island or from an early click on another scheduled island), and the configured schedule otherwise. Nested islands hydrate with their parent and inherit the parent's schedule. It returns `null` on the server and on `csr = true` pages. Call it synchronously during setup, just like `getContext`.
 
-Use it to render a real link instead of calling `window.open`. Keep gesture-gated actions off `interaction`; counters, carts, menus, forms and editors all work fine on it.
+You can use `hydratedBy()` to fall back to a real link instead of `window.open`. In general, keep gesture-restricted actions off `interaction`; counters, carts, menus, forms, and editors all work great with it.
 
 ```svelte title=src/lib/ShareButton.svelte
 <script>
@@ -117,15 +117,15 @@ Use it to render a real link instead of calling `window.open`. Keep gesture-gate
 
 ## Early clicks
 
-The click replay isn't only for `interaction`. A `load`, `idle`, `visible` or media-query island is server HTML with no handlers until it wakes. A press on it before then wakes it at once, and the click is replayed when it's live. A Ctrl, Cmd, Shift or middle click on a link opens it the way the browser normally would.
+Click replay isn't limited to `wake: 'interaction'`. Any `load`, `idle`, `visible`, or media-query island is still plain server HTML until it finishes hydrating. Clicking it early wakes it immediately and replays the click once live. Modified link clicks (Ctrl, Cmd, Shift, or middle-click) are left alone so the browser opens them normally.
 
-While an island is starting, its click goes to the island and nothing else. ogygia holds it from the page's own click listeners too (a `document` listener that closes a menu on an outside click, click analytics), so no listener sees it twice. They hear it once, as the replay, when the island is live. So a page listener hears an early click late, and untrusted. Only a listener that runs before ogygia's hears the original press: one on `window` in the capture phase, or one on `document` in the capture phase added before ogygia started. If the island fails to wake, ogygia gives the click back to the server markup.
+While an island is waking from an early click, ogygia holds the event back from page-level listeners too (like a `document` click handler that closes dropdowns or tracks analytics) so they don't see the click twice. They receive it once as the replayed event after hydration (which means they see it slightly later and with `isTrusted === false`). Only capture-phase listeners on `window`, or capture-phase listeners registered on `document` before ogygia booted, observe the raw original click. If hydration fails, ogygia releases the click back to the static HTML.
 
-## Visible margins {#visible}
+## Visible margins
 
-`visible` uses an `IntersectionObserver`, by default with no margin: the island wakes as it enters the viewport. A margin starts it earlier, so it's ready by the time it's on screen.
+`wake: 'visible'` uses an `IntersectionObserver` with no root margin by default, waking the island right as it enters the viewport. Adding a margin starts hydration earlier so the component is already interactive before the user reaches it.
 
-Set a default for the whole app with `ogygia({ visible: { margin } })`. For one import, put `margin` in a [preset](/docs/reference/api#ogygiavite-presets). `margin` isn't allowed inline in `with { … }` ([`region_attribute_unknown`](/e/region_attribute_unknown)). A held region's schedule function can return a `margin` too.
+Configure a global default via `ogygia({ visible: { margin } })`, or override it per import inside a [preset](/docs/reference/api#ogygiavite-presets). `margin` isn't allowed inline in `with { … }` ([`region_attribute_unknown`](/e/region_attribute_unknown)). Held region schedule callbacks can also return a `margin`.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -160,16 +160,16 @@ export default defineConfig({
 
 ## Downloads
 
-The schedule decides when an island's code downloads, not only when it runs. None of this needs configuration:
+Schedules govern when island code *downloads*, not just when it executes, and ogygia handles prioritization automatically:
 
-- *No island code moves before your hero has arrived.* Every wake except `interaction` waits until the page has painted and every image or preload you marked `fetchpriority="high"` has loaded. That's your LCP image, and ogygia doesn't guess it. The visitor's first click or key ends the wait at once, and so does a 2.5 second cap. A page with no marked image waits only for the paint.
-- *Downloads are queued by who's waiting.* An island or hole on screen downloads at normal priority. One that isn't on screen yet (an `idle` island, a `visible` one a screen away, a hole's `prefetch`) and the router's page prefetch download at low priority, a few at a time, so they never crowd out what the visitor sees. Something that scrolls into view moves up the queue. A click never waits, and neither does a hole's HTML on screen.
-- *An island's whole module graph downloads at once.* The page carries each island's list of files as data. At the wake, the runtime adds a `<link rel="modulepreload">` for each file the island needs, so the browser fetches them in parallel instead of finding each import only after the last one has parsed.
-- *An island that never wakes downloads nothing.* A `visible` island fetches when it nears the viewport, an `idle` one in idle time, a media-query one when the query matches, and an `interaction` one on the first hover, focus or touch.
+- **Hero images come first.** Every schedule except `interaction` waits until the page has painted and every image or preload marked `fetchpriority="high"` has finished loading. Rather than guessing your LCP element, ogygia respects your explicit `fetchpriority="high"` hint. Any user click or keypress ends the wait immediately, and there's a 2.5-second safety cap. If no element is marked `fetchpriority="high"`, ogygia only waits for first paint.
+- **Smart download queuing.** Islands and server islands currently on screen download at normal priority. Off-screen work (`idle` islands, `visible` islands further down the page, hole `prefetch`, and SPA router prefetches) runs in a low-priority queue a few at a time so it never competes with visible content. Scrolling an element into view bumps it up the queue, and user clicks or visible holes never wait.
+- **Parallel module graphs.** Each page includes the dependency list for its islands as lightweight metadata. When an island wakes, the runtime injects `<link rel="modulepreload">` hints for its entire module graph at once so the browser downloads dependencies in parallel instead of discovering them in a waterfall.
+- **Unused islands download nothing.** A `visible` island stays completely unloaded until it nears the viewport, an `idle` island waits for idle time, a media-query island waits for its query to match, and an `interaction` island waits for hover, focus, or touch.
 
-On a `csr = true` page, Kit hydrates the islands instead of the runtime, so a `load` island keeps a `fetchpriority="low"` modulepreload hint at the end of the body.
+On `csr = true` routes where SvelteKit hydrates everything anyway, `load` islands keep a `fetchpriority="low"` modulepreload hint at the end of `<body>`.
 
-In the examples, the hero image is marked `fetchpriority="high"`, once on an `<img>` and once as a preload for a CSS background or a `<picture>`, so island downloads wait for it.
+Mark your hero image with `fetchpriority="high"` (either directly on the `<img>` or via a `<link rel="preload">` for CSS backgrounds and `<picture>` elements) so island downloads wait for it:
 
 ```svelte title=src/routes/+page.svelte
 <img
@@ -191,30 +191,28 @@ In the examples, the hero image is marked `fetchpriority="high"`, once on an `<i
 </svelte:head>
 ```
 
-## Props and styles {#props-css}
+## Props and styles
 
-*Props come after the content.* Each island's serialized props sit at the end of the body, in one `<script type="application/ogygia-props">` per distinct island, never in the middle of the content. The page seed (`page.data` for islands that read it) comes last, and only when an island on the page reads it. A `load` hole's request starts in the head instead, because it fetches content, not code. When the response has a Content Security Policy that would block that small inline script, ogygia adds its hash to the policy.
-
-*Props don't repeat what the seed carries.* When the seed ships, a prop that is also part of `page.data` (the same object, or a copy) becomes a short path into the seed instead of a second copy. The island still gets its own copy when it wakes, so changing it never reaches the seed or another island. A CMS page that hands twelve blocks their slices of one content tree ships the tree once, plus twelve paths. With [`datashake()`](/docs/datashake/overview), the seed carries only the `page.data` keys your islands read.
-
-*Each island's CSS is linked only when it renders.* On a `csr = false` page, the server links a stylesheet for each island that actually rendered, and nothing for the rest. A marked import the page never places, or the other blocks of a registry, cost no stylesheet and no download hint. Kit's own links cover the page's and layouts' styles. Kit's `inlineStyleThreshold` applies to island styles too: a sheet under the threshold ships as a `<style>` in the head instead of a blocking `<link>`, so many small island sheets cost no requests before the first paint.
+- **Props stream after the HTML.** Serialized island props are emitted at the end of `<body>` in one `<script type="application/ogygia-props">` block per distinct island, never blocking the middle of your markup. The page seed (`page.data`) comes last and is only included if an island actually reads it. By contrast, a `fetch: 'load'` server island kicks off its request from `<head>` because it's fetching visible content rather than JS. If your response has a CSP that would block that small inline script, ogygia automatically adds its hash to the policy.
+- **Props deduplicate against `page.data`.** When the page seed is present, any prop that duplicates a value already in `page.data` is encoded as a compact path pointer into the seed instead of serializing a second copy. Each island still receives its own isolated copy when it wakes, so local mutations never leak back. A CMS page passing slices of one content tree to twelve blocks ships the tree once plus twelve tiny paths. Pair this with [`datashake()`](/docs/datashake/overview) to trim the seed down to only the keys your islands read.
+- **Per-island CSS on demand.** On `csr = false` pages, the server only links stylesheets for islands that actually rendered on that page. Unrendered imports or unused blocks in a registry add zero CSS links. SvelteKit's `inlineStyleThreshold` applies to island stylesheets too, so small stylesheets inline as `<style>` tags in `<head>` rather than adding render-blocking `<link>` requests.
 
 ## Nesting
 
-To find out what a nested region does, walk up the tree: *the closest marked parent decides*.
+Whenever one region sits inside another, the rule is simple: walk up the tree, and *the closest marked parent decides*.
 
-| Nesting | What happens |
+| Nesting | Behavior |
 | --- | --- |
-| Island on the page | Gets its own JavaScript. |
-| Island inside an island | Hydrates with its parent, as one tree. Its own schedule is ignored. |
-| Lake inside an island | Stays static HTML. Its code never ships. |
-| Island inside a lake | Gets its own JavaScript again, and wakes on its own schedule. |
-| Server island inside an island | Renders inline as static HTML, like a lake. `render: 'deferred'` is ignored. An island inside it wakes alone. |
-| Island inside a server island | Gets its own JavaScript and wakes after the hole's HTML lands. |
-| Island inside a server island's fallback | A full island of the page, waking on its own, even when the fallback is kept. |
-| Server island inside a live snippet | Stays deferred: its fallback ships, and its HTML arrives on its schedule. |
+| Island on the page | Ships its own JavaScript and wakes on its schedule. |
+| Island inside an island | Hydrates together with its parent as one tree; its own schedule is ignored. |
+| Lake inside an island | Stays static server HTML and ships zero JavaScript. |
+| Island inside a lake | Gets its own JavaScript bundle again and wakes on its own schedule. |
+| Server island inside an island | Renders inline as static HTML (like a lake); `render: 'deferred'` is ignored, though any island inside it wakes independently. |
+| Island inside a server island | Ships its own JavaScript and wakes after the hole's HTML lands. |
+| Island inside a server island's fallback | Acts as a full island on the page and wakes independently, even when the fallback is kept. |
+| Server island inside a live snippet | Stays deferred, shipping its fallback first and fetching its HTML on schedule. |
 
-Dev warns when it ignores a schedule ([`nested_island_with_parent`](/e/nested_island_with_parent)) or renders a server island inline ([`nested_server_island_inline`](/e/nested_server_island_inline)). To give a nested island its own schedule, put a lake between it and its parent.
+In development, ogygia warns whenever a nested schedule is ignored ([`nested_island_with_parent`](/e/nested_island_with_parent)) or a server island is flattened inline ([`nested_server_island_inline`](/e/nested_server_island_inline)). If you want an inner island to keep its own independent schedule inside an outer island, separate them with a lake:
 
 ```txt
 page → island → lake → island → …
@@ -222,8 +220,8 @@ page → island → lake → island → …
 
 ## Do and don't
 
-- *Do* use `visible` for islands below the fold.
-- *Do* use `idle` for UI people don't touch right away, and `interaction` for UI most never touch.
-- *Do* mark your hero image `fetchpriority="high"`.
-- *Don't* use `interaction` for a button that opens a window or copies to the clipboard.
-- *Don't* try to make a `render: 'deferred'` region interactive with `wake`. Nest a `wake` island inside it.
+- **Do** use `visible` for islands below the fold.
+- **Do** use `idle` for widgets visitors don't need immediately, and `interaction` for UI most visitors never touch.
+- **Do** add `fetchpriority="high"` to your hero image so island downloads don't compete with LCP.
+- **Don't** put `wake: 'interaction'` on controls that call gesture-restricted APIs like `window.open` or the clipboard.
+- **Don't** combine `render: 'deferred'` with `wake` to make a server island interactive; nest a `wake` client island inside it instead.
