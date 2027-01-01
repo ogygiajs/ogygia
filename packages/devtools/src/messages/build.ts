@@ -26,7 +26,9 @@ export const DEVTOOLS_BUILD_WARNINGS = {
 			dock left on by accident is seen before it ships.
 
 			To keep it out of production, list \`devtools()\` only when
-			\`mode !== 'production'\`.
+			\`mode !== 'production'\`. To keep the profiler in a production build, behind its secret
+			and your own access control, turn off only the dock: \`devtools({ dock: mode !==
+			'production', profiler: { secret } })\`.
 		`
 	},
 	devtools_module_map_left_out: {

@@ -56,6 +56,27 @@ test.describe("Kit 2's $env/dynamic/public in a region on a csr=false page (#221
 		await expect_region_reads_env(page, '/env-dynamic-public', PUBLIC_OG_REGION);
 	});
 
+	test("built: an island in a server island's answer, and one a hover preloaded, read the served value, with no warning", async ({
+		page
+	}) => {
+		const said: string[] = [];
+		const errors: string[] = [];
+		page.on('pageerror', (e) => errors.push(String(e)));
+		page.on('console', (m) => said.push(m.text()));
+		await page.goto('/env-dynamic-public-later');
+		await expect(page.locator('[data-env-read="hole"]')).toHaveText(`read: ${PUBLIC_OG_REGION}`, {
+			timeout: 20_000
+		});
+		await page.hover('[data-to-env-load]');
+		await page.waitForTimeout(500);
+		await page.click('[data-to-env-load]');
+		await expect(page.locator('[data-env-read="load"]')).toHaveText(`read: ${PUBLIC_OG_REGION}`, {
+			timeout: 20_000
+		});
+		expect(errors).toEqual([]);
+		expect(said.filter((t) => t.includes('kit_env_'))).toEqual([]);
+	});
+
 	test.describe('dev, with the variable set', () => {
 		const base = dev_server(port(3093), { PUBLIC_OG_REGION });
 

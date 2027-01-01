@@ -109,8 +109,12 @@ const warm_island_module = (entry: string, base?: string) =>
 	nav_link()[L_WARM_ISLAND_MODULE](entry, base);
 const runs_entry = (attrs: import('./region-attrs.ts').RegionAttrs) =>
 	nav_link()[L_RUNS_ENTRY](attrs);
-const note_entry_location = (entry: string, src: string | null, base?: string) =>
-	nav_link()[L_NOTE_ENTRY_LOCATION](entry, src, base);
+const note_entry_location = (
+	entry: string,
+	src: string | null,
+	base?: string,
+	needs?: string | null
+) => nav_link()[L_NOTE_ENTRY_LOCATION](entry, src, base, needs);
 const register_island_graph = (text: string, base: string) =>
 	nav_link()[L_REGISTER_ISLAND_GRAPH](text, base);
 const yield_task = () => nav_link()[L_YIELD_TASK]();
@@ -417,6 +421,8 @@ export function apply_late_templates(root: ParentNode): void {
 				install_head_style(sheet);
 			}
 			slot.replaceChildren(content);
+		} else if (import.meta.env.DEV) {
+			warn('late_slot_missing', { slot: id });
 		}
 		tpl.remove();
 	}
@@ -581,7 +587,7 @@ function warm_modules(href: string, html: string) {
 	for (const t of tags(html, 'ogygia-region')) {
 		const entry = t.attrs.get('entry');
 		if (!entry || !runs_entry({ getAttribute: (name) => t.attrs.get(name) ?? null })) continue;
-		note_entry_location(entry, t.attrs.get('src') ?? null, href);
+		note_entry_location(entry, t.attrs.get('src') ?? null, href, t.attrs.get('needs') ?? null);
 		warm_island_module(entry, href);
 	}
 }

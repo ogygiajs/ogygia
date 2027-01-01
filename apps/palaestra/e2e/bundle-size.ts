@@ -96,6 +96,15 @@ const hooks_gen = existsSync(HOOKS_GEN)
 		)) as typeof import('../../../packages/compiler/dist/link/hooks.js'))
 	: null;
 
+// The generator of the browser's Kit env reader (a checkout whose runtime reads no env.js has none)
+const KIT_PATCHES = join(CORE, '../compiler/dist/kit-patches.js');
+const kit_patches = existsSync(KIT_PATCHES)
+	? ((await import(pathToFileURL(KIT_PATCHES).href)) as {
+			kit_env_reader_module?: (file: string, build: string, env_url: string) => string;
+			kit_env_path?: (base: string, app_dir: string) => string;
+		})
+	: null;
+
 const RUNTIME_DIR = join(CORE, 'dist/runtime');
 const CORE_VERSION = (
 	JSON.parse(readFileSync(join(CORE, 'package.json'), 'utf8')) as { version: string }
@@ -294,7 +303,15 @@ function boot_realm(marks: RuntimeMarks, realms: readonly ClientRealmFile[]): Pl
 		'ogygia:boot/hooks': hooks,
 		'ogygia:boot/hook-bits': bits,
 		// (a checkout whose element calls its features' modules directly)
-		'ogygia:boot/feature-code': () => generateFeatureCodeSource?.(marks, RUNTIME_DIR) ?? ''
+		'ogygia:boot/feature-code': () => generateFeatureCodeSource?.(marks, RUNTIME_DIR) ?? '',
+		// (a checkout whose runtime loads an app's env.js: the reader, as the plugin serves a Kit
+		// app's at the default base and app dir)
+		'ogygia:boot/kit-env': () =>
+			kit_patches?.kit_env_reader_module?.(
+				join(RUNTIME_DIR, 'kit-env.js'),
+				'',
+				kit_patches.kit_env_path?.('', '_app') ?? ''
+			) ?? ''
 	};
 	const served = typeof generateRuntimeFlagsSource === 'function';
 	return {

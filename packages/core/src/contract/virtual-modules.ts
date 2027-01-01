@@ -254,10 +254,18 @@ export interface KitEnvModule {
 	kit_env_build(): string;
 }
 
+/** `ogygia:server/kit-env-url`: where this app's Kit serves its public env module
+ *  (`<base>/<app dir>/env.js`), `null` where ogygia reads no env from this Kit. */
+export interface KitEnvUrlModule {
+	kit_env_url(): string | null;
+}
+
 /** `ogygia:boot/kit-env`: the browser's reader of that env (runtime/kit-env.ts), bound to this
- *  build's identity (`kit_env_build`), which Kit's patched `$app/env/public` imports. */
+ *  build's identity (`kit_env_build`), which Kit's patched `$app/env/public` imports and hands its
+ *  own URL (`at`: the app the module belongs to); and where this app's Kit serves `env.js`. */
 export interface KitEnvReaderModule {
-	kit_env(): Record<string, unknown>;
+	kit_env(at: string): Record<string, unknown>;
+	kit_env_url: string;
 }
 
 /** A module that only runs (it exports nothing). */
@@ -351,6 +359,7 @@ export interface VirtualModules {
 	'ogygia:server/secret': SecretModule;
 	'ogygia:server/kit-wire': KitWireModule;
 	'ogygia:server/kit-env': KitEnvModule;
+	'ogygia:server/kit-env-url': KitEnvUrlModule;
 	'ogygia:server/rate-limit': RateLimitModule;
 	'ogygia:server/server-plugins': ServerPluginsModule;
 	'ogygia:server/profiler-maps': ProfilerMapsModule;

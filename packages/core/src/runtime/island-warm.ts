@@ -16,6 +16,7 @@ import { import_file } from './import-again.ts';
 import { code_url, type CodeUrl } from './code-origins.ts';
 import { island_module_url } from './region-endpoint-url.ts';
 import { preload_island_graph } from './island-graph-preload.ts';
+import { needs_met } from './region-needs.ts';
 
 type Warm = { key: string; entry: string; base: string | undefined; url: CodeUrl };
 let warm_flights: Flights<Warm, unknown, Pick<Warm, 'key'>> | undefined;
@@ -42,6 +43,7 @@ const make_warms = () =>
 					preload_island_graph(entry, base, fetch_priority_of(slot.cls()));
 					flight.onRaise((p) => preload_island_graph(entry, base, fetch_priority_of(class_at(p))));
 				}
+				await needs_met(entry, base);
 				return await import_file(url);
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a warm that failed is not kept (STALE); the island's own load asks again and says its failure
 			} catch {

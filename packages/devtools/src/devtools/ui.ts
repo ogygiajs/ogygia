@@ -223,7 +223,8 @@ function apply_url_switch(): void {
 		const url = new URL(location.href);
 		const want = switch_in_url(url);
 		if (want === null) return;
-		write_switch(want);
+		if (want) write_switch(true);
+		else devtools_off();
 		history.replaceState(history.state, '', without_switch(url).href);
 		// oxlint-disable-next-line ogygia/no-silent-failures -- no URL or history (an embedded frame): the cookie alone
 	} catch {}

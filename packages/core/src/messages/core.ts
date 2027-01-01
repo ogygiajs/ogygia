@@ -14,10 +14,13 @@ import { prose } from '../contract/prose.ts';
 import { OG_BLANK, OG_PREFIX, OGYGIA_KEEP, OGYGIA_PREFIX } from '../wire-markup.ts';
 
 const BUG = 'An ogygia bug: please report it with the page that shows it.';
-const KIT_ENV_MISSING_WHY: Readonly<Record<'absent' | 'unreadable' | 'other-build', string>> = {
+const KIT_ENV_MISSING_WHY: Readonly<
+	Record<'absent' | 'unreadable' | 'other-build' | 'unfetched', string>
+> = {
 	absent: 'carries no public env from the server',
 	unreadable: 'carries a public env that does not read back',
-	'other-build': "carries another app's public env"
+	'other-build': "carries another app's public env",
+	unfetched: "could not load its app's env.js"
 };
 const PROMISE_UNRESOLVED: ReadonlyMap<string, string> = new Map([
 	['stream', 'a streamed page.data promise never got its value: the page loaded without it.'],
@@ -1001,6 +1004,18 @@ export const WARNINGS = {
 			leaks into \`page.data\`). Copy the value into the island's own \`$state\` and change that.
 		`
 	},
+	late_slot_missing: {
+		text: (a: { slot: string }): string => prose`
+			a streamed late chunk for slot "${a.slot}" came after its slot left the page; it was dropped.
+		`,
+		details: (): string => prose`
+			Dev only. A streamed page sends a late region's content after the page, as a chunk for its
+			slot. The slot was gone when the chunk came: the part of the page that held it was replaced
+			(its error card, or the page's next part), so the chunk had nowhere to go. The server
+			cancels a late region whose slot it replaced, so this points at a page that replaced the slot
+			some other way.
+		`
+	},
 	island_on_kit_page: {
 		text: (a: { entry: string }): string => prose`
 			island "${a.entry}" is on a csr=true page; Kit hydrates it, so the island directive is
@@ -1234,9 +1249,11 @@ export const WARNINGS = {
 		`,
 		details: (): string => prose`
 			On a \`csr = false\` page Kit's client never starts, so it never hands its public env to
-			\`$app/env/public\`. The server writes that env into the page instead, for every region
-			whose code imports the module, and the module reads it from there, as the module first
-			runs. Known cases where it finds none of its own: an island inside a region the server
+			\`$app/env/public\`. Before it runs a region whose code imports the module (the region says
+			so: \`needs="env"\`), the runtime loads the env module Kit serves, \`<base>/<app dir>/env.js\`,
+			from the region's own app, and the module reads it as it first runs. When that load fails
+			(\`unfetched\`: the network, or a server that does not answer it), the module reads an empty
+			env. Until every page reads it that way, the server also writes the env into the page. Known cases where it finds none of its own: an island inside a region the server
 			renders later (a \`defer\` hole) or a remote call's answer, an island a router prefetch
 			warms before its page is open (both #2219, https://github.com/ogygiajs/ogygia/issues/2219),
 			and a federated peer's island on the host's page, which reads an empty env rather than

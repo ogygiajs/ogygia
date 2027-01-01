@@ -42,3 +42,5 @@ export const document_tail: typeof Server.document_tail = none;
 export const island_graph_script: typeof Server.island_graph_script = blank;
 export const modulepreload_tag: typeof Server.modulepreload_tag = blank;
 export const say_unbuilt: typeof Server.say_unbuilt = () => {};
+export const region_needs: typeof Server.region_needs = () => undefined;
+export const env_preload_href: typeof Server.env_preload_href = none;

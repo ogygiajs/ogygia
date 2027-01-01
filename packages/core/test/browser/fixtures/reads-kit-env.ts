@@ -4,4 +4,4 @@
 import { kit_env } from '../../../src/runtime/kit-env.ts';
 import { FIXTURE_BUILD } from '../../_stubs/server.kit-env.ts';
 
-export const env = kit_env(FIXTURE_BUILD);
+export const env = kit_env(FIXTURE_BUILD, import.meta.url);

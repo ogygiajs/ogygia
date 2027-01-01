@@ -112,7 +112,7 @@ The *Hub* tab lists live objects shared across multiple islands. Whenever a wire
 
 Each row represents one shared object: its name (class or export name, or a short ID), its kind (`wire`, `store`, `derived` for a derived store's recipe, `snippet`, `region`, or `fn`), its scope, *held by* (how many times islands resolved it), and *reunited* (how many of those lookups reused the existing instance instead of creating a new one). Shared objects are sorted to the top with a summary count. The *dispose* section shows what an in-app navigation tore down, grouped by scope and object count.
 
-When a page shares nothing through the hub, the tab says "no hub activity on this page". The hint beneath it currently references two routes from ogygia's internal test app that won't exist in your own app ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
+When a page shares nothing through the hub, the tab says "no hub activity on this page".
 
 ## Nav
 

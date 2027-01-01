@@ -1,7 +1,7 @@
 import { untrack } from 'svelte';
 import { BROWSER } from 'esm-env';
 import { building } from '$app/env';
-import { island_graph_script, mint_server_region } from '#region-server';
+import { island_graph_script, mint_server_region, region_needs } from '#region-server';
 import { kit_page_version } from '../server/kit-context.ts';
 import { hole_copy_of } from '../contract/hash.ts';
 import { kit_asset } from '../kit-paths.ts';
@@ -92,6 +92,11 @@ export class HoleFacts {
 		return this.#rp.settings.when || 'load';
 	}
 
+	/** What the module that wakes the hole's HTML needs before it runs (the hole's `needs`). */
+	get needs(): string | undefined {
+		return this.wake && this.module && !this.#rp.plan.csr ? region_needs(this.module) : undefined;
+	}
+
 	/** The hole's wake, when it has a module that wakes. */
 	get wake(): string | undefined {
 		return this.#rp.settings.mode === 'server' ? this.#rp.settings.wake : undefined;
@@ -140,7 +145,7 @@ export class HoleFacts {
 		const a = (name: string, v: unknown) =>
 			v == null || v === '' ? '' : ` ${name}="${escape_attr(String(v))}"`;
 		const s = this.#rp.settings;
-		return ` entry="${escape_attr(this.entry_url)}" render="defer"${a('stitch', s.stitch ?? '')}${a('prefetch', s.prefetch ?? '')}${a('when', this.when)}${a('wake', this.wake)}${a('margin', s.margin)}${a('hydrate-margin', this.wake_margin)} endpoint="${escape_attr(this.endpoint)}"${a(OG_HOLE, this.identity)}${a('src', this.src)}`;
+		return ` entry="${escape_attr(this.entry_url)}" render="defer"${a('stitch', s.stitch ?? '')}${a('prefetch', s.prefetch ?? '')}${a('when', this.when)}${a('wake', this.wake)}${a('margin', s.margin)}${a('hydrate-margin', this.wake_margin)} endpoint="${escape_attr(this.endpoint)}"${a(OG_HOLE, this.identity)}${a('src', this.src)}${a('needs', this.needs)}`;
 	};
 
 	/** Tells devtools this hole rendered on the server. */

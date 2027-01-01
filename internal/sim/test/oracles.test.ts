@@ -1,6 +1,5 @@
 // The oracles on the palaestra build: a page at rest keeps ogygia's rules, has no errors, and
 // equals a fresh hard load of its URL. (Skipped without `OGYGIA_RULES=1 vite build` there.)
-import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -239,6 +238,27 @@ describe('normalize', () => {
 		expect(page('<style data-og-stand-ins>:where(og-as){display:inline}</style>')).toBe(page(''));
 	});
 
+	it('reads a region sheet linked to its built file as the same sheet inlined: a router or hole answer links it, a full load inlines it (#3324)', async () => {
+		const { Window } = await import('happy-dom');
+		const page = (head: string) => {
+			const w = new Window({ url: 'https://app.test/p' });
+			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
+			return normalize(w.document as unknown as Document);
+		};
+		const inlined = (href: string, css = 'b{color:red}') =>
+			`<style data-ogygia-region-css="${href}" data-og-owner="o1">${css}</style>`;
+		const linked = (href: string) =>
+			`<link data-og-owner="o1" data-ogygia-region-css="" href="${href}" rel="stylesheet">`;
+		const A = '/_app/immutable/assets/og-region.A.css';
+		expect(page(linked(A))).toBe(page(inlined(A)));
+		expect(page(linked(`https://app.test${A}`))).toBe(page(inlined(A)));
+		// another file, or another owner: still told apart
+		expect(page(linked('/_app/immutable/assets/og-region.B.css'))).not.toBe(page(inlined(A)));
+		expect(page(linked(A).replace('o1', 'o2'))).not.toBe(page(inlined(A)));
+		// a sheet twice is not the sheet once
+		expect(page(linked(A) + inlined(A))).not.toBe(page(inlined(A)));
+	});
+
 	it('tells a head with a shadow sheet twice from one with it once, and a sheet of other text from its own (#2581)', async () => {
 		const { Window } = await import('happy-dom');
 		const page = (head: string) => {
@@ -264,7 +284,7 @@ describe('normalize', () => {
 			w.document.write(`<html><head><title>t</title>${head}</head><body><p>hi</p></body></html>`);
 			return normalize(w.document as unknown as Document);
 		};
-		type Ex = { from: string; url: string; render_cut?: string; fired?: string[] };
+		type Ex = { from: string; for?: string; url: string; render_cut?: string; fired?: string[] };
 		const world = (...exchanges: Ex[]) =>
 			({
 				network: {
@@ -342,6 +362,26 @@ describe('normalize', () => {
 			const before = world(load('shown'), hole('fresh', CANCELLED), load('fresh'));
 			expect(cut_sheets_out(before, url, sides, one, none)).toEqual([one, none]);
 			expect(cut_sheets_out(before, url, sides, owned, one)).toEqual([owned, one]);
+		});
+
+		it('counts a region answer a server fetched itself for the page, its hop cut short (#2712)', async () => {
+			const [none, one] = [await page(''), await page(sheet)];
+			const sides = ['shown', 'fresh'] as const;
+			// (a peer's region answer the server asked while rendering the fresh load: the peer's cut
+			// is recorded on the server's hop, which names the document it was for)
+			const hop = world(
+				load('shown'),
+				load('fresh'),
+				hole('server-0', { for: 'fresh', ...CANCELLED })
+			);
+			expect(cut_sheets_out(hop, url, sides, one, none)).toEqual([none, none]);
+			// a hop for another document: compared
+			const other = world(
+				load('shown'),
+				load('fresh'),
+				hole('server-0', { for: 'elsewhere', ...CANCELLED })
+			);
+			expect(cut_sheets_out(other, url, sides, one, none)).toEqual([one, none]);
 		});
 
 		it('known limit: a page the router shows again from its cache arrives at its last fetch, so a region answer cut for a page shown between counts for it', async () => {
@@ -1835,19 +1875,16 @@ describe.skipIf(!built)('oracles on the palaestra build', () => {
 	});
 });
 
-describe.skipIf(!built)('a warning a filed bug says', () => {
-	it("is the bug's, not waste: /data's derived_inert is upstream (#1079)", async () => {
-		// (a remote query in {#await} in a boundary, beside another async boundary, warns on a plain
-		// load with no ogygia at all; waste-b320c6)
+describe.skipIf(!built)('a remote query awaited in a boundary', () => {
+	it("warns nothing on /data's plain load, and wastes nothing (#1079, fixed in Svelte 5.58.1)", async () => {
+		// (a remote query in {#await} in a boundary, beside another async boundary: Svelte 5.57 warned
+		// derived_inert on a plain load with no ogygia at all; waste-b320c6)
 		const world = await World.make({ seed: 2, builds: [{ id: 'v1', output: OUTPUT }] });
 		try {
 			const tab = world.tab(world.visitor('alice'));
 			await world.go(tab, 'goto', '/data');
 			await world.quiesce();
-			expect(waste(world, tab)).toEqual({
-				oracle: 'known',
-				detail: `https://app.test/data: #1079 (Svelte's async mode reads a remote query's derived after its effect ended)`
-			});
+			expect(waste(world, tab)).toBeNull();
 		} finally {
 			await world.end();
 		}
@@ -1862,21 +1899,6 @@ describe('what a filed bug says', () => {
 		]);
 		expect(said.known.map((k) => k.issue)).toEqual([1158]);
 		expect(said.left).toEqual(['unhandled: TypeError: something else']);
-	});
-});
-
-describe('what #1046 says', () => {
-	it('is its Bad Request, unhandled or as the region it took down says it (seeds 1000046536, 1000047437, 1000054903: the region now goes down with a code, so the line names region_rerender_failed, #2392)', () => {
-		const region = dedent`
-			error: OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=%2F_app%2Fogygia%2Fog-region.43a7cb1e808b.js
-			OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=%2F_app%2Fogygia%2Fog-region.43a7cb1e808b.js
-			    at new r (https://app.test/_app/immutable/chunks/J-0T-mAp.js:1:190) {"message":"Bad Request"}
-		`;
-		const other =
-			'error: OgygiaError: [ogygia] https://ogygiajs.dev/e/region_rerender_failed?entry=x\n    at y {"message":"Internal Error"}';
-		const said = known_said(['unhandled: {"message":"Bad Request"}', region, other]);
-		expect(said.known.map((k) => k.issue)).toEqual([1046]);
-		expect(said.left).toEqual([other]);
 	});
 });
 

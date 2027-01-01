@@ -63,6 +63,8 @@ import { ABSOLUTE_URL_SCHEME } from './region-endpoint-url.ts';
 import { is_warmed_module, warm_island_module } from './island-warm.ts';
 import { register_island_graph } from './island-graph-preload.ts';
 import { note_entry_location } from './entry-locations.ts';
+import { NEED_ENV, provide_need } from './region-needs.ts';
+import { import_again } from './import-again.ts';
 import {
 	is_deferred,
 	ours_on_kit_document,
@@ -102,6 +104,11 @@ import { OgygiaError, warn } from '../messages/core.ts';
 import { wire_codec } from './wire-on-use.ts';
 import { srcset_candidates } from '../srcset.ts';
 import { VIEW_LINK, type ViewLink } from './view-id.ts';
+
+provide_need(
+	NEED_ENV,
+	import_again(() => import('./env-need.ts'))
+);
 
 type Lakes = typeof import('./lakes.ts');
 type Forms = typeof import('./form-continuity.ts');

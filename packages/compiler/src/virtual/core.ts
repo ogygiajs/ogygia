@@ -7,7 +7,12 @@ import {
 	kit_major as kit_major_of,
 	rootLayoutCsrTrue
 } from '../kit.ts';
-import { kit_env_reader_module, kit_public_env_module } from '../kit-patches.ts';
+import {
+	kit_env_path,
+	kit_env_reader_module,
+	kit_env_url_module,
+	kit_public_env_module
+} from '../kit-patches.ts';
 import {
 	generateFeatureCodeSource,
 	generateHydrateFeaturesSource,
@@ -60,6 +65,7 @@ import {
 	type KitTransportModule,
 	type KitWireModule,
 	type KitEnvModule,
+	type KitEnvUrlModule,
 	type KitEnvReaderModule,
 	type RegionDepsModule,
 	type RouteConfigModule,
@@ -506,6 +512,16 @@ export const kit_env: Family<KitEnvModule> = virtual.family({
 	}
 });
 
+/** KIT-PUBLIC-ENV: where this app's Kit serves its public env (`env.js`), which a region that reads
+ *  it says it needs (server/region-needs.ts); `null` with no Kit. */
+export const kit_env_url: Family<KitEnvUrlModule> = virtual.family({
+	realm: 'server',
+	id: 'kit-env-url',
+	exports: { kit_env_url: 'kit_env_url' },
+	load: ({ ctx }: CoreApp, { ssr }) =>
+		kit_env_url_module(ssr ? kit_major_of(ctx.kit) : null, kit_env_path(ctx.base, ctx.app_dir))
+});
+
 /** KIT-PUBLIC-ENV, the browser's half: the reader Kit's patched `$app/env/public` imports. */
 export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 	realm: 'boot',
@@ -515,7 +531,11 @@ export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 		const rt = ctx.is_build ? null : dev_runtime_of(ctx.runtime_dir);
 		const file = posix(`${rt?.dir ?? ctx.runtime_dir}/kit-env${rt?.ts ? '.ts' : '.js'}`);
 		const major = kit_major_of(ctx.kit);
-		return kit_env_reader_module(file, major === null ? '' : app.kit_env_build());
+		return kit_env_reader_module(
+			file,
+			major === null ? '' : app.kit_env_build(),
+			kit_env_path(ctx.base, ctx.app_dir)
+		);
 	}
 });
 
@@ -822,6 +842,7 @@ export const CORE_VIRTUALS: readonly Entry<CoreApp>[] = [
 	region_endpoint,
 	kit_wire,
 	kit_env,
+	kit_env_url,
 	kit_env_reader,
 	rate_limit,
 	server_plugins,
