@@ -71,7 +71,7 @@ The lightweight request log runs quietly in the background even before anyone lo
 
 The profiler reads its secret from the `secret` plugin option or from `OGYGIA_PROFILER_SECRET` when it initializes on the first request (or first `/__profiler` visit with `onDemand`). The secret must be at least 16 bytes long. Behavior at `/__profiler` depends on what it finds:
 
-- *No secret:* Returns a plain-text `404` ("ogygia profiler is installed but disabled"). (The error text currently mentions `ogygia({ profiler: { secret } })`, though the real option is `devtools({ profiler: { secret } })`, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
+- *No secret:* Returns a plain-text `404` ("ogygia profiler is installed but disabled") that says to set `OGYGIA_PROFILER_SECRET` or `devtools({ profiler: { secret } })`.
 - *Secret shorter than 16 bytes:* Logs [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) on load, blocks all logins, `x-profiler-key`, and `x-profile` requests, and passes `/__profiler` through to your app (which typically renders your app's own 404 page, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)). If the profiler appears missing, send one request and check your server logs.
 - *16 bytes or more:* Displays the login page.
 
