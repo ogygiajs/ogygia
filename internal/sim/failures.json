@@ -5363,6 +5363,12 @@
 			"name": "an edit under a nested barrel during its build leaves the outer map served once, not kept"
 		},
 		{
+			"site": "packages/compiler/src/exports/index.ts > Walk > build_of > abort:0",
+			"reason": "a ring's root dropped by an edit keeps none of the ring's maps; proved: the aborted check removed turns the test red",
+			"test": "packages/compiler/test/exports-index.test.ts",
+			"name": "an edit to a ring member while the ring is still being built keeps none of its maps"
+		},
+		{
 			"site": "packages/compiler/src/fouc-css.ts > compileFoucScopedCss > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/compiler/test/fouc-scope-leak.test.ts",

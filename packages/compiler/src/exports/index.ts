@@ -63,16 +63,6 @@ const BACKSLASH_G = /\\/g;
 
 const slashed = (id: string): string => id.replace(BACKSLASH_G, '/');
 
-// @why a map built inside a ring lacks the names the ring's root holds, so it is reused within its own walk only, never kept for a later one (test: test/exports-index.test.ts › a ring of barrel diamonds builds in time linear in its files and edges, with every name)
-function same_stack_answers(map: ExportMap, stack: ReadonlySet<string>): boolean {
-	let hits = 0;
-	for (const id of stack) {
-		if (map.cycles.has(id)) hits++;
-		else if (map.deps.has(id)) return false;
-	}
-	return hits === map.cycles.size;
-}
-
 interface FileChangeListener {
 	changed(id: string, change: Change): void;
 }
@@ -170,15 +160,32 @@ export class ExportIndex<Caller = void> implements FileChangeListener {
 	}
 }
 
-interface Path<Caller> {
-	stack: ReadonlySet<string>;
-	caller: Caller;
-	ring: Map<string, ExportMap>;
+interface Member {
+	map: ExportMap;
+	explicit: Set<string>;
+	stars: Set<string>;
 }
+
+interface Rings {
+	next: number;
+	index: Map<string, number>;
+	low: Map<string, number>;
+	stack: string[];
+	on: Set<string>;
+	members: Map<string, Member>;
+	broken: boolean;
+}
+
+interface Path<Caller> {
+	caller: Caller;
+	rings: Rings;
+}
+
+const PENDING = Symbol('pending');
 
 type BuildAsk<Caller> = {
 	id: string;
-	build: { shape: ModuleShape; path: Path<Caller> } | null;
+	build: { shape: ModuleShape; path: Path<Caller> } | { settled: ExportMap } | null;
 };
 
 class Walk<Caller> {
@@ -191,8 +198,11 @@ class Walk<Caller> {
 			build:
 				'what the ask that starts the flight found of the file: a barrel is built once, as that caller resolves'
 		},
-		run: async ({ id, build }): Promise<ExportMap | null> =>
-			build === null ? null : this.#build_of(id, build.shape, build.path),
+		run: async ({ id, build }, signal): Promise<ExportMap | null> => {
+			if (build === null) return null;
+			if ('settled' in build) return build.settled;
+			return this.#build_of(id, build.shape, build.path, signal);
+		},
 		keep: (map) => (map !== null && (map.provisional || map.cycles.size > 0) ? 0 : Infinity)
 	});
 	#building = new Map<string, ExportMap>();
@@ -243,14 +253,28 @@ class Walk<Caller> {
 		if (this.#barrels.peek({ id }) !== undefined) return { id, build: null };
 		const shape = this.#index.shapes.get(id);
 		if (!shape || (!shape.pure && !this.#policy.forced(id, spec))) return { id, build: null };
-		return { id, build: { shape, path: { stack: new Set(), caller, ring: new Map() } } };
+		const rings: Rings = {
+			next: 0,
+			index: new Map(),
+			low: new Map(),
+			stack: [],
+			on: new Set(),
+			members: new Map(),
+			broken: false
+		};
+		return { id, build: { shape, path: { caller, rings } } };
 	}
 
 	#resolve(spec: string, importer: string, path: Path<Caller>): Promise<string | null> {
 		return this.#index.resolve(spec, importer, path.caller);
 	}
 
-	async #build_of(id: string, shape: ModuleShape, path: Path<Caller>): Promise<ExportMap> {
+	async #build_of(
+		id: string,
+		shape: ModuleShape,
+		path: Path<Caller>,
+		signal: AbortSignal
+	): Promise<ExportMap> {
 		const map: ExportMap = {
 			id,
 			entries: new Map(),
@@ -261,23 +285,46 @@ class Walk<Caller> {
 			provisional: false,
 			cycles: new Set()
 		};
+		const rings = path.rings;
+		const index = rings.next++;
+		rings.index.set(id, index);
+		rings.low.set(id, index);
+		rings.stack.push(id);
+		rings.on.add(id);
+		const member: Member = { map, explicit: new Set(), stars: new Set() };
+		rings.members.set(id, member);
 		this.#building.set(id, map);
 		try {
-			return await this.#build(map, shape, path);
+			await this.#build(member, shape, path);
 		} finally {
 			if (this.#building.get(id) === map) this.#building.delete(id);
 		}
+		if (rings.low.get(id)! < index) return map;
+		const at = rings.stack.lastIndexOf(id);
+		const ids = at < 0 ? [id] : rings.stack.splice(at);
+		for (const m of ids) rings.on.delete(m);
+		if (ids.length === 1) {
+			if (rings.broken) map.provisional = true;
+			return map;
+		}
+		const ring: Member[] = [];
+		for (const m of ids) {
+			const got = rings.members.get(m);
+			if (got) ring.push(got);
+		}
+		const maps = resolve_ring(ring, rings.broken);
+		if (!rings.broken && !signal.aborted)
+			for (const m of maps)
+				if (m.id !== id && !m.provisional && this.#barrels.peek({ id: m.id }) === undefined)
+					await this.#barrels.get({ id: m.id, build: { settled: m } });
+		return maps.find((m) => m.id === id) ?? map;
 	}
 
-	async #build(map: ExportMap, shape: ModuleShape, outer: Path<Caller>): Promise<ExportMap> {
+	async #build(member: Member, shape: ModuleShape, path: Path<Caller>): Promise<ExportMap> {
+		const map = member.map;
 		const id = map.id;
-		const path: Path<Caller> = {
-			stack: new Set([...outer.stack, id]),
-			caller: outer.caller,
-			ring: outer.ring
-		};
 		const stars: { source: string; type_only: boolean }[] = [];
-		const explicit = new Set<string>();
+		const explicit = member.explicit;
 		for (const rec of shape.exports) {
 			if (rec.kind === 'own') {
 				map.entries.set(rec.exported, 'own');
@@ -338,7 +385,7 @@ class Walk<Caller> {
 		if (target !== target.replace(STRIP_QUERY_RE, '')) return null;
 		map.deps.add(target);
 		const inner = await this.#through(target, map, path);
-		if (inner) {
+		if (inner && inner !== PENDING) {
 			const e = inner.entries.get(imported);
 			if (e && e !== 'own' && e !== 'ambiguous') return e;
 			if (e === 'ambiguous') return null;
@@ -346,7 +393,11 @@ class Walk<Caller> {
 		return { id: target, name: imported };
 	}
 
-	async #through(id: string, parent: ExportMap, path: Path<Caller>): Promise<ExportMap | null> {
+	async #through(
+		id: string,
+		parent: ExportMap,
+		path: Path<Caller>
+	): Promise<ExportMap | typeof PENDING | null> {
 		if (this.#policy.kept(id, id)) return null;
 		const s = this.#barrels.peek({ id });
 		if (s?.kind === 'kept') {
@@ -354,31 +405,32 @@ class Walk<Caller> {
 			if (m) for (const d of m.deps) parent.deps.add(d);
 			return m;
 		}
-		if (path.stack.has(id)) {
-			if (id !== parent.id) parent.cycles.add(id);
-			return null;
+		const rings = path.rings;
+		if (rings.on.has(id)) {
+			if (id === parent.id) return null;
+			parent.cycles.add(id);
+			lower(rings, parent.id, rings.index.get(id)!);
+			return PENDING;
 		}
 		if (s !== undefined) {
 			parent.provisional = true;
 			return null;
 		}
-		let built = path.ring.get(id);
-		if (built === undefined || !same_stack_answers(built, path.stack)) {
-			const shape = this.#index.shapes.get(id);
-			if (!shape || !shape.pure) return null;
-			const got = await this.#barrels.get({ id, build: { shape, path } });
-			if (got === STALE) {
-				parent.provisional = true;
-				return null;
-			}
-			if (got === null) return null;
-			if (!got.provisional && got.cycles.size > 0) path.ring.set(id, got);
-			built = got;
+		const shape = this.#index.shapes.get(id);
+		if (!shape || !shape.pure) return null;
+		const built = await this.#barrels.get({ id, build: { shape, path } });
+		if (built === STALE) {
+			rings.broken = true;
+			parent.provisional = true;
+			return null;
 		}
+		if (built === null) return null;
 		if (built.provisional) parent.provisional = true;
-		for (const c of built.cycles) if (c !== parent.id) parent.cycles.add(c);
 		for (const d of built.deps) parent.deps.add(d);
-		return built;
+		if (!rings.on.has(id)) return built;
+		parent.cycles.add(id);
+		lower(rings, parent.id, rings.low.get(id)!);
+		return PENDING;
 	}
 
 	async #star_names(
@@ -394,7 +446,8 @@ class Walk<Caller> {
 		if (!shape) return null;
 		if (shape.pure) {
 			const inner = await this.#through(target, parent, path);
-			if (!inner) return null;
+			if (inner === PENDING) path.rings.members.get(parent.id)?.stars.add(target);
+			if (!inner || inner === PENDING) return null;
 			if (inner.opaque) parent.opaque = true;
 			for (const [name, e] of inner.entries) {
 				if (e === 'own') out.set(name, { id: target, name });
@@ -428,6 +481,82 @@ class Walk<Caller> {
 		}
 		return out;
 	}
+}
+
+function lower(rings: Rings, id: string, to: number): void {
+	if (to < rings.low.get(id)!) rings.low.set(id, to);
+}
+
+function passed(member: Member, name: string): Leaf | 'ambiguous' | undefined {
+	const e = member.map.entries.get(name);
+	if (e === 'own') return { id: member.map.id, name };
+	return e;
+}
+
+function join(
+	a: Leaf | 'ambiguous' | undefined,
+	b: Leaf | 'ambiguous' | undefined
+): Leaf | 'ambiguous' | undefined {
+	if (a === undefined) return b;
+	if (b === undefined || a === b) return a;
+	if (a === 'ambiguous' || b === 'ambiguous') return 'ambiguous';
+	return same_leaf(a, b) ? a : 'ambiguous';
+}
+
+// @why a star inside a ring brings every name the ring reaches through stars from the members that do not export it themselves; two different leaves make it ambiguous, whichever member the walk began at (test: test/exports-index.test.ts › a dense ring of barrels, each starring every other, builds in time polynomial in its files and edges)
+function resolve_ring(ring: Member[], broken: boolean): ExportMap[] {
+	const by_id = new Map<string, Member>();
+	for (const m of ring) by_id.set(m.map.id, m);
+	const starred_by = new Map<string, Member[]>();
+	for (const m of ring)
+		for (const t of m.stars) {
+			if (!by_id.has(t)) continue;
+			let list = starred_by.get(t);
+			if (!list) starred_by.set(t, (list = []));
+			list.push(m);
+		}
+	const deps = new Set<string>();
+	let provisional = broken;
+	const names = new Set<string>();
+	for (const m of ring) {
+		for (const d of m.map.deps) deps.add(d);
+		if (m.map.provisional) provisional = true;
+		for (const name of m.map.entries.keys()) if (name !== 'default') names.add(name);
+	}
+	const out = ring.map((m): ExportMap => ({
+		...m.map,
+		entries: new Map(m.map.entries),
+		deps: new Set(deps),
+		provisional,
+		cycles: new Set()
+	}));
+	for (const name of [...names].sort()) {
+		const got = new Map<Member, Leaf | 'ambiguous'>();
+		const work: Member[] = [];
+		for (const m of ring) {
+			const v = passed(m, name);
+			if (v === undefined) continue;
+			got.set(m, v);
+			work.push(m);
+		}
+		while (work.length > 0) {
+			const t = work.pop()!;
+			const v = got.get(t);
+			for (const m of starred_by.get(t.map.id) ?? []) {
+				if (m.explicit.has(name)) continue;
+				const before = got.get(m);
+				const after = join(before, v);
+				if (after === before || after === undefined) continue;
+				got.set(m, after);
+				work.push(m);
+			}
+		}
+		ring.forEach((m, i) => {
+			const v = got.get(m);
+			if (v !== undefined && !m.explicit.has(name)) out[i]!.entries.set(name, v);
+		});
+	}
+	return out;
 }
 
 function same_leaf(a: Entry, b: Entry): boolean {
