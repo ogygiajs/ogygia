@@ -147,8 +147,7 @@
 			<line x1={x(t)} x2={x(t)} y1={TOP - 4} y2={height - 26} class="grid" />
 			<text x={x(t)} y={TOP - 8} class="tick">{t} ms</text>
 		{/each}
-		{#each clock.lanes as lane, i (lane.name)}
-			{@const y = TOP + i * ROW}
+		{#each clock.lanes.map((lane, i) => [lane, TOP + i * ROW] as const) as [lane, y] (lane.name)}
 			<text x={LEFT - 6} y={y + ROW - 4} class="lane-name" text-anchor="end">{lane.name}</text>
 			<line x1={LEFT} x2={W - 8} y1={y + ROW} y2={y + ROW} class="lane-sep" />
 			{#each lane.bars as b (b.id)}
