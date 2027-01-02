@@ -135,7 +135,8 @@ else.
 Escalate to a fresh Gemini Neon Architect (`antigravity_antigravity_aw` / `gemini-4-neon`) in these
 five cases:
 
-1. Hard-tier paths: `packages/*/src`, formal TLA+ specs, security and gates, or `AGENTS.md`.
+1. Hard-tier paths: `packages/*/src`, `internal/formal/src/`, formal TLA+ specs, security and gates,
+   or `AGENTS.md`.
 2. Any edit, skip, or weakening of an existing test or fixture.
 3. A failed Round-2 review: automatic rethink (see below), with no third blind retry.
 4. A new public API, a semantic ruling, or a cross-PR conflict.
@@ -153,8 +154,8 @@ formal-invariant designs, and Round-2 rethinks.
 Each review round starts with a fresh, read-only context.
 
 Tiers: Easy is docs, lint fixes, renames, and mechanical edits; Medium is ordinary features and bug
-fixes; Hard is runtime (`packages/*/src`), races, compiler, security and gates, formal specs, public
-API, and `AGENTS.md`.
+fixes; Hard is runtime (`packages/*/src`), races, compiler, security and gates, formal specs,
+`internal/formal/src/`, public API, and `AGENTS.md`.
 
 - Easy and Medium tiers: `gemini-helium` (`high`) approves directly. Escalate to `gemini-4-neon`
   (`high`) after one or two failed Helium rounds, or when soundness or design is in doubt.
