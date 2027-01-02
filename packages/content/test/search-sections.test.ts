@@ -323,6 +323,37 @@ describe('split_sections on any source (#2281)', () => {
 		]);
 	});
 
+	it('a source heading the collected headings skip does not take a later twin, so the headings between keep their text', async () => {
+		const hs: Heading[] = [
+			{ depth: 2, id: 'setup', text: 'Setup' },
+			{ depth: 2, id: 'notes', text: 'Notes' }
+		];
+		expect(
+			await split(
+				dedent`
+					Lead.
+
+					## Notes
+
+					Aside.
+
+					## Setup
+
+					Run it.
+
+					## Notes
+
+					Later.
+				`,
+				hs
+			)
+		).toEqual([
+			[null, 'Lead. Notes Aside.'],
+			['setup', 'Run it.'],
+			['notes', 'Later.']
+		]);
+	});
+
 	it('an explicit `{#id}` pairs a heading whose text the id does not spell', async () => {
 		const hs: Heading[] = [{ depth: 2, id: 'start', text: 'Getting started' }];
 		expect(
