@@ -39,6 +39,7 @@ import type { READ as CORE_READ } from '@ogygia/core/server';
 import { warn } from './messages.ts';
 import { MEMBERS_KEY } from './members-id.ts';
 import {
+	covers,
 	floor,
 	holdouts_of,
 	hundredths,
@@ -478,10 +479,12 @@ export class FlagsInstance implements Inst {
 			if (!this.tracked.has(m)) warn('flags_metric_untracked', { metric: m });
 	}
 
+	/** Decides `members` and notes what the caller is given of each: its variant, and its payload
+	 *  too for a `withValue` or when the caller gets the whole `Decision` (`gives: 'decision'`). */
 	async read_decisions(
 		event: { request: Request },
 		members: Readonly<Record<string, object | undefined>>,
-		note: boolean
+		gives: 'value' | 'decision'
 	): Promise<Record<string, Decision | undefined>> {
 		const app = this.#app;
 		if (app?.building()) fail('flags_read_while_prerendering', { where: 'a prerendered page' });
@@ -501,26 +504,23 @@ export class FlagsInstance implements Inst {
 			[...by_inst].map(async ([inst, list]) => {
 				const got = await inst.#decide_own(
 					event,
-					list.map(([, e]) => e.decl),
-					note
+					list.map(([, e]) => e.decl)
 				);
 				list.forEach(([k], i) => (out[k] = got[i]));
-				if (note)
-					inst.#note(
-						event,
-						list.map(([, e]) => e),
-						got
-					);
+				inst.#note(
+					event,
+					list.map(([, e]) => ({
+						decl: e.decl,
+						payload: gives === 'decision' || e.as === 'withValue'
+					})),
+					got
+				);
 			})
 		);
 		return out;
 	}
 
-	async #decide_own(
-		event: { request: Request },
-		decls: Decl[],
-		note: boolean
-	): Promise<Decision[]> {
+	async #decide_own(event: { request: Request }, decls: Decl[]): Promise<Decision[]> {
 		const s = this.session_of(event);
 		if (!s) return decls.map((d) => floor_decision(d));
 		if (s.life.$kind === 'ended') {
@@ -535,7 +535,7 @@ export class FlagsInstance implements Inst {
 				this.assigned.set(d.name, { sticky: d.sticky, revision: d.revision });
 				if (this.assigned.size > 4096) this.assigned.delete(this.assigned.keys().next().value!);
 			}
-		if (note && s.life.$kind === 'answered') this.#late(s, decls, got);
+		if (s.life.$kind === 'answered') this.#late(s, decls, got);
 		return got;
 	}
 
@@ -571,10 +571,12 @@ export class FlagsInstance implements Inst {
 	}
 
 	/** "Each read notes the member's vary into the render's read set: with its value when it can be
-	 *  recomputed before a render, as a per-visitor read when it cannot (an override)." */
+	 *  recomputed before a render, as a per-visitor read when it cannot (an override)." A payload
+	 *  the caller is given is noted beside it, at the fallback too when another visitor of the same
+	 *  variant could be given another one. */
 	#note(
 		event: { request: Request },
-		entries: { decl: Decl; as: string }[],
+		entries: { decl: Decl; payload: boolean }[],
 		got: (Decision | undefined)[]
 	): void {
 		const app = this.#app;
@@ -584,9 +586,16 @@ export class FlagsInstance implements Inst {
 			const vary = `${this.prefix}${e.decl.name}`;
 			if (d.recomputable) app.vary(event.request, vary, d.variant);
 			else app.vary(event.request, vary);
-			if (e.as === 'withValue' && canonical_json(d.value) !== canonical_json(e.decl.fallback))
+			if (e.payload && (this.#payload_varies(e.decl) || !at_fallback(e.decl, d.value)))
 				app.vary(event.request, `${vary}~v`, payload_hash(d.value));
 		});
+	}
+
+	/** Whether two visitors of one variant of `d` can be given two payloads: an adapter could answer
+	 *  it. A sticky assignment's page is found by its `og-a` entry, which has no payload: only a
+	 *  payload the page was given is noted. */
+	#payload_varies(d: Decl): boolean {
+		return d.kind !== 'assignment' && this.#vendor_handles.some((h) => covers(h, d.name));
 	}
 
 	#make_owner(): VaryOwner {
@@ -704,7 +713,9 @@ export class FlagsInstance implements Inst {
 	}
 
 	#inputs(name: string, value: string): { cookies?: Readonly<Record<string, string>> } | undefined {
-		const d = this.decls.get(name);
+		const payload = name.endsWith('~v');
+		const d = this.decls.get(payload ? name.slice(0, -2) : name);
+		if (payload) return d && value === payload_hash(d.fallback) ? {} : undefined;
 		const c = this.stored;
 		if (!d || !c || !d.sticky || d.keep !== 'record' || !d.variants.includes(value))
 			return undefined;
@@ -1102,14 +1113,14 @@ export class FlagsInstance implements Inst {
 				};
 			},
 			read: async (event: { request: Request }, members: Record<string, object | undefined>) => {
-				const ds = await this.read_decisions(event, members, true);
+				const ds = await this.read_decisions(event, members, 'value');
 				const out: Record<string, unknown> = {};
 				for (const [k, m] of Object.entries(members))
 					out[k] = m === undefined ? undefined : project(m, ds[k]!);
 				return Object.freeze(out);
 			},
 			decisions: async (event: { request: Request }, members: Record<string, object | undefined>) =>
-				Object.freeze(await this.read_decisions(event, members, true)),
+				Object.freeze(await this.read_decisions(event, members, 'decision')),
 			explain: (event: { request: Request }, members: Record<string, object | undefined>) =>
 				this.explain(event, members),
 			track: (event: { request: Request }, name: string, opts?: object) =>
@@ -1150,6 +1161,10 @@ function floor_decision(d: Decl): Decision {
 		recomputable: false,
 		ms: 0
 	});
+}
+
+function at_fallback(d: Decl, value: unknown): boolean {
+	return canonical_json(value) === canonical_json(d.fallback);
 }
 
 /** `fnv1a32(canonicalJSON(value)).toString(36)` (§5.2). */
@@ -1276,7 +1291,7 @@ async function read_one(
 	event: { request: Request },
 	m: object
 ): Promise<unknown> {
-	const ds = await inst.read_decisions(event, { m }, true);
+	const ds = await inst.read_decisions(event, { m }, 'value');
 	return project(m, ds.m!);
 }
 

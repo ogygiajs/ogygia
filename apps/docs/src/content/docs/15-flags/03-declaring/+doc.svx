@@ -147,7 +147,7 @@ export const load: PageServerLoad = async (event) => {
 };
 ```
 
-Payloads are tracked under a separate vary (`flag@main:checkout~v`) and only recorded when they differ from `fallback`, so pages reading only the variant are not cached per payload. Because an edge cannot evaluate payload values, any page reading `withValue` is cached at your origin (one copy per payload) and kept private at the edge.
+Payloads are tracked under a separate vary (`flag@main:checkout~v`), recorded only by reads that give you the payload, so pages reading only the variant are not cached per payload. Because an edge cannot evaluate payload values, a page reading the `withValue` of a flag an adapter can answer is cached at your origin (one copy per payload) and kept private at the edge.
 
 ## Picks
 

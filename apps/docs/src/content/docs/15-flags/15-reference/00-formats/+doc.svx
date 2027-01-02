@@ -30,7 +30,7 @@ Every flag read during a render is recorded under a cache key name called a *var
 | Vary | Value |
 | --- | --- |
 | `flag@<id>:<name>` | The resolved variant. Unshareable reads (such as QA overrides) are marked per-visitor instead. |
-| `flag@<id>:<name>~v` | A hash of the payload, recorded only when the payload differs from `fallback`. |
+| `flag@<id>:<name>~v` | A hash of the payload, recorded when a read returns the payload (`withValue`, `decisions()`) and an adapter could answer the flag. |
 
 Access these vary keys programmatically via `member.vary` and `member.withValue.vary`.
 
