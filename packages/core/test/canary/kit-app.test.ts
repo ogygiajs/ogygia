@@ -5,6 +5,7 @@
  */
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import { dedent } from '../../src/contract/dedent.ts';
@@ -98,5 +99,34 @@ describe('a canary Kit app owns its server', () => {
 		kill_all(up.dir);
 		fs.rmSync(up.dir, { recursive: true, force: true });
 		expect(ok, 'the server outlived the process that started it').toBe(true);
+	});
+
+	it('does not take another server that answers on its port for its own app', async () => {
+		const foreign = http.createServer((_req, res) => res.end('foreign'));
+		const make = net.createServer.bind(net);
+		const picked = vi.spyOn(net, 'createServer').mockImplementationOnce(() => {
+			const probe = make();
+			const close = probe.close.bind(probe);
+			Object.assign(probe, {
+				close: (done: () => void) => {
+					const { port } = probe.address() as net.AddressInfo;
+					return close(() => foreign.listen(port, done));
+				}
+			});
+			return probe;
+		});
+		const app = new KitApp(KIT, 'dev');
+		try {
+			const answer = await app.start().then(
+				() => app.text('/'),
+				() => 'refused'
+			);
+			expect(picked).toHaveBeenCalled();
+			expect(answer).not.toBe('foreign');
+		} finally {
+			picked.mockRestore();
+			await app.stop();
+			await new Promise((r) => foreign.close(r));
+		}
 	});
 });
