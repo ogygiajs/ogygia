@@ -12,7 +12,7 @@ import {
 } from '@ogygia/machine';
 import { plainFlights, say } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
-import { frameAddress, older_by } from '../frame.ts';
+import { frameAddress, older_by, type FrameOrder } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
 import {
 	OG_FP,
@@ -103,7 +103,7 @@ import {
 	region_hydrate_schedule,
 	region_schedule
 } from './region-attrs.ts';
-import type { LiveArrival, LiveLink, LiveTick } from './live-program.ts';
+import type { LiveLink, LiveTick } from './live-program.ts';
 import type { WakeLink } from './hydrate-core.ts';
 import {
 	frames,
@@ -550,7 +550,7 @@ class OgygiaRegion extends HTMLElement {
 		return this.#region.data.box;
 	}
 	#shown: { html: VerifiedHtml; address: string | null; kept: Node | null } | null = null;
-	#live_last: LiveTick | null = null;
+	#live_last: { desc: LiveTick; order: FrameOrder | undefined } | null = null;
 	#asleep: Life | null = null;
 	get #watching(): boolean {
 		return this.#asleep !== null && !this.#asleep.closed;
@@ -1609,9 +1609,19 @@ class OgygiaRegion extends HTMLElement {
 	 */
 	async applyLive(desc: LiveTick): Promise<void> {
 		if (!(HAS & F_FRAMES) || !(HAS & F_LIVE)) return say_program_missing(desc.id, 'live');
-		const arrival = this.#live_last === null ? 'first' : 'next';
-		this.#live_last = desc;
-		$await(this.#box.ask((turn) => this.#apply_live(desc, arrival, turn)));
+		const order =
+			desc.written ??
+			(desc.url && !(desc.hydrate && desc.module)
+				? {
+						v:
+							this.#live_last === null
+								? 0
+								: (frames as unknown as SourceFrames).ticket(frameAddress(desc.url)),
+						d: desc.version
+					}
+				: undefined);
+		this.#live_last = { desc, order };
+		$await(this.#box.ask((turn) => this.#apply_live(desc, order, turn)));
 		const waking = this.#hydrate_run;
 		if (waking !== null) await waking.run;
 	}
@@ -1619,10 +1629,10 @@ class OgygiaRegion extends HTMLElement {
 	#live_put_back(turn: Turn): Promise<void> | undefined {
 		const last = this.#live_last;
 		if (last === null || this.#live.$kind !== 'idle') return;
-		return this.#apply_live(last, 'put back', turn);
+		return this.#apply_live(last.desc, last.order, turn);
 	}
 
-	async #apply_live(desc: LiveTick, arrival: LiveArrival, turn: Turn): Promise<void> {
+	async #apply_live(desc: LiveTick, order: FrameOrder | undefined, turn: Turn): Promise<void> {
 		let core = loaded_core;
 		if (core === null)
 			try {
@@ -1632,7 +1642,7 @@ class OgygiaRegion extends HTMLElement {
 				return;
 			}
 		const live = (OgygiaRegion.#live_given ??= OgygiaRegion.#live_link());
-		return core.apply_live?.(this, desc, arrival, turn, live);
+		return core.apply_live?.(this, desc, order, turn, live);
 	}
 
 	static #wake_given: WakeLink | null = null;
