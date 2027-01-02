@@ -814,8 +814,6 @@ export function mark_with(
 			if (custom) {
 				host = next_k++;
 				const is_planned = planned[host] ?? false;
-				// (a host ogygia won't restore: its marks are stripped whatever the transform does —
-				// nothing about it is recorded)
 				hosts.set(host, {
 					planned: is_planned,
 					inert: inert[host] ?? false,
