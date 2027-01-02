@@ -7,8 +7,12 @@
  * content plugin (packages/content/test/config-surface.test.ts).
  */
 import { describe, it, expect } from 'vitest';
+import path from 'node:path';
+import { dedent } from '@ogygia/core/contract';
 import { ogygia } from '../src/vite/index.ts';
 import { resolve_options } from '../src/vite/options.ts';
+import { transformHost, wrapperVirtualId } from '../src/region/transform.ts';
+import { HOST_CTX_DEFAULTS } from './_host-ctx.ts';
 
 describe('an option ogygia() does not have fails the build, never silently does nothing', () => {
 	it.each([
@@ -158,5 +162,82 @@ describe('the region endpoint', () => {
 		expect(resolve_options({ sessionCookie: 'sid' }, 3600).session_cookie).toBe('sid');
 		expect(resolve_options({ sessionCookie: '' }, 3600).session_cookie).toBe('');
 		expect(resolve_options({}, 3600).session_cookie).toBe('');
+	});
+});
+
+const code_of = (fn: () => unknown): string | undefined => {
+	try {
+		fn();
+	} catch (e) {
+		return (e as { code?: string }).code;
+	}
+};
+
+const region_preset_ctx = (presets: Record<string, Record<string, unknown>>) => ({
+	...HOST_CTX_DEFAULTS,
+	root: '/app',
+	libDir: '/app/src/lib',
+	readFile: () => null,
+	dev: false,
+	virtualPathFor: (_host: string, iid: string) => `ogygia:region/entry/${iid}.js`,
+	wrapperPathFor: (_host: string, iid: string) => wrapperVirtualId(iid),
+	devUrlFor: (p: string) => `/@id/${p}`,
+	visibleMargin: '0px',
+	presets,
+	pathModule: path
+});
+
+describe('the config seal table: region half', () => {
+	const HOST = '/app/src/routes/+page.svelte';
+	const use_preset = (name: string) =>
+		dedent`
+			<script>
+			import C from './C.svelte' with { preset: '${name}' };
+			</script>
+			<C />
+		`;
+
+	it('use site names an unknown preset → build-voice error listing that subsystem’s preset names', () => {
+		expect(
+			code_of(() =>
+				transformHost(
+					use_preset('nope'),
+					HOST,
+					region_preset_ctx({ alpha: { wake: 'load' }, beta: { wake: 'idle' } })
+				)
+			)
+		).toBe('region_import_invalid');
+		expect(() =>
+			transformHost(
+				use_preset('nope'),
+				HOST,
+				region_preset_ctx({ alpha: { wake: 'load' }, beta: { wake: 'idle' } })
+			)
+		).toThrow(/unknown preset 'nope'\. Available: alpha, beta\./);
+	});
+
+	it('unknown key in any bag → config-load error, each vocabulary closed', () => {
+		expect(code_of(() => ogygia({ nope: true } as never))).toBe('option_unknown');
+		expect(
+			code_of(() => ogygia({ presets: { card: { wakee: 'load' } as never } }))
+		).toBe('preset_key_unknown');
+	});
+
+	it('empty preset → config-load error', () => {
+		expect(code_of(() => ogygia({ presets: { nothing: {} } }))).toBe('preset_empty');
+	});
+
+	it('legacy spellings → pointed errors, never silent aliasing', () => {
+		for (const [legacy, value] of [
+			['regions', { visible: { margin: '200px' } }],
+			['continuity', { forms: false }],
+			['regionTtl', 600],
+			['content', { markdown: {} }]
+		] as const) {
+			expect(code_of(() => ogygia({ [legacy]: value } as never))).toBe('option_unknown');
+			expect(() => ogygia({ [legacy]: value } as never)).toThrow(
+				new RegExp(`\`ogygia\\(\\{ ${legacy} \\}\\)\`[\\s\\S]*e/option_unknown`)
+			);
+		}
 	});
 });
