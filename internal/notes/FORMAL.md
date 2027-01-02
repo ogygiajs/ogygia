@@ -1713,7 +1713,8 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   in the microtask checkpoint, and what a lifetime had in flight goes STALE but still lands. It
   says a live island is its lifetime's own (`LiveInItsVisit`) and made live only on the page
   (`MountsOnPage`), a lifetime mounts once (`WakesOnce`) and ends once (`EndsOnce`), a region off
-  the page is at rest once torn down, holding no place of the downloads line (`LeftAtRest`), every failure of the app's code (its module,
+  the page is at rest once torn down, holding the places in the downloads line of its loads still out
+  and no other (`LeftAtRest`), every failure of the app's code (its module,
   its component, its first effects, a later render) is said, a STALE one too, and a lifetime whose
   island failed rests in `failed`, never quietly `cold` or `awake` (`FailureSaid`), a region whose
   wake failed holds no island (`FailedHoldsNothing`), and a wake settles (`WakeSettles`). Its first
