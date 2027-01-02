@@ -88,7 +88,7 @@ The second argument passed to the handler is a module context containing `id` (s
 
 - Plugin macros run in plugin order. Passing `{ last: true }` schedules a macro after all other plugin macros, which is how `bake` evaluates code that earlier macros might rewrite.
 - Macros run on the app's own source files and on files declared in a package's `ogygia.files`. Calling a macro anywhere else inside `node_modules` fails the build with [`macro_outside_app`](/e/macro_outside_app).
-- Macro names must be camelCase, cannot collide with core's four built-ins ([`plugin_macro_name_invalid`](/e/plugin_macro_name_invalid)), and can only be claimed by one plugin ([`plugin_macro_claimed`](/e/plugin_macro_claimed)). Note that the error page lists `bake` as reserved, though the compiler itself does not reserve it; `bake` is only claimed when `@ogygia/bake` is listed ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 8).
+- Macro names must be camelCase, cannot collide with core's four built-ins ([`plugin_macro_name_invalid`](/e/plugin_macro_name_invalid)), and can only be claimed by one plugin ([`plugin_macro_claimed`](/e/plugin_macro_claimed)). `bake` is not reserved: it is claimed only when `@ogygia/bake` is listed.
 - To type your macro for app authors, export an ambient declaration file that augments the global `ImportMetaOg` interface so apps can reference it alongside `ogygia/types`.
 
 ```ts title=ambient.d.ts

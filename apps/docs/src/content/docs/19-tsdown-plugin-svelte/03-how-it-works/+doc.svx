@@ -6,7 +6,7 @@ related:
   - tsdown-plugin-svelte/options
 ---
 
-The plugin operates across two build hooks, `buildStart` and `writeBundle`, leaving tsdown (or rolldown) fully in charge of your `.ts` modules and their declarations. Starting from a component like this:
+The plugin operates across three build hooks, `buildStart`, `generateBundle` and `writeBundle`, leaving tsdown (or rolldown) fully in charge of your `.ts` modules and their declarations. Starting from a component like this:
 
 ```svelte title=src/Button.svelte
 <script lang="ts">
@@ -41,15 +41,15 @@ let { name, rows } = $props();
 ## Build steps
 
 1. *Preprocess.* At `buildStart`, every `.svelte` file under `src` passes through your configured preprocessors, transpiling `<script lang="ts">` blocks into JavaScript.
-2. *Strip template TypeScript.* Svelte's parser re-parses the preprocessed component in TypeScript mode and removes every type-only construct from the template ([Markup stripping](/docs/tsdown-plugin-svelte/strip-markup-ts)). It also strips `lang="ts"` from script tags and rewrites relative `./x.ts` specifiers (static imports, dynamic `import()` calls, and JSDoc `import()` types) to `./x.js`, matching how tsdown rewrites your TypeScript modules.
+2. *Strip template TypeScript.* Svelte's parser re-parses the preprocessed component in TypeScript mode and removes every type-only construct from the template ([Markup stripping](/docs/tsdown-plugin-svelte/strip-markup-ts)). It also strips `lang="ts"` from script tags and rewrites relative `./x.ts` specifiers (static imports, dynamic `import()` calls, and JSDoc `import()` types) to the built module: `./x.js`, or the extension the build gives your ES modules, such as `./x.mjs`.
 3. *Emit assets.* The resulting `.svelte` files and any plain `.css` files under `src` are emitted as build assets at their matching relative paths under `out`. Because they are emitted through the bundler rather than written directly to disk, they survive tsdown's `clean` step.
-4. *Generate component types.* In `writeBundle`, `svelte2tsx` emits declarations for everything under `src` into a temporary scratch folder. The plugin copies only the `*.svelte.d.ts` files next to their shipped components (applying the same `./x.ts` to `./x.js` specifier rewrite) and discards the `.ts` declarations that `svelte2tsx` produced, since tsdown already generated those.
+4. *Generate component types.* In `writeBundle`, `svelte2tsx` emits declarations for everything under `src` into a temporary scratch folder. The plugin copies only the `*.svelte.d.ts` files next to their shipped components (applying the same specifier rewrite) and discards the `.ts` declarations that `svelte2tsx` produced, since tsdown already generated those.
 
 The final output is a standard `.svelte` file containing plain JavaScript, a TypeScript-free template, and untouched styles, ready for consumers' Svelte compilers to compile just like a local component.
 
 ## Scratch files
 
-During step 4, the plugin creates two temporary entries inside `root` and cleans both up when finished (whether the build succeeds or fails): a `.svelte-dts/` directory and a `.svelte-dts.tsconfig.json` file (extending your tsconfig with `isolatedDeclarations` turned off). If a build is terminated abruptly mid-run, those files can be left behind, so add both to `.gitignore`:
+During step 4, the plugin creates two temporary entries inside `root` and cleans both up when finished (whether the build succeeds or fails): a `.svelte-dts/` directory and a `.svelte-dts.tsconfig.json` file (extending your tsconfig with `isolatedDeclarations` turned off). When `src` is outside `root`, the config file goes in `src` instead; when the nearest tsconfig is in a folder between `root` and `src`, it goes beside that one. If a build is terminated abruptly mid-run, those files can be left behind, so add both to `.gitignore`:
 
 ```text title=.gitignore
 .svelte-dts/

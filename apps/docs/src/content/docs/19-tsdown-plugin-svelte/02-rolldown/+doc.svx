@@ -6,7 +6,7 @@ related:
   - tsdown-plugin-svelte/options
 ---
 
-Under the hood, tsdown runs on [rolldown](https://rolldown.rs). Because `@ogygia/tsdown-plugin-svelte` only uses standard build hooks (`buildStart`, `writeBundle`, and `this.emitFile`), you can drop it straight into a plain rolldown build. This configuration was tested with rolldown 1.2.16 and `rolldown-plugin-dts` 0.28. You just need to configure the two pieces that tsdown normally handles for you:
+Under the hood, tsdown runs on [rolldown](https://rolldown.rs). Because `@ogygia/tsdown-plugin-svelte` only uses standard build hooks (`buildStart`, `generateBundle`, `writeBundle`, and `this.emitFile`), you can drop it straight into a plain rolldown build. This configuration was tested with rolldown 1.2.16 and `rolldown-plugin-dts` 0.28. You just need to configure the two pieces that tsdown normally handles for you:
 
 - *Preserve module structure*, so a component's `./util.ts` import resolves to `./util.js` beside it: set `preserveModules: true`, `preserveModulesRoot: 'src'`, and `entryFileNames: '[name].js'`.
 - *Generate `.ts` declarations* using [rolldown-plugin-dts](https://github.com/sxzz/rolldown-plugin-dts), the same plugin tsdown uses internally. `@ogygia/tsdown-plugin-svelte` only emits `.svelte.d.ts` files.
