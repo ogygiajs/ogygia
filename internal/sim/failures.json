@@ -4445,6 +4445,30 @@
 			"name": "any other error still fails the test: %s"
 		},
 		{
+			"site": "packages/tooling/src/e2e/routes.ts > test_fetch > fetch:0",
+			"reason": "a test's own read (`route.fetch`) whose connection resets is asked again; proved by hand: the first read's failure left unhandled turns the tests red",
+			"test": "packages/tooling/test/routes.test.ts",
+			"name": "a test's own read whose connection resets is asked again once, as the page never saw it (#2929): %s"
+		},
+		{
+			"site": "packages/tooling/src/e2e/routes.ts > test_fetch > catch:0",
+			"reason": "a reset of a GET or HEAD read is caught and asked again once (#2929); proved by hand: the catch made to rethrow everything turns the tests red",
+			"test": "packages/tooling/test/routes.test.ts",
+			"name": "a test's own read whose connection resets is asked again once, as the page never saw it (#2929): %s"
+		},
+		{
+			"site": "packages/tooling/src/e2e/routes.ts > test_fetch > throw:0",
+			"reason": "a POST, or any failure that is not a reset, still fails the test; proved by hand: the throw made to fall through to a second read turns the test red",
+			"test": "packages/tooling/test/routes.test.ts",
+			"name": "a second reset, a POST, or any other failure is the test’s to see"
+		},
+		{
+			"site": "packages/tooling/src/e2e/routes.ts > test_fetch > fetch:1",
+			"reason": "a second reset is the test's to see, never asked a third time; proved by hand: the second read's failure asked again turns the test red",
+			"test": "packages/tooling/test/routes.test.ts",
+			"name": "a second reset, a POST, or any other failure is the test’s to see"
+		},
+		{
 			"site": "packages/tooling/src/e2e/build.ts > build_app > throw:0",
 			"reason": "`throw new Error(`e2e build failed: ${dir}`);`: proved: the throw removed turns the test red, twice",
 			"test": "packages/tooling/test/e2e-build.test.ts",
