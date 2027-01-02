@@ -33,8 +33,9 @@
 \*
 \* A teardown makes what its lifetime had in flight STALE, never gone: a load out lands later
 \* (`late`), its module's code runs, and its answer mounts nothing; a throw of its code is said. A
-\* slot still to come is left in the line (`late_slot`), handed back as it comes; a slot held gives
-\* its place back (`places`, the lifetimes holding one).
+\* slot still to come is left in the line (`late_slot`), handed back as it comes. A place of the line
+\* (`places`, the lifetimes holding one) is the download's: a load still out keeps it until it is
+\* done, its lifetime over or not.
 EXTENDS Prelude, Planted
 
 CONSTANTS Regions, MaxVisits, MaxLeaves, MaxRenders
@@ -114,8 +115,8 @@ Init ==
     \* What each region's plugins were told: its regionMount hooks less its regionUnmount hooks.
     /\ hooked = [r \in Regions |-> 0]
     \* The lifetimes whose slot is still in the downloads line though they ended, and the lifetimes
-    \* holding a place of the line (from their slot's coming until their code's answer is taken, or
-    \* their lifetime ends).
+    \* holding a place of the line (from their slot's coming until their code's answer is taken, or,
+    \* their lifetime over by then, until their load lands).
     /\ late_slot = [r \in Regions |-> {}]
     /\ places = [r \in Regions |-> {}]
 
@@ -251,7 +252,8 @@ Checkpoint ==
            IF Stale(r) /\ run[r] = "loading" THEN late[r] \cup {run_of[r]} ELSE late[r]]
     /\ late_slot' = [r \in Regions |->
            IF Stale(r) /\ run[r] = "slot" THEN late_slot[r] \cup {run_of[r]} ELSE late_slot[r]]
-    /\ places' = [r \in Regions |-> IF Stale(r) THEN places[r] \ {run_of[r]} ELSE places[r]]
+    /\ places' = [r \in Regions |->
+           IF Stale(r) /\ run[r] # "loading" THEN places[r] \ {run_of[r]} ELSE places[r]]
     /\ owed_say' = [r \in Regions |->
            IF OwesSay(r) /\ ~(Bug("left_throw_unsaid") /\ run[r] = "fxthrew")
            THEN owed_say[r] \cup {run_of[r]}
@@ -327,7 +329,8 @@ LandsLate(r, v) ==
     /\ Told
 
 \* The module's code returns, or throws (a broken module). Its lifetime's own load is answered in a
-\* microtask (`Takes`); a STALE one's answer mounts nothing, and what it threw is said.
+\* microtask (`Takes`); a STALE one's answer mounts nothing, what it threw is said, and its download
+\* is done, so its place of the line goes back.
 Evaluated(r, ok) ==
     /\ call.kind = "module"
     /\ call.r = r
@@ -345,9 +348,9 @@ Evaluated(r, ok) ==
        ELSE /\ run' = [run EXCEPT ![r] = IF ok THEN "landed" ELSE "broke"]
             /\ broke' = IF ok THEN broke ELSE [broke EXCEPT ![r][call.v] = TRUE]
             /\ UNCHANGED <<run_of, owed_say>>
+    /\ places' = IF call.n = 0 THEN [places EXCEPT ![r] = @ \ {call.v}] ELSE places
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, late, app, app_of, fx, ends, mounts, said,
-                   rr, renders, markup>>
-    /\ UNCHANGED <<late_slot, places>>
+                   rr, renders, markup, late_slot>>
     /\ Told
 
 \* The module's answer is taken (a microtask): one that loaded waits for its turn; a broken one
@@ -560,9 +563,11 @@ LiveInItsVisit == \A r \in Regions :
 MountsOnPage == [][\A r \in Regions : P!MountsOnPage(~app[r] /\ app'[r], dom'[r] = "in")]_vars
 WakesOnce == \A r \in Regions : \A v \in Visits : P!WakesOnce(mounts[r][v])
 EndsOnce == \A r \in Regions : \A v \in Visits : P!EndsOnce(ends[r][v])
+\* The places a region off the page holds are those of its loads still out: one more is a leak, one
+\* fewer lets the line start more downloads than it may have out.
 LeftAtRest == \A r \in Regions :
     P!LeftAtRest(dom[r] = "out" /\ checks[r] = 0 /\ call.r # r,
-                 life[r] = "detached", wake[r] = "cold", app[r], run[r] # "none" \/ places[r] # {})
+                 life[r] = "detached", wake[r] = "cold", app[r], run[r] # "none" \/ places[r] # late[r])
 FailureSaid == \A r \in Regions :
     /\ \A v \in Visits : P!FailureSaid(broke[r][v], Quiet, said[r][v] # Unsaid)
     /\ visit[r] > 0 =>
