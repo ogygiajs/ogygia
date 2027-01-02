@@ -6,8 +6,9 @@
 // keep their spelling; every other exception from CONTRIBUTING.md's naming table is allowlisted
 // with its reason.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { parseSync } from 'rolldown/utils';
 import { ALL_SOURCE, type Context, type Node } from './shared.ts';
 
 const SNAKE = /^_?[a-z][a-z0-9_]*$/;
@@ -19,28 +20,31 @@ const OPTION_TYPE = /(Options?|Config|Settings|Preset|Params|Budget)$/;
 const ISLAND = /island/i;
 
 type Exemption = { file: string; names: ReadonlySet<string>; reason: string };
+type SymbolKind = 'function' | 'let' | 'module-const' | 'private';
+type SymbolExemption = {
+	file: string;
+	kind: SymbolKind;
+	names: ReadonlySet<string>;
+	reason: string;
+};
 type OptionKeyExemption = { file: string; type: string; keys: ReadonlySet<string>; reason: string };
+type AstNode = { type: string; [key: string]: unknown };
 
 /** Paths whose exported names are dictated by a contract with an outside system. */
 const PATH_EXEMPTIONS: readonly { pattern: RegExp; reason: string }[] = [
 	{
 		pattern: /\/packages\/core\/src\/shims\//,
 		reason:
-			'Kit-contract names: the $app/* shims and kit-remote/* stubs export the exact names Kit’s modules import (`page`, `navigating`, `base`, `app_dir`, `query_map`, `set_nearest_error_page`).'
-	},
-	{
-		pattern: /\/packages\/core\/src\/shims\/app-navigation\.ts$/,
-		reason:
-			'The $app/navigation surface (`goto`, `invalidateAll`, `beforeNavigate`, …) mirrors Kit’s public API and stays camelCase.'
+			'Kit-contract names: the $app/* shims and kit-remote/* stubs export the exact names Kit’s modules import (`page`, `navigating`, `base`, `app_dir`, `query_map`, `set_nearest_error_page`), and the $app/navigation surface (`goto`, `invalidateAll`, `beforeNavigate`, …) mirrors Kit’s public API.'
 	}
 ];
 
-/** Public entry exports that predate the rule; other exports in the same file still face it. */
-const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
+/** Public entry exports that keep their pre-rule spelling; other exports still face the rule. */
+const LEGACY_PUBLIC_EXPORTS: readonly Exemption[] = [
 	{
 		file: 'packages/compiler/src/ids.ts',
 		names: new Set(['region_family']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason: "the compiler ids entry keeps region_family's pre-#2598 snake_case name"
 	},
 	{
 		file: 'packages/compiler/src/index.ts',
@@ -48,10 +52,15 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'__set_build_cache_root',
 			'analyze_imports',
 			'blank_styles',
+			'collect_pattern_names',
 			'configure_build_cache',
 			'content_css_key',
+			'each_free_reference',
 			'find_og_calls',
+			'free_references',
 			'host_key',
+			'import_keys_hint',
+			'is_island_path',
 			'is_js_module',
 			'is_kit_page',
 			'is_script_request',
@@ -59,16 +68,24 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'literal_of',
 			'memory_fs',
 			'node_fs',
+			'normalize_hydrate_value',
+			'normalize_import_keys',
+			'normalize_region_value',
 			'og_js_regions',
 			'og_member',
 			'parse_module',
 			'parse_region',
 			'parse_roots',
+			'region_family',
+			'scope_bindings',
+			'scoped_component_css',
 			'split_first_string',
 			'strip_id',
+			'through_caller',
 			'walk_ast'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the compiler public helper exports are pre-#2598 snake_case names (parse_module, walk_ast, \u2026) kept for API compatibility'
 	},
 	{
 		file: 'packages/compiler/src/vite/index.ts',
@@ -77,22 +94,26 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'normalize_import_keys',
 			'rewrite_lake_import_to_placeholder'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the Vite plugin entry re-exports legacy compiler helpers (normalize_import_keys, import_keys_hint, \u2026) under their pre-#2598 names'
 	},
 	{
 		file: 'packages/config/src/macros-typed.ts',
 		names: new Set(['import_meta_og_members', 'plugin_macros']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the config package entry exports pre-#2598 snake_case helper functions (`import_meta_og_members`, `plugin_macros`) for its configuration API'
 	},
 	{
 		file: 'packages/config/src/sim.ts',
 		names: new Set(['sim_params']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the config package entry exports pre-#2598 snake_case helper functions (`sim_params`) for its configuration API'
 	},
 	{
 		file: 'packages/config/src/tsdown.ts',
 		names: new Set(['inline_markup_names']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the config package entry exports pre-#2598 snake_case helper functions (`inline_markup_names`) for its configuration API'
 	},
 	{
 		file: 'packages/config/src/vitest.ts',
@@ -105,28 +126,60 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'stub_aliases',
 			'test_browsers'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the config package entry exports pre-#2598 snake_case helper functions (`browser_runs`, `firefox_binary`, `package_sources_macros`\u2026) for its configuration API'
 	},
 	{
 		file: 'packages/content/src/markdown/index.ts',
 		names: new Set(['diff_markers', 'inline_markers', 'slash_meta']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the content markdown entry keeps pre-#2598 snake_case marker/meta helpers (`diff_markers`, `inline_markers`, `slash_meta`) for its existing API'
 	},
 	{
 		file: 'packages/core/src/app.ts',
 		names: new Set(['bust_page_cache', 'spa_html_cacheable']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`bust_page_cache`, `spa_html_cacheable`) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/contract/index.ts',
 		names: new Set([
 			'attr_spans',
+			'code_line',
+			'code_link',
+			'content_css_key',
+			'define_messages',
 			'derive_id_salt',
+			'dev_or_prerender',
+			'encode_parts',
+			'endpoint_key',
+			'feature_word',
+			'find_unscoped',
+			'fingerprint_of',
+			'hazard_fix',
+			'hazard_words',
+			'hole_copy_key',
+			'hole_copy_of',
+			'hydration_hazards',
+			'id_dir',
+			'is_media_query',
+			'is_own_specifier',
+			'key_label',
+			'key_name',
+			'key_of',
 			'next_any_tag',
+			'on_schedule',
+			'on_trigger',
+			'parse_trigger',
+			'real_posix',
 			'secret_has_min_entropy',
-			'tag_name'
+			'signature_of',
+			'tag_name',
+			'unscoped_finding',
+			'unscoped_marker'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`attr_spans`, `code_line`, `code_link`\u2026) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/events/index.ts',
@@ -138,48 +191,78 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'install_window_sink',
 			'to_trace'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`add_sink`, `ingest_server_events`, `install_console_sink`\u2026) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/index.ts',
 		names: new Set(['og_derived']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`og_derived`) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/internal-instruments.ts',
 		names: new Set([
 			'attr_changes',
+			'attr_spans',
+			'body_end',
+			'decode_island_graph',
 			'devtools_switched_on',
 			'drawn_box',
 			'encode_parts',
 			'find_unscoped',
 			'hazard_fix',
 			'hazard_words',
+			'head_end',
 			'hole_copy_of',
+			'html_attrs',
 			'hydration_hazards',
 			'import_again',
+			'is_formatting',
+			'is_kit_boot_script',
+			'is_marker',
+			'kit_answer',
+			'kit_meta_of',
+			'markup_text',
+			'markup_tokens',
 			'nearest_attr',
+			'next_any_tag',
+			'next_open_or_close',
+			'next_tag',
 			'own_cost',
 			'paint_blocker',
 			'props_sidecar_of',
+			'read_body',
+			'read_head',
+			'read_head_tag',
+			'read_tag',
 			'restore_log',
 			'switch_in_url',
+			'tag_cut',
+			'tag_name',
+			'templates_open',
 			'testing_lean',
+			'text_of',
 			'tool_fetch',
 			'tool_made',
+			'unknown_markers',
 			'unscoped_finding',
 			'unscoped_marker',
+			'value_at',
+			'visit_attrs',
 			'without_comments',
 			'without_runtime_marks',
 			'without_switch',
 			'write_switch'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`attr_changes`, `attr_spans`, `body_end`\u2026) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/internal-reconcile.ts',
 		names: new Set(['morph_children', 'reconcile_body']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`morph_children`, `reconcile_body`) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/internal-register.ts',
@@ -193,23 +276,44 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'register_router_css_keys',
 			'register_router_css_paths'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`__og_$`, `__og_boundary`, `__og_store`\u2026) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/internal-server.ts',
 		names: new Set([
+			'attr_spans',
+			'body_end',
 			'cached_render',
 			'cleanup_failed',
 			'compose_resolve_options',
 			'current_request',
 			'current_request_scope',
+			'head_end',
+			'html_attrs',
+			'is_formatting',
+			'is_islands_endpoint',
+			'is_kit_boot_script',
+			'is_marker',
+			'islands_endpoint',
+			'kit_answer',
+			'kit_meta_of',
 			'late_failed',
 			'make_region_endpoint',
 			'mark_personal',
+			'markup_text',
+			'markup_tokens',
 			'memory_backend',
+			'next_any_tag',
+			'next_open_or_close',
+			'next_tag',
 			'note_fragment',
 			'note_inline_style',
+			'read_body',
 			'read_capped',
+			'read_head',
+			'read_head_tag',
+			'read_tag',
 			'render_cache_clear',
 			'render_cache_key',
 			'render_region_html',
@@ -218,10 +322,18 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'seal_inline_styles',
 			'set_request_stats_sink',
 			'stream_note',
+			'tag_cut',
+			'tag_name',
+			'templates_open',
+			'text_of',
 			'ticket_answer',
-			'vary_tag'
+			'unknown_markers',
+			'value_at',
+			'vary_tag',
+			'visit_attrs'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`attr_spans`, `body_end`, `cached_render`\u2026) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/internal.ts',
@@ -241,17 +353,20 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'og_portable',
 			'prebaked_region'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`__og_$`, `__og_boundary`, `__og_source`\u2026) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/messages/index.ts',
 		names: new Set(['code_line', 'code_link', 'define_messages', 'dev_or_prerender']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`code_line`, `code_link`, `define_messages`\u2026) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/core/src/plugin/utils.ts',
 		names: new Set(['content_css_key']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the core entry keeps pre-#2598 snake_case exports (`content_css_key`) for its existing public/internal subpath API'
 	},
 	{
 		file: 'packages/devtools/src/devtools/index.ts',
@@ -264,32 +379,38 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'install_window_sink',
 			'to_trace'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the devtools entry re-exports pre-#2598 snake_case report/devtools helpers (`add_sink`, `ingest_server_events`, `install_console_sink`\u2026)'
 	},
 	{
 		file: 'packages/devtools/src/profiler/span.ts',
 		names: new Set(['set_span_recorder', 'span_recording']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the devtools entry re-exports pre-#2598 snake_case report/devtools helpers (`set_span_recorder`, `span_recording`)'
 	},
 	{
 		file: 'packages/devtools/src/report.ts',
 		names: new Set(['fix_impact', 'is_dump', 'is_ogp', 'ogp_decode', 'report_json']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the devtools entry re-exports pre-#2598 snake_case report/devtools helpers (`fix_impact`, `is_dump`, `is_ogp`\u2026)'
 	},
 	{
 		file: 'packages/federation/src/index.ts',
 		names: new Set(['child_traceparent', 'sign_headers', 'verify_signed_request']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the federation entry keeps pre-#2598 snake_case peer/sign helpers (`child_traceparent`, `sign_headers`, `verify_signed_request`) for its existing API'
 	},
 	{
 		file: 'packages/federation/src/peer-probe.ts',
 		names: new Set(['catalog_of', 'is_names', 'probe_peer']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the federation entry keeps pre-#2598 snake_case peer/sign helpers (`catalog_of`, `is_names`, `probe_peer`) for its existing API'
 	},
 	{
 		file: 'packages/image/src/messages.ts',
 		names: new Set(['said_each']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the public entry packages/image/src/messages.ts keeps these pre-#2598 snake_case export names (`said_each`) for compatibility'
 	},
 	{
 		file: 'packages/insights/src/index.ts',
@@ -332,206 +453,463 @@ const LEGACY_PUBLIC_NAMES: readonly Exemption[] = [
 			'without_switch',
 			'write_switch'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the insights public analysis API exports these snake_case helpers (`analyze_cpu`, `analyze_page`, `analyze_session`\u2026) from before #2598'
 	},
 	{
 		file: 'packages/machine/src/testing.ts',
 		names: new Set(['dead_fields']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason: "the machine testing entry keeps dead_fields' pre-#2598 snake_case name"
+	},
+	{
+		file: 'packages/ogygia/src/app.ts',
+		names: new Set(['bust_page_cache', 'spa_html_cacheable']),
+		reason:
+			'`packages/ogygia/src/app.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`bust_page_cache`, `spa_html_cacheable`) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/events.ts',
+		names: new Set([
+			'add_sink',
+			'ingest_server_events',
+			'install_console_sink',
+			'install_postmessage_sink',
+			'install_window_sink',
+			'to_trace'
+		]),
+		reason:
+			'`packages/ogygia/src/events.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`add_sink`, `ingest_server_events`, `install_console_sink`\u2026) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/index.ts',
+		names: new Set(['og_derived']),
+		reason:
+			'`packages/ogygia/src/index.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`og_derived`) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/internal.ts',
+		names: new Set([
+			'__og_$',
+			'__og_boundary',
+			'__og_source',
+			'__og_store',
+			'__register_fn',
+			'__register_store_factory',
+			'__register_transportable',
+			'configure_boundary',
+			'mark_store',
+			'og_entry_hydrate',
+			'og_entry_unmount',
+			'og_html_region',
+			'og_portable',
+			'prebaked_region'
+		]),
+		reason:
+			'`packages/ogygia/src/internal.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`__og_$`, `__og_boundary`, `__og_source`\u2026) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/internal/compiler-ids.ts',
+		names: new Set(['region_family']),
+		reason:
+			'`packages/ogygia/src/internal/compiler-ids.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`region_family`) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/internal/compiler.ts',
+		names: new Set([
+			'__set_build_cache_root',
+			'analyze_imports',
+			'blank_styles',
+			'collect_pattern_names',
+			'configure_build_cache',
+			'content_css_key',
+			'each_free_reference',
+			'find_og_calls',
+			'free_references',
+			'host_key',
+			'import_keys_hint',
+			'is_island_path',
+			'is_js_module',
+			'is_kit_page',
+			'is_script_request',
+			'line_of',
+			'literal_of',
+			'memory_fs',
+			'node_fs',
+			'normalize_hydrate_value',
+			'normalize_import_keys',
+			'normalize_region_value',
+			'og_js_regions',
+			'og_member',
+			'parse_module',
+			'parse_region',
+			'parse_roots',
+			'region_family',
+			'scope_bindings',
+			'scoped_component_css',
+			'split_first_string',
+			'strip_id',
+			'through_caller',
+			'walk_ast'
+		]),
+		reason:
+			'`packages/ogygia/src/internal/compiler.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`__set_build_cache_root`, `analyze_imports`, `blank_styles`\u2026) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/internal/instruments.ts',
+		names: new Set([
+			'attr_changes',
+			'attr_spans',
+			'body_end',
+			'decode_island_graph',
+			'devtools_switched_on',
+			'drawn_box',
+			'encode_parts',
+			'find_unscoped',
+			'hazard_fix',
+			'hazard_words',
+			'head_end',
+			'hole_copy_of',
+			'html_attrs',
+			'hydration_hazards',
+			'import_again',
+			'is_formatting',
+			'is_kit_boot_script',
+			'is_marker',
+			'kit_answer',
+			'kit_meta_of',
+			'markup_text',
+			'markup_tokens',
+			'nearest_attr',
+			'next_any_tag',
+			'next_open_or_close',
+			'next_tag',
+			'own_cost',
+			'paint_blocker',
+			'props_sidecar_of',
+			'read_body',
+			'read_head',
+			'read_head_tag',
+			'read_tag',
+			'restore_log',
+			'switch_in_url',
+			'tag_cut',
+			'tag_name',
+			'templates_open',
+			'testing_lean',
+			'text_of',
+			'tool_fetch',
+			'tool_made',
+			'unknown_markers',
+			'unscoped_finding',
+			'unscoped_marker',
+			'value_at',
+			'visit_attrs',
+			'without_comments',
+			'without_runtime_marks',
+			'without_switch',
+			'write_switch'
+		]),
+		reason:
+			'`packages/ogygia/src/internal/instruments.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`attr_changes`, `attr_spans`, `body_end`\u2026) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/internal/reconcile.ts',
+		names: new Set(['morph_children', 'reconcile_body']),
+		reason:
+			'`packages/ogygia/src/internal/reconcile.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`morph_children`, `reconcile_body`) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/internal/register.ts',
+		names: new Set([
+			'__og_$',
+			'__og_boundary',
+			'__og_store',
+			'__register_transportable',
+			'lazy_router_css',
+			'register_router_css',
+			'register_router_css_keys',
+			'register_router_css_paths'
+		]),
+		reason:
+			'`packages/ogygia/src/internal/register.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`__og_$`, `__og_boundary`, `__og_store`\u2026) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/internal/server.ts',
+		names: new Set([
+			'attr_spans',
+			'body_end',
+			'cached_render',
+			'cleanup_failed',
+			'compose_resolve_options',
+			'current_request',
+			'current_request_scope',
+			'head_end',
+			'html_attrs',
+			'is_formatting',
+			'is_islands_endpoint',
+			'is_kit_boot_script',
+			'is_marker',
+			'islands_endpoint',
+			'kit_answer',
+			'kit_meta_of',
+			'late_failed',
+			'make_region_endpoint',
+			'mark_personal',
+			'markup_text',
+			'markup_tokens',
+			'memory_backend',
+			'next_any_tag',
+			'next_open_or_close',
+			'next_tag',
+			'note_fragment',
+			'note_inline_style',
+			'read_body',
+			'read_capped',
+			'read_head',
+			'read_head_tag',
+			'read_tag',
+			'render_cache_clear',
+			'render_cache_key',
+			'render_region_html',
+			'request_local',
+			'request_scope',
+			'seal_inline_styles',
+			'set_request_stats_sink',
+			'stream_note',
+			'tag_cut',
+			'tag_name',
+			'templates_open',
+			'text_of',
+			'ticket_answer',
+			'unknown_markers',
+			'value_at',
+			'vary_tag',
+			'visit_attrs'
+		]),
+		reason:
+			'`packages/ogygia/src/internal/server.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`attr_spans`, `body_end`, `cached_render`\u2026) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/plugin/utils.ts',
+		names: new Set(['content_css_key']),
+		reason:
+			'`packages/ogygia/src/plugin/utils.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`content_css_key`) through the ogygia barrel'
+	},
+	{
+		file: 'packages/ogygia/src/vite.ts',
+		names: new Set([
+			'import_keys_hint',
+			'normalize_import_keys',
+			'rewrite_lake_import_to_placeholder'
+		]),
+		reason:
+			'`packages/ogygia/src/vite.ts` re-exports the pre-#2598 snake_case API of @ogygia/core/@ogygia/compiler (`import_keys_hint`, `normalize_import_keys`, `rewrite_lake_import_to_placeholder`) through the ogygia barrel'
 	},
 	{
 		file: 'packages/postrender/src/backends/cloudflare-kv.ts',
 		names: new Set(['kv_refusal']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the postrender entry re-exports pre-#2598 snake_case backend/target helpers (`kv_refusal`)'
 	},
 	{
 		file: 'packages/postrender/src/backends/upstash.ts',
 		names: new Set(['upstash_runner']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the postrender entry re-exports pre-#2598 snake_case backend/target helpers (`upstash_runner`)'
 	},
 	{
 		file: 'packages/postrender/src/backends/valkey.ts',
 		names: new Set(['bus_channel', 'valkey_runner']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the postrender entry re-exports pre-#2598 snake_case backend/target helpers (`bus_channel`, `valkey_runner`)'
 	},
 	{
 		file: 'packages/postrender/src/targets/akamai.ts',
 		names: new Set(['edgegrid_auth', 'edgegrid_timestamp']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the postrender entry re-exports pre-#2598 snake_case backend/target helpers (`edgegrid_auth`, `edgegrid_timestamp`)'
 	},
 	{
 		file: 'packages/postrender/src/targets/cloudfront.ts',
 		names: new Set(['check_distribution', 'kvs_endpoint', 'xml_blocks', 'xml_text']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the postrender entry re-exports pre-#2598 snake_case backend/target helpers (`check_distribution`, `kvs_endpoint`, `xml_blocks`\u2026)'
 	},
 	{
 		file: 'packages/router/src/index.ts',
 		names: new Set(['match_path']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason: "the router entry keeps match_path's pre-#2598 snake_case name"
 	},
 	{
 		file: 'packages/tooling/src/cdn/index.ts',
 		names: new Set(['read_directives']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason: 'the tooling entry exports pre-#2598 snake_case e2e/CDN helpers (`read_directives`)'
 	},
 	{
 		file: 'packages/tooling/src/e2e/index.ts',
 		names: new Set([
 			'document_stamp',
+			'island_graph',
 			'replayed_once',
 			'stamp_document',
 			'test_fetch',
 			'while_open'
 		]),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the tooling entry exports pre-#2598 snake_case e2e/CDN helpers (`document_stamp`, `island_graph`, `replayed_once`\u2026)'
 	},
 	{
 		file: 'packages/tooling/src/vitest/downloads.ts',
 		names: new Set(['timeline_full']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason: 'the tooling entry exports pre-#2598 snake_case e2e/CDN helpers (`timeline_full`)'
 	},
 	{
 		file: 'packages/tooling/src/vitest/trace.ts',
 		names: new Set(['trace_on_failure']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason: 'the tooling entry exports pre-#2598 snake_case e2e/CDN helpers (`trace_on_failure`)'
 	},
 	{
 		file: 'packages/tsdown-plugin-svelte/src/index.ts',
 		names: new Set(['js_specifiers', 'strip_markup_ts']),
-		reason: 'public entry export predates #2598; kept for public API compatibility'
+		reason:
+			'the tsdown plugin entry keeps pre-#2598 snake_case transform helpers (`js_specifiers`, `strip_markup_ts`)'
 	}
 ];
 
-/** Legacy public names that still say island; kept for compatibility. */
-const LEGACY_ISLAND_NAMES: ReadonlySet<string> = new Set([
-	'ClientIslandStat',
-	'DEFAULT_ISLANDS_ENDPOINT',
-	'ISLAND_DEPS_INLINE_TOKEN',
-	'ISLAND_DIR',
-	'ISLAND_GRAPH_SCRIPT_G_RE',
-	'ISLAND_HINT_G_RE',
-	'ISLAND_SHEETS_EXPORT',
-	'ISLAND_THROWS_BY_DESIGN',
-	'IslandBarrel',
-	'IslandBytes',
-	'IslandCode',
-	'IslandDescriptor',
-	'IslandFilesDiff',
-	'IslandGraph',
-	'IslandGraphWire',
-	'IslandHandle',
-	'IslandHazard',
-	'IslandHydration',
-	'IslandInteractivity',
-	'IslandInteractivityFacts',
-	'IslandMeta',
-	'IslandModule',
-	'IslandRow',
-	'IslandSession',
-	'IslandStat',
-	'IslandWindow',
-	'IslandWire',
-	'IslandsEndpoint',
-	'KeptIsland',
-	'L_REGISTER_ISLAND_GRAPH',
-	'L_WARM_ISLAND_MODULE',
-	'LateIslandWait',
-	'LedgerIsland',
-	'LeftoverIsland',
-	'OG_PROFILE_ISLANDS',
-	'PageIsland',
-	'SVELTE_DEV_ISLAND_ENTRIES',
-	'SkippedIsland',
-	'SlimIsland',
-	'VisitIsland',
-	'add_island_sheets',
-	'claim_kit_island',
-	'collectIslandDepModulepreloads',
-	'configure_islands_endpoint',
-	'decode_island_graph',
-	'decode_island_locations',
-	'emit_island_deps_handoff',
-	'encode_island_graph',
-	'group_islands',
-	'hydrate_island',
-	'is_island_path',
-	'is_islands_endpoint',
-	'islandChunkFileName',
-	'islandDepsHandoffPath',
-	'islandId',
-	'islandPublicUrl',
-	'islandVirtualId',
-	'island_deps_module',
-	'island_entry_of',
-	'island_entry_source',
-	'island_files_diff',
-	'island_graph',
-	'island_graph_script',
-	'island_host_loaded',
-	'island_host_renamer',
-	'island_id',
-	'island_imports',
-	'island_js_bytes',
-	'island_js_unique',
-	'island_ledger',
-	'island_module_url',
-	'island_name',
-	'island_region',
-	'island_row',
-	'island_rows',
-	'island_rows_of',
-	'island_sheets',
-	'island_sourcemaps_plugin',
-	'island_subgraph_bytes',
-	'island_throws_by_design',
-	'island_vpaths_affected_by_file',
-	'island_wrapper_client_source',
-	'island_wrapper_source',
-	'islands_endpoint',
-	'late_island_keys',
-	'late_island_pattern',
-	'leftover_island_gone',
-	'leftover_island_seen',
-	'make_wake_island',
-	'needs_island_entry_full_reload',
-	'preload_island_graph',
-	'record_island_head',
-	'register_island_graph',
-	'reset_island_graph',
-	'reset_island_warms',
-	'reset_islands_endpoint',
-	'rewrite_island_sourcemap_sources',
-	'server_island_ids',
-	'skipped_islands',
-	'skipped_islands_report',
-	'wake_island',
-	'warm_island_module'
-]);
-
-/** Other legacy identifiers, by file and kind, with one reason each. */
-const LEGACY_SYMBOLS: readonly Exemption[] = [
+/** Public exports that keep a legacy name saying island; other public names say region. */
+const LEGACY_ISLAND_EXPORTS: readonly Exemption[] = [
 	{
-		file: 'packages/barrels/src/options.ts',
-		names: new Set(['follow_packages', 'importer_exclude', 'importer_include']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		file: 'packages/compiler/src/ids.ts',
+		names: new Set(['islandVirtualId']),
+		reason:
+			'`packages/compiler/src/ids.ts` still exports legacy island-named public names (`islandVirtualId`) from before the region wording (#2598); kept for API compatibility'
 	},
+	{
+		file: 'packages/compiler/src/index.ts',
+		names: new Set([
+			'ISLAND_DIR',
+			'is_island_path',
+			'islandChunkFileName',
+			'islandId',
+			'islandPublicUrl',
+			'islandVirtualId'
+		]),
+		reason:
+			'`packages/compiler/src/index.ts` still exports legacy island-named public names (`ISLAND_DIR`, `is_island_path`, `islandChunkFileName`\u2026) from before the region wording (#2598); kept for API compatibility'
+	},
+	{
+		file: 'packages/compiler/src/vite/index.ts',
+		names: new Set(['islandChunkFileName', 'islandId', 'islandPublicUrl']),
+		reason:
+			'`packages/compiler/src/vite/index.ts` still exports legacy island-named public names (`islandChunkFileName`, `islandId`, `islandPublicUrl`) from before the region wording (#2598); kept for API compatibility'
+	},
+	{
+		file: 'packages/core/src/contract/index.ts',
+		names: new Set(['ISLAND_SHEETS_EXPORT', 'IslandBarrel', 'IslandHazard']),
+		reason:
+			'`packages/core/src/contract/index.ts` still exports legacy island-named public names (`ISLAND_SHEETS_EXPORT`, `IslandBarrel`, `IslandHazard`) from before the region wording (#2598); kept for API compatibility'
+	},
+	{
+		file: 'packages/core/src/internal-instruments.ts',
+		names: new Set(['IslandBarrel', 'IslandHazard', 'OG_PROFILE_ISLANDS', 'decode_island_graph']),
+		reason:
+			'`packages/core/src/internal-instruments.ts` still exports legacy island-named public names (`IslandBarrel`, `IslandHazard`, `OG_PROFILE_ISLANDS`\u2026) from before the region wording (#2598); kept for API compatibility'
+	},
+	{
+		file: 'packages/core/src/internal-server.ts',
+		names: new Set([
+			'IslandInteractivity',
+			'IslandStat',
+			'OG_PROFILE_ISLANDS',
+			'is_islands_endpoint',
+			'islands_endpoint'
+		]),
+		reason:
+			'`packages/core/src/internal-server.ts` still exports legacy island-named public names (`IslandInteractivity`, `IslandStat`, `OG_PROFILE_ISLANDS`\u2026) from before the region wording (#2598); kept for API compatibility'
+	},
+	{
+		file: 'packages/insights/src/index.ts',
+		names: new Set(['IslandBarrel', 'IslandCode', 'IslandHazard', 'IslandRow', 'KeptIsland']),
+		reason:
+			'`packages/insights/src/index.ts` still exports legacy island-named public names (`IslandBarrel`, `IslandCode`, `IslandHazard`\u2026) from before the region wording (#2598); kept for API compatibility'
+	},
+	{
+		file: 'packages/ogygia/src/internal/compiler-ids.ts',
+		names: new Set(['islandVirtualId']),
+		reason:
+			'`packages/ogygia/src/internal/compiler-ids.ts` re-exports the legacy island-named public exports of @ogygia/core/@ogygia/compiler (`islandVirtualId`); kept for compatibility until the region rename'
+	},
+	{
+		file: 'packages/ogygia/src/internal/compiler.ts',
+		names: new Set([
+			'ISLAND_DIR',
+			'is_island_path',
+			'islandChunkFileName',
+			'islandId',
+			'islandPublicUrl',
+			'islandVirtualId'
+		]),
+		reason:
+			'`packages/ogygia/src/internal/compiler.ts` re-exports the legacy island-named public exports of @ogygia/core/@ogygia/compiler (`ISLAND_DIR`, `is_island_path`, `islandChunkFileName`\u2026); kept for compatibility until the region rename'
+	},
+	{
+		file: 'packages/ogygia/src/internal/instruments.ts',
+		names: new Set(['IslandBarrel', 'IslandHazard', 'OG_PROFILE_ISLANDS', 'decode_island_graph']),
+		reason:
+			'`packages/ogygia/src/internal/instruments.ts` re-exports the legacy island-named public exports of @ogygia/core/@ogygia/compiler (`IslandBarrel`, `IslandHazard`, `OG_PROFILE_ISLANDS`\u2026); kept for compatibility until the region rename'
+	},
+	{
+		file: 'packages/ogygia/src/internal/server.ts',
+		names: new Set([
+			'IslandInteractivity',
+			'IslandStat',
+			'OG_PROFILE_ISLANDS',
+			'is_islands_endpoint',
+			'islands_endpoint'
+		]),
+		reason:
+			'`packages/ogygia/src/internal/server.ts` re-exports the legacy island-named public exports of @ogygia/core/@ogygia/compiler (`IslandInteractivity`, `IslandStat`, `OG_PROFILE_ISLANDS`\u2026); kept for compatibility until the region rename'
+	},
+	{
+		file: 'packages/ogygia/src/vite.ts',
+		names: new Set(['islandChunkFileName', 'islandId', 'islandPublicUrl']),
+		reason:
+			'`packages/ogygia/src/vite.ts` re-exports the legacy island-named public exports of @ogygia/core/@ogygia/compiler (`islandChunkFileName`, `islandId`, `islandPublicUrl`); kept for compatibility until the region rename'
+	},
+	{
+		file: 'packages/tooling/src/e2e/index.ts',
+		names: new Set(['island_graph']),
+		reason:
+			'`packages/tooling/src/e2e/index.ts` still exports legacy island-named public names (`island_graph`) from before the region wording (#2598); kept for API compatibility'
+	}
+];
+
+/** Internal names that keep their pre-rule spelling, by file and kind. */
+const LEGACY_SYMBOLS: readonly SymbolExemption[] = [
 	{
 		file: 'packages/compiler/src/fouc-css.ts',
+		kind: 'function',
 		names: new Set(['extractRawStyleBodies']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/compiler/src/kit.ts',
-		names: new Set(['inline_style_threshold']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'non-exported helper functions (`extractRawStyleBodies`) in `packages/compiler/src/fouc-css.ts` use camelCase names from before #2598'
 	},
 	{
 		file: 'packages/compiler/src/region/transform.ts',
-		names: new Set(['#regionKey', '#wakeKey', 'DEFAULT_NORMALIZED']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		kind: 'let',
+		names: new Set(['DEFAULT_NORMALIZED']),
+		reason:
+			'pre-#2598 `let` bindings (`DEFAULT_NORMALIZED`) in `packages/compiler/src/region/transform.ts` use camelCase names'
+	},
+	{
+		file: 'packages/compiler/src/region/transform.ts',
+		kind: 'private',
+		names: new Set(['#regionKey', '#wakeKey']),
+		reason:
+			'pre-#2598 private `#` fields/methods (`#regionKey`, `#wakeKey`) in `packages/compiler/src/region/transform.ts` use camelCase names'
 	},
 	{
 		file: 'packages/compiler/src/transportables.ts',
+		kind: 'function',
 		names: new Set([
 			'classHasWireMember',
 			'exportedWireClasses',
@@ -542,39 +920,32 @@ const LEGACY_SYMBOLS: readonly Exemption[] = [
 			'moduleScriptOf',
 			'registrationBlock'
 		]),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'non-exported helper functions (`classHasWireMember`, `exportedWireClasses`, `exportedWireClassesFromBody`\u2026) in `packages/compiler/src/transportables.ts` use camelCase names from before #2598'
 	},
 	{
 		file: 'packages/compiler/src/vite/index.ts',
+		kind: 'let',
 		names: new Set(['libDir']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/compiler/src/vite/options.ts',
-		names: new Set([
-			'continuity_forms',
-			'rate_limit',
-			'region_ttl',
-			'renew_window',
-			'router_enabled',
-			'router_view_transitions',
-			'server_delta',
-			'session_cookie'
-		]),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'`libDir` is a shared producer/consumer key on the transform `ctx` (CONTRIBUTING.md naming exceptions)'
 	},
 	{
 		file: 'packages/config/src/sim.ts',
+		kind: 'module-const',
 		names: new Set(['__OGYGIA_SIM_ENV__']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason: '`__OGYGIA_SIM_ENV__` is a simulator build-time replacement global'
 	},
 	{
 		file: 'packages/content/src/blocks.ts',
+		kind: 'let',
 		names: new Set(['Blocks']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`Blocks`) in `packages/content/src/blocks.ts` use camelCase names'
 	},
 	{
 		file: 'packages/content/src/collection-base.ts',
+		kind: 'private',
 		names: new Set([
 			'#backlinkFrom',
 			'#backlinkIndex',
@@ -587,104 +958,112 @@ const LEGACY_SYMBOLS: readonly Exemption[] = [
 			'#reloadIds',
 			'#resolveRelations'
 		]),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/content/src/markdown/document.ts',
-		names: new Set(['code_ids', 'heading_ids']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 private `#` fields/methods (`#backlinkFrom`, `#backlinkIndex`, `#entryFrom`\u2026) in `packages/content/src/collection-base.ts` use camelCase names'
 	},
 	{
 		file: 'packages/content/src/site/components/Search.svelte',
+		kind: 'let',
 		names: new Set(['Palette']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`Palette`) in `packages/content/src/site/components/Search.svelte` use camelCase names'
 	},
 	{
 		file: 'packages/content/src/site/components/SearchPalette.svelte',
+		kind: 'function',
 		names: new Set(['searchField']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'non-exported helper functions (`searchField`) in `packages/content/src/site/components/SearchPalette.svelte` use camelCase names from before #2598'
 	},
 	{
 		file: 'packages/content/src/site/components/ShellBar.svelte',
+		kind: 'function',
 		names: new Set(['openMenu', 'openSearch']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'non-exported helper functions (`openMenu`, `openSearch`) in `packages/content/src/site/components/ShellBar.svelte` use camelCase names from before #2598'
 	},
 	{
 		file: 'packages/content/src/site/site.ts',
+		kind: 'private',
 		names: new Set(['#deriveCtx', '#prevNext']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 private `#` fields/methods (`#deriveCtx`, `#prevNext`) in `packages/content/src/site/site.ts` use camelCase names'
 	},
 	{
 		file: 'packages/content/src/source.ts',
-		names: new Set(['defaultGlobIds', 'filePathOf', 'isRawSource', 'stripExt']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		kind: 'function',
+		names: new Set(['defaultGlobIds', 'isRawSource']),
+		reason:
+			'non-exported helper functions (`defaultGlobIds`, `isRawSource`) in `packages/content/src/source.ts` use camelCase names from before #2598'
+	},
+	{
+		file: 'packages/content/src/source.ts',
+		kind: 'module-const',
+		names: new Set(['filePathOf', 'stripExt']),
+		reason: '`filePathOf` and `stripExt` are module-private helper functions from before #2598'
 	},
 	{
 		file: 'packages/core/src/LateIsland.svelte',
+		kind: 'let',
 		names: new Set(['Component']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`Component`) in `packages/core/src/LateIsland.svelte` use camelCase names'
 	},
 	{
 		file: 'packages/core/src/app-base.ts',
+		kind: 'module-const',
 		names: new Set(['__SVELTEKIT_PATHS_BASE__']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			"`__SVELTEKIT_PATHS_BASE__` is Kit's injected global name, mirroring the platform contract"
 	},
 	{
 		file: 'packages/core/src/region.ts',
+		kind: 'function',
 		names: new Set(['isBinding']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/core/src/runtime/concurrency.ts',
-		names: new Set(['deadline_ms']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'non-exported helper functions (`isBinding`) in `packages/core/src/region.ts` use camelCase names from before #2598'
 	},
 	{
 		file: 'packages/core/src/runtime/frame-nav.ts',
+		kind: 'function',
 		names: new Set(['sigOf']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'non-exported helper functions (`sigOf`) in `packages/core/src/runtime/frame-nav.ts` use camelCase names from before #2598'
 	},
 	{
 		file: 'packages/core/src/runtime/router-nav.ts',
+		kind: 'module-const',
 		names: new Set(['KitBoot']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason: '`KitBoot` is a legacy adapter object name from before #2598'
 	},
 	{
 		file: 'packages/core/src/runtime/viewport.ts',
+		kind: 'let',
 		names: new Set(['T']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/core/src/server/capability-lifetime.ts',
-		names: new Set(['region_ttl', 'renew_window']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`T`) in `packages/core/src/runtime/viewport.ts` use camelCase names'
 	},
 	{
 		file: 'packages/core/src/server/rate-limit.ts',
+		kind: 'private',
 		names: new Set(['#windowMs']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/core/src/server/vary-store.ts',
-		names: new Set(['owner_scope', 'wait_until']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 private `#` fields/methods (`#windowMs`) in `packages/core/src/server/rate-limit.ts` use camelCase names'
 	},
 	{
 		file: 'packages/core/src/shims/kit-remote/paths-internal-stub.ts',
+		kind: 'module-const',
 		names: new Set([
 			'__SVELTEKIT_APP_DIR__',
 			'__SVELTEKIT_PATHS_ASSETS__',
 			'__SVELTEKIT_PATHS_BASE__'
 		]),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/devtools/src/build/profiler-maps.ts',
-		names: new Set(['left_out']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			"`__SVELTEKIT_APP_DIR__`, `__SVELTEKIT_PATHS_BASE__` and `__SVELTEKIT_PATHS_ASSETS__` are Kit's injected global names"
 	},
 	{
 		file: 'packages/devtools/src/devtools/Devtools.svelte',
+		kind: 'let',
 		names: new Set([
 			'launchHover',
 			'launchLift',
@@ -694,128 +1073,149 @@ const LEGACY_SYMBOLS: readonly Exemption[] = [
 			'winResizeOff',
 			'winSize'
 		]),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`launchHover`, `launchLift`, `launchPos`\u2026) in `packages/devtools/src/devtools/Devtools.svelte` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/devtools/PageTab.svelte',
+		kind: 'let',
 		names: new Set(['wrapW']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`wrapW`) in `packages/devtools/src/devtools/PageTab.svelte` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/devtools/SessionTab.svelte',
+		kind: 'let',
 		names: new Set(['tlW']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`tlW`) in `packages/devtools/src/devtools/SessionTab.svelte` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/devtools/TimelineTab.svelte',
+		kind: 'let',
 		names: new Set(['wrapW']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`wrapW`) in `packages/devtools/src/devtools/TimelineTab.svelte` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/devtools/profiler-base.ts',
+		kind: 'module-const',
 		names: new Set(['__OGYGIA_PROFILER_BASE__']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason: '`__OGYGIA_PROFILER_BASE__` is a profiler build-time replacement global'
 	},
 	{
 		file: 'packages/devtools/src/devtools/testing-script.ts',
+		kind: 'module-const',
 		names: new Set(['__og_engine_t0']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason: "`__og_engine_t0` is the testing engine's injected start-time global"
 	},
 	{
 		file: 'packages/devtools/src/profiler/amondin.ts',
+		kind: 'let',
 		names: new Set(['C']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`C`) in `packages/devtools/src/profiler/amondin.ts` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/profiler/index.ts',
+		kind: 'let',
 		names: new Set(['ogpB64']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/devtools/src/profiler/standalone.ts',
-		names: new Set(['max_bytes', 'page_url']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`ogpB64`) in `packages/devtools/src/profiler/index.ts` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/profiler/storage/postgres.ts',
+		kind: 'private',
 		names: new Set(['#R', '#V']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 private `#` fields/methods (`#R`, `#V`) in `packages/devtools/src/profiler/storage/postgres.ts` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/profiler/storage/redis.ts',
+		kind: 'private',
 		names: new Set(['#R', '#RZ', '#V', '#VZ']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 private `#` fields/methods (`#R`, `#RZ`, `#V`\u2026) in `packages/devtools/src/profiler/storage/redis.ts` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/profiler/ui/Flame.svelte',
-		names: new Set(['onClick', 'onMove', 'resizeTick']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		kind: 'function',
+		names: new Set(['onClick', 'onMove']),
+		reason:
+			'non-exported helper functions (`onClick`, `onMove`) in `packages/devtools/src/profiler/ui/Flame.svelte` use camelCase names from before #2598'
+	},
+	{
+		file: 'packages/devtools/src/profiler/ui/Flame.svelte',
+		kind: 'let',
+		names: new Set(['resizeTick']),
+		reason:
+			'pre-#2598 `let` bindings (`resizeTick`) in `packages/devtools/src/profiler/ui/Flame.svelte` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/profiler/ui/Treemap.svelte',
-		names: new Set(['onClick', 'onMove', 'resizeTick', 'rowSum', 'zoomOut']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		kind: 'function',
+		names: new Set(['onClick', 'onMove', 'zoomOut']),
+		reason:
+			'non-exported helper functions (`onClick`, `onMove`, `zoomOut`) in `packages/devtools/src/profiler/ui/Treemap.svelte` use camelCase names from before #2598'
+	},
+	{
+		file: 'packages/devtools/src/profiler/ui/Treemap.svelte',
+		kind: 'let',
+		names: new Set(['resizeTick', 'rowSum']),
+		reason:
+			'pre-#2598 `let` bindings (`resizeTick`, `rowSum`) in `packages/devtools/src/profiler/ui/Treemap.svelte` use camelCase names'
 	},
 	{
 		file: 'packages/devtools/src/profiler/ui/UploadForm.svelte',
-		names: new Set(['fileInput', 'onFile']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		kind: 'function',
+		names: new Set(['onFile']),
+		reason:
+			'non-exported helper functions (`onFile`) in `packages/devtools/src/profiler/ui/UploadForm.svelte` use camelCase names from before #2598'
+	},
+	{
+		file: 'packages/devtools/src/profiler/ui/UploadForm.svelte',
+		kind: 'let',
+		names: new Set(['fileInput']),
+		reason:
+			'pre-#2598 `let` bindings (`fileInput`) in `packages/devtools/src/profiler/ui/UploadForm.svelte` use camelCase names'
 	},
 	{
 		file: 'packages/image/src/server.ts',
+		kind: 'let',
 		names: new Set(['DISK']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/insights/src/page-assets.ts',
-		names: new Set(['budget_ms', 'contents_of', 'fetch_url', 'max_files', 'page_url']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/postrender/src/deploy.ts',
-		names: new Set(['max_value_bytes']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/postrender/src/page-backend.ts',
-		names: new Set(['build_tag']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'pre-#2598 `let` bindings (`DISK`) in `packages/image/src/server.ts` use camelCase names'
 	},
 	{
 		file: 'packages/postrender/src/views.ts',
+		kind: 'module-const',
 		names: new Set(['decodeURIComponent_safe']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason:
+			'`decodeURIComponent_safe` wraps the platform decodeURIComponent name and predates #2598'
 	},
 	{
 		file: 'packages/rewrite/src/pass.ts',
+		kind: 'module-const',
 		names: new Set(['__OGYGIA_RULES__']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/tooling/src/cdn/cache.ts',
-		names: new Set(['drop_stored', 'purge_delay']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
-	},
-	{
-		file: 'packages/tooling/src/e2e/servers.ts',
-		names: new Set(['timeout_ms']),
-		reason: 'internal name predates #2598; kept so the rule does not edit existing source'
+		reason: '`__OGYGIA_RULES__` is the rules build-time replacement global'
 	}
 ];
 
-/** Legacy option keys, by file, type and key, with one reason each. */
+/** Option keys that keep their pre-rule spelling, by file and type. */
 const LEGACY_OPTION_KEYS: readonly OptionKeyExemption[] = [
 	{
 		file: 'packages/barrels/src/options.ts',
 		type: 'NormalizedOptions',
 		keys: new Set(['follow_packages', 'importer_exclude', 'importer_include']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`NormalizedOptions` is the internal normalized barrels option shape whose fields importer_include/importer_exclude/follow_packages are snake_case'
 	},
 	{
 		file: 'packages/compiler/src/kit.ts',
 		type: 'KitConfig',
 		keys: new Set(['inline_style_threshold']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`KitConfig` is the internal read Kit config with the snake_case field inline_style_threshold'
 	},
 	{
 		file: 'packages/compiler/src/vite/options.ts',
@@ -830,96 +1230,108 @@ const LEGACY_OPTION_KEYS: readonly OptionKeyExemption[] = [
 			'server_delta',
 			'session_cookie'
 		]),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`ResolvedOgygiaConfig` is the internal resolved Vite options shape with snake_case fields (rate_limit, session_cookie, \u2026)'
 	},
 	{
 		file: 'packages/content/src/markdown/document.ts',
 		type: 'DocumentOptions',
 		keys: new Set(['code_ids', 'heading_ids']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`DocumentOptions` is an internal markdown document render options type with snake_case fields (heading_ids, code_ids)'
 	},
 	{
 		file: 'packages/core/src/context-registry.ts',
 		type: 'SetContextOptions',
 		keys: new Set(['islands']),
-		reason: 'legacy option key predates #2598; kept for compatibility'
+		reason:
+			'`SetContextOptions.islands` is the existing public setContext granularity marker; kept for API compatibility (#2598)'
 	},
 	{
 		file: 'packages/core/src/runtime/concurrency.ts',
 		type: 'GateOptions',
 		keys: new Set(['deadline_ms']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`GateOptions` is an internal concurrency gate options type with the snake_case field deadline_ms'
 	},
 	{
 		file: 'packages/core/src/server/capability-lifetime.ts',
 		type: 'LifetimeSettings',
 		keys: new Set(['region_ttl', 'renew_window']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`LifetimeSettings` is an internal capability lifetime settings type with snake_case fields (region_ttl, renew_window)'
 	},
 	{
 		file: 'packages/core/src/server/vary-store.ts',
 		type: 'StoresOptions',
 		keys: new Set(['owner_scope', 'wait_until']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`StoresOptions` is an internal vary store options type with snake_case fields (owner_scope, wait_until)'
 	},
 	{
 		file: 'packages/devtools/src/build/profiler-maps.ts',
 		type: 'FillOptions',
 		keys: new Set(['left_out']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`FillOptions` is an internal profiler-maps fill options type with the snake_case field left_out'
 	},
 	{
 		file: 'packages/devtools/src/profiler/standalone.ts',
 		type: 'StandaloneOptions',
 		keys: new Set(['max_bytes', 'page_url']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`StandaloneOptions` is an internal profiler standalone options type with snake_case fields (page_url, max_bytes)'
 	},
 	{
 		file: 'packages/insights/src/page-assets.ts',
 		type: 'WeighOptions',
 		keys: new Set(['budget_ms', 'contents_of', 'fetch_url', 'max_files', 'page_url']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`WeighOptions` is an internal insights page-assets weigh options type with snake_case fields (budget_ms, fetch_url, \u2026)'
 	},
 	{
 		file: 'packages/postrender/src/deploy.ts',
 		type: 'DeployOptions',
 		keys: new Set(['max_value_bytes']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`DeployOptions` is an internal postrender deploy options type with the snake_case field max_value_bytes'
 	},
 	{
 		file: 'packages/postrender/src/page-backend.ts',
 		type: 'PageBackendOptions',
 		keys: new Set(['build_tag']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`PageBackendOptions` is an internal postrender page backend options type with the snake_case field build_tag'
 	},
 	{
 		file: 'packages/testing/src/index.ts',
 		type: 'Budget',
 		keys: new Set(['islandWakeMs']),
-		reason: 'legacy option key predates #2598; kept for compatibility'
+		reason:
+			'`Budget.islandWakeMs` is the existing public budget option measuring island wake time; kept for API compatibility (#2598)'
 	},
 	{
 		file: 'packages/testing/src/index.ts',
 		type: 'OgygiaOptions',
 		keys: new Set(['islandKey']),
-		reason: 'legacy option key predates #2598; kept for compatibility'
+		reason:
+			'`OgygiaOptions.islandKey` is the existing public testing option naming the island-instance attribute; kept for API compatibility (#2598)'
 	},
 	{
 		file: 'packages/tooling/src/cdn/cache.ts',
 		type: 'CdnOptions',
 		keys: new Set(['drop_stored', 'purge_delay']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`CdnOptions` is an internal tooling CDN options type with snake_case fields (purge_delay, drop_stored)'
 	},
 	{
 		file: 'packages/tooling/src/e2e/servers.ts',
 		type: 'SpawnServerOptions',
 		keys: new Set(['timeout_ms']),
-		reason: 'internal resolved options use snake_case keys predating #2598'
+		reason:
+			'`SpawnServerOptions` is an internal e2e server options type with the snake_case field timeout_ms'
 	}
 ];
-
-/** Legacy package.json `exports` entries that say island (none today). */
-const LEGACY_PACKAGE_EXPORTS: ReadonlyMap<string, string> = new Map();
 
 const WRAPPERS: ReadonlySet<string> = new Set([
 	'ParenthesizedExpression',
@@ -943,6 +1355,14 @@ function identifier_name(node: Node | null | undefined): string | undefined {
 	return undefined;
 }
 
+function ast_name(node: unknown): string | undefined {
+	if (!node || typeof node !== 'object') return undefined;
+	const n = node as { type?: string; name?: unknown; value?: unknown };
+	if (n.type === 'Identifier' && typeof n.name === 'string') return n.name;
+	if (n.type === 'Literal' && typeof n.value === 'string') return n.value;
+	return undefined;
+}
+
 function rel_file(file: string): string {
 	const at = file.lastIndexOf('/packages/');
 	if (at !== -1) return file.slice(at + 1);
@@ -950,31 +1370,43 @@ function rel_file(file: string): string {
 	return file;
 }
 
-function symbol_exempted(file: string, name: string): boolean {
+function matches_file(file: string, expected: string): boolean {
+	const rel = rel_file(file);
+	return rel === expected || rel.endsWith(`/${expected}`);
+}
+
+function exempts(list: readonly Exemption[], file: string, name: string): boolean {
+	return list.some((entry) => matches_file(file, entry.file) && entry.names.has(name));
+}
+
+function symbol_exempted(file: string, kind: SymbolKind, name: string): boolean {
 	return LEGACY_SYMBOLS.some(
-		(entry) =>
-			(rel_file(file) === entry.file || rel_file(file).endsWith(`/${entry.file}`)) &&
-			entry.names.has(name)
+		(entry) => entry.kind === kind && matches_file(file, entry.file) && entry.names.has(name)
 	);
 }
 
 function option_key_exempted(file: string, type: string, key: string): boolean {
 	return LEGACY_OPTION_KEYS.some(
-		(entry) =>
-			entry.type === type &&
-			(rel_file(file) === entry.file || rel_file(file).endsWith(`/${entry.file}`)) &&
-			entry.keys.has(key)
+		(entry) => entry.type === type && matches_file(file, entry.file) && entry.keys.has(key)
 	);
 }
 
-type PackageInfo = {
-	dir: string;
-	workspace: boolean;
-	entries: Set<string>;
-	bad_exports: { entry: string; key: string }[];
-};
+type Manifest = { name?: string; exports?: unknown };
 
-const package_cache = new Map<string, PackageInfo | null>();
+const manifest_cache = new Map<string, Manifest | null>();
+
+function manifest_of(dir: string): Manifest | null {
+	const file = path.join(dir, 'package.json');
+	if (manifest_cache.has(file)) return manifest_cache.get(file)!;
+	let value: Manifest | null;
+	try {
+		value = JSON.parse(readFileSync(file, 'utf8')) as Manifest;
+	} catch {
+		value = null;
+	}
+	manifest_cache.set(file, value);
+	return value;
+}
 
 function source_of(dir: string, target: string): string | null {
 	const rel = target.replace(/^\.\//, '');
@@ -1001,6 +1433,54 @@ function export_targets(value: unknown, into: string[]): void {
 		for (const item of Object.values(value)) export_targets(item, into);
 }
 
+function leaves(value: unknown): string[] {
+	const targets: string[] = [];
+	export_targets(value, targets);
+	return targets;
+}
+
+function targets_for_entry(exports_: unknown, subpath: string): string[] {
+	if (exports_ === undefined || exports_ === null) return [];
+	if (typeof exports_ === 'string' || Array.isArray(exports_)) {
+		return subpath === '.' ? leaves(exports_) : [];
+	}
+	const map = exports_ as Record<string, unknown>;
+	const keys = Object.keys(map);
+	if (!keys.some((key) => key.startsWith('.'))) {
+		return subpath === '.' ? leaves(map) : [];
+	}
+	if (subpath in map) return leaves(map[subpath]);
+	for (const [key, value] of Object.entries(map)) {
+		const star = key.indexOf('*');
+		if (star < 0) continue;
+		const head = key.slice(0, star);
+		const tail = key.slice(star + 1);
+		if (subpath.startsWith(head) && subpath.endsWith(tail)) {
+			const hole = subpath.slice(head.length, subpath.length - tail.length);
+			return leaves(value).map((target) => target.replaceAll('*', hole));
+		}
+	}
+	return [];
+}
+
+function source_files_for_entry(dir: string, exports_: unknown, subpath: string): string[] {
+	const files = new Set<string>();
+	for (const target of targets_for_entry(exports_, subpath)) {
+		const source = source_of(dir, target);
+		if (source) files.add(source);
+	}
+	return [...files];
+}
+
+type PackageInfo = {
+	dir: string;
+	workspace: boolean;
+	entries: Set<string>;
+	bad_exports: string[];
+};
+
+const package_cache = new Map<string, PackageInfo | null>();
+
 function package_of(file: string): PackageInfo | null {
 	const absolute = path.resolve(file);
 	let dir = path.dirname(absolute);
@@ -1009,33 +1489,32 @@ function package_of(file: string): PackageInfo | null {
 		if (existsSync(manifest)) {
 			if (package_cache.has(manifest)) return package_cache.get(manifest)!;
 			let info: PackageInfo | null;
-			try {
-				const json = JSON.parse(readFileSync(manifest, 'utf8')) as {
-					name?: string;
-					exports?: unknown;
-				};
+			const json = manifest_of(dir);
+			if (!json) {
+				info = null;
+			} else {
 				const entries = new Set<string>();
-				const bad_exports: { entry: string; key: string }[] = [];
-				const exports = json.exports;
-				if (exports && typeof exports === 'object' && !Array.isArray(exports)) {
-					for (const [key, value] of Object.entries(exports)) {
-						const targets: string[] = [];
-						export_targets(value, targets);
+				const bad_exports: string[] = [];
+				const exports_ = json.exports;
+				if (exports_ && typeof exports_ === 'object' && !Array.isArray(exports_)) {
+					for (const [key, value] of Object.entries(exports_)) {
+						const targets = leaves(value);
 						for (const target of targets) {
 							const source = source_of(dir, target);
 							if (source) entries.add(source);
 						}
-						const says_island = ISLAND.test(key) || targets.some((target) => ISLAND.test(target));
-						if (says_island) bad_exports.push({ entry: key, key });
+						if (ISLAND.test(key) || targets.some((target) => ISLAND.test(target)))
+							bad_exports.push(key);
 					}
-				} else if (typeof exports === 'string') {
-					if (ISLAND.test(exports)) bad_exports.push({ entry: '.', key: exports });
+				} else if (typeof exports_ === 'string') {
+					if (ISLAND.test(exports_)) bad_exports.push(exports_);
+				} else {
+					const single = source_of(dir, './src/index.ts');
+					if (single) entries.add(single);
 				}
 				const name = json.name ?? '';
 				const workspace = name === 'ogygia' || name.startsWith('@ogygia/');
 				info = { dir, workspace, entries, bad_exports };
-			} catch {
-				info = null;
 			}
 			package_cache.set(manifest, info);
 			return info;
@@ -1063,6 +1542,140 @@ function class_like_init(init: Node | null | undefined): boolean {
 		n.type === 'Identifier' ||
 		n.type === 'MemberExpression'
 	);
+}
+
+const workspace_cache = new Map<string, Map<string, string>>();
+
+function workspace_packages(packages_dir: string): Map<string, string> {
+	if (workspace_cache.has(packages_dir)) return workspace_cache.get(packages_dir)!;
+	const map = new Map<string, string>();
+	try {
+		for (const entry of readdirSync(packages_dir, { withFileTypes: true })) {
+			if (!entry.isDirectory()) continue;
+			const dir = path.join(packages_dir, entry.name);
+			const manifest = manifest_of(dir);
+			if (manifest?.name) map.set(manifest.name, dir);
+		}
+	} catch {
+		// (no packages directory on this path: only relative re-exports resolve)
+	}
+	workspace_cache.set(packages_dir, map);
+	return map;
+}
+
+function resolve_module(from: string, specifier: string): string | null {
+	if (specifier.startsWith('.')) {
+		const base = path.resolve(path.dirname(from), specifier);
+		const candidates = [
+			base,
+			`${base}.ts`,
+			`${base}.tsx`,
+			`${base}.js`,
+			path.join(base, 'index.ts'),
+			path.join(base, 'index.js')
+		];
+		for (const candidate of candidates) {
+			try {
+				if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+			} catch {
+				// (a broken candidate is not a module)
+			}
+		}
+		return null;
+	}
+	const rel = rel_file(from);
+	const at = rel.indexOf('packages/');
+	if (at === -1) return null;
+	const root = from.slice(0, from.length - rel.length);
+	const packages_dir = path.join(root, 'packages');
+	const map = workspace_packages(packages_dir);
+	for (const name of [...map.keys()].sort((a, b) => b.length - a.length)) {
+		if (specifier !== name && !specifier.startsWith(`${name}/`)) continue;
+		const dir = map.get(name)!;
+		const subpath = specifier === name ? '.' : `.${specifier.slice(name.length)}`;
+		const manifest = manifest_of(dir);
+		if (!manifest) return null;
+		const files = source_files_for_entry(dir, manifest.exports, subpath);
+		if (files.length > 0) return files[0]!;
+		const fallback = source_of(dir, './src/index.ts');
+		return subpath === '.' && fallback ? fallback : null;
+	}
+	return null;
+}
+
+type Exported = { name: string; kind: string; init: Node | null };
+
+function push_pattern_ids(node: AstNode | null | undefined, out: string[]): void {
+	if (!node) return;
+	switch (node.type) {
+		case 'Identifier':
+			if (typeof node.name === 'string') out.push(node.name);
+			return;
+		case 'ObjectPattern':
+			for (const prop of (node.properties as AstNode[] | undefined) ?? []) {
+				if (prop.type === 'RestElement') push_pattern_ids(prop.argument as AstNode, out);
+				else push_pattern_ids(prop.value as AstNode, out);
+			}
+			return;
+		case 'ArrayPattern':
+			for (const element of (node.elements as (AstNode | null)[] | undefined) ?? [])
+				push_pattern_ids(element, out);
+			return;
+		case 'RestElement':
+			push_pattern_ids(node.argument as AstNode, out);
+			return;
+		case 'AssignmentPattern':
+			push_pattern_ids(node.left as AstNode, out);
+	}
+}
+
+function names_of(file: string, seen: Set<string>): Exported[] {
+	if (seen.has(file) || !existsSync(file)) return [];
+	seen.add(file);
+	let program: AstNode;
+	try {
+		program = parseSync(file, readFileSync(file, 'utf8')).program as unknown as AstNode;
+	} catch {
+		return [];
+	}
+	const out: Exported[] = [];
+	const add = (name: string | undefined, kind: string, init: Node | null = null): void => {
+		if (!name || name === 'default') return;
+		out.push({ name, kind, init });
+	};
+	for (const statement of (program.body as AstNode[] | undefined) ?? []) {
+		if (statement.type === 'ExportNamedDeclaration') {
+			const declaration = statement.declaration as AstNode | null;
+			if (declaration?.type === 'VariableDeclaration') {
+				for (const declarator of (declaration.declarations as AstNode[] | undefined) ?? []) {
+					const names: string[] = [];
+					push_pattern_ids(declarator.id as AstNode, names);
+					for (const name of names) add(name, 'variable', (declarator.init as Node | null) ?? null);
+				}
+			} else if (declaration?.id) {
+				const name = ast_name(declaration.id);
+				const kind =
+					declaration.type === 'ClassDeclaration'
+						? 'class'
+						: declaration.type === 'FunctionDeclaration'
+							? 'function'
+							: 'type';
+				add(name, kind);
+			}
+			for (const specifier of (statement.specifiers as AstNode[] | undefined) ?? [])
+				add(ast_name(specifier.exported), 'specifier');
+		} else if (statement.type === 'ExportAllDeclaration') {
+			if (statement.exported) {
+				add(ast_name(statement.exported), 'specifier');
+				continue;
+			}
+			const source = (statement.source as { value?: unknown } | undefined)?.value;
+			if (typeof source !== 'string') continue;
+			const target = resolve_module(file, source);
+			if (target) out.push(...names_of(target, seen));
+		}
+	}
+	return out;
 }
 
 function pattern_identifiers(node: Node | null | undefined, into: Node[]): void {
@@ -1148,37 +1761,39 @@ export const naming = {
 		const info = package_of(file);
 		const public_entry = is_public_entry(file, info);
 		const file_exempt = PATH_EXEMPTIONS.some((entry) => entry.pattern.test(file));
-		const public_name_exempt = (name: string): boolean =>
-			LEGACY_PUBLIC_NAMES.some(
-				(entry) =>
-					(rel_file(file) === entry.file || rel_file(file).endsWith(`/${entry.file}`)) &&
-					entry.names.has(name)
-			);
+		const checked_public = public_entry && !file_exempt;
 		const report = (node: Node, message: string): void => {
 			context.report({ node, message });
 		};
 
 		const check_exported = (name: string, node: Node, kind: string, init?: Node | null): void => {
-			if (name === 'default') return;
-			if (ISLAND.test(name)) {
-				if (!LEGACY_ISLAND_NAMES.has(name)) report(node, MESSAGE_ISLAND(name, 'a public name'));
-				return;
+			if (name === 'default' || !checked_public) return;
+			const problems: string[] = [];
+			if (!exempts(LEGACY_PUBLIC_EXPORTS, file, name)) {
+				let ok: boolean;
+				if (kind === 'class') ok = PASCAL.test(name) || WRAPPER.test(name);
+				else if (kind === 'variable')
+					ok =
+						CAMEL.test(name) ||
+						SCREAMING.test(name) ||
+						(PASCAL.test(name) && class_like_init(init));
+				else
+					ok = CAMEL.test(name) || PASCAL.test(name) || SCREAMING.test(name) || WRAPPER.test(name);
+				if (!ok)
+					problems.push(
+						MESSAGE_CASE(
+							name,
+							kind === 'class'
+								? 'PascalCase'
+								: kind === 'variable'
+									? 'camelCase or SCREAMING_SNAKE_CASE'
+									: 'camelCase or PascalCase'
+						)
+					);
 			}
-			if (!public_entry || file_exempt || public_name_exempt(name)) return;
-			if (kind === 'class') {
-				if (PASCAL.test(name) || WRAPPER.test(name)) return;
-				report(node, MESSAGE_CASE(name, 'PascalCase'));
-				return;
-			}
-			if (kind === 'variable') {
-				if (CAMEL.test(name) || SCREAMING.test(name)) return;
-				if (PASCAL.test(name) && class_like_init(init)) return;
-				report(node, MESSAGE_CASE(name, 'camelCase or SCREAMING_SNAKE_CASE'));
-				return;
-			}
-			if (CAMEL.test(name) || PASCAL.test(name) || SCREAMING.test(name) || WRAPPER.test(name))
-				return;
-			report(node, MESSAGE_CASE(name, 'camelCase or PascalCase'));
+			if (ISLAND.test(name) && !exempts(LEGACY_ISLAND_EXPORTS, file, name))
+				problems.push(MESSAGE_ISLAND(name, 'a public name'));
+			if (problems.length > 0) report(node, problems.join(' '));
 		};
 
 		const check_option_type = (node: Node): void => {
@@ -1187,27 +1802,24 @@ export const naming = {
 			const keys: { key: string; node: Node }[] = [];
 			option_property_keys((node.body ?? node.typeAnnotation) as Node, keys);
 			for (const { key, node: key_node } of keys) {
-				if (ISLAND.test(key)) {
-					if (!option_key_exempted(file, name, key))
-						report(key_node, MESSAGE_ISLAND(key, 'an option key'));
-					continue;
-				}
-				if (CAMEL.test(key)) continue;
-				if (option_key_exempted(file, name, key)) continue;
-				report(key_node, MESSAGE_CASE(key, 'camelCase'));
+				const problems: string[] = [];
+				if (!option_key_exempted(file, name, key) && !CAMEL.test(key))
+					problems.push(MESSAGE_CASE(key, 'camelCase'));
+				if (ISLAND.test(key) && !option_key_exempted(file, name, key))
+					problems.push(MESSAGE_ISLAND(key, 'an option key'));
+				if (problems.length > 0) report(key_node, problems.join(' '));
 			}
 		};
 
-		const export_declaration = (declaration: Node, kind_override?: string): void => {
+		const export_declaration = (declaration: Node): void => {
 			const kind =
-				kind_override ??
-				(declaration.type === 'ClassDeclaration'
+				declaration.type === 'ClassDeclaration'
 					? 'class'
 					: declaration.type === 'FunctionDeclaration'
 						? 'function'
 						: declaration.type === 'VariableDeclaration'
 							? 'variable'
-							: 'type');
+							: 'type';
 			if (declaration.type === 'VariableDeclaration') {
 				for (const declarator of declaration.declarations as Node[]) {
 					const id = declarator.id as Node;
@@ -1234,16 +1846,11 @@ export const naming = {
 			Program(program: Node) {
 				const base = path.basename(file);
 				if (file.endsWith('.svelte') && !base.startsWith('+')) {
-					const component = base.replace(/\.svelte$/, '');
-					if (!PASCAL.test(component)) {
-						report(program, MESSAGE_CASE(component, 'PascalCase'));
-					}
+					const component = base.slice(0, -'.svelte'.length);
+					if (!PASCAL.test(component)) report(program, MESSAGE_CASE(component, 'PascalCase'));
 				}
 				if (info) {
-					for (const bad of info.bad_exports) {
-						if (LEGACY_PACKAGE_EXPORTS.has(bad.entry)) continue;
-						report(program, MESSAGE_PACKAGE_EXPORTS(bad.entry));
-					}
+					for (const entry of info.bad_exports) report(program, MESSAGE_PACKAGE_EXPORTS(entry));
 				}
 			},
 			ExportNamedDeclaration(node: Node) {
@@ -1255,6 +1862,25 @@ export const naming = {
 					const name = identifier_name(exported);
 					if (name !== undefined)
 						check_exported(name, (exported ?? specifier) as Node, 'specifier');
+				}
+			},
+			ExportAllDeclaration(node: Node) {
+				if (!checked_public) return;
+				const exported = node.exported as Node | undefined;
+				if (exported) {
+					const name = ast_name(exported);
+					if (name !== undefined) check_exported(name, exported, 'specifier');
+					return;
+				}
+				const source = (node.source as { value?: unknown } | undefined)?.value;
+				if (typeof source !== 'string') return;
+				const target = resolve_module(file, source);
+				if (!target) return;
+				const seen_names = new Set<string>();
+				for (const entry of names_of(target, new Set())) {
+					if (seen_names.has(entry.name)) continue;
+					seen_names.add(entry.name);
+					check_exported(entry.name, node, entry.kind, entry.init);
 				}
 			},
 			ExportDefaultDeclaration(node: Node) {
@@ -1273,30 +1899,27 @@ export const naming = {
 			FunctionDeclaration(node: Node) {
 				if (is_exported_declaration(node)) return;
 				const name = (node.id as Node | null | undefined)?.name as string | undefined;
-				if (name === undefined) return;
-				if (SNAKE.test(name)) return;
-				if (symbol_exempted(file, name)) return;
+				if (name === undefined || SNAKE.test(name)) return;
+				if (symbol_exempted(file, 'function', name)) return;
 				report(node.id as Node, MESSAGE_CASE(name, 'snake_case'));
 			},
 			FunctionExpression(node: Node) {
 				if (is_exported_declaration(node)) return;
 				const name = (node.id as Node | null | undefined)?.name as string | undefined;
 				if (name === undefined || SNAKE.test(name)) return;
-				if (symbol_exempted(file, name)) return;
+				if (symbol_exempted(file, 'function', name)) return;
 				report(node.id as Node, MESSAGE_CASE(name, 'snake_case'));
 			},
 			ClassDeclaration(node: Node) {
 				if (is_exported_declaration(node)) return;
 				const name = (node.id as Node | null | undefined)?.name as string | undefined;
-				if (name === undefined) return;
-				if (PASCAL.test(name) || WRAPPER.test(name)) return;
+				if (name === undefined || PASCAL.test(name) || WRAPPER.test(name)) return;
 				report(node.id as Node, MESSAGE_CASE(name, 'PascalCase'));
 			},
 			ClassExpression(node: Node) {
 				if (is_exported_declaration(node)) return;
 				const name = (node.id as Node | null | undefined)?.name as string | undefined;
-				if (name === undefined) return;
-				if (PASCAL.test(name) || WRAPPER.test(name)) return;
+				if (name === undefined || PASCAL.test(name) || WRAPPER.test(name)) return;
 				report(node.id as Node, MESSAGE_CASE(name, 'PascalCase'));
 			},
 			VariableDeclaration(node: Node) {
@@ -1312,12 +1935,11 @@ export const naming = {
 						if (!top_level || exported || file.endsWith('.svelte')) continue;
 						if (SCREAMING.test(name) || SNAKE.test(name)) continue;
 						if (PASCAL.test(name) && class_like_init(declarator.init as Node | null)) continue;
-						if (symbol_exempted(file, name)) continue;
+						if (symbol_exempted(file, 'module-const', name)) continue;
 						report(id, MESSAGE_CASE(name, 'SCREAMING_SNAKE_CASE or snake_case'));
 					} else {
-						if (exported) continue;
-						if (SNAKE.test(name)) continue;
-						if (symbol_exempted(file, name)) continue;
+						if (exported || SNAKE.test(name)) continue;
+						if (symbol_exempted(file, 'let', name)) continue;
 						report(id, MESSAGE_CASE(name, 'snake_case'));
 					}
 				}
@@ -1334,7 +1956,7 @@ export const naming = {
 			if (key?.type !== 'PrivateIdentifier') return;
 			const name = String((key as { name?: string }).name ?? '').replace(/^#/, '');
 			if (!name || SNAKE.test(name)) return;
-			if (symbol_exempted(file, `#${name}`)) return;
+			if (symbol_exempted(file, 'private', `#${name}`)) return;
 			report(key, MESSAGE_CASE(`#${name}`, 'snake_case'));
 		}
 	}

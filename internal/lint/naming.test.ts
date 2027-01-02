@@ -129,14 +129,36 @@ test('a public export or option key that says island is reported; region passes'
 	for (const finding of findings) assert.match(finding.message, /island/);
 });
 
-test('a legacy island export name is allowed, while an option key saying island is reported', () => {
-	assert.deepEqual(reported('packages/demo/src/index.ts', "export const islandId = 'x';\n"), []);
+test('legacy island names are allowed only in their existing entry files, and case is still checked', () => {
+	assert.deepEqual(
+		reported('packages/compiler/src/index.ts', "export const islandId = 'x';\n"),
+		[]
+	);
+	const moved = reported('packages/demo/src/index.ts', "export const islandId = 'x';\n");
+	assert.equal(moved.length, 1);
+	assert.match(moved[0]!.message, /says island/);
+	const mixed = reported('packages/demo/src/index.ts', 'export function island_bad_name() {}\n');
+	assert.equal(mixed.length, 1);
+	assert.match(mixed[0]!.message, /is not camelCase or PascalCase/);
+	assert.match(mixed[0]!.message, /says island/);
 	const findings = reported(
 		'packages/demo/src/index.ts',
 		'export interface Options { islandKey?: string }\n'
 	);
 	assert.equal(findings.length, 1);
 	assert.match(findings[0]!.message, /option key/);
+});
+
+test('export * barrels are traversed for public entry case checks', () => {
+	const findings = reported('packages/demo/src/index.ts', "export * from './helper.ts';\n", {
+		'packages/demo/src/helper.ts': dedent`
+			export function bad_export() {}
+			export function goodExport() {}
+		`
+	});
+	assert.equal(findings.length, 1);
+	assert.match(findings[0]!.message, /bad_export/);
+	assert.equal(findings[0]!.line, 1);
 });
 
 test('package.json exports entries that say island are reported', () => {

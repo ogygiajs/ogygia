@@ -77,8 +77,8 @@ const MUTATED = dedent`
 	const G = [1];
 	const alias = G;
 	alias.push(2);
-	const H = new Set<number>();
-	Object.assign(H, {});
+	const H = [1];
+	Object.assign(H, { 0: 2 });
 	let I = [1];
 	I = [2];
 	const J = [1, 2];
@@ -114,4 +114,35 @@ test('legacy allowlist entries are scoped by file; the same table name elsewhere
 
 test('outside package source is not linted', () => {
 	assert.deepEqual(reported('apps/demo/src/tables.ts', UNANNOTATED), []);
+});
+
+test('a shadowed local or parameter does not hide a module table the module never mutates', () => {
+	const source = dedent`
+		const A = [1];
+		const ALIAS = A;
+		function by_param(A: number[]) {
+			A.push(2);
+		}
+		function by_local() {
+			const A = [2];
+			A.push(3);
+		}
+		function by_alias_param(ALIAS: number[]) {
+			ALIAS.push(4);
+		}
+		export { by_param, by_local, by_alias_param };
+	`;
+	assert.deepEqual(reported('packages/demo/src/shadow.ts', source), [1]);
+});
+
+test('Object.defineProperty, Reflect.set and Object.assign mutate a module table', () => {
+	const source = dedent`
+		const A = [1];
+		Object.defineProperty(A, '0', { value: 2 });
+		const B = [1];
+		Reflect.set(B, 0, 2);
+		const C = [1];
+		Object.assign(C, { 0: 2 });
+	`;
+	assert.deepEqual(reported('packages/demo/src/object.ts', source), []);
 });
