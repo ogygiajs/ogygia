@@ -111,7 +111,8 @@
 							{#if card.date}<time class="date" datetime={card.date}>{pretty(card.date)}</time>{/if}
 							<span class="chev" aria-hidden="true"></span>
 						</summary>
-						<div class="body" id="v{card.version}">
+						<span class="anchor" id="v{card.version}" aria-hidden="true"></span>
+						<div class="body">
 							{#each card.releases.filter((r) => r.groups.length > 0) as r (r.package)}
 								<section class="pkg">
 									{#if current === null}
@@ -369,10 +370,16 @@
 	.entry {
 		border-bottom: 1px solid var(--line);
 	}
-	.body {
-		scroll-margin-top: calc(80px + 4.5rem);
+	.anchor {
+		position: absolute;
+		top: 0;
+		inset-inline: 0;
+		height: 1px;
+		pointer-events: none;
+		scroll-margin-top: 5rem; /* 3.5rem fixed header + 1.5rem gap */
 	}
 	details {
+		position: relative;
 		padding-bottom: 1.5rem;
 	}
 	details:not([open]) {
@@ -603,6 +610,11 @@
 		font-size: 0.75rem;
 	}
 
+	@media (max-width: 720px) {
+		.anchor {
+			scroll-margin-top: 1.5rem;
+		}
+	}
 	@media (max-width: 75rem) {
 		.releases {
 			grid-template-columns: var(--side-w) minmax(0, 1fr);
