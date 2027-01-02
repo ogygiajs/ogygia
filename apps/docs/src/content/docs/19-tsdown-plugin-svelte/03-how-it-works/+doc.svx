@@ -49,7 +49,7 @@ The final output is a standard `.svelte` file containing plain JavaScript, a Typ
 
 ## Scratch files
 
-During step 4, the plugin creates two temporary entries inside `root` and cleans both up when finished (whether the build succeeds or fails): a `.svelte-dts/` directory and a `.svelte-dts.tsconfig.json` file (extending your tsconfig with `isolatedDeclarations` turned off). If a build is terminated abruptly mid-run, those files can be left behind, so add both to `.gitignore`:
+During step 4, the plugin creates two temporary entries inside `root` and cleans both up when finished (whether the build succeeds or fails): a `.svelte-dts/` directory and a `.svelte-dts.tsconfig.json` file (extending your tsconfig with `isolatedDeclarations` turned off). When `src` is outside `root`, the config file goes in `src` instead; when the nearest tsconfig is in a folder between `root` and `src`, it goes beside that one. If a build is terminated abruptly mid-run, those files can be left behind, so add both to `.gitignore`:
 
 ```text title=.gitignore
 .svelte-dts/
