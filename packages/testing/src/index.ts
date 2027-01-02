@@ -262,8 +262,8 @@ export interface OgygiaDriver {
 	 *  Puppeteer's `evaluateOnNewDocument`): ogygia hands it the testing engine once, as the `Ogygia`
 	 *  is made, so make it before the first page load. Without it, the page must load the engine itself */
 	addInitScript?(source: string): Promise<unknown>;
-	/** GET a URL relative to the app; default: `fetch` inside the page (no route ogygia calls takes a
-	 *  GET now: `profile()` POSTs) */
+	/** GET a URL relative to the app.
+	 *  @deprecated nothing calls it: `profile()` POSTs (see `post`). A driver can leave it out */
 	get?(url: string, headers: Record<string, string>): Promise<{ status: number; body: string }>;
 	/** POST to a URL relative to the app (`profile()`, and the server window of
 	 *  `record(…, { server: true })`); default: `fetch` inside the page */
@@ -785,6 +785,7 @@ export function playwrightDriver(
 				await page.unroute('**/*', tag);
 			};
 		},
+		// oxlint-disable-next-line typescript/no-deprecated -- kept while `OgygiaDriver` has it: a script that calls this driver's `get` itself still works
 		async get(url, headers) {
 			const r = await page.request.get(url, { headers, timeout: 120_000 });
 			return { status: r.status(), body: await r.text() };
@@ -945,6 +946,7 @@ export interface Budget {
 	maxInteractionMs?: number;
 	slowInteractions?: number;
 	errors?: number;
+	/** every request of the session that answered 400 or more */
 	failedRequests?: number;
 	/** with `record(…, { server: true })`: the server's busy CPU over the session, ms */
 	serverBusyMs?: number;
@@ -957,6 +959,14 @@ export interface Budget {
 function median(xs: number[]): number {
 	const s = [...xs].sort((a, b) => a - b);
 	return s.length ? s[s.length >> 1] : 0;
+}
+
+function failed_requests(r: OgygiaSessionReport): number {
+	const failed = r.failed as OgygiaSessionReport['failed'] | undefined;
+	if (failed) return failed.length;
+	let count = 0;
+	for (const q of r.requests) if (q.status !== null && q.status >= 400) count++;
+	return count;
 }
 
 /** Each line of a budget against a report: `{ key, measured, limit, ok }`. */
@@ -1006,11 +1016,7 @@ export function checkBudget(
 		le('errors', r.counts.errors, b.errors);
 		le('cls', r.counts.cls, b.cls);
 		le('longTaskMs', r.counts.longtask_ms, b.longTaskMs);
-		le(
-			'failedRequests',
-			r.requests.filter((q) => q.status !== null && q.status >= 400).length,
-			b.failedRequests
-		);
+		le('failedRequests', failed_requests(r), b.failedRequests);
 		le(
 			'serverBusyMs',
 			(r.server as { summary?: { busy_ms?: number } } | undefined)?.summary?.busy_ms,

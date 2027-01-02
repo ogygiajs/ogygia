@@ -47,4 +47,4 @@ if (peer.pages === 'open') console.warn('its page endpoint serves unsigned reque
 if (peer.catalog) writeFileSync('src/lib/widgets.ts', widgetStubs(peer.catalog, peer.origin));
 ```
 
-Docs: [@ogygia/federation](https://ogygiajs.dev/docs/federation/overview), with the full [Fragment federation](https://ogygiajs.dev/docs/federation/guide) guide.
+Docs: [@ogygia/federation](https://ogygiajs.dev/docs/federation/overview).

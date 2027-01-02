@@ -201,7 +201,7 @@ The `x-og-window` header is only attached to same-origin requests so it never tr
 | `errors` | At most this many uncaught errors, unhandled promise rejections, and `console.error` calls occurred. |
 | `cls` | Unexpected layout shifts without user input sum to at most this value (`counts.cls`, available from engine version 2). |
 | `longTaskMs` | Total long task duration during the session is at most this many ms. |
-| `failedRequests` | At most this many of `requests` (the twelve slowest listed in the report) returned status 400 or higher. Assert on `failed` to check all failed requests. |
+| `failedRequests` | At most this many of the session's requests returned status 400 or higher (the length of `failed`). |
 | `serverBusyMs` | With `server: true`, total server busy CPU time during the session is at most this many ms. |
 
 To guarantee zero failed requests of any kind, assert directly on `session.failed` as shown in the [Report](#report) example.

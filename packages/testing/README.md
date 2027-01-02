@@ -35,4 +35,4 @@ const { story } = await ogygia.trace({ click: '#add-to-cart' });
 console.log(story);
 ```
 
-Docs: [@ogygia/testing](https://ogygiajs.dev/docs/testing/overview), with the full [Testing](https://ogygiajs.dev/docs/testing/guide) guide.
+Docs: [@ogygia/testing](https://ogygiajs.dev/docs/testing/overview), starting with [Setup](https://ogygiajs.dev/docs/testing/setup).

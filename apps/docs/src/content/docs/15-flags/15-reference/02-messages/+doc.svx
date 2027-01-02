@@ -33,7 +33,7 @@ These codes fire while handling a request. Errors throw; warnings are logged whi
 
 | Code | Kind | When |
 | --- | --- | --- |
-| [`flags_not_wired`](/e/flags_not_wired) | error in dev, warning in production | An instance was read without its `owner` registered in `vary.owners`. Throws on every read in dev; warns once per instance in production. |
+| [`flags_not_wired`](/e/flags_not_wired) | error in dev, warning in production | An instance was read without its `owner` registered in `vary.owners`, or by a handle that runs before `ogygia.handle()`. Throws on every read in dev; warns once per instance in production. |
 | [`flags_read_while_prerendering`](/e/flags_read_while_prerendering) | error | A flag was read inside prerendered code. |
 | [`flags_catalog_in_declaration`](/e/flags_catalog_in_declaration) | error | `catalog()` was awaited while a declaring module was still loading. |
 | [`flags_assign_invalid`](/e/flags_assign_invalid) | error | A `flags.assignment` spec is malformed. |

@@ -216,7 +216,7 @@ Because hydration status detection is consistent across all versions, an island 
 
 | What you see | Why |
 | --- | --- |
-| [`testing_api_absent`](/e/testing_api_absent) | The engine was injected into the page, but no app runtime connected to it within `timeout`: either neither `testing()` nor the dock is enabled, or the page is not an ogygia page. (The error text still mentions listing `devtools()` and opening a `csr = false` page; adding `testing()` resolves it when the dock is disabled.) |
+| [`testing_api_absent`](/e/testing_api_absent) | The engine was injected into the page, but no app runtime connected to it within `timeout`: either neither `testing()` nor the dock is enabled, or the page is not an ogygia page. |
 | `"the page load was not measured"` | `page()` was called on a build where the devtools cookie was not active when the page loaded. Use the fixture or call `turnOnDevtools()` before the first `goto`. |
 | [`testing_engine_older`](/e/testing_engine_older) | Warning indicating the target site was built with an older ogygia version. See [Engine versions](#engine-versions). |
 | `"the profiler answered 401 for /cart"` | `profile()` ran against a build without a matching `profilerKey`. A `404` means the profiler is not enabled or has no secret configured on the server. |

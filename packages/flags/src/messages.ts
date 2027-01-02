@@ -93,14 +93,19 @@ export const FLAGS_ERRORS = {
 	},
 	flags_not_wired: {
 		text: (a: { id: string }): string =>
-			`flags: the instance "${a.id}" is read, but no handle lists it. Add \`flags.owner\` to \`ogygia.handle({ vary: { owners } })\`.`,
+			`flags: the instance "${a.id}" is read, but no handle has wired it. Either \`flags.owner\` is missing from \`ogygia.handle({ vary: { owners } })\`, or the read ran before \`ogygia.handle()\` did (a handle earlier in \`sequence()\`).`,
 		details: (): string => prose`
 			An instance is a vary owner: core asks it to recompute its varies, to persist \`og-a\` at the answer
-			and to count views. It is wired by listing \`flags.owner\` in \`ogygia.handle({ vary: { owners } })\`.
+			and to count views. It is wired by listing \`flags.owner\` in \`ogygia.handle({ vary: { owners } })\`,
+			when that handle first runs. So this has two causes: no handle lists the owner, or the read ran
+			before \`ogygia.handle()\` did, in a handle earlier in \`sequence()\`. The second shows on the first
+			request of a server process only, since the instance stays wired after it.
+
 			Dev throws at every such read. Production says it once per instance and answers each flag from its
 			own declaration, with no identity.
 
-			Add the instance's \`owner\` to the handle in \`hooks.server.ts\`.
+			Add the instance's \`owner\` to the handle in \`hooks.server.ts\`, and read flags in handles that
+			come after ogygia's.
 		`
 	},
 	flags_name_taken: {

@@ -13,17 +13,21 @@ import { define_messages, prose, type MessagesOf } from '@ogygia/core/internal/m
 export const TESTING_ERRORS = {
 	testing_api_absent: {
 		text: (): string => prose`
-			ogygia's testing API is not in this page. Serve the app with the devtools plugin listed
-			beside ogygia() (\`plugins: [ogygia(), devtools(), sveltekit()]\`) (the dev server, or a
-			preview build) and open a csr = false page.
+			ogygia's testing API is not in this page. List \`testing()\` from @ogygia/testing/vite beside
+			ogygia() (\`plugins: [ogygia(), testing(), sveltekit()]\`), or keep the devtools dock on
+			(\`plugins: [ogygia(), devtools(), sveltekit()]\`), then restart the dev server or rebuild, and
+			open a page of that app.
 		`,
 		details: (): string => prose`
 			The test waited for the page's testing API (\`window.__ogygia_testing\`) and it never
-			appeared. The devtools plugin puts it there, on csr=false pages.
+			answered. The engine a test injects answers once the app's runtime feeds it, which takes
+			\`testing()\` or the devtools dock: the app lists neither (\`devtools({ dock: false })\` is
+			neither), the page is not one of the app's, or the page loaded before the engine was
+			injected.
 
-			List \`devtools()\` (from \`@ogygia/devtools/vite\`) beside \`ogygia()\` in vite.config,
-			serve the app with the dev server or a preview build, and point the test at a csr=false
-			page.
+			List \`testing()\` (from \`@ogygia/testing/vite\`) beside \`ogygia()\` in vite.config and
+			restart the dev server or rebuild. With \`new Ogygia(driver)\`, make it, and wait for its
+			\`addInitScript\`, before the first page load.
 		`
 	},
 	testing_devtools_absent: {

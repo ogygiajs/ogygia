@@ -60,7 +60,7 @@ When using `Ogygia` directly, you are responsible for two steps the fixture norm
 | `evaluate(fn, arg)` | Runs `fn(arg)` inside the page and returns its JSON-serializable result. Loosely typed so most drivers' `page.evaluate` fits without casting. | required |
 | `addInitScript(source)` | Registers `source` to execute in every document before page scripts (Playwright's `addInitScript`, Puppeteer's `evaluateOnNewDocument`). Called once when `Ogygia` is constructed. | the page must load the engine itself |
 | `post(url, headers)` | Sends an HTTP `POST` relative to the app and returns `{ status, body }`, used by `profile()` and the server window of `record(…, { server: true })`. | falls back to `fetch` inside the page |
-| `get(url, headers)` | Sends an HTTP `GET` relative to the app (currently unused, as `profile()` uses `POST`). | falls back to `fetch` inside the page |
+| `get(url, headers)` | Deprecated: nothing calls it, as `profile()` uses `POST`. Leave it out. | nothing changes |
 | `wait(ms)` | Sleeps for `ms` milliseconds. | falls back to a standard timer |
 | `blockNavigation()` | Intercepts top-level document navigations for `record(…, { blockNavigation: true })`. Returns `{ stop() }`, resolving to blocked attempts as `{ url, t }`. | `record(…, { blockNavigation: true })` throws |
 | `tagRequests(header, value)` | Attaches a header to every same-origin request made by the page until the returned cleanup function is called, enabling serverless session correlation. | requests remain untagged |
