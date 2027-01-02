@@ -620,7 +620,7 @@ const PARAMETERS = String.raw`(?:\((?:[^()"]|\([^()"]*\))*\)|\[[^\]"]*\])`;
 /** A definition's head, at the start of a line and all on it: its name and its parameters, up to
  *  its `==`. */
 const HEAD = new RegExp(
-	String.raw`^(?:LOCAL[ \t]+)?([A-Za-z_]\w*)[ \t]*(${PARAMETERS})?[ \t]*==(?!=)`
+	String.raw`^(?:LOCAL[ \t]+)?([A-Za-z_]\w*)[ \t]*${PARAMETERS}?[ \t]*==(?!=)`
 );
 /** What tells where a definition is: its `==`, `LET` and `IN` (`field`: as a record's, no scope),
  *  and the words of a unit. */
