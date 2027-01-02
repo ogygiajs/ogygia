@@ -35,6 +35,7 @@ import { frameAddress } from '../../src/frame.ts';
 import { KEEP_FALLBACK_HTML } from '../../src/keep-fallback-marker.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 import type { PageRetries } from '../../src/runtime/hole-retries.ts';
+import type { ClientRealm } from '../../src/runtime/client-plugins.ts';
 import type { HoleFailedEvent } from '../../src/contract/runtime-hooks.ts';
 
 export const NAME = 'RegionHole';
@@ -131,7 +132,7 @@ const REAL_INPUT = [
 
 /** The rig's realm: it hears `holeFailed`, as an app's realm does, and holds a put-back repaint
  *  until the design takes its step. */
-const REALMS = [
+const REALMS: ClientRealm[] = [
 	{
 		name: 'formal-region-hole',
 		client: {
