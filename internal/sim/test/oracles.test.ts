@@ -259,6 +259,36 @@ describe('normalize', () => {
 		expect(page(linked(A) + inlined(A))).not.toBe(page(inlined(A)));
 	});
 
+	it("reads the owners a page's tail names for a sheet as the sheet's own: a router visit has them on the tag, a full load in its tail still (#3396)", async () => {
+		const { Window } = await import('happy-dom');
+		const page = (head: string, tail: string) => {
+			const w = new Window({ url: 'https://app.test/p' });
+			w.document.write(
+				`<html><head><title>t</title>${head}</head><body><p>hi</p>${tail}</body></html>`
+			);
+			return normalize(w.document as unknown as Document);
+		};
+		const A = '_app/immutable/assets/og-region.A.css';
+		const sheet = (href: string, owners: string) =>
+			`<style data-ogygia-region-css="${href}" data-og-owner="${owners}">b{color:red}</style>`;
+		const rewrite = (owners: string) =>
+			`<style data-og-head="card.page" data-og-owner="${owners}">b{color:red}</style>`;
+		const tail = (record: Record<string, string[]>, by = '') =>
+			`<script type="application/json" data-og-owners="${by}">${JSON.stringify(record)}</script>`;
+		const named = tail({ [`./${A}`]: ['o2'] });
+		const fresh = page(sheet(`./${A}`, 'o1'), named);
+		expect(page(sheet(`/${A}`, 'o1 o2'), named)).toBe(fresh);
+		expect(page(sheet(`/${A}`, 'o2 o1'), named)).toBe(fresh);
+		const by_key = tail({ 'card.page': ['o2'] }, 'data-og-head');
+		expect(page(rewrite('o1 o2'), by_key)).toBe(page(rewrite('o1'), by_key));
+		// an owner neither the tag nor the tail names, or one that is missing: still told apart
+		expect(page(sheet(`/${A}`, 'o1 o2 o3'), named)).not.toBe(fresh);
+		expect(page(sheet(`/${A}`, 'o1'), '')).not.toBe(fresh);
+		expect(page(rewrite('o1 o3'), by_key)).not.toBe(page(rewrite('o1'), by_key));
+		// a record of another sheet names no owner of this one
+		expect(page(sheet(`/${A}`, 'o1'), tail({ './other.css': ['o2'] }))).not.toBe(fresh);
+	});
+
 	it('tells a head with a shadow sheet twice from one with it once, and a sheet of other text from its own (#2581)', async () => {
 		const { Window } = await import('happy-dom');
 		const page = (head: string) => {
