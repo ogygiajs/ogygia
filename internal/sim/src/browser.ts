@@ -17,7 +17,15 @@ import WindowBrowserContext from 'happy-dom/lib/window/WindowBrowserContext.js';
 import { on_navigation_start, restore_history, save_history, type SavedHistory } from './happy.ts';
 import type { Loop } from './loop.ts';
 import type { Network } from './network.ts';
-import { install, message_channel, platform, site, SITES, type RealmOptions } from './platform.ts';
+import {
+	install,
+	message_channel,
+	platform,
+	site,
+	SITES,
+	type Collector,
+	type RealmOptions
+} from './platform.ts';
 import { hash, type Rng } from './rng.ts';
 import {
 	install_timeline,
@@ -176,6 +184,9 @@ export interface BrowsersOptions {
 	/** Whether the engine has `requestIdleCallback` (Safari ships none: code that waits for an idle
 	 *  moment takes its own fallback there). Default true. */
 	idle?: boolean;
+	/** The world's collector when collection is on; each tab's platform installs weak references
+	 *  bound to it. Omitted: the run's WeakRef holds and its finalizers never run. */
+	collector?: Collector | null;
 }
 
 export class Browsers {
@@ -434,7 +445,7 @@ export class Browsers {
 		// (its response came: the document's parse starts now)
 		stamp(window, 'responseStart');
 		stamp(window, 'responseEnd');
-		install(window, p);
+		install(window, p, this.#o.collector ?? null);
 		// (happy-dom asks for that first frame right after this callback)
 		this.#unwritten.add(window);
 		const w_frame = window as unknown as {
@@ -992,6 +1003,7 @@ export class Browsers {
 	 *  tasks go with it and nothing on the network reaches it any more. */
 	#leave(tab: Tab): void {
 		this.#o.loop.drop(tab.realm);
+		this.#o.collector?.drop_realm(tab.realm);
 		this.#o.network.leave(tab.realm);
 	}
 
