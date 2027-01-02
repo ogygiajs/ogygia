@@ -24,6 +24,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseSync } from 'rolldown/utils';
+import { parse as parse_svelte } from 'svelte/compiler';
 import { parse as parse_yaml } from 'yaml';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -36,7 +38,6 @@ const PACKAGE_DIRS: ReadonlySet<string> = new Set(['src', 'test', 'e2e', 'bench'
 const CODE_RE = /\.(ts|js|svelte|mjs|cjs|mts|cts)$/;
 const ROOT_FILE_OK_RE = /(\.config\.[a-z]+|\.d\.ts)$/;
 const FRONT_DOOR: ReadonlySet<string> = new Set(['@ogygia/core', '@ogygia/compiler']);
-const IDENT_RE = /[\w$]/;
 
 /** One workspace member's package.json, by its directory. */
 export interface Member {
@@ -57,176 +58,77 @@ export interface Workspace {
 const deps_of = (m: Member, fields: readonly string[]): Array<[string, string]> =>
 	fields.flatMap((f) => Object.entries((m.json[f] as Record<string, string> | undefined) ?? {}));
 
-/** Every module specifier an import, export or require in `text` names, comments and strings skipped. */
-function specifiers(text: string): string[] {
-	const out: string[] = [];
-	let i = 0;
-	const n = text.length;
-	const is_ident = (c: string | undefined): boolean => c !== undefined && IDENT_RE.test(c);
-	const at_keyword = (word: string): boolean =>
-		text.startsWith(word, i) &&
-		!is_ident(text[i - 1]) &&
-		text[i - 1] !== '.' &&
-		!is_ident(text[i + word.length]);
-	const read_quoted = (q: string): string => {
-		i++;
-		let value = '';
-		while (i < n) {
-			const c = text[i]!;
-			if (c === '\\') {
-				if (i + 1 < n) value += text[i + 1];
-				i += 2;
-				continue;
-			}
-			if (c === q) {
-				i++;
-				break;
-			}
-			value += c;
-			i++;
-		}
-		return value;
-	};
-	const skip_quoted = (): void => {
-		read_quoted(text[i]!);
-	};
-	const skip_template = (): void => {
-		i++;
-		while (i < n) {
-			const c = text[i]!;
-			if (c === '\\') {
-				i += 2;
-				continue;
-			}
-			if (c === '`') {
-				i++;
-				break;
-			}
-			i++;
-		}
-	};
-	const skip_space = (): void => {
-		while (i < n) {
-			const c = text[i]!;
-			if (c === '/' && text[i + 1] === '/') {
-				i += 2;
-				while (i < n && text[i] !== '\n') i++;
-				continue;
-			}
-			if (c === '/' && text[i + 1] === '*') {
-				i += 2;
-				while (i < n && !(text[i] === '*' && text[i + 1] === '/')) i++;
-				i = Math.min(n, i + 2);
-				continue;
-			}
-			if (c === ' ' || c === '\t' || c === '\n' || c === '\r') {
-				i++;
-				continue;
-			}
-			break;
-		}
-	};
-	const read_specifier = (): void => {
-		skip_space();
-		const q = text[i];
-		if (q === "'" || q === '"') out.push(read_quoted(q));
-	};
-	const find_from = (): boolean => {
-		while (i < n) {
-			skip_space();
-			if (i >= n) return false;
-			const c = text[i]!;
-			if (c === ';') return false;
-			if (c === "'" || c === '"') {
-				skip_quoted();
-				continue;
-			}
-			if (c === '`') {
-				skip_template();
-				continue;
-			}
-			if (at_keyword('from')) {
-				i += 'from'.length;
-				return true;
-			}
-			if (is_ident(c)) {
-				while (i < n && is_ident(text[i])) i++;
-				continue;
-			}
-			i++;
-		}
-		return false;
-	};
-	const on_import = (): void => {
-		i += 'import'.length;
-		skip_space();
-		const c = text[i];
-		if (c === "'" || c === '"') {
-			out.push(read_quoted(c));
-			return;
-		}
-		if (c === '(') {
-			i++;
-			read_specifier();
-			return;
-		}
-		if (c === '.') return;
-		if (find_from()) read_specifier();
-	};
-	const on_export = (): void => {
-		i += 'export'.length;
-		skip_space();
-		if (at_keyword('type')) {
-			i += 'type'.length;
-			skip_space();
-		}
-		const c = text[i];
-		if (c !== '*' && c !== '{') return;
-		if (find_from()) read_specifier();
-	};
-	const on_require = (): void => {
-		i += 'require'.length;
-		skip_space();
-		if (text[i] !== '(') return;
-		i++;
-		read_specifier();
-	};
-	while (i < n) {
-		const c = text[i]!;
-		if (c === '/' && text[i + 1] === '/') {
-			i += 2;
-			while (i < n && text[i] !== '\n') i++;
-			continue;
-		}
-		if (c === '/' && text[i + 1] === '*') {
-			i += 2;
-			while (i < n && !(text[i] === '*' && text[i + 1] === '/')) i++;
-			i = Math.min(n, i + 2);
-			continue;
-		}
-		if (c === "'" || c === '"') {
-			skip_quoted();
-			continue;
-		}
-		if (c === '`') {
-			skip_template();
-			continue;
-		}
-		if (at_keyword('import')) {
-			on_import();
-			continue;
-		}
-		if (at_keyword('export')) {
-			on_export();
-			continue;
-		}
-		if (at_keyword('require')) {
-			on_require();
-			continue;
-		}
-		i++;
+/** The string a Literal or zero-expression TemplateLiteral holds, else null. */
+function string_value(node: unknown): string | null {
+	const n = node as {
+		type?: string;
+		value?: unknown;
+		expressions?: unknown[];
+		quasis?: Array<{ value?: { cooked?: string | null } | null }>;
+	} | null;
+	if (!n) return null;
+	if (n.type === 'Literal' && typeof n.value === 'string') return n.value;
+	if (
+		n.type === 'TemplateLiteral' &&
+		Array.isArray(n.expressions) &&
+		n.expressions.length === 0 &&
+		Array.isArray(n.quasis) &&
+		n.quasis.length === 1
+	) {
+		const cooked = n.quasis[0]?.value?.cooked;
+		return typeof cooked === 'string' ? cooked : null;
 	}
-	return out;
+	return null;
+}
+
+/** Every module specifier in `text`: the import declarations, exports, dynamic imports and require calls. */
+function specifiers(file: string, text: string): { specs: string[]; error: string | null } {
+	const specs: string[] = [];
+	const seen = new Set<object>();
+	const add = (node: unknown): void => {
+		const value = string_value(node);
+		if (value !== null) specs.push(value);
+	};
+	const walk = (node: unknown): void => {
+		if (Array.isArray(node)) {
+			for (const child of node) walk(child);
+			return;
+		}
+		if (!node || typeof node !== 'object' || seen.has(node)) return;
+		seen.add(node);
+		const n = node as Record<string, unknown> & { type?: string };
+		if (n.type === 'ImportDeclaration') add(n.source);
+		else if (n.type === 'ExportNamedDeclaration' || n.type === 'ExportAllDeclaration') {
+			if (n.source) add(n.source);
+		} else if (n.type === 'ImportExpression') add(n.source);
+		else if (n.type === 'CallExpression') {
+			const callee = n.callee as { type?: string; name?: string } | undefined;
+			if (callee?.type === 'Identifier' && callee.name === 'require') {
+				const args = n.arguments as unknown[] | undefined;
+				add(args?.[0]);
+			}
+		} else if (n.type === 'TSExternalModuleReference') add(n.expression);
+		else if (n.type === 'TSImportType') {
+			const argument = n.argument as { literal?: unknown } | undefined;
+			add(n.source ?? argument?.literal);
+		}
+		for (const [key, value] of Object.entries(n)) {
+			if (key === 'parent' || key === 'loc' || key === 'metadata') continue;
+			if (value && typeof value === 'object') walk(value);
+		}
+	};
+	if (file.endsWith('.svelte')) {
+		try {
+			walk(parse_svelte(text, { modern: true }));
+		} catch (error) {
+			return { specs, error: error instanceof Error ? error.message : String(error) };
+		}
+		return { specs, error: null };
+	}
+	const { program, errors } = parseSync(file, text);
+	if (errors.length > 0) return { specs, error: errors[0]!.message ?? 'a syntax error' };
+	walk(program);
+	return { specs, error: null };
 }
 
 /** Every break of the five rules, one line each. */
@@ -313,7 +215,12 @@ export function check_workspace(ws: Workspace): string[] {
 			if (!f.startsWith(`${ogygia.dir}/src/`) || !CODE_RE.test(f)) continue;
 			const text = ws.texts?.[f];
 			if (text === undefined) continue;
-			for (const spec of specifiers(text)) {
+			const parsed = specifiers(f, text);
+			if (parsed.error !== null) {
+				problems.push(`${f}: does not parse: ${parsed.error}`);
+				continue;
+			}
+			for (const spec of parsed.specs) {
 				if (!spec.startsWith('@ogygia/')) continue;
 				const name = spec.split('/').slice(0, 2).join('/');
 				if (!FRONT_DOOR.has(name))

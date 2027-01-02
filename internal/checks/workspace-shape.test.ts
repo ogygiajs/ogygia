@@ -14,6 +14,18 @@ const member = (dir: string, json: Member['json']): Member => ({ dir, json });
 /** One package, so a test of another rule is not a workspace with no packages. */
 const ONE: Member[] = [member('packages/one', { name: 'one' })];
 
+const forward_problems = (file: string, text: string): string[] =>
+	check_workspace({
+		files: [file],
+		members: [
+			member('packages/ogygia', {
+				name: 'ogygia',
+				dependencies: { '@ogygia/core': 'workspace:*', '@ogygia/compiler': 'workspace:*' }
+			})
+		],
+		texts: { [file]: text }
+	});
+
 test('a dependency two members install takes the catalog version in both', () => {
 	const problems = check_workspace({
 		files: [],
@@ -262,12 +274,11 @@ test('forwards named only in comments are ignored', () => {
 			})
 		],
 		texts: {
-			'packages/ogygia/src/index.ts': [
-				"// export * from '@ogygia/insights'; import('@ogygia/flags');",
-				"/* require('@ogygia/devtools') */",
-				"export * from '@ogygia/core';",
-				''
-			].join('\n')
+			'packages/ogygia/src/index.ts': dedent`
+				// export * from '@ogygia/insights'; import('@ogygia/flags');
+				/* require('@ogygia/devtools') */
+				export * from '@ogygia/core';
+			`
 		}
 	});
 	assert.deepEqual(problems, []);
@@ -290,6 +301,70 @@ test('a // inside a quoted string does not hide a later forward', () => {
 	assert.deepEqual(problems, [
 		'packages/ogygia/src/index.ts: forwards to "@ogygia/insights"; no ogygia/* path forwards to a plugin package'
 	]);
+});
+
+test('a bare export does not swallow an import() or require() on the next line', () => {
+	for (const text of [
+		"export { foo }\nimport('@ogygia/insights')",
+		"export { foo }\nrequire('@ogygia/insights')"
+	])
+		assert.deepEqual(
+			forward_problems('packages/ogygia/src/x.ts', text),
+			[
+				'packages/ogygia/src/x.ts: forwards to "@ogygia/insights"; no ogygia/* path forwards to a plugin package'
+			],
+			text
+		);
+});
+
+test('import() and require() inside template interpolations are read', () => {
+	for (const text of [
+		'const x = `${import("@ogygia/insights")}`;',
+		'const x = `${require("@ogygia/insights")}`;'
+	])
+		assert.deepEqual(
+			forward_problems('packages/ogygia/src/x.ts', text),
+			[
+				'packages/ogygia/src/x.ts: forwards to "@ogygia/insights"; no ogygia/* path forwards to a plugin package'
+			],
+			text
+		);
+});
+
+test('AST specifier forms: static template, export type, TS import forms and string decoys', () => {
+	const expected = [
+		'packages/ogygia/src/x.ts: forwards to "@ogygia/insights"; no ogygia/* path forwards to a plugin package'
+	];
+	for (const text of [
+		'const x = import(`@ogygia/insights`);',
+		"export type * from '@ogygia/insights';",
+		"import type { X } from '@ogygia/insights';",
+		"type T = import('@ogygia/insights').X;",
+		"import x = require('@ogygia/insights');"
+	])
+		assert.deepEqual(forward_problems('packages/ogygia/src/x.ts', text), expected, text);
+	assert.deepEqual(
+		forward_problems('packages/ogygia/src/x.ts', 'const s = "import(\'@ogygia/insights\')";'),
+		[]
+	);
+});
+
+test('a .svelte script forward to a plugin package is read', () => {
+	assert.deepEqual(
+		forward_problems(
+			'packages/ogygia/src/Widget.svelte',
+			"<script>import { x } from '@ogygia/insights';</script>\n<p>{x}</p>"
+		),
+		[
+			'packages/ogygia/src/Widget.svelte: forwards to "@ogygia/insights"; no ogygia/* path forwards to a plugin package'
+		]
+	);
+});
+
+test('an unparseable forward file fails explicitly', () => {
+	const problems = forward_problems('packages/ogygia/src/broken.ts', "export * from '");
+	assert.equal(problems.length, 1);
+	assert.match(problems[0]!, /^packages\/ogygia\/src\/broken\.ts: does not parse: /);
 });
 
 test("this repository's workspace keeps its shape", () => {
