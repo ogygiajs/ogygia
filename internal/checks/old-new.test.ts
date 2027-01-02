@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import {
 	Blobs,
+	build_key_of,
 	compare,
 	first_difference,
 	links_in,
@@ -102,10 +103,12 @@ test('first_difference names the line and the column where two texts part', () =
 	);
 });
 
+let drawn = 0;
 function shot(app: Partial<AppShot>): Shot {
+	const build_key = `key ${drawn++}`; // every build draws its own
 	return {
 		tree: { ref: 'x', dirty: false },
-		apps: { 'apps/a': { files: {}, modules: {}, routes: {}, capped: false, ...app } }
+		apps: { 'apps/a': { build_key, files: {}, modules: {}, routes: {}, capped: false, ...app } }
 	};
 }
 const route = (r: Partial<RouteShot>): RouteShot => ({
@@ -207,6 +210,23 @@ test('an app only one tree captured is a difference', () => {
 		compare(base, next).differences.map((d) => d.detail),
 		['only in base']
 	);
+});
+
+test('two builds that drew the same build key are a difference: blanking it would hide a key that is not random', () => {
+	assert.deepEqual(
+		compare(shot({ build_key: 'k1' }), shot({ build_key: 'k1' })).differences.map(
+			(d) => `${d.kind} ${d.key}: ${d.detail}`
+		),
+		['app apps/a: both builds drew the same build key']
+	);
+	assert.deepEqual(compare(shot({ build_key: 'k1' }), shot({ build_key: 'k2' })).differences, []);
+});
+
+test("a build's key is read from its handoff, and a handoff with no key to blank is refused", () => {
+	const key = 'a1'.repeat(32);
+	assert.equal(build_key_of(JSON.stringify({ hosts: [], build_key: key })), key);
+	for (const handoff of [{}, { build_key: '' }, { build_key: 7 }, { build_key: 'short' }, null])
+		assert.throws(() => build_key_of(JSON.stringify(handoff)), /no build key/);
 });
 
 test('the blob store gives back what it was given, under its content hash', () => {
