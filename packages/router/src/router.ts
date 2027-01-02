@@ -563,7 +563,7 @@ function with_collected(ctx: Ctx, res: Response): Response {
 }
 
 async function run_endpoint(node: EndpointDef, ctx: Ctx, method: string): Promise<Response> {
-	const m = HEAD_AS_GET(method);
+	const m = node.methods.has(method) ? method : HEAD_AS_GET(method);
 	const allow = [...node.methods.keys()];
 	if (method === 'OPTIONS' && !node.methods.has('OPTIONS')) return options_response(allow);
 	const e = node.methods.get(m);
