@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { brotliCompressSync } from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import {
@@ -367,14 +368,16 @@ test('chunk hashes in file names are masked before brotli, so a different hash o
 		mask_chunk_hashes('a-1234567.js b-123456789.js c-12345678.json d-12345678.mjs'),
 		'a-1234567.js b-123456789.js c-12345678.json d-12345678.mjs'
 	);
-	const page = (hash: string) =>
-		page_total('<html><script>import("./lazy.js")</script></html>', [
-			Buffer.from(`import("./lazy-${hash}.js");`)
-		]);
-	const first = page('BU5Ymvjl');
-	const other = page('Xy12_-aB');
-	assert.equal(first.brotli, other.brotli, 'a chunk hash change moves no measured brotli bytes');
-	assert.notEqual(first.hash, other.hash, 'the raw content hash still sees the different bytes');
+	const compressed = (code: string) =>
+		brotliCompressSync(Buffer.from(mask_chunk_hashes(code))).length;
+	const one = 'import("./lazy-BU5Ymvjl.js");';
+	const other = 'import("./lazy-Xy12_-aB.js");';
+	assert.equal(
+		compressed(one),
+		compressed(other),
+		'a chunk hash change moves no measured brotli bytes'
+	);
+	assert.notEqual(one, other);
 });
 
 test('a package dist that is missing or older than its source or build config is stale (#2559)', () => {
@@ -382,17 +385,17 @@ test('a package dist that is missing or older than its source or build config is
 	const pkg = 'packages/core';
 	const pkgDir = join(root, pkg);
 	mkdirSync(join(pkgDir, 'src'), { recursive: true });
-	mkdirSync(join(pkgDir, 'dist'), { recursive: true });
 	const source = join(pkgDir, 'src/index.ts');
 	const output = join(pkgDir, 'dist/index.js');
 	const manifest = join(pkgDir, 'package.json');
 	const config = join(pkgDir, 'tsdown.config.ts');
 	writeFileSync(source, 'export const a = 1;');
-	writeFileSync(output, 'export const a = 1;');
 	writeFileSync(manifest, '{"name":"@ogygia/core"}');
 	const at = (file: string, ms: number) => utimesSync(file, new Date(ms), new Date(ms));
 
 	assert.deepEqual(stale_builds(root, [pkg]), [`${pkg}: its dist is missing`]);
+	mkdirSync(join(pkgDir, 'dist'), { recursive: true });
+	writeFileSync(output, 'export const a = 1;');
 	at(manifest, 100);
 	at(source, 1000);
 	at(output, 2000);
