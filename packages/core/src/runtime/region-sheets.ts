@@ -88,12 +88,14 @@ export function wait_on_sheets(
 export type SameSheet = string | { readonly href: string };
 
 const STYLESHEET_REL_RE = /(?:^|\s)stylesheet(?:\s|$)/i;
+const ALTERNATE_REL_RE = /(?:^|\s)alternate(?:\s|$)/i;
 const placed_as = new WeakMap<Element, SameSheet>();
 
 function find_same(same: SameSheet): Element | null {
 	if (typeof same === 'string') return document.head.querySelector(same);
 	for (const l of document.head.querySelectorAll('link'))
-		if (STYLESHEET_REL_RE.test(l.rel) && l.href === same.href) return l;
+		if (STYLESHEET_REL_RE.test(l.rel) && !ALTERNATE_REL_RE.test(l.rel) && l.href === same.href)
+			return l;
 	return null;
 }
 
