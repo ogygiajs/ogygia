@@ -65,4 +65,24 @@ describe('c.setHeaders() in a handler (#2293)', () => {
 		const res = (await app.fetch(req('/timed')))!;
 		expect(res.headers.get('server-timing')).toBe('guard;dur=1, handler;dur=2');
 	});
+
+	it('reaches a returned fetch() answer, whose own headers cannot be changed', async () => {
+		const upstream = async () => {
+			const res = Response.redirect('http://x/elsewhere', 302);
+			expect(() => res.headers.set('x-a', '1')).toThrow(TypeError);
+			return res;
+		};
+		const app = routes({
+			'/proxied': {
+				GET: (c) => {
+					c.setHeaders?.({ 'x-a': '1', location: 'http://x/collected' });
+					return upstream();
+				}
+			}
+		});
+		const res = (await app.fetch(req('/proxied')))!;
+		expect(res.status).toBe(302);
+		expect(res.headers.get('x-a')).toBe('1');
+		expect(res.headers.get('location')).toBe('http://x/elsewhere');
+	});
 });
