@@ -1,5 +1,13 @@
 # @ogygia/tsdown-plugin-svelte
 
+## 1.1.4
+
+### Patch Changes
+
+- [#3442](https://github.com/ogygiajs/ogygia/pull/3442) [`6763482`](https://github.com/ogygiajs/ogygia/commit/67634821be66a5929ab666db4ac4361c38f42a67) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A shipped component and its types import the files the build really writes: `./x.ts` becomes `./x.mjs`, or your own extension, when that is what tsdown writes, no longer always `./x.js`.
+
+- [#3442](https://github.com/ogygiajs/ogygia/pull/3442) [`6763482`](https://github.com/ogygiajs/ogygia/commit/67634821be66a5929ab666db4ac4361c38f42a67) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Component types are made with `isolatedDeclarations` off also when the config comes from a parent folder or the named `tsconfig` is missing, and a package with no config at all gets an error that says what to add.
+
 ## 1.1.3
 
 ### Patch Changes

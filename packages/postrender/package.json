@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/postrender",
-	"version": "0.19.4",
+	"version": "0.20.0",
 	"description": "One page store from origin to edge for ogygia: a page whose render read nothing personal is kept at origin and at the CDN, keyed by the varies it read",
 	"keywords": [
 		"cache",

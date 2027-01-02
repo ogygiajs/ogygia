@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/barrels",
-	"version": "0.19.4",
+	"version": "0.20.0",
 	"description": "Barrel imports become leaf imports at transform time, for ogygia apps",
 	"keywords": [
 		"barrels",
