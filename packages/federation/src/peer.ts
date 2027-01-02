@@ -12,7 +12,12 @@
 import { net, noop, STALE, timers, type Scope } from '@ogygia/machine';
 import { error, isHttpError as is_http_error } from '@ogygia/router';
 import type { RegionValue } from '@ogygia/core';
-import { htmlRegion as og_html_region, type ServerApp, type Ticket } from '@ogygia/core/plugin';
+import {
+	htmlRegion as og_html_region,
+	type RequestFacts,
+	type ServerApp,
+	type Ticket
+} from '@ogygia/core/plugin';
 import {
 	current_request,
 	current_request_scope,
@@ -106,6 +111,9 @@ const DROPPED_READS = 16;
 const NEVER_ABORTS: AbortSignal = new AbortController().signal;
 const NO_REQUEST = new Request('http://peer-docs.invalid/');
 
+/** What a peer's answer says it was made from: its path, its data sources and the varies it read. */
+type Receipts = Pick<FragmentDocument, 'sources' | 'path' | 'reads'>;
+
 type SignedInit = Pick<Hop, 'method' | 'headers' | 'body'>;
 
 /**
@@ -158,6 +166,7 @@ export class PeerHandle implements Peer {
 		const app = fed_app();
 		// @why Without AsyncLocalStorage, Kit's getRequestEvent() finds the running request only until the caller's first await (test: test/hop-carry.test.ts › take the visitor from the running request, read before the first await)
 		const asking = request ?? current_request();
+		const facts = this.#touch(asking);
 		// the request reading it: once it ends it waits no more
 		const owner: Scope | null =
 			asking === undefined ? null : (app?.requestScope(asking) ?? current_request_scope());
@@ -175,7 +184,7 @@ export class PeerHandle implements Peer {
 		};
 		const answered = (doc: FragmentDocument): FragmentDocument => {
 			note_reads(app, asking, this.name, reads_back(doc.reads, carried), carried);
-			return this.#used(doc);
+			return this.#used(doc, facts);
 		};
 		if (app === null || this.#ttl <= 0) return answered(await fetch_doc(leave));
 		const store = peer_docs(app);
@@ -215,7 +224,7 @@ export class PeerHandle implements Peer {
 				if (leave.aborted) throw leave.reason;
 				continue;
 			}
-			if ('hit' in got) return this.#used(got.hit.doc);
+			if ('hit' in got) return this.#used(got.hit.doc, facts);
 			if ('shared' in got && got.shared !== null) return answered(got.shared.doc);
 			return answered(await fetch_doc(leave));
 		}
@@ -236,6 +245,7 @@ export class PeerHandle implements Peer {
 	): Promise<FragmentDocument> {
 		// @why Without AsyncLocalStorage, Kit's getRequestEvent() finds the running request only until the caller's first await (test: test/hop-carry.test.ts › take the visitor from the running request, read before the first await)
 		const asking = request ?? current_request();
+		const facts = this.#touch(asking);
 		const claims = await this.claims(asking);
 		await this.drop('all');
 		try {
@@ -252,7 +262,7 @@ export class PeerHandle implements Peer {
 			);
 			const carried = carried_of(claims);
 			note_reads(fed_app(), asking, this.name, reads_back(doc.reads, carried), carried);
-			return this.#used(doc);
+			return this.#used(doc, facts);
 		} finally {
 			await this.drop('all');
 		}
@@ -267,6 +277,7 @@ export class PeerHandle implements Peer {
 	): Promise<WidgetDocument> {
 		// @why Without AsyncLocalStorage, Kit's getRequestEvent() finds the running request only until the caller's first await (test: test/hop-carry.test.ts › take the visitor from the running request, read before the first await)
 		const asking = request ?? current_request();
+		const facts = this.#touch(asking);
 		// (the request asking: its end aborts the fetch)
 		const app = fed_app();
 		const signal =
@@ -287,6 +298,7 @@ export class PeerHandle implements Peer {
 			traceparent,
 			signal
 		);
+		this.#file(doc, facts);
 		return { ...doc, html: this.#own_endpoints(doc.html) };
 	}
 
@@ -411,7 +423,7 @@ export class PeerHandle implements Peer {
 				return { ...og_html_region(FRAGMENT_FAILED), html: FRAGMENT_FAILED };
 			throw e;
 		}
-		return this.#bake_static({ body: doc.html, sources: doc.sources });
+		return this.#bake_static({ body: doc.html });
 	}
 
 	/** Thaw: evict the kept documents carrying any of these tags (`'all'`: every document of this
@@ -488,16 +500,33 @@ export class PeerHandle implements Peer {
 		}
 	}
 
-	/** A document this request uses: its runtime's origin joins the request's code origins, so the
+	/** Ties the page being made to this peer, before the peer is asked: a page made without its answer
+	 *  (a card in its place) is stored too, and the peer's deploy clears it. The facts it files into,
+	 *  found before the read's first await. */
+	#touch(asking: Request | undefined): RequestFacts | null {
+		const app = fed_app();
+		const facts = app?.current() ?? (asking === undefined ? null : (app?.facts(asking) ?? null));
+		this.#file({}, facts);
+		return facts;
+	}
+
+	/** Files an answer's receipts with the page being made, when the request collects them (a store's
+	 *  reverse index, a fragment of our own reporting what it read): every read of this peer files
+	 *  here, so its thaw clears whatever page used the answer. Test: test/stored-page-thaw.test.ts. */
+	#file(doc: Receipts, facts: RequestFacts | null): void {
+		const sources = facts?.sources;
+		if (!sources) return;
+		for (const tag of this.#adopt_tags(doc)) if (!sources.includes(tag)) sources.push(tag);
+	}
+
+	/** A document this request uses: its receipts join the page's, its runtime's origin joins the request's code origins, so the
 	 *  page's runtime loads the peer's islands from where the peer serves them (core
 	 *  runtime/code-origins.ts), and its region endpoints become this request's holes. A kept
 	 *  document is not changed: each request mints its own. */
-	#used(doc: FragmentDocument): FragmentDocument {
+	#used(doc: FragmentDocument, facts: RequestFacts | null): FragmentDocument {
+		this.#file(doc, facts);
 		note_fragment_styles(doc.css);
-		if (doc.runtime) {
-			const facts = fed_app()?.current();
-			if (facts) (facts.codeOrigins ??= []).push(new URL(doc.runtime).origin);
-		}
+		if (doc.runtime && facts) (facts.codeOrigins ??= []).push(new URL(doc.runtime).origin);
 		const body = this.#own_endpoints(doc.body);
 		return body === doc.body ? doc : { ...doc, body };
 	}
@@ -605,11 +634,7 @@ export class PeerHandle implements Peer {
 	 *  fragment read files `r:<peer>:og.v.<h>`, so the peer's kill switch thaws the shells that
 	 *  embed it. Always add the blanket `a:<peer>` so a deploy thaw (which sends 'all') reaches every
 	 *  page that touched this peer. */
-	#adopt_tags(doc: {
-		sources?: string[];
-		path?: string;
-		reads?: Readonly<Record<string, string | null>>;
-	}): Set<string> {
+	#adopt_tags(doc: Receipts): Set<string> {
 		const name = this.name;
 		const tags = new Set<string>([`a:${name}`]);
 		if (doc.path) tags.add(`p:${name}:${doc.path}`);
@@ -619,20 +644,8 @@ export class PeerHandle implements Peer {
 		return tags;
 	}
 
-	/** Adopt a fetched fragment's receipts into THIS render's freeze capture (so the consuming page
-	 *  freezes with tags tying it to the peer), and return its region value. */
-	#bake_static(doc: {
-		css?: string[];
-		head?: string;
-		body: string;
-		sources?: string[];
-		path?: string;
-		reads?: Readonly<Record<string, string | null>>;
-	}): RegionValue {
-		// the fragment's data-source receipts join this render's (a store's reverse index, a fragment of
-		// our own reporting what it read), when the request is collecting them
-		const sources = fed_app()?.current()?.sources;
-		if (sources) for (const tag of this.#adopt_tags(doc)) sources.push(tag);
+	/** A fetched fragment as a region value. */
+	#bake_static(doc: { css?: string[]; head?: string; body: string }): RegionValue {
 		// css links + head bits ride in the body; Region.svelte / the runtime hoist links to <head>
 		const html = (doc.css?.join('') ?? '') + (doc.head ?? '') + doc.body;
 		// The top-level `html` field marks this as an AWAITED-inline region: it renders inline via

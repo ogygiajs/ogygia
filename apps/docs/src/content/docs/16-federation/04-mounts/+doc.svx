@@ -49,7 +49,7 @@ Only the peer's `default` action is reachable through a mount. A form targeting 
 
 ## Stored pages
 
-Mounted pages are not currently registered under the peer's [thaw tags](/docs/federation/thaw#tags), so publishing or deploying on the peer does not clear copies stored by [postrender](/docs/postrender/overview) ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11); only the in-memory document cache is evicted. Either exclude mounted routes from postrender storage or clear them manually when the peer updates, for example with `postrender.invalidateWhere({ prefix: '/cms/' })` on your app.
+When [postrender](/docs/postrender/overview) stores a mounted page, whole or streamed, it files the page under the peer's [thaw tags](/docs/federation/thaw#tags). Publishing or deploying on the peer clears the stored copy, along with the in-memory document cache.
 
 ## Streamed mounts
 

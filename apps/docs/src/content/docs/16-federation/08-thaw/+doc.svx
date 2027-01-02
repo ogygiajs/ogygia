@@ -29,7 +29,7 @@ In this example, the action runs on the `cms` app, which exposes its table under
 
 ## Tags
 
-Whenever a shell renders a static fragment, it registers the render (and therefore the page postrender stores) under tags prefixed with the peer's local name from the shell's own `peers` map:
+Whenever a shell's render reads a peer, it registers the render (and therefore the page postrender stores) under tags prefixed with the peer's local name from the shell's own `peers` map:
 
 | Tag | Added for | Cleared by, on the producer |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ Whenever a shell renders a static fragment, it registers the render (and therefo
 | `p:<peer>:<path>` | a page of the exposed table, at its own path (`base` included) | `postrender.invalidate('<path>')` with that exact path |
 | `r:<peer>:<receipt>` | each [data source](/docs/postrender/invalidate#selectors-by-data-source) the fragment's render read | `postrender.invalidate(source, args)` |
 
-Only static regions created with `peer.page()` and `peer.widget()` attach these tags to the render. Pages served via [`mount()`](/docs/federation/mounts#stored-pages), `mount.kit()`, or raw `peer.doc()` calls are not currently tagged, so thaw notices from the peer will not clear stored copies of them ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11). Keep those routes out of postrender storage or invalidate them manually.
+Every read of a peer during the render attaches these tags: static regions created with `peer.page()` and `peer.widget()`, [`mount()`](/docs/federation/mounts#stored-pages) (streamed or not), `mount.kit()`, and raw `peer.doc()` and `peer.widgetDoc()` calls. A read the peer did not answer still attaches `a:<peer>`, so a page stored with the "temporarily unavailable" card clears on the peer's next deploy.
 
 Every fragment response includes its data-source receipts in its `sources` field, and the shell prefixes each one. Even if a producer declares no data sources at all, every fragment still carries `a:<peer>`, ensuring deploys invalidate every page that embedded it. The peer's [cached documents](/docs/federation/caching#document-cache) carry the exact same tags, so thaw notices evict them too.
 
