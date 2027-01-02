@@ -111,8 +111,10 @@ test('a digest made by a helper of the file, whatever its name, is a digest', ()
 		export function name_of(ctx, id) {
 			return short(ctx.getModuleInfo(id).code);
 		}
+		const tag = (text) => createHash('sha256').update(text).digest('hex');
+		export const tag_of = (ctx, id) => tag(ctx.getModuleInfo(id).code);
 	`;
-	assert.deepEqual(reported(source), [5]);
+	assert.deepEqual(reported(source), [5, 8]);
 });
 
 test('source bytes, a module’s other facts, other code, and built code nobody hashes stay', () => {
