@@ -102,7 +102,8 @@ const FAIRNESS = /\b[WS]F_/;
 const ENABLED = /\bENABLED\b/;
 const PLANTED = 'Planted';
 const BUGS = /\bBugs\b/;
-const BUG = /\bBug\b(?:\([^)]*\)|.?)/g;
+/** A string, or `Bug` and what it is called with: a `Bug` inside a string is none. */
+const BUG = /"(?:\\.|[^"\\\n])*"|\bBug\b(?:\([^)]*\))?/g;
 const BY_NAME = /^Bug\("\w+"\)$/;
 const STARTS = 'StartsAsTheDesign';
 const BUG_STEPS = 'BugAddsNoStep';
@@ -478,9 +479,9 @@ function read_by(m: Model, modules: Record<string, string>, extended_only = fals
 	const seen: string[] = [];
 	const next = [m.name, ...(m.over === undefined || extended_only ? [] : [m.over])];
 	for (let name = next.shift(); name !== undefined; name = next.shift()) {
-		const text = modules[name];
-		if (text === undefined || seen.includes(name)) continue;
+		if (modules[name] === undefined || seen.includes(name)) continue;
 		seen.push(name);
+		const text = plain_text(modules[name]);
 		for (const e of text.matchAll(/^EXTENDS\s+(\w+(?:\s*,\s*\w+)*)/gm))
 			for (const n of e[1]!.split(',')) next.push(n.trim());
 		if (!extended_only) for (const i of text.matchAll(/\bINSTANCE\s+(\w+)/g)) next.push(i[1]!);
@@ -522,7 +523,7 @@ function one_of(
 	const sets = name_sets(m, least);
 	if (sets.length === 0) return null;
 	for (const name of read_by(m, modules)) {
-		const text = modules[name]!.replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '');
+		const text = uncommented(modules[name]!);
 		for (const [set, names] of sets)
 			for (const n of names)
 				if (text.includes(`"${n}"`))
@@ -553,12 +554,33 @@ const GENERATED: ReadonlyMap<string, string> = new Map(
 	Object.entries(read_modules([MACHINES_DIR]))
 );
 
+/** Outside a block comment: a string, a comment to the line's end, or the start of a block. */
+const OUTSIDE_BLOCK = /"(?:\\.|[^"\\\n])*"|\\\*.*|\(\*/g;
+/** Inside one: the start of a block in it, or an end. */
+const INSIDE_BLOCK = /\(\*|\*\)/g;
+
+/** A module's text without its comments: `\*` to the line's end, and `(* ... *)`, with any block
+ *  inside it. A mark in a string or in the other kind of comment starts none, so no comment hides
+ *  the code after it. */
+function uncommented(text: string): string {
+	let out = '';
+	let depth = 0;
+	for (let at = 0; ;) {
+		const marks = depth === 0 ? OUTSIDE_BLOCK : INSIDE_BLOCK;
+		marks.lastIndex = at;
+		const mark = marks.exec(text);
+		if (depth === 0) out += text.slice(at, mark?.index);
+		if (mark === null) return out;
+		at = marks.lastIndex;
+		if (mark[0] === '(*') depth++;
+		else if (mark[0] === '*)') depth--;
+		else if (mark[0].startsWith('"')) out += mark[0];
+	}
+}
+
 /** A module's text without its comments, and with every string empty. */
 const plain_text = (text: string): string =>
-	text
-		.replace(/\(\*[\s\S]*?\*\)/g, '')
-		.replace(/\\\*.*$/gm, '')
-		.replace(/"[^"]*"/g, '""');
+	uncommented(text).replace(/"(?:\\.|[^"\\\n])*"/g, '""');
 
 /** The temporal operator a definition's body states that its kind may not (a liveness property's
  *  `~>` once, an action property's `[][A]_vars` once, and nothing else), or null. A `[]` after a
@@ -633,10 +655,10 @@ function scope_of(name: string, modules: Record<string, string>): ReadonlyMap<st
 	const seen = new Set<string>();
 	const next = [name];
 	for (let at = next.shift(); at !== undefined; at = next.shift()) {
-		const text = modules[at];
-		if (text === undefined || seen.has(at)) continue;
+		if (modules[at] === undefined || seen.has(at)) continue;
 		seen.add(at);
-		for (const [def, body] of definitions(plain_text(text)))
+		const text = plain_text(modules[at]);
+		for (const [def, body] of definitions(text))
 			if (!scope.has(def)) scope.set(def, { module: at, name: def, body });
 		for (const e of text.matchAll(/^EXTENDS\s+(\w+(?:\s*,\s*\w+)*)/gm))
 			for (const n of e[1]!.split(',')) next.push(n.trim());
@@ -849,9 +871,7 @@ function live_shape(m: Model, modules: Record<string, string>): string | null {
 		if (promise === null || GENERATED.has(promise)) return null;
 		return { inst: at[1]!, args: s.slice(at[0].length, -1).replace(/\s+/g, ' ').trim() };
 	};
-	const raw = definitions(
-		(modules[m.name] ?? '').replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '')
-	);
+	const raw = definitions(uncommented(modules[m.name] ?? ''));
 	for (const p of m.liveness) {
 		const body = raw.get(p)?.trim() ?? '';
 		const prefix = /^(?:\\A\s+\w+(?:\s*,\s*\w+)*\s*\\in\s+\w+\s*:\s*)*/.exec(body)![0];
@@ -874,7 +894,7 @@ function refused(
 	least: Readonly<Record<string, Readonly<Record<string, Least>>>>
 ): string | null {
 	for (const name of read_by(m, modules)) {
-		const text = modules[name]!;
+		const text = plain_text(modules[name]!);
 		const fair = FAIRNESS.exec(text);
 		if (fair !== null)
 			return `${m.name}: ${name}.tla states fairness itself (${fair[0]}...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes`;
@@ -883,9 +903,9 @@ function refused(
 		if (name === PLANTED) continue;
 		if (BUGS.test(text))
 			return `${m.name}: ${name}.tla reads Bugs: only ${PLANTED}.tla reads which bugs a run plants; a design asks Bug("name") of one of its planted bugs`;
-		for (const [read] of text.matchAll(BUG))
-			if (!BY_NAME.test(read))
-				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
+		for (const [read] of uncommented(modules[name]!).matchAll(BUG))
+			if (!read.startsWith('"') && !BY_NAME.test(read))
+				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
 	const steps = steps_of(m, modules);
 	if (typeof steps === 'string') return steps;
@@ -899,7 +919,7 @@ function refused(
 	if (one !== null) return one;
 	const built = [...root_of(m, true).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
 	for (const name of read_by(m, modules, true)) {
-		const defined = defines(modules[name]!, built);
+		const defined = defines(plain_text(modules[name]!), built);
 		if (defined !== null)
 			return `${m.name}: ${name}.tla defines ${defined} itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to`;
 	}
@@ -1052,9 +1072,7 @@ function disjunction(body: string): boolean {
  *  so the design with no bug planted can be asked the same step from the same state. */
 export function steps_of(m: Model, modules: Record<string, string>): Step[] | string {
 	const names = names_of(m, modules);
-	const own = definitions(
-		(modules[m.name] ?? '').replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '')
-	);
+	const own = definitions(uncommented(modules[m.name] ?? ''));
 	const out: Step[] = [];
 	const bug = new Set(['Bug']);
 	const reads_bug = (text: string) => reached(names, text, bug).size > 0;
@@ -1260,8 +1278,7 @@ function bodies_from({ defs }: Names, expr: string): Set<string> {
 	const out = new Set<string>();
 	const seen = new Set<string>();
 	const walk = (text: string) => {
-		const plain = text.replace(/"[^"]*"/g, '""').replace(/\\\*.*$/gm, '');
-		for (const at of plain.matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g))
+		for (const at of plain_text(text).matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g))
 			if (defs.has(at[0]) && !seen.has(at[0])) {
 				seen.add(at[0]);
 				out.add(defs.get(at[0])!);
@@ -1421,7 +1438,7 @@ function names_of(m: Model, modules: Record<string, string>): Names {
 	const defs = new Map<string, string>();
 	const variables = new Set<string>();
 	for (const name of read_by(m, modules, true)) {
-		const text = modules[name]!;
+		const text = uncommented(modules[name]!);
 		for (const [k, v] of definitions(text)) if (!defs.has(k)) defs.set(k, v);
 		for (const decl of text.matchAll(/^VARIABLES?\s+([\s\S]*?)(?=\n\s*\n|\n[A-Za-z\\])/gm))
 			for (const v of decl[1]!.split(',')) if (v.trim() !== '') variables.add(v.trim());
@@ -1438,8 +1455,7 @@ function reached({ defs }: Names, expr: string, targets: ReadonlySet<string>): S
 	const read = new Set<string>();
 	const seen = new Set<string>();
 	const walk = (text: string) => {
-		const plain = text.replace(/"[^"]*"/g, '""').replace(/\\\*.*$/gm, '');
-		for (const at of plain.matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g)) {
+		for (const at of plain_text(text).matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g)) {
 			const id = at[0];
 			if (targets.has(id)) read.add(id);
 			else if (defs.has(id) && !seen.has(id)) {
@@ -1689,7 +1705,9 @@ export function check_models(
 			const start = check_model(m, modules, [b.name], [STARTS], [], INIT_ONLY);
 			if (start.result.status !== 'ok') {
 				failures.push(
-					`${m.name}: planted bug ${b.name} starts from a state the design with no bug planted never starts from (${said(start)}): each planted run starts from the design's own initial states`
+					start.result.name === STARTS
+						? `${m.name}: planted bug ${b.name} starts from a state the design with no bug planted never starts from (${said(start)}): each planted run starts from the design's own initial states`
+						: `${m.name}: planted bug ${b.name}: where its run starts could not be checked (${said(start)}): a planted bug changes what a step does, never whether the design can be run`
 				);
 				continue;
 			}
