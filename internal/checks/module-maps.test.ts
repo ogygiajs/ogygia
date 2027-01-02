@@ -31,32 +31,16 @@ test('a cache() is allowed', () => {
 	assert.deepEqual(names('const pages = cache<string, string>({ max: 10 });'), []);
 });
 
-test("a fixed table marked '// static: <reason>' is allowed; a mark with no reason is not", () => {
+test("a '// static: <reason>' mark no longer waives a module-level Map or Set", () => {
 	assert.deepEqual(
 		names(
 			dedent`
 				// static: the message codes, filled once at load
 				const CODES = new Set(["a", "b"]);
-				// static:
-				const EMPTY = new Set();
 				const LIMITS = new Map([["a", 1]]); // static: three fixed limits
 			`
 		),
-		['4:EMPTY:Set']
-	);
-});
-
-test('a trailing mark is its own line only: the declaration after it is not marked by it', () => {
-	assert.deepEqual(
-		names(
-			dedent`
-				const LIMITS = new Map([["a", 1]]); // static: three fixed limits
-				const seen = new Map();
-				let x = 1; // static: not a table
-				const also = new Set();
-			`
-		),
-		['2:seen:Map', '4:also:Set']
+		['2:CODES:Set', '3:LIMITS:Map']
 	);
 });
 
@@ -107,30 +91,20 @@ test('a static table that the module grows is an error, by its write', () => {
 	const found = find_unowned(
 		'x.ts',
 		dedent`
-			// static: the codes
-			const CODES = new Set(["a"]);
-			// static: the limits
-			const LIMITS = new Map();
-			// static: the queue
-			const QUEUE = [];
-			// static: by index
-			const SLOTS = [];
+			const CODES: ReadonlySet<string> = new Set(["a"]);
+			const LIMITS: ReadonlyMap<string, number> = new Map();
+			const QUEUE: readonly string[] = [];
+			const SLOTS: readonly number[] = [];
 			function later(k) { CODES.add(k); LIMITS.set(k, 1); QUEUE.push(k); SLOTS[k] = 1; }
-			// static: read only
-			const READ = new Set(["x"]);
+			const READ: ReadonlySet<string> = new Set(["x"]);
 			const has = (k) => READ.has(k);
 		`
 	);
 	assert.deepEqual(
 		found.map((f) => `${f.line}:${f.name}:${f.kind}`),
-		[
-			'9:CODES:static-grown',
-			'9:LIMITS:static-grown',
-			'9:QUEUE:static-grown',
-			'9:SLOTS:static-grown'
-		]
+		['5:CODES:static-grown', '5:LIMITS:static-grown', '5:QUEUE:static-grown', '5:SLOTS:static-grown']
 	);
-	assert.match(found[0]!.fix, /static/);
+	assert.match(found[0]!.fix, /fixed|readonly/);
 });
 
 test('a WeakMap, a WeakSet, and maps made inside functions are not module-level growth', () => {
@@ -153,7 +127,6 @@ test('a module-level let holding a collection is growth (it is reassigned), unle
 		names(
 			dedent`
 				let observers: readonly Function[] = [];
-				// static: a fixed list
 				let FIXED = ["a", "b"];
 				let seen = new Map([["a", 1]]);
 				let found = new Set(["x"]);
@@ -163,7 +136,7 @@ test('a module-level let holding a collection is growth (it is reassigned), unle
 				function on(o) { observers = [...observers, o]; seen = new Map(seen); FIXED = FIXED.concat(o); found ||= new Set(); }
 			`
 		),
-		['1:observers:let', '3:FIXED:let', '4:seen:let', '5:found:let']
+		['1:observers:let', '2:FIXED:let', '3:seen:let', '4:found:let']
 	);
 });
 
@@ -171,8 +144,7 @@ test('a static table must be const', () => {
 	const [f] = find_unowned(
 		'x.ts',
 		dedent`
-			// static: the codes
-			let CODES = new Set(["a"]);
+			let CODES: ReadonlySet<string> = new Set(["a"]);
 		`
 	);
 	assert.equal(f?.kind, 'let');
