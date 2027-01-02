@@ -42,6 +42,8 @@ export type { Limits } from '../remote-fetch.ts';
 
 /** The import every remote image is loaded by: this, then its URL as base64url. */
 export const REMOTE_PREFIX = 'virtual:ogygia-image/remote/';
+/** The import of a URL that may be a plain link: this, then the value as written, as base64url. */
+export const LINK_PREFIX = 'virtual:ogygia-image/link/';
 /** The default `remote.maxBytes`: 20 MB. */
 export const MAX_BYTES = 20_000_000;
 /** The default `remote.timeout`: 10 s. */
@@ -56,10 +58,25 @@ export function remote_src(url: string): string {
 	return `${REMOTE_PREFIX}${Buffer.from(url).toString('base64url')}`;
 }
 
+function decoded(src: string, prefix: string): string | null {
+	if (!src.startsWith(prefix)) return null;
+	return Buffer.from(src.slice(prefix.length), 'base64url').toString('utf8');
+}
+
 /** The URL a {@link remote_src} names, or null when `src` is none. */
 export function url_of_remote_src(src: string): string | null {
-	if (!src.startsWith(REMOTE_PREFIX)) return null;
-	return Buffer.from(src.slice(REMOTE_PREFIX.length), 'base64url').toString('utf8');
+	return decoded(src, REMOTE_PREFIX);
+}
+
+/** The import of `value`, a URL on a listed host that does not say it is an image: its image when
+ *  the host answers with one, else `value` itself. */
+export function link_src(value: string): string {
+	return `${LINK_PREFIX}${Buffer.from(value).toString('base64url')}`;
+}
+
+/** The value a {@link link_src} names, as written, or null when `src` is none. */
+export function url_of_link_src(src: string): string | null {
+	return decoded(src, LINK_PREFIX);
 }
 
 /** The name of `url`'s file in the build cache, before its extension. */
@@ -127,9 +144,10 @@ function write_atomic(file: string, data: string | Uint8Array): void {
 	fs.renameSync(tmp, file);
 }
 
-/** Fetch (or ask again for) the image `ask` names into its folder: its file. One try, not shared:
- *  {@link RemoteImages} shares one per process. */
-export async function fetched_file(ask: Ask): Promise<string> {
+/** What a URL's host answered with: an image, kept in `file`, or something else, and what. */
+type Answer = { file: string } | { file: null; reason: string };
+
+async function asked_for(ask: Ask): Promise<Answer> {
 	const name = remote_name(ask.url);
 	const kept = read_kept(ask.dir, name);
 	let got: Fetched | null;
@@ -150,16 +168,18 @@ export async function fetched_file(ask: Ask): Promise<string> {
 				via: e.via.href
 			});
 		if (!(e instanceof RemoteFailed)) throw e;
-		if (kept === null)
+		if (kept === null) {
+			if (e.kind === 'not an image') return { file: null, reason: e.message };
 			throw new OgygiaError('image_remote_failed', {
 				where: ask.where,
 				url: ask.url,
 				reason: e.message
 			});
+		}
 		warn('image_remote_stale', { where: ask.where, url: ask.url, reason: e.message });
-		return path.join(ask.dir, `${name}.${kept.ext}`);
+		return { file: path.join(ask.dir, `${name}.${kept.ext}`) };
 	}
-	if (got === null) return path.join(ask.dir, `${name}.${kept!.ext}`);
+	if (got === null) return { file: path.join(ask.dir, `${name}.${kept!.ext}`) };
 	fs.mkdirSync(ask.dir, { recursive: true });
 	const file = path.join(ask.dir, `${name}.${got.ext}`);
 	write_atomic(file, got.bytes);
@@ -172,11 +192,22 @@ export async function fetched_file(ask: Ask): Promise<string> {
 	write_atomic(path.join(ask.dir, `${name}.json`), JSON.stringify(meta));
 	if (kept !== null && kept.ext !== got.ext)
 		fs.rmSync(path.join(ask.dir, `${name}.${kept.ext}`), { force: true });
-	return file;
+	return { file };
+}
+
+function image_of(answer: Answer, { where, url }: Pick<Ask, 'where' | 'url'>): string {
+	if (answer.file !== null) return answer.file;
+	throw new OgygiaError('image_remote_failed', { where, url, reason: answer.reason });
+}
+
+/** Fetch (or ask again for) the image `ask` names into its folder: its file. One try, not shared:
+ *  {@link RemoteImages} shares one per process. */
+export async function fetched_file(ask: Ask): Promise<string> {
+	return image_of(await asked_for(ask), ask);
 }
 
 function make_fetches() {
-	return flights.keyed<Ask>()<'url' | 'dir', 'where' | 'hosts' | 'limits', Promise<string>>({
+	return flights.keyed<Ask>()<'url' | 'dir', 'where' | 'hosts' | 'limits', Promise<Answer>>({
 		name: 'remote images',
 		key: ['url', 'dir'],
 		ignore: {
@@ -185,13 +216,13 @@ function make_fetches() {
 			limits: "one app's limits: a process builds one app"
 		},
 		max: KEPT_MAX,
-		run: fetched_file
+		run: asked_for
 	});
 }
 
 const fetches = slot({
 	name: 'ogygia.image.remote',
-	version: 1,
+	version: 2,
 	make: () => ({ files: make_fetches() })
 });
 
@@ -209,21 +240,30 @@ export class RemoteImages {
 		};
 	}
 
-	/** The file in `dir` that holds the image at `url` (`where` names who asked, for a message):
-	 *  fetched, or asked again, once per process. */
-	async file(dir: string, url: string, where: string): Promise<string> {
+	async #asked(dir: string, url: string, where: string): Promise<Answer> {
 		remote_url(where, url, this.hosts);
-		const file = await fetches.files.get({
+		const answer = await fetches.files.get({
 			url,
 			dir,
 			where,
 			hosts: this.hosts,
 			limits: this.#limits
 		});
-		if (file === STALE)
+		if (answer === STALE)
 			throw new OgygiaError('image_remote_failed', { where, url, reason: 'dropped' });
-		this.#names.add(remote_name(url));
-		return file;
+		if (answer.file !== null) this.#names.add(remote_name(url));
+		return answer;
+	}
+
+	/** The file in `dir` that holds the image at `url` (`where` names who asked, for a message):
+	 *  fetched, or asked again, once per process. */
+	async file(dir: string, url: string, where: string): Promise<string> {
+		return image_of(await this.#asked(dir, url, where), { where, url });
+	}
+
+	/** {@link file}, or null when the host answers with something that is no image. */
+	async image_file(dir: string, url: string, where: string): Promise<string | null> {
+		return (await this.#asked(dir, url, where)).file;
 	}
 
 	/** The names of every remote image this build fetched (each {@link REMOTE_NAME_RE}). */
