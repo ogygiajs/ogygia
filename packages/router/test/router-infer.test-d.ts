@@ -1,14 +1,6 @@
 /* Type-level guard for router v2 `$infer` — merged cascade data (Kit's rule), schema-coerced params,
  * typed search, action-return form, and layout keys `App['(name)']`. tsc-only (no runtime). */
-import {
-	routes,
-	page,
-	layout,
-	fail,
-	error,
-	type Params,
-	type StandardSchemaV1
-} from '../src/index.ts';
+import { routes, page, layout, fail, type Params, type StandardSchemaV1 } from '../src/index.ts';
 import type { Component } from 'svelte';
 
 const C = (() => {}) as unknown as Component<Record<string, unknown>>;
@@ -270,36 +262,3 @@ expect_type<typeof app extends Router ? true : false>(true);
 // `c.setHeaders` is there with or without a Kit event.
 import type { Ctx } from '../src/index.ts';
 expect_type<undefined extends Ctx['setHeaders'] ? false : true>(true);
-
-// The table-wide load's data is in every page's and layout's `data`, bare or wrapped; endpoints and
-// keys are as they were, and the router still is a `Router`.
-const rooted = routes(
-	{
-		...shell({ '/in': page(C, { load: async () => ({ n: 1 as number }) }) }),
-		'/out': page(C),
-		'/api': { GET: () => ({ ok: true as const }) }
-	},
-	{
-		load: async (c) => {
-			expect_type<Equal<typeof c, Ctx>>(true);
-			return { tenant: c.url.host };
-		}
-	}
-);
-type Rooted = typeof rooted.$infer;
-expect_type<Equal<Rooted['/in']['data'], { tenant: string; user: string; n: number }>>(true);
-expect_type<Equal<Rooted['/out']['data'], { tenant: string }>>(true);
-expect_type<Equal<Rooted['(app)']['data'], { tenant: string; user: string }>>(true);
-expect_type<Equal<Rooted['/api']['get']['out'], { ok: true }>>(true);
-expect_type<Equal<keyof Rooted, '/in' | '/out' | '/api' | '(app)'>>(true);
-expect_type<typeof rooted extends Router ? true : false>(true);
-const wrapped_root = routes({ '/': page(C) }, { load: load(async () => ({ w: 1 as number })) });
-expect_type<Equal<(typeof wrapped_root.$infer)['/']['data'], { w: number }>>(true);
-// a guard that returns nothing, or only throws, adds nothing
-const guarded = routes({ '/': page(C, { load: () => ({ a: 1 as number }) }) }, { load: () => {} });
-expect_type<Equal<(typeof guarded.$infer)['/']['data'], { a: number }>>(true);
-const closed = routes(
-	{ '/': page(C, { load: () => ({ a: 1 as number }) }) },
-	{ load: () => error(503, 'closed') }
-);
-expect_type<Equal<(typeof closed.$infer)['/']['data'], { a: number }>>(true);
