@@ -40,6 +40,7 @@ import type { RuntimeMarks } from '../../../packages/compiler/dist/link/runtime-
 import type { ClientRealmFile } from '../../../packages/compiler/dist/link/caps.js';
 import { PROGRAMS } from './_programs.ts';
 import {
+	answering,
 	GREW_OVER_BASE,
 	page_apps,
 	twin_faults,
@@ -516,17 +517,6 @@ function free_port(): Promise<number> {
 	});
 }
 
-async function answering(url: string, said: () => string): Promise<void> {
-	for (let tries = 0; tries < 150; tries++) {
-		try {
-			if ((await fetch(url)).ok) return;
-			// oxlint-disable-next-line ogygia/no-silent-failures -- the server is still starting: try again
-		} catch {}
-		await new Promise((r) => setTimeout(r, 200));
-	}
-	throw new Error(`bundle-size: ${url} never answered\n${said()}`);
-}
-
 async function measure_page(
 	app: string,
 	path: string,
@@ -549,7 +539,7 @@ async function measure_page(
 	const browser = await chromium.launch();
 	try {
 		const url = `http://127.0.0.1:${port}${path}`;
-		await answering(url, () => stderr);
+		await answering(url, server, () => stderr);
 		const page = await browser.newPage();
 		const failures: string[] = [];
 		const bodies = new Map<string, Promise<Buffer>>();

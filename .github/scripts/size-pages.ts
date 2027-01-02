@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -88,6 +89,48 @@ export function page_apps(root: string, base: boolean): SizePage[] {
 		else if (!base) throw new Error(`size-pages: ${p.app} is not in ${root}`);
 	}
 	return out;
+}
+
+/** What the CI plan builds for the size job: each page app's package in the PR's checkout, and the
+ *  apps missing from it. A missing app plans the size job, which fails naming it
+ *  ({@link page_apps}), never the whole plan. */
+export function page_plan(root: string): { packages: string[]; missing: string[] } {
+	const apps = new Set(page_apps(root, true).map((p) => p.app));
+	return {
+		packages: page_packages(root, true),
+		missing: [...new Set(PAGES.map((p) => p.app))].filter((app) => !apps.has(app))
+	};
+}
+
+/** Resolves once `url` answers OK; fails as soon as `server`, the process serving it, exits, or
+ *  after 30 s. `said` is what the server printed, for the failure. */
+export async function answering(
+	url: string,
+	server: ChildProcess,
+	said: () => string
+): Promise<void> {
+	const exited = new Promise<string>((done) => {
+		if (server.exitCode !== null || server.signalCode !== null)
+			done(`code ${server.exitCode ?? server.signalCode}`);
+		server.once('exit', (code, signal) =>
+			done(code === null ? `signal ${signal}` : `code ${code}`)
+		);
+	});
+	for (let tries = 0; tries < 150; tries++) {
+		try {
+			if ((await fetch(url)).ok) return;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- the server is still starting: try again
+		} catch {}
+		const gone = await Promise.race([
+			exited,
+			new Promise<null>((r) => setTimeout(() => r(null), 200))
+		]);
+		if (gone !== null)
+			throw new Error(
+				`bundle-size: ${url}: its server exited (${gone}) before it answered\n${said()}`
+			);
+	}
+	throw new Error(`bundle-size: ${url} never answered\n${said()}`);
 }
 
 /** Each page app's package name. */

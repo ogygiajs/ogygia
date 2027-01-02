@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import {
+	answering,
 	inline_scripts,
 	page_apps,
 	page_faults,
+	page_plan,
 	page_total,
 	PAGES,
 	size_dist_packages,
@@ -69,7 +73,7 @@ test('the build filters name every page app by its package once, and the planner
 	]);
 	const plan = readFileSync(join(REPO, '.github/scripts/ci-plan.ts'), 'utf8');
 	const job = readFileSync(join(REPO, '.github/workflows/e2e.yml'), 'utf8');
-	assert.match(plan, /page_packages\(/);
+	assert.match(plan, /page_plan\(/);
 	assert.equal((job.match(/size-pages\.ts/g) ?? []).length, 2);
 	for (const p of PAGES) {
 		const dir = p.app.split('/').pop()!;
@@ -211,6 +215,39 @@ test('the Devtools off page is One island built again with devtools({ dock: fals
 		config,
 		/process\.env\.OGYGIA_SIZE_DEVTOOLS === 'off'\s*\?\s*\[devtools\(\{ dock: false, profiler: false \}\)\]/
 	);
+});
+
+test("the size gate's wait for a page server fails as soon as the server exits, saying so, not after its 30 s (#2686)", async () => {
+	const port = await new Promise<number>((done) => {
+		const srv = createServer().listen(0, '127.0.0.1', () => {
+			const { port } = srv.address() as { port: number };
+			srv.close(() => done(port));
+		});
+	});
+	const server = spawn(process.execPath, ['-e', 'process.exit(3)'], { stdio: 'ignore' });
+	const start = performance.now();
+	await assert.rejects(
+		answering(`http://127.0.0.1:${port}/`, server, () => 'its stderr'),
+		/exited \(code 3\) before it answered[^]*its stderr/
+	);
+	assert.ok(performance.now() - start < 10_000, 'it waited past the exit');
+});
+
+test('a page app missing from the checkout leaves the CI plan standing: the plan lists it, builds the rest, and the size job fails naming it (#2686)', () => {
+	const root = mkdtempSync(join(tmpdir(), 'size-plan-'));
+	const [gone, ...rest] = [...new Set(PAGES.map((p) => p.app))];
+	for (const app of rest) {
+		mkdirSync(join(root, app), { recursive: true });
+		writeFileSync(join(root, app, 'package.json'), JSON.stringify({ name: `pkg-${app}` }));
+	}
+	assert.deepEqual(page_plan(root), {
+		packages: rest.map((app) => `pkg-${app}`),
+		missing: [gone]
+	});
+	assert.throws(() => page_apps(root, false), new RegExp(`${gone} is not in`));
+	const plan = readFileSync(join(REPO, '.github/scripts/ci-plan.ts'), 'utf8');
+	assert.match(plan, /page_plan\(/);
+	assert.doesNotMatch(plan, /page_packages\(/);
 });
 
 test("a script's type or src is read after a quoted attribute with no space before it (#2688)", () => {
