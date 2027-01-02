@@ -255,6 +255,22 @@ describe('the tsconfig the component types are emitted with', () => {
 		}
 	}, 60_000);
 
+	it('is a jsconfig as it is, JavaScript components included, for a library with no tsconfig', async () => {
+		const dist = await build_library(
+			library({
+				'src/index.ts': 'export const one = 1;\n',
+				'src/Plain.svelte': `<script>
+	/** @type {{ name: string }} */
+	let { name } = $props();
+</script>
+<p>{name}</p>`,
+				'jsconfig.json': '{}'
+			}),
+			{ dts: false, entry: ['src/index.ts'] }
+		);
+		expect(readFileSync(join(dist, 'Plain.svelte.d.ts'), 'utf8')).toContain('name: string');
+	}, 60_000);
+
 	it('missing everywhere fails the build, naming the plugin, the folder and the way out', async () => {
 		const root = mkdtempSync(join(tmpdir(), 'svelte-no-tsconfig-'));
 		made.push(root);
