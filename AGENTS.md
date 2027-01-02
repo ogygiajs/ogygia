@@ -98,6 +98,55 @@ most pages never use loads on use or folds out at build time.
   Older findings go to issues or known limits.
 - Flag similar bugs as one class and fix the class once.
 
+## Agent orchestration
+
+The owner's permanent workflow for running agents on ogygia.
+
+### Thin coordinator / dispatcher
+
+- The coordinator is `opencode-go/deepseek-v4.1-flash` (`high`, build mode). It coordinates only: it
+  never edits repository source or test files.
+- It never merges a Hard-tier PR without citing a fresh Neon High review thread link on that exact
+  SHA.
+- Standing owner pre-authorization lets it self-rotate through `t3_thread_launch` every 150 runs or
+  so: write a handoff summary, drain active workers, and send a one-line `t3_thread_send` wakeup to
+  successor `N+1` as draining workers finish.
+
+### Implementation workers
+
+- Use the `opencode` provider with the `opencode-go/` prefix only, never `opencode/`.
+- #1 default: `opencode-go/deepseek-v4.1-flash` (`high` or `max`), rotated every 2-3 PRs or about
+  250 steps.
+- #2 short surgical hard-logic only (under 50 steps, no long polling):
+  `opencode-go/glm-5.3` (`high`), never `glm-5.4`.
+- #3 last-resort escalation: `opencode-go/kimi-k3.1-pro` (`high`).
+- Do not use OpenAI GPT or Antigravity Opus. Claude Code is a fallback only after a Neon Architect
+  rethink stalls on a Hard blocker.
+
+### Mandatory binary escalations
+
+Escalate to a fresh Gemini Neon Architect (`antigravity_antigravity_aw` / `gemini-4-neon`) in these
+five cases:
+
+1. Hard-tier paths: `packages/*/src`, formal TLA+ specs, security and gates, or `AGENTS.md`.
+2. Any edit, skip, or weakening of an existing test or fixture.
+3. A failed Round-2 review: automatic rethink, with no third blind retry.
+4. A new public API, a semantic ruling, or a cross-PR conflict.
+5. An owner-facing design choice.
+
+Use `thought_level: "medium"` by default. Use `thought_level: "high"` only for core soundness,
+formal-invariant designs, and Round-2 rethinks.
+
+### Tiered cold code reviewers
+
+Each review round starts with a fresh, read-only context.
+
+- Easy and Medium tiers: `gemini-helium` (`high`) approves directly. Escalate to `gemini-4-neon`
+  (`high`) after one or two failed Helium rounds, or when soundness or design is in doubt.
+- Hard tier: `gemini-helium` (`high`) runs the Round 1 pre-screen. A fresh `gemini-4-neon` (`high`)
+  is then mandatory for the final soundness review on the exact clean head SHA before merge. Never
+  merge a Hard-tier PR on Helium alone.
+
 ## Before you call something done
 
 1. Run the narrow check locally (`pnpm --filter <pkg> check`, one spec); CI runs the full suites.
