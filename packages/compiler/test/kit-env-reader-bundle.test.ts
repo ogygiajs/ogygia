@@ -25,7 +25,9 @@ const READER_ID = '\0ogygia:boot/kit-env';
 
 describe('a pure re-export kit env reader (KIT-PUBLIC-ENV)', () => {
 	it('a chunk closure holding the leaf runtime/kit-env.js still reads env', async () => {
-		const leaf = real_posix(write('runtime/kit-env.js', 'export function kit_env() { return {}; }\n'));
+		const leaf = real_posix(
+			write('runtime/kit-env.js', 'export function kit_env() { return {}; }\n')
+		);
 		write('.svelte-kit/generated/build/env/public/payload.js', 'export const payload = {};\n');
 		const env_id = path.join(dir, '.svelte-kit/generated/build/env/public/client.js');
 		const env_source = patch_kit_module(
@@ -41,7 +43,10 @@ describe('a pure re-export kit env reader (KIT-PUBLIC-ENV)', () => {
 		write('.svelte-kit/generated/build/env/public/client.js', env_source);
 		const entry = write(
 			'og-region.aaaaaaaaaaaa.js',
-			`import { PUBLIC_REGION } from './.svelte-kit/generated/build/env/public/client.js';\nconsole.log(PUBLIC_REGION);\n`
+			dedent`
+				import { PUBLIC_REGION } from './.svelte-kit/generated/build/env/public/client.js';
+				console.log(PUBLIC_REGION);
+			`
 		);
 		const plugin: Plugin = {
 			name: 'kit-env-reader',
