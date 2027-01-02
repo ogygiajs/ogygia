@@ -9,7 +9,14 @@ const lock_failures = (edit: (text: string) => string) =>
 
 /** Lock, with `text` written before its `Init`. */
 const before_init = (text: string) => (lock: string) =>
-	lock.replace(/^Init ==$/m, () => `${text}\n\nInit ==`);
+	lock.replace(
+		/^Init ==$/m,
+		() => dedent`
+			${text}
+
+			Init ==
+		`
+	);
 
 const READS_BUG_OF_O =
 	'Lock: Lock.tla reads Bug other than as Bug("name") (Bug(o)): a design asks Bug("name") of one of its planted bugs, by name';
