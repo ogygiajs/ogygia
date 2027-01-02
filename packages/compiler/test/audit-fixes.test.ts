@@ -187,17 +187,30 @@ describe('audit fixes — head_node_key', () => {
 		expect(document_head_node(fouc)).toBe(false);
 
 		// An INLINED region sheet (under Kit's inlineStyleThreshold) is keyed by the href it stands
-		// for — the same sheet on the next document is one node, never stacked by content length.
-		const inlined = {
-			tagName: 'STYLE',
-			getAttribute: (n: string) =>
-				n === 'data-ogygia-region-css' ? '/_app/immutable/assets/Tiny.css' : null,
-			hasAttribute: (n: string) => n === 'data-ogygia-region-css',
-			textContent: '.a{color:red}',
-			outerHTML:
-				'<style data-ogygia-region-css="/_app/immutable/assets/Tiny.css">.a{color:red}</style>'
+		// for — the same sheet on the next document is one node, never stacked by content length —
+		// and has the key of a `<link>` to that href: the next document may link it instead (#3386).
+		const region_sheet = (href: string, css: string) =>
+			({
+				tagName: 'STYLE',
+				getAttribute: (n: string) => (n === 'data-ogygia-region-css' ? href : null),
+				hasAttribute: (n: string) => n === 'data-ogygia-region-css',
+				textContent: css,
+				outerHTML: `<style data-ogygia-region-css="${href}">${css}</style>`
+			}) as unknown as Element;
+		const TINY = '/_app/immutable/assets/Tiny.css';
+		const inlined = head_node_key(region_sheet(TINY, '.a{color:red}'));
+		expect(inlined).toBe(`LINK:stylesheet:${TINY}:`);
+		expect(head_node_key(region_sheet(TINY, '.a{color:red}.b{color:blue}'))).toBe(inlined);
+		expect(
+			head_node_key(region_sheet('/_app/immutable/assets/Other.css', '.a{color:red}'))
+		).not.toBe(inlined);
+		const linked = {
+			tagName: 'LINK',
+			getAttribute: (n: string) => ({ rel: 'stylesheet', href: TINY })[n] ?? null,
+			hasAttribute: (n: string) => n === 'rel' || n === 'href',
+			outerHTML: `<link rel="stylesheet" href="${TINY}">`
 		} as unknown as Element;
-		expect(head_node_key(inlined)).toBe('STYLE:og-css:/_app/immutable/assets/Tiny.css');
+		expect(head_node_key(linked)).toBe(inlined);
 
 		const vite = {
 			tagName: 'STYLE',

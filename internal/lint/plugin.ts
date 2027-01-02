@@ -12,6 +12,7 @@ import { fake_timers_whole } from './rules/fake-timers-whole.ts';
 import { html_sink } from './rules/html-sink.ts';
 import { markup_from_vocabulary } from './rules/markup-from-vocabulary.ts';
 import { naming } from './rules/naming.ts';
+import { no_built_code_digest } from './rules/no-built-code-digest.ts';
 import { no_hand_generation } from './rules/no-hand-generation.ts';
 import { no_import_side_effects } from './rules/no-import-side-effects.ts';
 import { no_macro_in_svelte } from './rules/no-macro-in-svelte.ts';
@@ -63,6 +64,7 @@ export default {
 		'one-signed-hop': one_signed_hop,
 		'prefer-class-for-state': prefer_class_for_state,
 		'console-has-code': console_has_code,
+		'no-built-code-digest': no_built_code_digest,
 		'no-hand-generation': no_hand_generation,
 		'render-context': render_context,
 		'runes-as-fields': runes_as_fields,

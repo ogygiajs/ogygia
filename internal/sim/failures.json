@@ -9345,6 +9345,12 @@
 			"reason": "the env need's loader chunk, loaded only when a region needs env; a download that fails settles the wait, and Kit's env module reads an empty env and says kit_env_missing (the test's network drops the chunk)",
 			"test": "packages/core/test/browser/kit-env-loader-lost.test.ts",
 			"name": "a region that needs env, whose loader's chunk does not download: the wait settles, and its island reads an empty env and says kit_env_missing"
+		},
+		{
+			"site": "packages/core/src/server/hmac.ts > derive_id_salt > throw:0",
+			"reason": "a blank secret is refused, so no app gets the one salt every other would share: the throw removed turns the test red",
+			"test": "packages/core/test/id-salt-blank.test.ts",
+			"name": "is never derived from a blank secret (%s)"
 		}
 	],
 	"impossible": [

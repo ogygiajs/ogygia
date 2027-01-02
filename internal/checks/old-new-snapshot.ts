@@ -3,8 +3,9 @@
 //
 // What is rewritten before comparing, each because it differs between two builds of the SAME source
 // (both trees build at one path, so no path is):
-//   - the build key → `<build-key>` (the compiler draws 32 random bytes per build when no secret is
-//     baked; read from the build's own og-server-handoff.json, so only that exact value is rewritten);
+//   - the build key → `<build-key>` (the compiler draws 32 random bytes per build, on purpose; read from
+//     the build's own og-server-handoff.json, so only that exact value is rewritten. Two builds that
+//     drew the same one are a difference);
 //   - a response's mark → `<response-mark>` (core draws 12 random bytes per response on purpose:
 //     server/response-mark.ts; the value is read from its own `data-og-mark` attribute);
 //   - the order of Kit's remote-function entries in its server manifest (Kit lists them in the order
@@ -28,7 +29,7 @@ import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
 /** What one build differs in from another build of the same source. */
 export interface BuildFacts {
-	/** the build's key (og-server-handoff.json `build_key`); '' when it baked none */
+	/** the build's key (`build_key_of`); '' for a text that can hold none */
 	build_key: string;
 	/** the server's `host:port`, for what it answered */
 	host?: string;
@@ -53,6 +54,8 @@ export interface RouteShot extends Answer {
 }
 
 export interface AppShot {
+	/** the sha256 of the build's own random key */
+	build_key: string;
 	/** Kit's output (`client`, `server`, `prerendered`), path → blob */
 	files: Record<string, string>;
 	/** every module after every transform, `<environment> <id>` → its blobs (sorted, comma-joined:
@@ -105,6 +108,15 @@ const DROPPED_HEADERS = new Set([
 	'content-length'
 ]);
 const SIZE_MTIME_ETAG_RE = /^W\/"(\d+)-\d+"$/;
+
+/** A build's own key, from the text of its og-server-handoff.json. Without one nothing could be
+ *  blanked, and the two builds' keys would read as a change. */
+export function build_key_of(handoff: string): string {
+	const key = (JSON.parse(handoff) as { build_key?: unknown } | null)?.build_key;
+	if (typeof key !== 'string' || !/^[0-9a-f]{64}$/.test(key))
+		throw new Error('og-server-handoff.json holds no build key (64 hex digits) to blank');
+	return key;
+}
 
 /** One build's text as the comparison sees it (the header says what is rewritten, and why). */
 export function normalize_text(text: string, build: BuildFacts): string {
@@ -291,6 +303,14 @@ function agree([b1, b2]: [string, string], [n1, n2]: [string, string]): Agreemen
 	return x === y
 		? { same: true, tokens: mask.size }
 		: { same: false, excerpt: first_difference(x, y) };
+}
+
+/** The apps whose two builds drew one build key: it is random per build, so blanking it would hide
+ *  that it no longer is. */
+export function shared_keys(base: Shot, next: Shot): Difference[] {
+	return Object.keys(base.apps)
+		.filter((app) => base.apps[app].build_key === next.apps[app]?.build_key)
+		.map((app) => ({ app, kind: 'app', key: app, detail: 'both builds drew the same build key' }));
 }
 
 /** Every way `next` differs from `base`. `read` gives a blob's text (a route that answered two ways is
