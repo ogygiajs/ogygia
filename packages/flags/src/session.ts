@@ -488,6 +488,7 @@ export class Session {
 		const key = d.identity === 'user' ? this.identity().key.user : this.identity().key.browser;
 		const held = is_held(d, key, forcing.as.holdout);
 		const q = query_of(d, held);
+		let read: string | null = null;
 		for (const a of this.inst.adapters) {
 			const kind = builtin_of(a);
 			if (kind === 'overrides' || kind === 'carried') continue;
@@ -521,7 +522,6 @@ export class Session {
 			let answer: Answer | undefined;
 			let outcome: Outcome;
 			let ms = 0;
-			let read: string | null = null;
 			if (canned) {
 				answer = canned[d.name];
 				outcome = answer === undefined ? 'no-answer' : 'answered';
@@ -529,13 +529,13 @@ export class Session {
 				const r = this.#local(a, dc as LocalDecide<never>, q, ctx);
 				answer = r.answer;
 				outcome = r.outcome;
-				read = r.read;
+				read ??= r.read;
 			} else {
 				const r = await this.#enqueue(a, dc as RemoteDecide<never>, q, ctx);
 				answer = r.answer;
 				outcome = r.outcome;
 				ms = r.ms;
-				read = r.read;
+				read ??= r.read;
 			}
 			if (answer === undefined) {
 				trail?.push({ adapter: a.name, outcome, ...(ms ? { ms } : {}) });
@@ -585,7 +585,7 @@ export class Session {
 			floor(d, { ...input, ...(ctx ? { ctx } : {}) }, trail)
 		);
 		if (ctx && this.inst.dev) this.#clock_probe(d, input, ctx, f.variant);
-		return done(f.variant, f.by, d.meta ? { queryMeta: d.meta } : {});
+		return done(f.variant, f.by, d.meta ? { queryMeta: d.meta } : {}, read);
 	}
 
 	/** "Dev says `flags_schedule_in_rule` once when a rule's answer differs between two calls with

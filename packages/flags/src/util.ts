@@ -1,6 +1,6 @@
 /**
- * Small helpers the package shares: dev detection, "E dev / W prod" codes, charsets, canonical
- * JSON, base64url and the 64-bit id hash.
+ * Small helpers the package shares: dev detection, "E dev / W prod" codes, charsets, a value's
+ * exact text, base64url and the 64-bit id hash.
  *
  * @internal
  *
@@ -52,22 +52,43 @@ export const VARIANT_RE: RegExp = /^[A-Za-z0-9_.:@/-]{1,64}$/;
 /** The `header` option: an HTTP field name (RFC 9110 token). */
 export const HEADER_RE: RegExp = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/;
 
-/** JSON with object keys sorted, so equal values print alike. */
-export function canonical_json(v: unknown): string {
-	if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
-	if (Array.isArray(v)) return `[${v.map(canonical_json).join(',')}]`;
-	const o = v as Record<string, unknown>;
-	const keys = Object.keys(o)
-		.filter((k) => o[k] !== undefined)
-		.sort();
-	return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical_json(o[k])}`).join(',')}}`;
+/** A text that two values share only when they are equal: JSON with object keys sorted, and the
+ *  values JSON has no text for (`undefined`, `NaN`, a bigint, a date, a map, a set) written outside
+ *  quotes. Undefined for a value whose parts cannot all be seen: an instance of a class, a function,
+ *  a symbol, an object that holds itself. */
+export function exact_text(v: unknown, inside: readonly object[] = []): string | undefined {
+	if (typeof v === 'string') return JSON.stringify(v);
+	if (typeof v === 'bigint') return `${v}n`;
+	if (Object.is(v, -0)) return '-0';
+	if (typeof v === 'symbol' || typeof v === 'function') return undefined;
+	if (v === null || typeof v !== 'object') return String(v);
+	if (inside.includes(v)) return undefined;
+	const within = [...inside, v];
+	const list = (items: Iterable<unknown>): string | undefined => {
+		const texts = Array.from(items, (item) => exact_text(item, within));
+		return texts.includes(undefined) ? undefined : `[${texts.join(',')}]`;
+	};
+	if (Array.isArray(v)) return list(v);
+	const proto: unknown = Object.getPrototypeOf(v);
+	if (proto === Date.prototype) return `Date(${(v as Date).getTime()})`;
+	const tagged = (tag: string, items: Iterable<unknown>): string | undefined => {
+		const text = list(items);
+		return text === undefined ? undefined : `${tag}${text}`;
+	};
+	if (proto === Map.prototype) return tagged('Map', v as Map<unknown, unknown>);
+	if (proto === Set.prototype) return tagged('Set', v as Set<unknown>);
+	if (proto !== Object.prototype && proto !== null) return undefined;
+	return tagged(
+		'Object',
+		Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))
+	);
 }
 
 const FNV64_BASIS = 0xcbf29ce484222325n;
 const FNV64_PRIME = 0x100000001b3n;
 const MASK64 = 0xffffffffffffffffn;
 
-/** FNV-1a 64 over UTF-8, in base 36: event and batch ids (§15.4). */
+/** FNV-1a 64 over UTF-8, in base 36: event and batch ids (§15.4), a payload's page key (§5.2). */
 export function fnv1a64_36(s: string): string {
 	let h = FNV64_BASIS;
 	for (const b of utf8(s)) h = ((h ^ BigInt(b)) * FNV64_PRIME) & MASK64;
