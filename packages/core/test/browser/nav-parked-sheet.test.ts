@@ -2,7 +2,7 @@
 // CSS in one plain `<style>` and leaves `<link rel="stylesheet" disabled media="(max-width: 0)">` for
 // each. That link never loads and styles nothing, and the `<style>` leaves with its page. So a region
 // that needs the sheet brings its own, which stays while the region does.
-import { scope } from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { connected_regions } from '../../src/runtime/connected.ts';
@@ -24,7 +24,7 @@ const PROBE = '<p class="og-region-sheet-probe">probe</p>';
 const real_fetch = window.fetch;
 const home = location.href;
 const head_before = new Set<Element>(document.head.children);
-let page = scope();
+let page = rootLife();
 let next = { head: '', body: '' };
 
 beforeEach(() => {
@@ -44,7 +44,7 @@ afterEach(() => {
 	window.fetch = real_fetch;
 	history.replaceState(null, '', home);
 	page.close();
-	page = scope();
+	page = rootLife();
 	for (const el of document.documentElement.querySelectorAll(':scope > ogygia-region')) el.remove();
 	for (const el of Array.from(document.head.children)) if (!head_before.has(el)) el.remove();
 });
