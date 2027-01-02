@@ -44,10 +44,9 @@ test('the fixed group keeps its public packages, omitting private workspace pack
 
 test('npm 404s are named as missing, present ones pass, and any other answer fails', async () => {
 	const answers: Record<string, number> = { '@x/a': 200, '@x/b': 404 };
-	assert.deepEqual(
-		await missing_on_npm(['@x/a', '@x/b'], async (name) => answers[name]!),
-		['@x/b']
-	);
+	assert.deepEqual(await missing_on_npm(['@x/a', '@x/b'], async (name) => answers[name]!), [
+		'@x/b'
+	]);
 	await assert.rejects(
 		() => missing_on_npm(['@x/a'], async () => 500),
 		/npm registry answered 500 for @x\/a/
