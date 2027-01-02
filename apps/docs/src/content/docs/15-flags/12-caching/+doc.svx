@@ -127,7 +127,12 @@ Two visitors with the same variant can have different payloads, so a read that h
 
 A flag that no adapter answers always has its `fallback` payload, so its reads record only the variant and its pages stay cacheable at the edge.
 
-The variant and the payload are the only parts of a `Decision` in the key. The rest (`by`, `reason`, `vendorId`, `answerMeta`, `ms`) describes the visitor the page was rendered for: log it, but keep it out of the HTML of a cached page.
+Two reads cannot be keyed by the payload, so their pages are per visitor and never stored:
+
+- `flags.decisions()` of an assignment that an adapter could answer. The page itself declares the assignment, so nothing can ask the adapter for its payload before the render. `flags.read()` of the same assignment returns only the variant and stays cacheable.
+- A payload your `value` schema turns into something with no exact text: an instance of a class, a function, or an object that contains itself. JSON values, dates, maps, sets and bigints are fine.
+
+The variant and the payload are the only parts of a `Decision` in the key. The rest (`by`, `adapter`, `reason`, `vendorId`, `answerMeta`, `ms`) describes the visitor the page was rendered for: log it, but keep it out of the HTML of a cached page.
 
 ## Schedules and kill switches
 

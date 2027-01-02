@@ -50,7 +50,7 @@ import {
 	type LayerDecl,
 	type Shape
 } from './model.ts';
-import { decide_program, fnv1a32 } from './pure-core.ts';
+import { decide_program } from './pure-core.ts';
 import { split_moves } from './split.ts';
 import type { EdgeManifest } from './pure.ts';
 import { forcing_line, OVERRIDES, qa_value, ttl_ms, type OverridesConfig } from './overrides.ts';
@@ -80,8 +80,8 @@ import {
 } from './types.ts';
 import {
 	b64url,
-	canonical_json,
 	ENTRY_RE,
+	exact_text,
 	fail,
 	HEADER_RE,
 	fnv1a64_36,
@@ -581,21 +581,24 @@ export class FlagsInstance implements Inst {
 	): void {
 		const app = this.#app;
 		if (!app) return;
+		const note = (vary: string, value: string | undefined): void =>
+			value === undefined ? app.vary(event.request, vary) : app.vary(event.request, vary, value);
 		entries.forEach((e, i) => {
 			const d = got[i]!;
 			const vary = `${this.prefix}${e.decl.name}`;
-			if (d.recomputable) app.vary(event.request, vary, d.variant);
-			else app.vary(event.request, vary);
-			if (e.payload && (this.#payload_varies(e.decl) || !at_fallback(e.decl, d.value)))
-				app.vary(event.request, `${vary}~v`, payload_hash(d.value));
+			const payload = e.payload && this.#payload_varies(e.decl);
+			const per_visitor = payload && e.decl.kind === 'assignment';
+			note(vary, d.recomputable && !per_visitor ? d.variant : undefined);
+			if (payload && !per_visitor) note(`${vary}~v`, payload_hash(d.value));
 		});
 	}
 
 	/** Whether two visitors of one variant of `d` can be given two payloads: an adapter could answer
-	 *  it. A sticky assignment's page is found by its `og-a` entry, which has no payload: only a
-	 *  payload the page was given is noted. */
+	 *  it. A declared flag's page is then keyed by the payload too. An assignment is declared by the
+	 *  page itself, so nothing can ask the adapter for its payload before the render: its page is
+	 *  per visitor. */
 	#payload_varies(d: Decl): boolean {
-		return d.kind !== 'assignment' && this.#vendor_handles.some((h) => covers(h, d.name));
+		return this.#vendor_handles.some((h) => covers(h, d.name));
 	}
 
 	#make_owner(): VaryOwner {
@@ -1163,13 +1166,13 @@ function floor_decision(d: Decl): Decision {
 	});
 }
 
-function at_fallback(d: Decl, value: unknown): boolean {
-	return canonical_json(value) === canonical_json(d.fallback);
-}
-
-/** `fnv1a32(canonicalJSON(value)).toString(36)` (§5.2). */
-export function payload_hash(value: unknown): string {
-	return fnv1a32(canonical_json(value)).toString(36);
+/** The 64-bit hash of `value`'s exact text (§5.2); undefined when it has none, so the page that
+ *  shows it is per visitor. */
+export function payload_hash(value: string | number | boolean | null | undefined): string;
+export function payload_hash(value: unknown): string | undefined;
+export function payload_hash(value: unknown): string | undefined {
+	const text = exact_text(value);
+	return text === undefined ? undefined : fnv1a64_36(text);
 }
 
 function entry_of(m: object): {
