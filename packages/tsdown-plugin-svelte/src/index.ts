@@ -1,5 +1,5 @@
 import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { preprocess, type PreprocessorGroup } from 'svelte/compiler';
 import { strip_markup_ts } from './strip-ts.ts';
@@ -43,6 +43,11 @@ interface OutputTarget {
 
 const slash_relative = (dir: string, abs: string) => relative(dir, abs).split('\\').join('/');
 
+const contains = (dir: string, path: string) => {
+	const from_dir = relative(dir, path);
+	return !isAbsolute(from_dir) && slash_relative(dir, path).split('/')[0] !== '..';
+};
+
 const RELATIVE_TS_SPECIFIER =
 	/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"\n]+?)\.ts\2/g;
 
@@ -60,8 +65,6 @@ function built_specifiers(source: string, extension: string): string {
 	);
 }
 
-/** What the build writes in place of a source's `.ts` (`.js`, `.mjs`, `.es.js`), read off a module
- *  that keeps its source's name; undefined when none does. */
 function built_extension(files: Iterable<OutputFile>): string | undefined {
 	for (const { type, name, fileName, facadeModuleId } of files) {
 		if (type !== 'chunk' || !name || /\.d\.[cm]?ts$/.test(fileName)) continue;
@@ -71,7 +74,6 @@ function built_extension(files: Iterable<OutputFile>): string | undefined {
 	return undefined;
 }
 
-/** The config file nearest to `src`, upwards: in one folder, a tsconfig before a jsconfig. */
 function nearest_config(src: string): string | undefined {
 	for (let dir = src; ; dir = dirname(dir)) {
 		const found = ['tsconfig.json', 'jsconfig.json']
@@ -81,8 +83,6 @@ function nearest_config(src: string): string | undefined {
 	}
 }
 
-/** Writes the config the component types are emitted with: the library's own, isolatedDeclarations
- *  off. Returns its path, or undefined for a jsconfig, which svelte2tsx finds and uses as it is. */
 function write_types_config(root: string, src: string, named: string): string | undefined {
 	const base = existsSync(named) ? named : nearest_config(src);
 	if (base === undefined)
@@ -90,14 +90,20 @@ function write_types_config(root: string, src: string, named: string): string | 
 			`@ogygia/tsdown-plugin-svelte: no tsconfig.json for the component types: ${named} does not exist, and no folder from ${src} up has a tsconfig.json or jsconfig.json. Add one to ${root}, or pass \`dts: false\` to ship no component types.`
 		);
 	if (base !== named && basename(base) === 'jsconfig.json') return undefined;
-	const outside = base !== named && slash_relative(root, dirname(base)).startsWith('..');
-	const scratch = join(base === named || outside ? root : dirname(base), DTS_TSCONFIG);
+	const src_in_root = contains(root, src);
+	const library_dir = src_in_root ? root : src;
+	const base_dir = dirname(base);
+	const named_in_package = base === named && src_in_root;
+	const beside_base =
+		!named_in_package && contains(library_dir, base_dir) && contains(base_dir, src);
+	const scratch = join(beside_base ? base_dir : library_dir, DTS_TSCONFIG);
+	const only_src = { include: [`${slash_relative(library_dir, src) || '.'}/**/*`], files: [] };
 	writeFileSync(
 		scratch,
 		JSON.stringify({
 			extends: `./${slash_relative(dirname(scratch), base)}`,
 			compilerOptions: { isolatedDeclarations: false },
-			...(outside ? { include: [`${slash_relative(root, src) || '.'}/**/*`], files: [] } : {})
+			...(named_in_package || beside_base ? {} : only_src)
 		})
 	);
 	return scratch;
@@ -125,10 +131,8 @@ export function svelte(options: SvelteOptions = {}) {
 	const src = resolve(root, options.src ?? 'src');
 	const out = resolve(root, options.out ?? 'dist');
 	const named_config = resolve(root, options.tsconfig ?? 'tsconfig.json');
-	/** each component as it ships, its relative imports still naming `.ts` */
-	const components = new Map<string, string>();
-	/** per output folder, the extension of its ES modules: what a component there imports */
-	const extensions = new Map<string, string>();
+	const components_naming_ts = new Map<string, string>();
+	const es_extension_in = new Map<string, string>();
 	const folder = (output: OutputTarget) => resolve(output.dir ?? out);
 	return {
 		name: '@ogygia/tsdown-plugin-svelte',
@@ -141,7 +145,7 @@ export function svelte(options: SvelteOptions = {}) {
 				if (abs.endsWith('.svelte')) {
 					({ code: source } = await preprocess(source, pre, { filename: abs }));
 					source = strip_markup_ts(source, abs);
-					components.set(fileName, source);
+					components_naming_ts.set(fileName, source);
 					source = js_specifiers(source);
 				}
 				this.emitFile({ type: 'asset', fileName, source });
@@ -151,17 +155,17 @@ export function svelte(options: SvelteOptions = {}) {
 			if (output.format !== 'es') return;
 			const extension = built_extension(Object.values(bundle));
 			if (extension === undefined) return;
-			extensions.set(folder(output), extension);
-			for (const [fileName, source] of components) {
+			es_extension_in.set(folder(output), extension);
+			for (const [fileName, source] of components_naming_ts) {
 				const asset = bundle[fileName];
 				if (asset?.type === 'asset') asset.source = built_specifiers(source, extension);
 			}
 		},
 		async writeBundle(output: OutputTarget, bundle: Record<string, OutputFile>) {
 			const dir = folder(output);
-			const extension = extensions.get(dir);
+			const extension = es_extension_in.get(dir);
 			if (output.format !== 'es' && extension !== undefined)
-				for (const [fileName, source] of components)
+				for (const [fileName, source] of components_naming_ts)
 					if (fileName in bundle)
 						writeFileSync(join(dir, fileName), built_specifiers(source, extension));
 			if (options.dts === false) return;
@@ -184,7 +188,7 @@ export function svelte(options: SvelteOptions = {}) {
 					mkdirSync(dirname(to), { recursive: true });
 					writeFileSync(
 						to,
-						built_specifiers(readFileSync(from, 'utf8'), extensions.get(dir) ?? '.js')
+						built_specifiers(readFileSync(from, 'utf8'), es_extension_in.get(dir) ?? '.js')
 					);
 				}
 			} finally {
