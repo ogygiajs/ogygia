@@ -261,6 +261,10 @@ const RIG_REQUESTED = new Set<string>();
 /** Whether the page has asked for the formal rig's entry `name` yet. */
 const formal_rig_requested: BrowserCommand<[name: string]> = (_ctx, name) =>
 	RIG_REQUESTED.has(name);
+/** Forgets the formal rig's entries `names`: each walk's own, once it is done. */
+const formal_rig_forget: BrowserCommand<[names: string[]]> = (_ctx, names) => {
+	for (const name of names) RIG_REQUESTED.delete(name);
+};
 function formal_rig_entries(): Plugin {
 	return {
 		name: 'formal-rig-entries',
@@ -562,6 +566,7 @@ export default defineConfig({
 							formal_rig_clean,
 							formal_rig_say,
 							formal_rig_requested,
+							formal_rig_forget,
 							broken_body_held,
 							break_body,
 							...(playwright_run()
