@@ -246,6 +246,13 @@ expect_type<Equal<Params<'/[[lang]]/docs'>, { lang?: string }>>(true);
 expect_type<Equal<Params<'/files/[...rest]'>, { rest: string }>>(true);
 expect_type<Equal<Params<'/report/[id].json'>, { id: string }>>(true);
 expect_type<Equal<Params<'/about'>, {}>>(true);
+expect_type<Equal<Params<'/[from]-[to]'>, { from: string; to: string }>>(true);
+type Version = { major: string; minor: string; patch: string };
+expect_type<Equal<Params<'/v[major].[minor].[patch]/x'>, Version>>(true);
+const trips = routes({ '/trips/[from]-[to]': { GET: (c) => ({ to: c.params.to }) } });
+trips.href('/trips/[from]-[to]', { from: 'paris', to: 'rome' });
+// @ts-expect-error: every param of the segment is required
+trips.href('/trips/[from]-[to]', { from: 'paris' });
 
 // A router with layouts is a `Router`: what takes any router (federation's `expose`) takes it.
 // (`Router`'s own table, `RouteTable`, has no route of its own: its string index is no endpoint.)
