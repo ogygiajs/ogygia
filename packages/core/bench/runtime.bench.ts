@@ -397,10 +397,10 @@ bench(
 			const live = create_live();
 			live.$go('static', { bound: { address: 'a' } });
 			live.visit().defer(leave); // (its subscription)
-			live.$go('hydrating', { module: 'a', pending: { props: null } });
-			live.$go('live', { module: 'a', app });
+			live.$go('hydrating', { module: 'a', props: {}, pending: { props: null } });
+			live.$go('live', { module: 'a', app, pending: { props: null } });
 			live.visit().defer(() => app.dispose());
-			live.$go('hydrating', { module: 'b', pending: { props: null } });
+			live.$go('hydrating', { module: 'b', props: {}, pending: { props: null } });
 			live.$go('idle');
 		}
 		// frames that wait for their sheets: a newer one takes over the older one's visit
