@@ -153,3 +153,114 @@ render(C, { props: {} });
 		[]
 	);
 });
+
+const BRANCHES = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+declare const cond: boolean;
+render(C, { props: {}, context: cond ? kit_render_context() : new Map() });
+render(C, { props: {}, context: kit_render_context() && new Map() });
+render(C, { props: {}, context: (kit_render_context(), new Map()) });
+render(C, { props: {}, context: cond ? kit_render_context() : kit_render_context() });
+`;
+
+test('a context must be kit context on every branch, not one branch or a discarded expression', () => {
+	assert.deepEqual(
+		reported({ 'packages/core/src/branches.ts': BRANCHES }, 'packages/core/src/branches.ts'),
+		[5, 6, 7]
+	);
+});
+
+const COMMENTED_HELPER = `// import { kit_render_context } from './kit-context.ts';
+export function fake_context(): Map<unknown, unknown> {
+	// kit_render_context()
+	const note = 'kit_render_context()';
+	const tpl = \`kit_render_context()\`;
+	return new Map();
+}
+`;
+
+const USES_COMMENTED_HELPER = `import { render } from 'svelte/server';
+import { fake_context } from './commented-helper.ts';
+declare const C: never;
+render(C, { props: {}, context: fake_context() });
+`;
+
+test('a helper mentioning kit-context.ts only in comments or strings is refused', () => {
+	assert.deepEqual(
+		reported(
+			{
+				'packages/core/src/commented-helper.ts': COMMENTED_HELPER,
+				'packages/core/src/uses-commented.ts': USES_COMMENTED_HELPER
+			},
+			'packages/core/src/uses-commented.ts'
+		),
+		[4]
+	);
+});
+
+const REASSIGNED = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+let ctx = kit_render_context();
+ctx = new Map();
+render(C, { props: {}, context: ctx });
+`;
+
+const SHADOWED = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+const ctx = kit_render_context();
+function f(ctx: Map<unknown, unknown>) {
+	render(C, { props: {}, context: ctx });
+}
+`;
+
+test('a reassigned or shadowed context variable is not trusted', () => {
+	assert.deepEqual(
+		reported({ 'packages/core/src/reassigned.ts': REASSIGNED }, 'packages/core/src/reassigned.ts'),
+		[6]
+	);
+	assert.deepEqual(
+		reported({ 'packages/core/src/shadowed.ts': SHADOWED }, 'packages/core/src/shadowed.ts'),
+		[6]
+	);
+});
+
+const OTHER_RENDER_FORMS = `import { render } from 'svelte/server';
+import * as svelte from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+svelte['render'](C, { props: {} });
+(await import('svelte/server')).render(C, { props: {} });
+const r = render;
+r(C, { props: {} });
+r(C, { props: {}, context: kit_render_context() });
+`;
+
+test('render() is found through computed namespace access, an inline import and an alias', () => {
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/other-forms.ts': OTHER_RENDER_FORMS },
+			'packages/core/src/other-forms.ts'
+		),
+		[5, 6, 8]
+	);
+});
+
+const DUPLICATE_CONTEXT = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+render(C, { props: {}, context: kit_render_context(), context: new Map() });
+render(C, { props: {}, context: new Map(), context: kit_render_context() });
+`;
+
+test('when context is named twice, the last property decides', () => {
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/duplicate-context.ts': DUPLICATE_CONTEXT },
+			'packages/core/src/duplicate-context.ts'
+		),
+		[4]
+	);
+});
