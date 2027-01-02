@@ -233,3 +233,87 @@ it_with_network_routes(
 		}
 	}
 );
+
+test('a shared relative inline sheet keeps a secondary owner when the first owner leaves', async () => {
+	const SHARED = '/shop/_app/immutable/assets/Shared.owners.css';
+	const REL = '../../_app/immutable/assets/Shared.owners.css';
+	const ONE = 'fp-owner-one';
+	const TWO = 'fp-owner-two';
+	history.replaceState(null, '', '/shop/a/b/c');
+	document.head.insertAdjacentHTML(
+		'beforeend',
+		`<style data-ogygia-region-css="${REL}" data-og-owner="${ONE}">.owners{color:red}</style>`
+	);
+	document.body.innerHTML = `
+		<ogygia-region wake="none" data-og-fp="${ONE}"><p>one</p></ogygia-region>
+		<ogygia-region wake="none" data-og-fp="${TWO}"><p>two</p></ogygia-region>
+		<script type="application/json" data-og-owners>${JSON.stringify({ [REL]: [TWO] })}\x3C/script>
+	`;
+	window.fetch = async (input) => {
+		const url = new URL(String(input), location.href);
+		if (url.pathname !== '/shop/other') return real_fetch(input);
+		const html = `<!doctype html><html><head>
+			<meta name="ogygia-router" content="plain">
+			<title>other</title>
+			</head><body>
+			<ogygia-region wake="none" data-og-fp="${TWO}"><p>two</p></ogygia-region>
+			</body></html>`;
+		const res = new Response(html, { status: 200, headers: { 'content-type': 'text/html' } });
+		Object.defineProperty(res, 'url', { value: url.href });
+		return res;
+	};
+	bootDev();
+	const r = new SpaRouter();
+	await r.navigate(new URL('/shop/other', location.href));
+	await expect.poll(() => r.nav.now.kind, { timeout: 5_000 }).toBe('idle');
+	const style = document.head.querySelector('style[data-ogygia-region-css]');
+	expect(style, 'the style stays for the owner still on the page').not.toBeNull();
+	expect(style!.getAttribute('data-ogygia-region-css')).toBe(SHARED);
+	expect(head_owners(style!)).toEqual([TWO]);
+});
+
+test('a fetched page relative inline sheet keeps its secondary owner across the next navigation', async () => {
+	const SHARED = '/shop/_app/immutable/assets/Shared.fetched-owners.css';
+	const REL = '../../_app/immutable/assets/Shared.fetched-owners.css';
+	const ONE = 'fp-fetched-one';
+	const TWO = 'fp-fetched-two';
+	history.replaceState(null, '', '/shop/start');
+	document.body.innerHTML = `<ogygia-region wake="none" data-og-fp="${TWO}"><p>start</p></ogygia-region>`;
+	window.fetch = async (input) => {
+		const url = new URL(String(input), location.href);
+		if (url.pathname !== '/shop/a/b/c' && url.pathname !== '/shop/other') return real_fetch(input);
+		const html =
+			url.pathname === '/shop/a/b/c'
+				? `<!doctype html><html><head>
+					<meta name="ogygia-router" content="plain">
+					<title>deep</title>
+					<style data-ogygia-region-css="${REL}" data-og-owner="${ONE}">.fetched{color:red}</style>
+					</head><body>
+					<ogygia-region wake="none" data-og-fp="${ONE}"><p>one</p></ogygia-region>
+					<ogygia-region wake="none" data-og-fp="${TWO}"><p>two</p></ogygia-region>
+					<script type="application/json" data-og-owners>${JSON.stringify({ [REL]: [TWO] })}\x3C/script>
+					</body></html>`
+				: `<!doctype html><html><head>
+					<meta name="ogygia-router" content="plain">
+					<title>other</title>
+					</head><body>
+					<ogygia-region wake="none" data-og-fp="${TWO}"><p>two</p></ogygia-region>
+					</body></html>`;
+		const res = new Response(html, { status: 200, headers: { 'content-type': 'text/html' } });
+		Object.defineProperty(res, 'url', { value: url.href });
+		return res;
+	};
+	bootDev();
+	const r = new SpaRouter();
+	await r.navigate(new URL('/shop/a/b/c', location.href));
+	await expect.poll(() => r.nav.now.kind, { timeout: 5_000 }).toBe('idle');
+	let style = document.head.querySelector('style[data-ogygia-region-css]');
+	expect(style, 'the fetched style is in the head').not.toBeNull();
+	expect(style!.getAttribute('data-ogygia-region-css')).toBe(SHARED);
+	expect(head_owners(style!)).toEqual([ONE, TWO]);
+	await r.navigate(new URL('/shop/other', location.href));
+	await expect.poll(() => r.nav.now.kind, { timeout: 5_000 }).toBe('idle');
+	style = document.head.querySelector('style[data-ogygia-region-css]');
+	expect(style, 'the style stays across the next navigation for owner two').not.toBeNull();
+	expect(head_owners(style!)).toEqual([TWO]);
+});

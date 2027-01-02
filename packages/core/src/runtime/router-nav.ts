@@ -286,6 +286,7 @@ export function resolve_head_urls(head: HTMLHeadElement, page: URL): void {
 }
 
 function own_live_head(page: URL): void {
+	adopt_owner_record(document, document.head);
 	const owned = session().page_head;
 	for (const el of document.head.children) {
 		if (!owned.has(el) || WRITTEN_FOR.has(el)) continue;
@@ -729,6 +730,7 @@ export async function navigate(
 				null
 			);
 		const doc = nav_link()[L_PARSE_PAGE_DOCUMENT](own);
+		adopt_owner_record(doc, doc.head);
 		resolve_head_urls(doc.head, dest);
 
 		if (KitBoot.document_has(doc)) return null;
@@ -1074,6 +1076,7 @@ export async function invalidate_all(r?: SpaRouter): Promise<void> {
 				const ok = fetched.status >= 200 && fetched.status < 300;
 				return ok ? 'whole' : { kept: `it answered ${fetched.status}` };
 			}
+			adopt_owner_record(doc, doc.head);
 			resolve_head_urls(doc.head, landed);
 			await seeds_ready(doc, session().visit, 'refresh');
 			return doc;
