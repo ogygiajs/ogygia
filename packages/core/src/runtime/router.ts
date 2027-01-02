@@ -238,8 +238,8 @@ export class RouterHistory {
 	readonly #doc = random.float().toString(36).slice(2, 10);
 	#n = 0;
 	#lines = 0;
-	/** The last index each line still has: a push drops the entries after it. */
-	readonly #tops = new Map<number, number>();
+	/** Each line's entries, by index: a push drops the entries after it, and the router lets them go. */
+	readonly #line_entries = new Map<number, HistoryEntry[]>();
 	readonly #entries = new Map<string, HistoryEntry>();
 	/** The entries the router saw the browser on, by the browser's key for each (`browser_key`). */
 	readonly #keys = new Map<string, HistoryEntry>();
@@ -438,7 +438,7 @@ export class RouterHistory {
 	#lands(from: HistoryEntry, by: HistoryEntry | number): boolean {
 		if (typeof by !== 'number') return true;
 		const to = from.index + by;
-		return to >= 0 && to <= (this.#tops.get(from.line) ?? from.index);
+		return to >= 0 && to <= (this.#line_entries.get(from.line)?.at(-1)?.index ?? from.index);
 	}
 
 	/** The browser is on `pos`: it steps to `at`, by the browser's key for it, or else when a line
@@ -487,7 +487,13 @@ export class RouterHistory {
 		this.screen ??= document_key(url);
 		const line = after === null ? ++this.#lines : after.line;
 		const index = after === null ? 0 : after.index + 1;
-		this.#tops.set(line, index);
+		let on_line = this.#line_entries.get(line);
+		if (!on_line) this.#line_entries.set(line, (on_line = []));
+		const ahead = on_line.findIndex((e) => e.index >= index);
+		for (const gone of ahead === -1 ? [] : on_line.splice(ahead)) {
+			this.#entries.delete(gone.id);
+			if (gone.key !== undefined && this.#keys.get(gone.key) === gone) this.#keys.delete(gone.key);
+		}
 		const entry: HistoryEntry = {
 			id: `${this.#doc}.${++this.#n}`,
 			line,
@@ -498,6 +504,7 @@ export class RouterHistory {
 			focus: null
 		};
 		this.#entries.set(entry.id, entry);
+		on_line.push(entry);
 		return entry;
 	}
 }
