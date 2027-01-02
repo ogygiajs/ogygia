@@ -255,13 +255,17 @@ export function routes<const T extends KeyedTable<T>>(
 			if (base && opts.miss) {
 				const ctx = ctx_for({}, '');
 				try {
-					return finalize(await opts.miss(ctx));
+					return with_collected(ctx, finalize(await opts.miss(ctx)));
 				} catch (thrown) {
-					if (is_redirect(thrown)) return redirect_response(thrown.status, thrown.location);
+					if (is_redirect(thrown))
+						return with_collected(ctx, redirect_response(thrown.status, thrown.location));
 					if (is_http_error(thrown))
-						return json_response(
-							{ error: thrown.message, status: thrown.status },
-							{ status: thrown.status }
+						return with_collected(
+							ctx,
+							json_response(
+								{ error: thrown.message, status: thrown.status },
+								{ status: thrown.status }
+							)
 						);
 					throw thrown;
 				}
@@ -299,31 +303,24 @@ export function routes<const T extends KeyedTable<T>>(
 		const ctx = ctx_for(hit.params, hit.pattern);
 		if (leaf.when && !(await open_gate(leaf.when, ctx))) return unmatched();
 
-		// @why Kit's setHeaders reaches only resolve()-built responses, and the router builds its own (test: packages/router/test/router-dispatch.test.ts › applies collected headers to the built response)
-		const with_collected = (res: Response): Response => {
-			if (ctx.collected_headers?.size) {
-				for (const [k, v] of ctx.collected_headers) {
-					if (!res.headers.has(k)) res.headers.set(k, v);
-				}
-			}
-			return res;
-		};
-
 		try {
 			if (root_load) {
 				const rl = await root_load(ctx);
-				if (rl instanceof Response) return with_collected(rl);
+				if (rl instanceof Response) return with_collected(ctx, rl);
 			}
 		} catch (thrown) {
-			return with_collected(await handle_thrown(new Stopped(GUARD, thrown), leaf.def, ctx));
+			return with_collected(ctx, await handle_thrown(new Stopped(GUARD, thrown), leaf.def, ctx));
 		}
 		try {
 			if ((leaf.def as { __ogkind?: string }).__ogkind === 'endpoint')
-				return with_collected(await run_endpoint(leaf.def as EndpointDef, ctx, request.method));
-			return with_collected(await render_page(leaf.def as PageDef, ctx, request.method, url));
+				return with_collected(
+					ctx,
+					await run_endpoint(leaf.def as EndpointDef, ctx, request.method)
+				);
+			return with_collected(ctx, await render_page(leaf.def as PageDef, ctx, request.method, url));
 		} catch (thrown) {
 			const stopped = thrown instanceof Stopped ? thrown : new Stopped(PAST_LOADS, thrown);
-			return with_collected(await handle_thrown(stopped, leaf.def, ctx));
+			return with_collected(ctx, await handle_thrown(stopped, leaf.def, ctx));
 		}
 	}
 
@@ -347,7 +344,7 @@ export function routes<const T extends KeyedTable<T>>(
 
 		if (m === 'POST') {
 			const act = pick_action(node, url);
-			if (!act) return method_not_allowed(page_allow(node));
+			if (!act) return method_not_allowed(page_allow(node, url));
 			const out = await act(ctx);
 			if (out instanceof Response) return out;
 			if (is_action_failure(out)) {
@@ -357,8 +354,8 @@ export function routes<const T extends KeyedTable<T>>(
 				form = out ?? undefined;
 			}
 		} else if (m !== 'GET') {
-			if (method === 'OPTIONS') return options_response(page_allow(node));
-			return method_not_allowed(page_allow(node));
+			if (method === 'OPTIONS') return options_response(page_allow(node, url));
+			return method_not_allowed(page_allow(node, url));
 		}
 
 		// @why no waterfall: a branch's loads run together (test: packages/router/test/router-dispatch.test.ts › the layouts’ and the page’s loads all run before any of them ends (no waterfall))
@@ -559,8 +556,19 @@ export function routes<const T extends KeyedTable<T>>(
 	return self;
 }
 
+// @why Kit's setHeaders reaches only resolve()-built responses, and the router builds its own (test: packages/router/test/router-dispatch.test.ts › applies collected headers to the built response)
+function with_collected(ctx: Ctx, res: Response): Response {
+	if (!ctx.collected_headers?.size) return res;
+	const out = new Response(res.body, res);
+	for (const [k, v] of ctx.collected_headers) {
+		if (k === 'server-timing') out.headers.append(k, v);
+		else if (!out.headers.has(k)) out.headers.set(k, v);
+	}
+	return out;
+}
+
 async function run_endpoint(node: EndpointDef, ctx: Ctx, method: string): Promise<Response> {
-	const m = HEAD_AS_GET(method);
+	const m = node.methods.has(method) ? method : HEAD_AS_GET(method);
 	const allow = [...node.methods.keys()];
 	if (method === 'OPTIONS' && !node.methods.has('OPTIONS')) return options_response(allow);
 	const e = node.methods.get(m);
@@ -624,10 +632,8 @@ function pick_action(node: PageDef, url: URL): ((c: Ctx) => unknown) | undefined
 	}
 	return actions.default;
 }
-function page_allow(node: PageDef): string[] {
-	const a = ['GET', 'HEAD'];
-	if (node.actions && Object.keys(node.actions).length) a.push('POST');
-	return a;
+function page_allow(node: PageDef, url: URL): string[] {
+	return pick_action(node, url) ? ['GET', 'HEAD', 'POST'] : ['GET', 'HEAD'];
 }
 
 export type { Component };
