@@ -4,15 +4,16 @@
  * ./heisenbench.ts), so the rule the gate applies and the CLI it starts are one version.
  */
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type * as Coverage from 'heisenbench/coverage';
-import { heisenbench_dir, link_heisenbench, REPO_ROOT } from './heisenbench.ts';
+import { heisenbench_dir, link_heisenbench } from './heisenbench.ts';
 
 link_heisenbench(heisenbench_dir());
 const coverage = (await import(
 	pathToFileURL(
-		createRequire(join(REPO_ROOT, 'package.json')).resolve('@bench/heisenbench/coverage')
+		createRequire(new URL('../../../package.json', import.meta.url)).resolve(
+			'@bench/heisenbench/coverage'
+		)
 	).href
 )) as typeof Coverage;
 
