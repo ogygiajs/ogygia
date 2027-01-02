@@ -313,7 +313,10 @@ export function routes<const T extends KeyedTable<T>>(
 		}
 		try {
 			if ((leaf.def as { __ogkind?: string }).__ogkind === 'endpoint')
-				return with_collected(ctx, await run_endpoint(leaf.def as EndpointDef, ctx, request.method));
+				return with_collected(
+					ctx,
+					await run_endpoint(leaf.def as EndpointDef, ctx, request.method)
+				);
 			return with_collected(ctx, await render_page(leaf.def as PageDef, ctx, request.method, url));
 		} catch (thrown) {
 			const stopped = thrown instanceof Stopped ? thrown : new Stopped(PAST_LOADS, thrown);
