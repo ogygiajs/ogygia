@@ -341,7 +341,7 @@ export function routes<const T extends KeyedTable<T>>(
 
 		if (m === 'POST') {
 			const act = pick_action(node, url);
-			if (!act) return method_not_allowed(page_allow(node));
+			if (!act) return method_not_allowed(page_allow(node, url));
 			const out = await act(ctx);
 			if (out instanceof Response) return out;
 			if (is_action_failure(out)) {
@@ -351,8 +351,8 @@ export function routes<const T extends KeyedTable<T>>(
 				form = out ?? undefined;
 			}
 		} else if (m !== 'GET') {
-			if (method === 'OPTIONS') return options_response(page_allow(node));
-			return method_not_allowed(page_allow(node));
+			if (method === 'OPTIONS') return options_response(page_allow(node, url));
+			return method_not_allowed(page_allow(node, url));
 		}
 
 		// @why no waterfall: a branch's loads run together (test: packages/router/test/router-dispatch.test.ts › the layouts’ and the page’s loads all run before any of them ends (no waterfall))
@@ -627,10 +627,9 @@ function pick_action(node: PageDef, url: URL): ((c: Ctx) => unknown) | undefined
 	}
 	return actions.default;
 }
-function page_allow(node: PageDef): string[] {
-	const a = ['GET', 'HEAD'];
-	if (node.actions && Object.keys(node.actions).length) a.push('POST');
-	return a;
+/** The verbs a page takes at `url`: POST only where one would run an action. */
+function page_allow(node: PageDef, url: URL): string[] {
+	return pick_action(node, url) ? ['GET', 'HEAD', 'POST'] : ['GET', 'HEAD'];
 }
 
 export type { Component };
