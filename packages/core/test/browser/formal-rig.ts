@@ -14,12 +14,19 @@ import { bootDev } from '../../src/runtime/full.ts';
 import { region_now } from '../../src/runtime/rules.ts';
 import { give_turn, hold_turns, turn_loading, turn_waiting } from '../../src/runtime/schedule.ts';
 import { give_slot, hold_slots, slots_of } from '../../src/runtime/load-scheduler.ts';
-import { rig_arrival, rig_gate, rig_on_call, type AppCode } from './fixtures/rig-hooks.ts';
+import {
+	rig_arrival,
+	rig_clear,
+	rig_gate,
+	rig_on_call,
+	type AppCode
+} from './fixtures/rig-hooks.ts';
 import { say_took, tick, told_here as told_of, type Plan, type State } from './formal-rig-plans.ts';
 
 declare module 'vitest/browser' {
 	interface BrowserCommands {
 		formal_rig_requested: (name: string) => Promise<boolean>;
+		formal_rig_forget: (names: string[]) => Promise<void>;
 	}
 }
 
@@ -44,7 +51,9 @@ const ARRIVALS = new Map<string, boolean>();
 function arrived_yet(gate: string): boolean {
 	if (!ARRIVALS.has(gate)) {
 		ARRIVALS.set(gate, false);
-		void rig_arrival(gate).promise.then(() => ARRIVALS.set(gate, true));
+		void rig_arrival(gate).promise.then(() => {
+			if (ARRIVALS.get(gate) === false) ARRIVALS.set(gate, true);
+		});
 	}
 	return ARRIVALS.get(gate)!;
 }
@@ -597,6 +606,9 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 	const names = Object.keys(first.dom as Record<string, unknown>);
 	const visits = ((first.ends as Record<string, unknown[]>)[names[0]!] ?? []).length;
 	const regions = new Map(names.map((n) => [n, new Region(w, n, visits)]));
+	const gates = [...regions.values()].flatMap((region) =>
+		region.ends.map((_, v) => region.gate(v + 1))
+	);
 	walking.clear();
 	for (const region of regions.values()) walking.set(region.el, region);
 	const derived = along(plan, path, names, visits);
@@ -751,6 +763,13 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		stop();
 		rig_on_call(null);
 		walking.clear();
+		for (const gate of gates) ARRIVALS.delete(gate);
+		rig_clear();
+		errors.length = 0;
+		warnings.length = 0;
+		uncaught.length = 0;
+		said_links.clear();
+		await commands.formal_rig_forget(gates);
 	}
 }
 
@@ -802,11 +821,13 @@ export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[
 	const from = walked;
 	walked += plan.walks.length;
 	const took: number[] = [];
+	const step_counts: number[] = [];
 	try {
 		for (const [n, path] of plan.walks.entries()) {
 			const t0 = performance.now();
 			const d = await walk(plan, path, from + n);
 			took.push(performance.now() - t0);
+			step_counts.push(path.length - 1);
 			if (d !== null) {
 				const steps = path
 					.slice(1)
@@ -816,7 +837,7 @@ export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[
 			}
 		}
 	} finally {
-		await say_took(took);
+		await say_took(took, step_counts);
 	}
 	return out;
 }

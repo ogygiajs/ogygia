@@ -271,6 +271,20 @@ a kept island’s live query then freezes and its next read throws (#817,
 
 ---
 
+## WAKE-LIFETIME — a wake's waits are tasks of its visit
+
+**What:** A region's wake is one visit of its wake machine (`#wake.visit()` in `packages/core/src/runtime/core.ts`), and every wait in `#hydrate` is a task of that visit (`visit.task(() => work)`). Ending the visit — a connected `#sleep()` (a static live tick superseding an interactive one), the wake leaving for another state, or `#teardown()` — cancels every in-flight wait with STALE, so the wake starts no fetch, takes no hydrate turn and mounts nothing more. This is the canonical wake-cancellation rule. The other three guards must stay because each owns an invariant the visit task does not: the mailbox's `held.wait` under the region's `#life` yields and re-acquires `#box` across async waits without starving other region events (`applyLive`, connect), and `#life.close()` settles those waits STALE (`Mailbox._close`); `this.isConnected` in `turn.wait` guards the pre-teardown microtask window (`disconnectedCallback` defers `#teardown()` by a microtask), when the visit and life are still open; `unregister_region` in `#teardown()` is the scheduler's cleanup, and removing it leaks `turns_of` and stalls below-the-fold islands up to 1000 ms through `L.on_screen`.
+
+**Why:** A wake that kept waiting after it stopped being the current wake (or after its region left) could finish its code load, take a hydrate turn and mount an island with stale code or on an off-page element. Choosing `visit.task` as the rule makes the other three guards defend their own orthogonal needs instead of sharing one vague "wake is over" check.
+
+**Known mutation limit:** Deleting only the `no_stale_end` or `late_asks_turn` mark-enforcing check in `packages/core/src/runtime/core.ts` is equivalent to today's code, because an old wake after a region leaves is still stopped by the other guards; the abstract bugs `no_stale_end` (`internal/formal/designs/RegionWake.tla:226`) and `late_asks_turn` (`internal/formal/designs/RegionWake.tla:337`) remain valid design bugs in `RegionWake.tla` and are kept. When RegionWake's anumana model lands, each mark carries its own per-mark anumana waiver naming that equivalence.
+
+**Do not:** Drop any of the four wake guards, or cancel a wake by closing the region's life or mailbox early. Write a wake wait as a bare promise wait or a hand check of the wake epoch instead of a task of the wake visit.
+
+**Enforced by:** `packages/core/test/browser/region-left-mid-wake.test.ts`, `packages/core/test/browser/load-slot-left.test.ts`, `packages/core/test/browser/formal-region-wake.test.ts`, `packages/core/test/browser/wake-guard-roles.test.ts`
+
+---
+
 ## PAGE-CSR — a page's csr is Kit's rule; a layout's world derives from its pages
 
 **What:** `compiler/kit.ts` computes every `+page.svelte` leaf's Kit-effective csr exactly the way Kit does — the option-file chain root → page dir (`+layout.*` then the page's own `+page.*`), deepest declaration wins — walked ONCE per routesDir and memoized (`page_worlds`). Every other csr decision DERIVES from that map:
@@ -516,6 +530,22 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 **Do not:** Call a built-in on a raw target, or read `.call`, `Reflect.*`, `Object.*` or a constructor at call time. Use `instanceof` on a stored value. Give a proxy handler or a descriptor `Object.prototype`. Run a native Date, RegExp, typed array, `ArrayBuffer` or `DataView` method or getter on the stored object itself unless the slot-read allowlist names it, or let a getter join that allowlist by default ("every getter"). Admit a `URL`, `URLSearchParams`, boxed primitive or Temporal value without a rule for its built-ins (#2997).
 
 **Enforced by:** `packages/federation/test/property-shared-state-membrane.test.ts > no caller function or returned value is ever a raw stored object, and the store stays plain`, `packages/federation/test/property-shared-state-membrane.test.ts > every method, with every kind of caller function, hands out no raw stored object`, `packages/federation/test/property-shared-state-membrane.test.ts > every operation does to the state what it does to a plain copy, and publishes exactly when the copy changed`, `packages/federation/test/shared-state.test.ts > built-ins page code patches after ogygia loads never receive the raw store`, `packages/federation/test/shared-state.test.ts > a method or getter an engine adds later runs on a copy, never on the stored value`, `packages/federation/test/shared-state.test.ts > URL, URLSearchParams, boxed and Temporal values are refused on every write`
+
+---
+
+## EMPTY-REGION-STYLE — an empty region waiting on a visible wake gets a box from a style the handle ships
+
+**What:** A region that draws nothing while it waits on a visible wake (its own `wake="visible"`, or a deferred or live region fetched when visible) gets an inline box from `EMPTY_REGION_CSS` (`packages/core/src/empty-region-style.ts`), so the viewport watch can see it. The style matches `:empty` or the watch's blank mark (`data-og-blank`, set once the watch sees the region draws nothing, including a region holding only silent elements such as `style` and `script`), excludes `data-hydrated`, `data-nested`, `hidden` and a failed wait (`data-og-failed`, set when an island's hydrate throws or a hole runs out of tries), and lives in the head ogygia's handle writes; `EMPTY_REGION_SOURCE` (`packages/core/src/server/early-holes-csp.ts`) carries its hash into a CSP the handle adds to. `rule_empty_region_style` requires the style on a page whose head ogygia wrote (`ogygia-csr` meta) that holds a region; `rule_blank_region_boxed` requires a region the watch marked blank and still waits on a visible wake to be boxed, and says when the mark is stale.
+
+**Why:** An element with no box cannot be seen by IntersectionObserver, so a region waiting on `wake="visible"` or `when="visible"` whose rendered content is empty would never wake; the inline box lets the watch see it, and the exclusions give the box up once the wait ended (hydrated, nested, hidden, or failed).
+
+**Known limits:**
+
+- An empty `display:contents` wrapper inside a waiting region is box-less and opaque (`opaque()`, `packages/core/src/runtime/region-reach.ts`), so such a region wakes eagerly, before anything lands in it; it cannot wait for the wrapper's future children.
+- A page hosting regions in a head ogygia did not write (an app without the handle, or a CSP the app writes without the handle) gets neither the style nor its hash, so an empty waiting region there has no box; the style and CSP are the handle's own.
+- The rules are split: `rule_empty_region_style` checks only heads ogygia wrote (a stripped style there breaks it), while `rule_blank_region_boxed` checks the style reached a marked blank region; a foreign head is outside both by design.
+
+**Enforced by:** `rule_empty_region_style`, `rule_blank_region_boxed`, `packages/core/test/browser/empty-region-style-rule.test.ts > a foreign head) holds an empty visible region with no style and keeps the rule`
 
 ---
 

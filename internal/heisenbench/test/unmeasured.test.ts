@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scope } from '@ogygia/machine';
 import { REPO_ROOT } from '../src/heisenbench.ts';
+import { changed_files } from '../src/scope.ts';
 
 const GATE = fileURLToPath(new URL('../src/unmeasured.ts', import.meta.url));
 
@@ -81,10 +82,10 @@ test("the gate's own earlier output is cleared and written again", () => {
 	assert.ok(!existsSync(join(out, 'old.json')));
 });
 
-test('a scoped run picks every contracted function and the benches and packages that run their files', () => {
+test('a scoped run from a subdirectory picks every contracted function and the benches and packages that run their files, each bench by its absolute path', () => {
 	const out = temp_out();
 	const run = spawnSync(process.execPath, [GATE, '--base', 'HEAD', '--plan-only', '--out', out], {
-		cwd: REPO_ROOT,
+		cwd: join(REPO_ROOT, 'internal/heisenbench'),
 		encoding: 'utf8'
 	});
 	assert.equal(run.status, 0, `the gate failed:\n${run.stdout}${run.stderr}`);
@@ -94,7 +95,20 @@ test('a scoped run picks every contracted function and the benches and packages 
 		benches: string[];
 		packages: string[];
 	};
-	if (plan.everything !== undefined) return;
+	const changed = changed_files(REPO_ROOT, 'HEAD');
+	if (changed.length === 0) {
+		assert.equal(
+			plan.everything,
+			undefined,
+			`nothing changed from HEAD, but the gate runs everything: ${plan.everything}`
+		);
+	} else if (plan.everything !== undefined) {
+		assert.ok(
+			changed.includes(plan.everything),
+			`the gate runs everything for ${plan.everything}, which is not a changed file`
+		);
+		return;
+	}
 	const inventory = JSON.parse(readFileSync(join(out, 'inventory.json'), 'utf8')) as {
 		contracts?: { id: string }[];
 	};
@@ -103,6 +117,10 @@ test('a scoped run picks every contracted function and the benches and packages 
 	for (const id of contracts) assert.ok(plan.checked.includes(id), id);
 	assert.ok(plan.benches.length > 0);
 	assert.ok(plan.benches.every((b) => /\.bench\.[cm]?ts$/.test(b)));
+	assert.ok(
+		plan.benches.every((b) => isAbsolute(b) && existsSync(b)),
+		plan.benches.join('\n')
+	);
 	assert.ok(plan.packages.length > 0);
 });
 

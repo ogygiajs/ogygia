@@ -1475,21 +1475,23 @@ function app_code_refused(
 		if (APP_MOVES[move] === undefined)
 			return `${m.name}: APP_CODE lists the move ${move}, and the run gives it no effect (APP_MOVES): a move is checked by what it does, which the run says, never the model`;
 	const names = names_of(m, modules);
-	for (const [holds, variable] of [
+	const app_state = [
 		['the app code running', m.app_calls.call],
 		["the app's failures", m.app_calls.failed],
 		["each region's place", m.app_calls.page],
 		["each region's wake", m.app_calls.wake]
-	] as const)
+	] as const;
+	for (const [holds, variable] of app_state)
 		if (!names.variables.has(variable))
 			return `${m.name}: app_calls names ${variable} as ${holds}, which is no variable of the design: the run writes where app code runs and where each move can start from the design's own variables, the same for every region and attempt, never from an expression a model could narrow`;
-	const app_state = new Set([m.app_calls.call]);
+	const state = new Map(app_state.map(([holds, variable]) => [variable, holds]));
 	const sizes = new Set(m.app_calls.sizes);
 	for (const size of sizes) {
 		if (!names.variables.has(size))
 			return `${m.name}: app_calls counts ${size} among its sizes, which is no variable of the design`;
-		if (app_state.has(size))
-			return `${m.name}: app_calls counts ${size} among its sizes, which is the app code running: a limit that reads it could keep a move from some app code the docs let take it`;
+		const holds = state.get(size);
+		if (holds !== undefined)
+			return `${m.name}: app_calls counts ${size} among its sizes, which is ${holds}: a limit that reads it could keep a move from some app code the docs let take it`;
 	}
 	for (const [move, limit] of Object.entries(m.app_calls.limits ?? {})) {
 		if (!wanted.moves.includes(move))

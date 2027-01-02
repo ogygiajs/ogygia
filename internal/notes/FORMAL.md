@@ -197,10 +197,11 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
 - a move `APP_CODE` lists that the run gives no effect, a limit on a move it does not list, a
   limit that reads any variable but a size (through the design's definitions, so a variable
   that tracks the app code running, like a waking region's `wake`, cannot narrow a move), a
-  size that is no variable or is the app code running, and a model that calls app code
-  `APP_CODE` lists nothing for (or the other way round) are refused by name. A definition's
-  body runs to the next definition or module-level unit, so one written from the start of a
-  line is read all the same.
+  size that is no variable or is one of the four app state variables (`call`, `failed`, `page`,
+  `wake`: the app code running, its failures, each region's place and its wake), and a model
+  that calls app code `APP_CODE` lists nothing for (or the other way round) are refused by name.
+  A definition's body runs to the next definition or module-level unit, so one written from the
+  start of a line is read all the same.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -251,8 +252,11 @@ step `App` and `OwedBy` name (each call of a definition, at each value of what i
 A guard, a range or an argument on the way to a step in `App` or `OwedBy` reads no planted bug (a
 bug is read inside a step), and a range reads no state (a step is told apart by values the state
 does not change); each is refused by name. A step that goes some way only where a guard of its own
-narrows it (it fails only on the first try) is past what the run can tell; the promise's
-properties and review hold it.
+narrows it (it fails only on the first try) is past what the run can tell, and so is a bug that
+first changes a value and only then opens a step in a state the clean design never reaches; both
+are bounded by the model's pinned state count (`m.states`) and its rig, not by a per-step
+state-count pin (no pinning test; per-step pins were denied), and both limits are superseded as
+models port to `anumana`. The promise's properties and review hold them meanwhile.
 
 A bug whose `breaks` is `DEADLOCK` leaves the design stuck: its run checks `GoesOnOrRests` alone
 and must find it broken. Plant one where a stuck state can be written (a move or close that never
@@ -384,36 +388,36 @@ with it; `internal/formal/test/rig-table.test.ts` fails while it holds any other
 
 | Design            | Rig test                                                          | Sizes                                                      | States | Steps | Pairs  | Walks |
 | ----------------- | ----------------------------------------------------------------- | ---------------------------------------------------------- | ------ | ----- | ------ | ----- |
-| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                       | 6110   | 11205 | 24487  | 5448  |
+| Scope             | `packages/machine/test/formal-scope.node.test.ts`                 | 4 scopes, 2 cleanups                                       | 6110   | 11205 | 24487  | 5446  |
 | ScopeHolds        | `packages/machine/test/formal-scope-holds.node.test.ts`           | 1 scope, 3 holds, 1 task, 1 cleanup                        | 13429  | 34412 | 102773 | 20373 |
 | Flights           | `packages/machine/test/formal-flights.node.test.ts`               | 1 caller, 2 flights, 2 tries (2 callers: `bug_sizes`)      | 531    | 1490  | 3181   | 1509  |
-| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)         | 603    | 3152  | 15242  | 2     |
+| FlightsRoom       | `packages/machine/test/formal-flights-keys.node.test.ts`          | 2 keys, a max of 2, 1 caller (3 keys: `bug_sizes`)         | 603    | 3152  | 15242  | 4479  |
 | FlightsWorld      | `packages/machine/test/formal-flights-keys.node.test.ts`          | 1 key, 1 world key, 1 caller                               | 111    | 482   | 1762   | 1     |
 | Stage             | `packages/machine/test/formal-stage.node.test.ts`                 | 3 steps given                                              | 2618   | 3979  | 5664   | 1327  |
 | World             | `packages/machine/test/formal-world.node.test.ts`                 | 3 keys, 2 kept, 3 moves                                    | 585    | 584   | 576    | 512   |
-| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 4 keys, 2 pinned, a max of 2, 3 values, 1 stamp            | 5518   | 19869 | 61432  | 30058 |
-| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                               | 9581   | 14392 | 22296  | 4773  |
-| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                           | 2302   | 7448  | 22962  | 7209  |
+| Cache             | `packages/machine/test/formal-cache.node.test.ts`                 | 4 keys, 2 pinned, a max of 2, 3 values, 1 stamp            | 5518   | 19869 | 61432  | 30018 |
+| CacheNotices      | `packages/machine/test/formal-cache.node.test.ts`                 | 3 keys, a max of 2, 3 values                               | 9581   | 14392 | 22296  | 4772  |
+| Registry          | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 adds                                           | 2302   | 7448  | 22962  | 7213  |
 | KeyedRegistry     | `packages/machine/test/formal-registry.node.test.ts`              | 2 owners, 2 keys, 3 sets                                   | 6484   | 15796 | 33018  | 12064 |
 | Policy            | `packages/machine/test/formal-policy.node.test.ts`                | 4 tries, waits of 0 then 2, a deadline of 7 ticks          | 223    | 280   | 301    | 218   |
 | Queue             | `packages/machine/test/formal-queue.node.test.ts`                 | 2 jobs, 1 place                                            | 554    | 1133  | 2392   | 900   |
-| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws       | 2993   | 5839  | 10508  | 3638  |
+| QueueRules        | `packages/machine/test/formal-queue-rules.node.test.ts`           | 2 jobs, 2 places, a window of 1, 1 yield that throws       | 2993   | 5839  | 10508  | 3635  |
 | Outbox            | `packages/machine/test/formal-outbox.node.test.ts`                | 2 items, 2 tries                                           | 1466   | 2996  | 6596   | 3512  |
 | OutboxRetries     | `packages/machine/test/formal-outbox-retries.node.test.ts`        | 2 items, 2 tries, 1 send each (2: `bug_sizes`)             | 1474   | 2488  | 4720   | 1720  |
 | Lock              | `packages/machine/test/formal-lock.node.test.ts`                  | 3 owners, 3 takes or seizes, 3 asks (4: `bug_sizes`)       | 5338   | 15690 | 43008  | 15039 |
 | Mailbox           | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 wait each                                    | 1492   | 2651  | 4264   | 1646  |
-| MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn        | 11060  | 47367 | 164948 | 58064 |
-| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all     | 31312  | 50291 | 80666  | 13803 |
+| MailboxWaits      | `packages/machine/test/formal-mailbox.node.test.ts`               | 2 handlers, 1 turn wait each, 1 wait outside a turn        | 11060  | 47367 | 164948 | 58058 |
+| RegionWake        | `packages/core/test/browser/formal-region-wake.test.ts`           | 2 regions, 2 visits, 1 leave and 1 render again in all     | 31312  | 50291 | 80666  | 13799 |
 | RegionHole        | `packages/core/test/browser/formal-region-hole.test.ts`           | 2 addresses, 2 visits, 3 fetches, 3 tries, 1 arrival       | 17409  | 36567 | 66963  | 28403 |
 | LiveTick          | `packages/core/test/browser/formal-live-tick.test.ts`             | 2 addresses, 2 data versions, 2 stamps, 2 visits, 1 island | 1360   | 3037  | 6278   | 3160  |
 | PageRetry         | `packages/core/test/formal-page-retry.test.ts`                    | 2 holes, 3 tries, a budget of 3                            | 2573   | 9434  | 28126  | 11974 |
-| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)     | 54574  | 91247 | 151126 | 60299 |
-| HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                                  | 2041   | 8762  | 42122  | 14913 |
-| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick          | 470    | 3175  | 21454  | 2766  |
+| IslandCodeLoad    | `packages/core/test/formal-island-code-load.test.ts`              | 2 islands, 2 asks, 2 rounds, 1 deploy (2: `bug_sizes`)     | 54574  | 91247 | 151126 | 60274 |
+| HydrateDrain      | `packages/core/test/formal-hydrate-drain.test.ts`                 | 2 regions                                                  | 2041   | 8762  | 42122  | 14948 |
+| KeptFacts         | `packages/core/test/formal-kept-facts.test.ts`                    | 1 visitor, 1 write, 1 page view, a keep of 1 tick          | 470    | 3175  | 21454  | 2723  |
 | RenderCache       | `packages/core/test/formal-render-cache.test.ts`                  | 1 session and none, 2 calls, a cache of 2 renders          | 540    | 840   | 1126   | 792   |
 | FlagDecide        | `packages/flags/test/formal-flag-decide.test.ts`                  | 2 visitors and nobody, 1 chain of 1 read                   | 3402   | 6774  | 10964  | 4618  |
 | PageLookup        | `packages/core/test/formal-page-lookup.test.ts`                   | 3 lookups, 1 place (and 2, 2), each walk twice             | 584    | 1260  | 2370   | 987   |
-| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                               | 169    | 845   | 4432   | 644   |
+| DevServers        | `packages/compiler/test/formal-dev-servers.test.ts`               | 1 plugin, 2 servers, 1 build                               | 169    | 845   | 4432   | 647   |
 | ImageBuildEnd     | `packages/image/test/formal-image-build-end.test.ts`              | 2 app builds, 1 edit                                       | 2186   | 3206  | 4677   | 1319  |
 | ContentCollection | `packages/content/test/formal-content-collection.test.ts`         | 2 visits, 1 edit, 1 drop or end, 1 failure                 | 898    | 1888  | 3365   | 1184  |
 | BatchStream       | `packages/core/test/formal-batch-stream.test.ts`                  | 2 holes in one batch                                       | 123    | 184   | 246    | 163   |
@@ -427,25 +431,25 @@ with it; `internal/formal/test/rig-table.test.ts` fails while it holds any other
 | View              | `packages/core/test/formal-view.test.ts`                          | 1 request, its records delivered, lost or not              | 174    | 172   | 132    | 88    |
 | FirstVisitRace    | `packages/flags/test/formal-first-visit-race.test.ts`             | 2 requests of 2 reads each                                 | 1297   | 1974  | 3068   | 920   |
 | BatchAsk          | `packages/flags/test/formal-batch-ask.test.ts`                    | 2 reads, of a remote, a local and no adapter               | 191    | 229   | 292    | 143   |
-| ExperimentFloor   | `packages/flags/test/formal-experiment-floor.test.ts`             | 1 experiment beside a lane member, edge and origin         | 2036   | 22748 | 261644 | 22226 |
-| StoredAssignment  | `packages/flags/test/formal-stored-assignment.test.ts`            | 2 modules, 1 stored entry, a rotation and a revision       | 1840   | 4764  | 12996  | 4289  |
+| ExperimentFloor   | `packages/flags/test/formal-experiment-floor.test.ts`             | 1 experiment beside a lane member, edge and origin         | 2036   | 22748 | 261644 | 24300 |
+| StoredAssignment  | `packages/flags/test/formal-stored-assignment.test.ts`            | 2 modules, 1 stored entry, a rotation and a revision       | 1840   | 4764  | 12996  | 4286  |
 | Navigation        | `packages/core/test/browser/formal-navigation.test.ts`            | 2 pages, 4 steps of the visitor's                          | 1448   | 3582  | 6918   | 3273  |
 | RewriteScan       | `packages/rewrite/test/formal-rewrite-scan.test.ts`               | 7 pieces of markup, 3 elements deep                        | 3476   | 6851  | 12571  | 5305  |
 | SignedHop         | `packages/federation/test/formal-signed-hop.test.ts`              | 1 call, 2 deliveries, a memory of 1, 2 ticks               | 343    | 1405  | 3204   | 1940  |
 | PeerMount         | `packages/federation/test/formal-peer-mount.test.ts`              | 2 reads, 1 change of the peer, 1 origin, no POST           | 2124   | 9149  | 33100  | 15413 |
 | ThawNotices       | `packages/federation/test/formal-thaw-notices.test.ts`            | 2 peers, 4 tries                                           | 741    | 1937  | 5496   | 1437  |
 | DeployThaw        | `packages/federation/test/formal-deploy-thaw.test.ts`             | 2 peers, 10 rounds                                         | 893    | 1445  | 2115   | 550   |
-| EdgeWalk          | `packages/postrender/test/formal-edge-walk.test.ts`               | 2 visitors, 1 deploy, 1 content change, 1 seeker           | 4073   | 17536 | 81218  | 9848  |
-| PageFresh         | `packages/postrender/test/formal-page-fresh.test.ts`              | 2 processes, 1 edge of each aging, 1 change, 3 ticks       | 7620   | 34442 | 147238 | 40553 |
-| KvsPublish        | `packages/postrender/test/formal-kvs-publish.test.ts`             | 2 processes, 1 deploy, a repair each way, 1 sweep          | 5247   | 13034 | 30501  | 8794  |
+| EdgeWalk          | `packages/postrender/test/formal-edge-walk.test.ts`               | 2 visitors, 1 deploy, 1 content change, 1 seeker           | 4073   | 17536 | 81218  | 10134 |
+| PageFresh         | `packages/postrender/test/formal-page-fresh.test.ts`              | 2 processes, 1 edge of each aging, 1 change, 3 ticks       | 7620   | 34442 | 147238 | 40914 |
+| KvsPublish        | `packages/postrender/test/formal-kvs-publish.test.ts`             | 2 processes, 1 deploy, a repair each way, 1 sweep          | 5247   | 13034 | 30501  | 8579  |
 | PeerProbe         | `packages/federation/test/formal-peer-probe.test.ts`              | 2 GETs, 1 timer, 1 caller's signal (fixed by design)       | 253    | 313   | 415    | 227   |
 | PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                                  | 241    | 254   | 253    | 127   |
-| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights            | 307    | 901   | 2336   | 1152  |
-| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's             | 7794   | 11372 | 15946  | 13052 |
-| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                      | 9116   | 17689 | 33844  | 19110 |
-| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                        | 2964   | 4690  | 7498   | 2781  |
-| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                     | 1566   | 5028  | 13818  | 6370  |
-| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region                  | 334    | 658   | 1128   | 541   |
+| ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights            | 307    | 901   | 2336   | 977   |
+| History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's             | 7794   | 11372 | 15946  | 12958 |
+| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                      | 9116   | 17689 | 33844  | 18116 |
+| SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                        | 2964   | 4690  | 7498   | 2672  |
+| FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                     | 1566   | 5028  | 13818  | 5358  |
+| PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region                  | 334    | 658   | 1128   | 488   |
 | DevtoolsDock      | `packages/core/test/browser/formal-devtools-dock-forks.test.ts`   | 2 pages, 2 tabs, 3 clicks, 1 finding, 1 navigation         | 358    | 864   | 2006   | 594   |
 
 The server's rig, KeptFacts, runs in Node, in core's `node` project: the code it walks is ogygia's
@@ -1888,12 +1892,16 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`P!Heard(caller[c] = "waiting")`); the run holds where it leads from, the elements it ranges
   over and the temporal shape, but not what each word reads. A mapping that adds a condition of
   state (`caller[c] = "waiting" /\ Cardinality(...) > 1`) narrows the property unseen, unless a
-  planted bug shows outside it or a rig holds the design to the code.
+  planted bug shows outside it or a rig holds the design to the code. Promise-owned mappings were
+  denied; this limit is bounded by the model's pinned state count (`m.states`) and its rig, and is
+  superseded as models port to `anumana` (no pinning test).
 - **What calls app code, for designs other than regions.** `APP_MOVES` and `AppCode` are
   region-shaped (a region's place, its wake), and a model says it calls app code by naming
   `app_calls`, with `APP_CODE` keeping the kinds apart from it. The router's and the server's
   designs (later rounds) call app code of other shapes (a load, a hook, a handler): they generalise
   `APP_MOVES` to their own moves, and derive from the design whether it calls app code at all.
+  Generic `APP_MOVES` was denied; this limit is bounded by the model's pinned state count
+  (`m.states`) and its rig, and is superseded as models port to `anumana` (no pinning test).
   The server core's designs (KeptFacts, RenderCache, PageLookup) call none the run needs to hold:
   each step of KeptFacts is a request the app sends, a render RenderCache runs only returns or
   throws (what it reads is its outcome), and a page load that PageLookup waits on is the upstream's
@@ -2735,7 +2743,9 @@ KIT-PUBLIC-ENV names hold them), and the
 Fairness is weak fairness on each `OwedBy(o)`, and nothing else: an owed step that stays enabled is
 taken. A promise that needs strong fairness (a step enabled now and then, never for good, is
 taken: a cache entry evicted under contention, a lock contended by owners that come and go) cannot
-be stated yet, so no design here says it.
+be stated yet, so no design here says it; the run refuses `SF_` anywhere in a design or a module
+it reads, as it does `WF_` (it builds fairness itself). Strong fairness as a run-owned rule was
+denied: this limit is superseded as models port to `anumana`.
 
 Promises in `packages/machine/README.md` (or a primitive's JSDoc) with no property and no planted
 bug yet, tracked in #2375:

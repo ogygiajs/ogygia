@@ -210,6 +210,7 @@ type PlaceStates = {
 		by: HistoryEntry | number;
 		done?: Promise<unknown>;
 		until: number;
+		tries: number;
 	};
 };
 
@@ -346,7 +347,14 @@ export class RouterHistory {
 	arrive(to: HistoryEntry): void {
 		const s = this.#place.now;
 		if (s.kind === 'returning' && this.#lands(to, s.by))
-			this.#returning({ at: to, pos: to, by: s.by, done: s.done, until: s.until });
+			this.#returning({
+				at: to,
+				pos: to,
+				by: s.by,
+				done: s.done,
+				until: s.until,
+				tries: s.tries
+			});
 		else this.#place.$go('on', { at: to });
 	}
 
@@ -355,7 +363,14 @@ export class RouterHistory {
 	refuse(to: HistoryEntry): void {
 		const s = this.#place.now;
 		if (s.kind === 'returning' && this.#lands(to, s.by))
-			this.#returning({ at: s.at, pos: to, by: s.by, done: s.done, until: s.until });
+			this.#returning({
+				at: s.at,
+				pos: to,
+				by: s.by,
+				done: s.done,
+				until: s.until,
+				tries: s.tries
+			});
 		else this.#toward(s.kind === 'none' ? to : s.at, to);
 	}
 
@@ -443,12 +458,11 @@ export class RouterHistory {
 
 	/** The browser is on `pos`: it steps to `at`, by the browser's key for it, or else when a line
 	 *  holds both. */
-	#toward(at: HistoryEntry, pos: HistoryEntry): void {
+	#toward(at: HistoryEntry, pos: HistoryEntry, until = clock.mono() + STEP_MS, tries = 1): void {
 		const key = at.key;
 		const by = key ? at : distance(pos, at);
-		const until = clock.mono() + STEP_MS;
 		if (by === 0 || (key && key === browser_key())) this.#place.$go('on', { at });
-		else if (by === null || (key && !navigation.entries().some((e) => e.key === key)))
+		else if (tries > 2 || by === null || (key && !navigation.entries().some((e) => e.key === key)))
 			this.#place.$go('off', { at, pos });
 		else if (key) {
 			const step = navigation.traverseTo(key, { info: this.#mark });
@@ -457,10 +471,11 @@ export class RouterHistory {
 				pos,
 				by,
 				done: Promise.allSettled([step.committed, step.finished]),
-				until
+				until,
+				tries
 			});
 		} else {
-			this.#place.$go('returning', { at, pos, by, until });
+			this.#place.$go('returning', { at, pos, by, until, tries });
 			history.go(by as number);
 		}
 	}
@@ -478,8 +493,10 @@ export class RouterHistory {
 				.task(() => done)
 				.then((r) => {
 					const now = this.#place.now;
-					if (r !== STALE && now.kind === 'returning' && this.#seen !== this.#mark)
-						this.#toward(now.at, now.pos);
+					if (r !== STALE && now.kind === 'returning' && this.#seen !== this.#mark) {
+						if (now.at === now.by) this.#toward(now.at, now.pos, now.until, now.tries + 1);
+						else this.#toward(now.at, now.pos);
+					}
 				});
 	}
 

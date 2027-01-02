@@ -26,7 +26,7 @@ export class BarrelLeftTable {
 		}
 		let importers = this.#by_barrel.get(barrel);
 		if (importers === undefined) {
-			if (this.size >= this.#cap) return; // ok: capped, the finding says no reason
+			if (this.size >= this.#cap) return;
 			this.#by_barrel.set(barrel, (importers = new Map()));
 		}
 		let reasons = importers.get(importer);

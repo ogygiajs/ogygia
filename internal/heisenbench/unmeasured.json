@@ -49,7 +49,7 @@
 			"reason": "browser, once per parse whose markup holds a noscript: one case-blind test of the markup per name tried, almost always one (#2523)"
 		},
 		{
-			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > stage:1~1eb5cb > build > task:0~3b3829",
+			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > stage:1~40b44a > build > task:0~3b3829",
 			"reason": "browser only, once per soft refresh whose page holds a noscript: hands the noscript scan's load to the refresh's task (a live promise, not cloneable), constant work (#2523)"
 		},
 		{
@@ -2261,7 +2261,7 @@
 			"reason": "test config: picks the browser projects' provider when a vitest config loads (before any test or bench), constant work; every browser job runs it"
 		},
 		{
-			"id": "packages/config/src/vitest.ts > browser_runs > map:0~5b89ec",
+			"id": "packages/config/src/vitest.ts > browser_runs > map:0~a17c0f",
 			"reason": "test config: one browser instance per engine asked for, constant work"
 		},
 		{
@@ -11013,7 +11013,7 @@
 			"reason": "a constant one-liner: whether the answer up is for the hole's address now; proven in packages/core/test/browser/hole-lifecycle.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~77197d",
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > applyLive > ask:0~fa3fb5",
 			"reason": "browser only: hands a live tick to the mailbox, constant work; proven in packages/core/test/browser/live-region.test.ts"
 		},
 		{
@@ -11297,7 +11297,7 @@
 			"reason": "browser only: a link's load moves its machine to loaded, constant work; proven in packages/core/test/browser/region-sheet-failed.test.ts (#274)"
 		},
 		{
-			"id": "packages/core/src/runtime/region-sheets.ts > find_same",
+			"id": "packages/core/src/runtime/region-sheets.ts > find_sheet",
 			"reason": "browser only (a live head, and a link's resolved href the node DOM shim does not resolve): one head query, or one pass over the head's links, per sheet place_sheet places; packages/core/test/browser/region-sheets-place.test.ts runs it in three engines (#2583)"
 		},
 		{

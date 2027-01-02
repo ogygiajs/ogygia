@@ -42,7 +42,9 @@ import { PROGRAMS } from './_programs.ts';
 import {
 	answering,
 	GREW_OVER_BASE,
+	mask_chunk_hashes,
 	page_apps,
+	stale_builds,
 	twin_faults,
 	page_faults,
 	page_total,
@@ -61,6 +63,24 @@ const arg = (flag: string): string | undefined => {
 const CORE = arg('--core')
 	? resolve(arg('--core')!)
 	: fileURLToPath(new URL('../../../packages/core', import.meta.url));
+const REPO = join(CORE, '../..');
+// The workspace packages the gate's profile and page builds read from dist; a stale build would
+// quietly measure old code and report no change (#2559).
+const stale = stale_builds(REPO, [
+	'packages/core',
+	'packages/compiler',
+	'packages/rewrite',
+	'packages/machine',
+	'packages/ogygia',
+	'packages/devtools',
+	'packages/insights',
+	'packages/router',
+	'packages/tooling'
+]);
+if (stale.length)
+	throw new Error(
+		`bundle-size: a package's dist is missing or stale, so the gate would measure old code; build this checkout first (\`pnpm build:lib\` in ${REPO}):\n  ${stale.join('\n  ')}`
+	);
 // (an older checkout keeps it under the compiler's dist/compiler/, or inside core before @ogygia/compiler)
 const COMPILER_ENTRY = [
 	join(CORE, '../compiler/dist/link/runtime-entry.js'),
@@ -272,7 +292,8 @@ type Snapshot = Record<string, { boot: Size; total: Size }>;
 
 const size = (code: string | Buffer): Size => {
 	const buf = typeof code === 'string' ? Buffer.from(code) : code;
-	return { raw: buf.length, brotli: brotliCompressSync(buf).length };
+	const masked = Buffer.from(mask_chunk_hashes(buf.toString('latin1')), 'latin1');
+	return { raw: buf.length, brotli: brotliCompressSync(masked).length };
 };
 
 /** The boot realm's virtual module, `ogygia:boot`, served from the profile's marks as the plugin
@@ -616,7 +637,6 @@ for (const p of PROFILES) {
 	});
 }
 
-const REPO = join(CORE, '../..');
 const page_rows: Row[] = [];
 const page_hashes = new Map<string, string>();
 for (const p of page_apps(REPO, arg('--core') !== undefined)) {

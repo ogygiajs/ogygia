@@ -35,11 +35,15 @@ function var_names(text: string): string[] {
 export function state_graph(
 	name: string,
 	constants?: Readonly<Record<string, string>>,
-	bugs: readonly string[] = []
+	bugs: readonly string[] = [],
+	run: typeof run_check = run_check
 ): Graph {
 	const found = MODELS.find((m) => m.name === name);
 	if (found === undefined) throw new Error(`formal: no model ${name}`);
 	const m: Model = { ...found, constants: constants ?? found.constants };
+	const constants_text = Object.entries(m.constants)
+		.map(([k, v]) => `${k} = ${v}`)
+		.join(', ');
 	const modules = formal_modules();
 	const names = var_names(modules[m.name]!);
 	const record = (prime: string) => `[${names.map((v) => `${v} |-> ${v}${prime}`).join(', ')}]`;
@@ -65,7 +69,7 @@ export function state_graph(
 			====
 		`;
 		const out: Array<[string, ...string[]]> = [];
-		const checked = run_check(
+		const checked = run(
 			name,
 			{ ...modules, [root.name]: root.text, [name]: `${text}\n` },
 			config(m, bugs, ['Dump'], from_init ? [] : ['Edges'], from_init ? 'InitOnly' : 'Spec'),
@@ -74,10 +78,14 @@ export function state_graph(
 				out.push([parts[0], ...parts.slice(1).map((p) => JSON.stringify(p))]);
 			}
 		);
-		if (checked.result.status === 'error' || checked.result.status === 'init-error')
-			throw new Error(
-				`formal: the graph of ${m.name} could not be drawn: ${checked.result.message ?? ''}`
-			);
+		if (checked.result.status === 'error' || checked.result.status === 'init-error') {
+			const message = checked.result.message ?? '';
+			if (/stack overflow/i.test(message))
+				throw new Error(
+					`formal: the graph of ${m.name} at ${constants_text} ran out of everystate's stack (recursion too deep): lower this rig's sizes in models.ts (rig.sizes or bug_sizes) so its graph draws within the stack`
+				);
+			throw new Error(`formal: the graph of ${m.name} could not be drawn: ${message}`);
+		}
 		return out;
 	};
 	const init = collect(true).map(([, s]) => at(s!));
@@ -154,100 +162,305 @@ export function walks_through(
 /**
  * Walks that between them take every pair of steps of `g` one right after the other (and each step
  * a walk can start with as its first): each starts at a start state, takes a step that makes a
- * pair not yet taken while there is one (one whose own pairs are not all taken first), else goes
- * by the fewest steps to the nearest such step, and ends where none is left within reach. So each
- * step is taken too. `ends_at(state)` says where a walk may end (a rig ends a walk only where
- * nothing of the code's is half done): a walk goes on to the nearest such state.
+ * pair not yet taken while there is one (one whose own pairs are not all taken first), else
+ * stitches within a fixed depth and visit budget to a nearby open pair, and ends where none is left.
+ * So each step is taken too. `ends_at(state)` says where a walk may end (a rig ends a walk only
+ * where nothing of the code's is half done): a walk goes on by the fewest steps to the nearest such
+ * state. The start, end and pending-step structures are drawn once, so the work is linear in the
+ * graph, its pairs and the steps walked.
  */
 export function walks(g: Graph, ends_at: (s: State) => boolean = () => true): number[][] {
-	const { out_of, path_to } = paths(g);
+	const stitch_depth = 16;
+	const stitch_budget = 512;
 	const count = g.edges.length;
+	const state_count = g.states.length;
+	const from = new Int32Array(count);
+	const to = new Int32Array(count);
+	const out_of: number[][] = g.states.map((): number[] => []);
+	for (let e = 0; e < count; e++) {
+		const [a, b] = g.edges[e]!;
+		from[e] = a;
+		to[e] = b;
+		out_of[a]!.push(e);
+	}
+	if (count === 0) return [];
 	const place = new Int32Array(count);
 	for (const out of out_of) out.forEach((e, i) => (place[e] = i));
 	const first = new Int32Array(count + 1);
-	g.edges.forEach(([, to], e) => (first[e + 1] = first[e]! + out_of[to]!.length));
+	for (let e = 0; e < count; e++) first[e + 1] = first[e]! + out_of[to[e]!]!.length;
 	const taken = new Uint8Array(first[count]!);
-	const left = Int32Array.from(g.edges, ([, to]) => out_of[to]!.length);
-	const starts = new Set(g.init.flatMap((s) => out_of[s]!));
-	let todo = taken.length + starts.size;
-	const open = (last: number, e: number) =>
-		last < 0 ? starts.has(e) : taken[first[last]! + place[e]!] === 0;
+
+	// The fewest steps from an init state to each state, as the edge into it (`-1` at an init state,
+	// `-2` when unreachable).
+	const parent_edge_from_init = new Int32Array(state_count).fill(-2);
+	const queue: number[] = [];
+	for (const s of g.init) {
+		if (parent_edge_from_init[s] !== -2) continue;
+		parent_edge_from_init[s] = -1;
+		queue.push(s);
+	}
+	for (let head = 0; head < queue.length; head++) {
+		const v = queue[head]!;
+		for (const e of out_of[v]!) {
+			const w = to[e]!;
+			if (parent_edge_from_init[w] !== -2) continue;
+			parent_edge_from_init[w] = e;
+			queue.push(w);
+		}
+	}
+
+	// The fewest steps from each state to the nearest state `ends_at` allows: the edge to take
+	// next (`-1` when there already, `-2` when none is in reach).
+	const in_of: number[][] = g.states.map((): number[] => []);
+	for (let e = 0; e < count; e++) in_of[to[e]!]!.push(e);
+	const next_edge_to_end = new Int32Array(state_count).fill(-2);
+	queue.length = 0;
+	for (let v = 0; v < state_count; v++) {
+		if (!ends_at(g.states[v]!)) continue;
+		next_edge_to_end[v] = -1;
+		queue.push(v);
+	}
+	for (let head = 0; head < queue.length; head++) {
+		const v = queue[head]!;
+		for (const e of in_of[v]!) {
+			const u = from[e]!;
+			if (next_edge_to_end[u] !== -2) continue;
+			next_edge_to_end[u] = e;
+			queue.push(u);
+		}
+	}
+
+	// How many pairs after each step are still open, and how many steps out of each state have
+	// open pairs after them.
+	const left = new Int32Array(count);
+	const open_out = new Int32Array(state_count);
+	let todo = 0;
+	for (let e = 0; e < count; e++) {
+		if (parent_edge_from_init[from[e]!] === -2) continue;
+		const open = out_of[to[e]!]!.length;
+		left[e] = open;
+		todo += open;
+		if (open > 0) open_out[from[e]!]!++;
+	}
+	const start_open = new Uint8Array(count);
+	const starts: number[] = [];
+	for (const s of g.init) {
+		for (const e of out_of[s]!) {
+			if (start_open[e] !== 0) continue;
+			start_open[e] = 1;
+			starts.push(e);
+			todo++;
+		}
+	}
+
 	const take = (last: number, e: number) => {
-		if (!open(last, e)) return;
+		if (last < 0) {
+			if (start_open[e] === 0) return;
+			start_open[e] = 0;
+			todo--;
+			return;
+		}
+		const pair = first[last]! + place[e]!;
+		if (taken[pair] !== 0) return;
+		taken[pair] = 1;
 		todo--;
-		if (last < 0) starts.delete(e);
-		else {
-			taken[first[last]! + place[e]!] = 1;
-			left[last]!--;
-		}
+		const left_after = left[last]! - 1;
+		left[last] = left_after;
+		if (left_after === 0) open_out[from[last]!] = open_out[from[last]!]! - 1;
 	};
-	const back = new Int32Array(count);
-	const seen = new Uint32Array(count);
-	let round = 0;
-	const jump = (here: number): number[] | null => {
-		round++;
-		const line: number[] = [];
-		for (const e of out_of[here]!) {
-			seen[e] = round;
-			back[e] = -1;
-			line.push(e);
+
+	const hi_cursor = new Int32Array(count);
+	const any_cursor = new Int32Array(count);
+	const pick_hi = (last: number, here: number): number => {
+		const out = out_of[here]!;
+		const base = first[last]!;
+		let i = hi_cursor[last]!;
+		while (i < out.length) {
+			const e = out[i]!;
+			if (left[e]! > 0 && taken[base + place[e]!] === 0) break;
+			i++;
 		}
-		for (let i = 0; i < line.length; i++) {
-			const p = line[i]!;
-			const to = g.edges[p]![1];
-			if (left[p]! > 0) {
-				const steps = [out_of[to]!.find((e) => open(p, e))!];
-				for (let at = p; at >= 0; at = back[at]!) steps.unshift(at);
-				return steps;
+		hi_cursor[last] = i;
+		return i < out.length ? out[i]! : -1;
+	};
+	const pick_any = (last: number, here: number): number => {
+		const out = out_of[here]!;
+		const base = first[last]!;
+		let i = any_cursor[last]!;
+		while (i < out.length && taken[base + place[out[i]!]!] !== 0) i++;
+		any_cursor[last] = i;
+		return i < out.length ? out[i]! : -1;
+	};
+	const choose_after = (last: number): number => {
+		const here = to[last]!;
+		if (open_out[here]! > 0) {
+			const hi = pick_hi(last, here);
+			if (hi >= 0) return hi;
+		}
+		return pick_any(last, here);
+	};
+
+	// A fixed-depth vertex BFS from `here` to a nearby step with open pairs after it.
+	const stitch_seen = new Uint32Array(state_count);
+	const stitch_parent = new Int32Array(state_count);
+	let round = 0;
+	const stitch = (here: number): number[] | null => {
+		round++;
+		const line = [here];
+		stitch_seen[here] = round;
+		stitch_parent[here] = -1;
+		let head = 0;
+		let depth = 0;
+		let budget = stitch_budget;
+		while (head < line.length && depth < stitch_depth) {
+			const end = line.length;
+			for (; head < end; head++) {
+				const u = line[head]!;
+				const last_depth = depth + 1 >= stitch_depth;
+				if (last_depth && open_out[u] === 0) continue;
+				for (const p of out_of[u]!) {
+					if (budget-- <= 0) return null;
+					if (open_out[u]! > 0 && left[p]! > 0) {
+						const steps = [p, choose_after(p)];
+						for (let v = u; v !== here;) {
+							const pe = stitch_parent[v]!;
+							steps.unshift(pe);
+							v = from[pe]!;
+						}
+						return steps;
+					}
+					if (last_depth) continue;
+					const w = to[p]!;
+					if (stitch_seen[w] === round) continue;
+					stitch_seen[w] = round;
+					stitch_parent[w] = p;
+					line.push(w);
+				}
 			}
-			for (const e of out_of[to]!) {
-				if (seen[e] === round) continue;
-				seen[e] = round;
-				back[e] = p;
-				line.push(e);
-			}
+			depth++;
 		}
 		return null;
 	};
-	const next = (last: number, here: number): number[] | null => {
-		let found = -1;
-		for (const e of out_of[here]!) {
-			if (!open(last, e)) continue;
-			if (left[e]! > 0) return [e];
-			if (found < 0) found = e;
+
+	// Edges reachable from the init states, in the breadth-first order a walk's start takes them.
+	const edge_order: number[] = [];
+	const edge_seen = new Uint8Array(count);
+	for (const s of g.init) {
+		for (const e of out_of[s]!) {
+			if (edge_seen[e] !== 0) continue;
+			edge_seen[e] = 1;
+			edge_order.push(e);
 		}
-		return found >= 0 ? [found] : jump(here);
-	};
-	const result: number[][] = [];
-	while (todo > 0) {
-		let start = -1;
-		let steps: number[] | null = null;
-		for (const s of g.init) {
-			steps = next(-1, s);
-			if (steps !== null) {
-				start = s;
-				break;
+	}
+	for (let i = 0; i < edge_order.length; i++) {
+		const p = edge_order[i]!;
+		for (const e of out_of[to[p]!]!) {
+			if (edge_seen[e] !== 0) continue;
+			edge_seen[e] = 1;
+			edge_order.push(e);
+		}
+	}
+
+	const extend = (walk: number[], last: number, here: number): [number, number] => {
+		for (;;) {
+			if (left[last]! > 0) {
+				const e = choose_after(last);
+				take(last, e);
+				last = e;
+				here = to[e]!;
+				walk.push(here);
+				continue;
 			}
-		}
-		if (steps === null) break;
-		const walk = [start];
-		let here = start;
-		let last = -1;
-		while (steps !== null) {
+			const steps = stitch(here);
+			if (steps === null) return [last, here];
 			for (const e of steps) {
 				take(last, e);
 				last = e;
-				here = g.edges[e]![1];
+				here = to[e]!;
 				walk.push(here);
 			}
-			steps = next(last, here);
 		}
-		for (const e of path_to(here, (s) => ends_at(g.states[s]!)) ?? []) {
+	};
+	const close = (walk: number[], last: number, here: number) => {
+		while (next_edge_to_end[here]! >= 0) {
+			const e = next_edge_to_end[here]!;
 			take(last, e);
 			last = e;
-			walk.push(g.edges[e]![1]);
+			here = to[e]!;
+			walk.push(here);
 		}
+	};
+
+	const result: number[][] = [];
+	let start_hi = 0;
+	let start_any = 0;
+	let order_at = 0;
+	while (todo > 0) {
+		let first_edge = -1;
+		while (start_hi < starts.length) {
+			const e = starts[start_hi]!;
+			if (start_open[e] !== 0 && left[e]! > 0) {
+				first_edge = e;
+				break;
+			}
+			start_hi++;
+		}
+		if (first_edge >= 0) start_hi++;
+		else {
+			while (start_any < starts.length) {
+				const e = starts[start_any]!;
+				if (start_open[e] !== 0) {
+					first_edge = e;
+					break;
+				}
+				start_any++;
+			}
+			if (first_edge >= 0) start_any++;
+		}
+		if (first_edge >= 0) {
+			const walk = [from[first_edge]!];
+			take(-1, first_edge);
+			let last = first_edge;
+			let here = to[first_edge]!;
+			walk.push(here);
+			[last, here] = extend(walk, last, here);
+			close(walk, last, here);
+			result.push(walk);
+			continue;
+		}
+		let p = -1;
+		while (order_at < edge_order.length) {
+			const q = edge_order[order_at]!;
+			if (left[q]! > 0) {
+				p = q;
+				break;
+			}
+			order_at++;
+		}
+		if (p < 0) break;
+		const path: number[] = [];
+		let v = from[p]!;
+		while (parent_edge_from_init[v]! >= 0) {
+			const pe = parent_edge_from_init[v]!;
+			path.push(pe);
+			v = from[pe]!;
+		}
+		path.reverse();
+		const walk = [v];
+		let last = -1;
+		for (const e of path) {
+			take(last, e);
+			last = e;
+			walk.push(to[e]!);
+		}
+		take(last, p);
+		last = p;
+		let here = to[p]!;
+		walk.push(here);
+		[last, here] = extend(walk, last, here);
+		close(walk, last, here);
 		result.push(walk);
+		if (left[p] === 0) order_at++;
 	}
 	return result;
 }

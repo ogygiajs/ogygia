@@ -130,3 +130,29 @@ test("the router's step back, landing after a Forward onto the page's entry and 
 	await back_on(r, seen, 'a', returns + 1);
 	expect(seen.asked).toBe(3);
 });
+
+test('a step back the browser refuses over and over is tried once more and then stops at its bound, and the next step works', async () => {
+	const { r, seen } = start();
+	click(path_of('b'));
+	await expect.poll(() => `${on_screen()} ${r.nav.$kind}`).toBe('b idle');
+	const refusing = scope();
+	let calls = 0;
+	patch(refusing, navigation, 'traverseTo', () => () => {
+		calls++;
+		const aborted = new Promise<NavigationHistoryEntry>((_ok, no) =>
+			setTimeout(() => no(new DOMException('Navigation aborted', 'AbortError')), 10)
+		);
+		return { committed: aborted, finished: aborted };
+	});
+	history.back();
+	await expect.poll(() => `${seen.asked} ${seen.place}`, { timeout: 1_000 }).toBe('1 off');
+	expect(calls).toBe(2);
+	expect(seen.bounds).toBe(1);
+	expect(seen.asked).toBe(1);
+	refusing.close();
+	history.forward();
+	await expect
+		.poll(() => `${in_bar()} ${on_screen()} ${r.nav.$kind} ${seen.place}`)
+		.toBe('b b idle on');
+	expect(seen.asked).toBe(1);
+});

@@ -65,13 +65,14 @@ export const tick = (): Promise<void> =>
 		channel.port2.postMessage(null);
 	});
 
-/** One line on the run's output: how long `took`'s walks took (the first and the last hundred
- *  apart, so a run that slows as it goes shows). */
-export async function say_took(took: number[]): Promise<void> {
+/** One line on the run's output: how long `took`'s walks took, and how long each of their `steps`
+ *  took (the first and the last hundred apart, so a run that slows as it goes shows). */
+export async function say_took(took: number[], steps: number[]): Promise<void> {
 	if (took.length === 0) return;
 	const mean = (xs: number[]) => (xs.reduce((a, b) => a + b, 0) / xs.length).toFixed(1);
 	const total = took.reduce((a, b) => a + b, 0);
+	const per_step = took.map((ms, i) => ms / Math.max(1, steps[i] ?? 1));
 	await commands.formal_rig_say(
-		`formal rig: ${took.length} walks in ${(total / 1000).toFixed(1)} s: ${mean(took)} ms a walk, the slowest ${Math.max(...took).toFixed(0)} ms; the first hundred ${mean(took.slice(0, 100))} ms, the last ${mean(took.slice(-100))} ms`
+		`formal rig: ${took.length} walks in ${(total / 1000).toFixed(1)} s: ${mean(took)} ms a walk, the slowest ${Math.max(...took).toFixed(0)} ms; the first hundred ${mean(took.slice(0, 100))} ms, the last ${mean(took.slice(-100))} ms; ${mean(per_step)} ms/step, the first hundred ${mean(per_step.slice(0, 100))} ms/step, the last ${mean(per_step.slice(-100))} ms/step`
 	);
 }

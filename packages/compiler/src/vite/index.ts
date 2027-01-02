@@ -936,6 +936,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						transformDigest: (d >>> 0).toString(16),
 						transformFiles: keys.length
 					});
+					// oxlint-disable-next-line ogygia/console-has-code -- OGYGIA_PROFILE output, a summary for a developer, not a failure
 					console.error(`\n[ogygia-prof] ${summary}`);
 				}
 			},

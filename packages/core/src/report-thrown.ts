@@ -9,5 +9,6 @@
 export function report_thrown(error: unknown): void {
 	const report = (globalThis as { reportError?: (e: unknown) => void }).reportError;
 	if (typeof report === 'function') report(error);
+	// oxlint-disable-next-line ogygia/console-has-code -- a thrown value passed through: no code exists to print
 	else console.error(error);
 }

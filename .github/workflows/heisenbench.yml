@@ -24,20 +24,37 @@ on:
   pull_request:
     # ready_for_review: a draft gets no run, so one starts when it leaves draft
     types: [opened, synchronize, reopened, ready_for_review, labeled]
-    # only when runtime or bench code changed, or a file the gate's own run loads (gate_closure in
-    # internal/heisenbench/src/scope.ts; test/workflow-paths.test.ts fails on one these miss)
+    # only when runtime or bench code changed, or a file the gate, a bench or a test run loads
+    # (internal/heisenbench/src/scope.ts; test/workflow-paths.test.ts fails on one these miss)
     paths:
       - 'packages/*/src/**'
       - 'packages/*/bench/**'
       - 'packages/*/test/**'
       - 'packages/*/package.json'
       - 'packages/*/tsdown.config.ts'
+      - 'packages/*/vitest.config.ts'
+      - 'packages/*/ambient.d.ts'
       - 'packages/core/macros.config.ts'
       - 'packages/core/tsconfig.json'
+      - 'packages/core/scripts/region-grid-files.ts'
+      - 'packages/core/virtual/constants.d.ts'
+      - 'packages/flags/README.md'
+      - 'packages/image/e2e/marks.ts'
+      - 'packages/image/e2e/app/remote-host.ts'
+      - 'packages/rewrite/playwright.config.ts'
+      - 'packages/rewrite/playwright.delta.config.ts'
       - 'internal/heisenbench/**'
       - 'internal/macros/**'
       - 'internal/compilerkit/**'
+      - 'internal/checks/flow-graphs.ts'
+      - 'internal/formal/src/**'
+      - 'internal/html-fuzz/**'
+      - 'internal/kit-sources/package.json'
       - 'internal/sim/src/**'
+      - 'internal/sim/package.json'
+      - 'apps/palaestra/src/lib/bench/data.ts'
+      - '.claude/skills/ogygia/SKILL.md'
+      - 'package.json'
       - 'pnpm-lock.yaml'
       - '.github/workflows/heisenbench.yml'
   # every push to main, whatever it changes: a scoped PR run is exact only while main passes
