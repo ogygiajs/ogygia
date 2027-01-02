@@ -74,6 +74,7 @@ export const test = base.extend<{ server_rules: void }>({
 			if (said.length === 0) return;
 			await info.attach('server rules', { body: said.join('\n'), contentType: 'text/plain' });
 			if (process.env.OGYGIA_E2E_SERVER_RULES === 'report')
+				// oxlint-disable-next-line ogygia/console-has-code -- OGYGIA_E2E_SERVER_RULES=report prints the collected test log
 				console.warn(`server rules said in "${info.title}":\n  ${said.join('\n  ')}`);
 			else expect.soft(said, 'ogygia server rules said during the test').toEqual([]);
 		},
@@ -94,6 +95,7 @@ export const test = base.extend<{ server_rules: void }>({
 		const log = await moves(page);
 		if (!log) return;
 		await info.attach('machine moves', { body: log, contentType: 'text/plain' });
+		// oxlint-disable-next-line ogygia/console-has-code -- the e2e fixture prints a failed test's machine trace
 		console.error(`machine moves in "${info.title}":\n${log}`);
 	}
 });

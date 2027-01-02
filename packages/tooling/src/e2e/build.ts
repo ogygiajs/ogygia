@@ -85,6 +85,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
 	try {
 		build_app(process.cwd());
 	} catch (e) {
+		// oxlint-disable-next-line ogygia/console-has-code -- the e2e CLI prints the caught build failure and exits
 		console.error(`\n✗ ${(e as Error).message}`);
 		process.exit(1);
 	}

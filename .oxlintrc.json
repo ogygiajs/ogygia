@@ -64,7 +64,9 @@
 		"ogygia/downloads-heard": "error",
 		"ogygia/one-signed-hop": "error",
 		"ogygia/dollar-members": "error",
-		"ogygia/prefer-class-for-state": "warn"
+		"ogygia/prefer-class-for-state": "warn",
+		"ogygia/console-has-code": "error",
+		"ogygia/no-hand-generation": "error"
 	},
 	"overrides": [
 		{

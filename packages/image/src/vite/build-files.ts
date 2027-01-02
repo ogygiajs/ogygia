@@ -801,6 +801,7 @@ export async function write_built(
 		remove_run(handoff);
 		const failures = settled.flatMap((s) => (s.status === 'rejected' ? [s.reason as Error] : []));
 		if (failures.length) {
+			// oxlint-disable-next-line ogygia/console-has-code -- build failures thrown to the caller: the first is thrown, the rest print their messages
 			for (const more of failures.slice(1)) console.error(more.message);
 			throw failures[0];
 		}
