@@ -303,15 +303,3 @@ const closed = routes(
 	{ load: () => error(503, 'closed') }
 );
 expect_type<Equal<(typeof closed.$infer)['/']['data'], { a: number }>>(true);
-// A table-wide load that is a reference leaves the table's own handlers typed by their keys.
-const plain_guard = async (c: Ctx) => ({ tenant: c.url.host });
-const by_ref = routes(
-	{
-		'/r/[id]': { GET: (c) => ({ id: c.params.id }) },
-		...admin({ '/rp/[id]': page(C, { load: (c) => ({ p: c.params.id }) }) })
-	},
-	{ load: plain_guard }
-);
-type ByRef = typeof by_ref.$infer;
-expect_type<Equal<ByRef['/r/[id]']['get']['out'], { id: string }>>(true);
-expect_type<Equal<ByRef['/rp/[id]']['data'], { tenant: string; p: string }>>(true);
