@@ -264,3 +264,207 @@ test('when context is named twice, the last property decides', () => {
 		[4]
 	);
 });
+
+const DESTRUCT_OBJECT = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+declare const obj: { ctx: Map<unknown, unknown> };
+let ctx = kit_render_context();
+({ ctx } = obj);
+render(C, { props: {}, context: ctx });
+`;
+
+const DESTRUCT_ARRAY = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+declare const arr: Map<unknown, unknown>[];
+let ctx = kit_render_context();
+[ctx] = arr;
+render(C, { props: {}, context: ctx });
+`;
+
+const FOR_OF_TARGET = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+declare const xs: Map<unknown, unknown>[];
+let ctx = kit_render_context();
+for (ctx of xs) {}
+render(C, { props: {}, context: ctx });
+`;
+
+test('a context variable reassigned by destructuring or for-of is not trusted', () => {
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/destruct-object.ts': DESTRUCT_OBJECT },
+			'packages/core/src/destruct-object.ts'
+		),
+		[7]
+	);
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/destruct-array.ts': DESTRUCT_ARRAY },
+			'packages/core/src/destruct-array.ts'
+		),
+		[7]
+	);
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/for-of-target.ts': FOR_OF_TARGET },
+			'packages/core/src/for-of-target.ts'
+		),
+		[7]
+	);
+});
+
+const SHADOW_OBJECT = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+declare const obj: { ctx: Map<unknown, unknown> };
+const ctx = kit_render_context();
+{
+	const { ctx } = obj;
+	render(C, { props: {}, context: ctx });
+}
+`;
+
+const SHADOW_ARRAY = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+declare const arr: Map<unknown, unknown>[];
+const ctx = kit_render_context();
+{
+	const [ctx] = arr;
+	render(C, { props: {}, context: ctx });
+}
+`;
+
+const SHADOW_CATCH = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+declare const obj: unknown;
+const ctx = kit_render_context();
+try {
+	throw obj;
+} catch (ctx) {
+	render(C, { props: {}, context: ctx });
+}
+`;
+
+test('a destructured, array or catch binding shadows the derived context of the same name', () => {
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/shadow-object.ts': SHADOW_OBJECT },
+			'packages/core/src/shadow-object.ts'
+		),
+		[8]
+	);
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/shadow-array.ts': SHADOW_ARRAY },
+			'packages/core/src/shadow-array.ts'
+		),
+		[8]
+	);
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/shadow-catch.ts': SHADOW_CATCH },
+			'packages/core/src/shadow-catch.ts'
+		),
+		[9]
+	);
+});
+
+const FAKE_SCAN_HELPER = `const notes = \`
+import { kit_render_context } from './kit-context.ts';
+\`;
+export function fake_context(): Map<unknown, unknown> {
+	const re = /'/; // an odd quote in a regex
+	// kit_render_context()
+	const note = 'kit_render_context()';
+	return new Map();
+}
+`;
+
+const CONSUMER_FAKE_SCAN = `import { render } from 'svelte/server';
+import { fake_context } from './fake-scan-helper.ts';
+declare const C: never;
+render(C, { props: {}, context: fake_context() });
+`;
+
+test('a helper whose kit import and call exist only in templates, regexes, comments or strings is refused', () => {
+	assert.deepEqual(
+		reported(
+			{
+				'packages/core/src/fake-scan-helper.ts': FAKE_SCAN_HELPER,
+				'packages/core/src/consumer-fake-scan.ts': CONSUMER_FAKE_SCAN
+			},
+			'packages/core/src/consumer-fake-scan.ts'
+		),
+		[4]
+	);
+});
+
+const DEAD_HELPER = `import { kit_render_context } from './kit-context.ts';
+export function dead_context(): Map<unknown, unknown> {
+	kit_render_context();
+	return new Map();
+}
+`;
+
+const CONSUMER_DEAD = `import { render } from 'svelte/server';
+import { dead_context } from './dead-helper.ts';
+declare const C: never;
+render(C, { props: {}, context: dead_context() });
+`;
+
+test('a helper that discards a kit context call and returns a new Map is refused', () => {
+	assert.deepEqual(
+		reported(
+			{
+				'packages/core/src/dead-helper.ts': DEAD_HELPER,
+				'packages/core/src/consumer-dead.ts': CONSUMER_DEAD
+			},
+			'packages/core/src/consumer-dead.ts'
+		),
+		[4]
+	);
+});
+
+const ALIASED_HELPER = `import { kit_render_context as k } from './kit-context.ts';
+export function good_context(): Map<unknown, unknown> {
+	return k();
+}
+`;
+
+const REEXPORT_HELPER = `export { kit_render_context as context } from './kit-context.ts';
+`;
+
+const LOCAL_EXPORT_HELPER = `import { kit_render_context } from './kit-context.ts';
+const local_context = (): Map<unknown, unknown> => kit_render_context();
+export { local_context as exported_context };
+`;
+
+const CONSUMER_GOOD_HELPERS = `import { render } from 'svelte/server';
+import { good_context } from './aliased-helper.ts';
+import { context } from './reexport-helper.ts';
+import { exported_context } from './local-export-helper.ts';
+declare const C: never;
+render(C, { props: {}, context: good_context() });
+render(C, { props: {}, context: context() });
+render(C, { props: {}, context: exported_context() });
+`;
+
+test('a helper with an aliased kit import, a re-export or a local export is accepted', () => {
+	assert.deepEqual(
+		reported(
+			{
+				'packages/core/src/aliased-helper.ts': ALIASED_HELPER,
+				'packages/core/src/reexport-helper.ts': REEXPORT_HELPER,
+				'packages/core/src/local-export-helper.ts': LOCAL_EXPORT_HELPER,
+				'packages/core/src/consumer-good-helpers.ts': CONSUMER_GOOD_HELPERS
+			},
+			'packages/core/src/consumer-good-helpers.ts'
+		),
+		[]
+	);
+});
