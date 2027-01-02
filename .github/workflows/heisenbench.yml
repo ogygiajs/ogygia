@@ -40,7 +40,7 @@ on:
       - 'packages/core/virtual/constants.d.ts'
       - 'packages/flags/README.md'
       - 'packages/image/e2e/marks.ts'
-      - 'packages/image/e2e/app/remote-host.ts'
+      - 'packages/image/e2e/remote-host.ts'
       - 'packages/rewrite/playwright.config.ts'
       - 'packages/rewrite/playwright.delta.config.ts'
       - 'internal/heisenbench/**'

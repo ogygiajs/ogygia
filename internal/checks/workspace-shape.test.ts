@@ -397,11 +397,13 @@ test('a tsconfig that reaches the generated file through another is the same bre
 	]);
 });
 
-test("an app's own tests, and a test's import beside the app, are not breaks", () => {
+test("an app's own tests, a node test, and a test's import beside the app are not breaks", () => {
 	const problems = generated_problems({
 		'apps/b/src/x.test.ts': "import { x } from './x.ts';",
 		'apps/b/src/x.ts': 'export const x = 1;',
 		'apps/b/tsconfig.json': APP_TSCONFIG,
+		'scripts/c.test.ts':
+			"import { test } from 'node:test'; import { x } from '../apps/b/src/x.ts';",
 		'packages/a/test/a.test.ts': "import { y } from '../e2e/marks.ts';",
 		'packages/a/e2e/marks.ts': 'export const y = 1;',
 		'packages/a/e2e/tsconfig.json': '{ "extends": "@ogygia/tooling/tsconfig.e2e.json" }'

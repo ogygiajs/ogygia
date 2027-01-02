@@ -87,8 +87,8 @@ most pages never use loads on use or folds out at build time.
   The version PR and the release are the owner's call.
 - Main requires `ci ok` and `lint`; `lint` has no bypass, admins included. Scripted edits are fine; read every change and the diff before you commit.
 - The workspace's shape (catalog versions, no `.mjs`, package code in `src/`, no runtime package
-  cycles) is `internal/checks/workspace-shape.ts`'s; the agent docs' paths, sections and names are
-  `doc-refs.ts` and `skill-names.ts`'s.
+  cycles, no test importing from a SvelteKit app) is `internal/checks/workspace-shape.ts`'s; the
+  agent docs' paths, sections and names are `doc-refs.ts` and `skill-names.ts`'s.
 
 ### Review rounds (owner's rule, 2026-12-06)
 

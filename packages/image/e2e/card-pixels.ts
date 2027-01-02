@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import sharp from 'sharp';
-import { MARK_RGB } from './app/remote-host.ts';
+import { MARK_RGB } from './remote-host.ts';
 
 type Rgb = readonly [number, number, number];
 

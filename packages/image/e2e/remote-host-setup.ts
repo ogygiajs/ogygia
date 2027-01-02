@@ -4,7 +4,7 @@
 // port is taken once the build that held it ends; a server that loads the config and holds it
 // (`vite preview`, the dev server) serves it instead.
 import type http from 'node:http';
-import { serve_remote_host } from './app/remote-host.ts';
+import { serve_remote_host } from './remote-host.ts';
 
 const RETRY_MS = 250;
 

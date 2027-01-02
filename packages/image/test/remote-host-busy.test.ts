@@ -2,7 +2,7 @@
 // fetches from the host it serves itself, so a build busy with its own work answers its own fetches
 // late. The fixture's `remote.timeout` is a hang guard against that, not a budget (#3271).
 import { expect, test } from 'vitest';
-import { REMOTE_ORIGIN, REMOTE_TIMEOUT, serve_remote_host } from '../e2e/app/remote-host.ts';
+import { REMOTE_ORIGIN, REMOTE_TIMEOUT, serve_remote_host } from '../e2e/remote-host.ts';
 import { fetch_image, web_get } from '../src/remote-fetch.ts';
 import { RemoteHosts } from '../src/remote-hosts.ts';
 

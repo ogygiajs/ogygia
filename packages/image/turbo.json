@@ -14,7 +14,7 @@
 		"test": {
 			"inputs": [
 				"$TURBO_DEFAULT$",
-				"!e2e/*.ts",
+				"!e2e/*.spec.ts",
 				"!playwright.config.ts",
 				"$TURBO_ROOT$/internal/formal/designs/**",
 				"$TURBO_ROOT$/internal/formal/promises/**",

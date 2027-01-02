@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@ogygia/tooling/e2e';
 import { server_log_since, server_log_size } from '@ogygia/tooling/e2e/server-log.ts';
-import { ASKED_PATH, MARK_PATH, REMOTE_ORIGIN } from './app/remote-host.ts';
+import { ASKED_PATH, MARK_PATH, REMOTE_ORIGIN } from './remote-host.ts';
 import { linked, VERCEL_IMAGES, WHOLE_LINKS } from './vercel-links.ts';
 
 const OUTPUT = fileURLToPath(new URL('./app/.vercel/output/', import.meta.url));
