@@ -48,3 +48,21 @@ describe('c.json() and c.text() keep the headers they are given (#1759)', () => 
 		expect(res.headers.get('cache-control')).toBe('no-store');
 	});
 });
+
+describe('c.setHeaders() in a handler (#2293)', () => {
+	it('joins every server-timing value set in one request, as Kit does', async () => {
+		const app = routes(
+			{
+				'/timed': {
+					GET: (c) => {
+						c.setHeaders?.({ 'Server-Timing': 'handler;dur=2' });
+						return c.json({ ok: true });
+					}
+				}
+			},
+			{ load: (c) => c.setHeaders?.({ 'server-timing': 'guard;dur=1' }) }
+		);
+		const res = (await app.fetch(req('/timed')))!;
+		expect(res.headers.get('server-timing')).toBe('guard;dur=1, handler;dur=2');
+	});
+});
