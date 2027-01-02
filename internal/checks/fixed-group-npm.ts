@@ -31,8 +31,10 @@ export function fixed_public_packages(root: string = ROOT): string[] {
 /** The HTTP status npm's registry answers for package `name`. */
 export async function npm_status(name: string): Promise<number> {
 	const res = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`, {
+		method: 'HEAD',
 		signal: AbortSignal.timeout(10_000)
 	});
+	await res.body?.cancel();
 	return res.status;
 }
 

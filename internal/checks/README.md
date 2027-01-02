@@ -16,7 +16,7 @@ request and every push to `main`.
 | script                 | checks                                                                                                                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `attack-surface.ts`    | `internal/notes/ATTACK-SURFACE.md` is the map the code makes now: run it after a change                                                                                                     |
-| `changeset-private.ts` | a changeset names a public package, never only private ones (`packages/config`, `packages/tooling`; `e2e.yml`'s `check` job)                                                                |
+| `changeset-private.ts` | a changeset names a public package, never only private ones (`packages/config`, `packages/tooling`; `e2e.yml`'s `lint` job)                                                                 |
 | `fixed-group-npm.ts`   | every public package in the changesets fixed group is on npm before `release.yml` publishes                                                                                                 |
 | `doc-imports.ts`       | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports                                                                                                   |
 | `doc-refs.ts`          | every path, link, `Test:` line, note and cited note section the agent docs name exists; every line a formal promise quotes is still in the machine docs; the skill says nothing twice       |

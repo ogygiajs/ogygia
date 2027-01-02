@@ -181,6 +181,11 @@ jobs:
       - name: Changesets are short
         run: node internal/checks/changeset-length.ts
 
+      # a changeset naming only private packages bumps nothing and blocks the release
+      # (internal/checks/changeset-private.ts)
+      - name: No changeset names only private packages
+        run: node internal/checks/changeset-private.ts
+
       - name: Lint rules' and checks' own tests
         run: pnpm run lint:test
 
@@ -224,11 +229,6 @@ jobs:
 
       - name: Install workspace deps
         run: pnpm install --frozen-lockfile
-
-      # a changeset naming only private packages bumps nothing and blocks the release
-      # (internal/checks/changeset-private.ts)
-      - name: No changeset names only private packages
-        run: node internal/checks/changeset-private.ts
 
       # every step of every machine the packages define is reached by the simulator's sweep, taken
       # by a named real test, or dead and filed (internal/sim/steps.json): a new step in no bucket fails

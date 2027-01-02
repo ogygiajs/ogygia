@@ -1,4 +1,4 @@
-// A CHANGESET NAMES A PUBLIC PACKAGE (e2e.yml's `check` job): the changesets config versions no
+// A CHANGESET NAMES A PUBLIC PACKAGE (e2e.yml's `lint` job): the changesets config versions no
 // private package (`privatePackages.version: false`), so a changeset that names only private
 // workspace packages (packages/config, packages/tooling) bumps nothing and blocks the release.
 // Fails naming each changeset whose every named package is private.

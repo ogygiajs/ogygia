@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parse } from 'yaml';
 import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import {
 	changeset_packages,
@@ -78,14 +79,13 @@ test('this repository has no changeset naming only private packages', () => {
 	assert.deepEqual(private_changeset_problems(), []);
 });
 
-test('the e2e check job runs the changeset-private check', () => {
-	const workflow = readFileSync(
-		new URL('../../.github/workflows/e2e.yml', import.meta.url),
-		'utf8'
-	);
-	const check = workflow.slice(
-		workflow.indexOf('\n  check:\n'),
-		workflow.indexOf('\n  # The e2e slices', workflow.indexOf('\n  check:\n'))
-	);
-	assert.ok(check.includes('run: node internal/checks/changeset-private.ts'));
+test('the e2e lint job runs the changeset-private check', () => {
+	const workflow = parse(
+		readFileSync(new URL('../../.github/workflows/e2e.yml', import.meta.url), 'utf8')
+	) as {
+		jobs: { lint?: { steps?: { run?: string }[] } };
+	};
+	const steps = workflow.jobs.lint?.steps ?? [];
+	const lines = steps.flatMap((s) => (s.run ?? '').split('\n').map((l) => l.trim()));
+	assert.ok(lines.includes('node internal/checks/changeset-private.ts'));
 });
