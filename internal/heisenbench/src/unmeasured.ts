@@ -651,9 +651,9 @@ function scope_of(base: string):
 	const graph = module_graph(tracked_files(REPO_ROOT), units);
 	const changes = changes_of(changed_files(REPO_ROOT, base), units, gate_closure(graph));
 	if (changes.everything) return { everything: changes.because };
-	const benches = bench_roots(graph).map((file) => ({
-		file,
-		reached: reach([file], graph)
+	const benches = bench_roots(graph).map((root) => ({
+		file: join(REPO_ROOT, root),
+		reached: reach([root], graph)
 	}));
 	const tests = test_roots(graph).map(({ pkg, roots }) => ({
 		pkg,
