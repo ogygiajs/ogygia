@@ -90,6 +90,11 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
      is held to a liveness property even when the design states none of its own. App code a
      design calls ends too: a handler waits at most `MaxWaits` times.
 
+   The run cannot tell whose step a step is. One the app chooses (a close, a cancel) listed in
+   `OwedBy` counts as the design's own progress, and can hide a stuck state. So a review reads
+   `Busy` and `OwedBy` against the docs: each step owed is one the docs say the code takes, or one
+   app code the code called must end with.
+
 6. Define each property as an operator of the design that reads the promise: a state property
    for `invariants`, an action property (`[][...]_vars`) for `properties`, and `P ~> Q` for
    `liveness` (what the docs promise will happen, under the fairness of step 5). A design with a
@@ -222,14 +227,17 @@ would get wrong, in plain words. `pnpm formal` runs the design once with no bug 
 hold, and no state is stuck), then once per bug with only that bug planted and only its property
 checked: the checker must find that property broken. A bug it does not catch fails the run. A
 design reads `Bug` only as `Bug("name")`, by a bug's name (never passed to another operator), and
-never reads `Bugs`; each is refused by name. A bug is planted in a step, never in a property:
+never reads `Bugs`; each is refused by name (a comment or a string that names one reads nothing).
+A bug is planted in a step, never in a property:
 a property that reads `Bug`, itself or through any definition it reads on down (into the promise
 it instances too), is refused by name, with the definition that reads it. Such a property would
 hold of nothing in the design's own run (`Bug("x") => ...`), so the design could break it unseen
 while the bug's own run still caught it. Each planted run starts from the design's own initial
 states: the run checks, by meaning, that every initial state with the bug planted is one of the
 design's with no bug (`StartsAsTheDesign`, the design instanced with `Bugs <- {}`, over `Init`
-alone), however `Init` reaches `Bug`, and fails a planted run with no state to start from. A run
+alone), however `Init` reaches `Bug`, and fails a planted run with no state to start from. An
+`ASSUME` or an `Init` that fails only with the bug planted fails the run as what it is, never as
+another start. A run
 with no bug that finds no state fails too, since it checks nothing.
 
 A planted bug changes what a step does (a value it sets, a branch it picks) or takes a step away;
