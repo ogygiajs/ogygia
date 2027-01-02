@@ -1361,7 +1361,7 @@ class OgygiaRegion extends HTMLElement {
 		return a.kind !== 'none' && a.address === this.#frame_address;
 	}
 
-	// @why the failed mark is shared by both machines: only the last failed one to leave failed clears it
+	// @why the failed mark is shared by both machines: only the last failed one to leave failed clears it (test: packages/core/test/browser/failed-wake-box.test.ts › a failed hole re-minted away keeps the failed mark while the wake is still failed, and the empty region stays display:contents (#2735))
 	#clear_failed(): void {
 		if (this.#hole_run?.$kind !== 'failed' && this.#wake.$kind !== 'failed')
 			this.removeAttribute(OG_FAILED);
