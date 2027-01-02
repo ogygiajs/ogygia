@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
-import { check_models, edited, model } from './run-support.ts';
+import { MODULES, check_models, edited, model } from './run-support.ts';
 
 /** What the run finds of Lock with its text changed by `edit`. */
 const lock_failures = (edit: (text: string) => string) =>
@@ -21,17 +21,18 @@ const before_init = (text: string) => (lock: string) =>
 const READS_BUG_OF_O =
 	'Lock: Lock.tla reads Bug other than as Bug("name") (Bug(o)): a design asks Bug("name") of one of its planted bugs, by name';
 
+/** What the run says of Lock.tla where its text cannot be read for sure. */
+const UNREAD = /^Lock: Lock\.tla, line \d+: /;
+
 describe('pnpm formal, over comments and strings', () => {
 	it('runs a design whose comments and strings name what only the run reads', () => {
 		const failures = lock_failures((lock) =>
 			before_init(dedent`
 				\\* Each Bug is planted in a step. Only the run reads Bugs and ENABLED, and states WF_vars(App).
-				(* The same in a block: Bug, Bugs, ENABLED, SF_vars(App).
-				   (* A block in a block: Bug(o). *) Still a comment: Bug(o).
-				Next == App
-				*)
-				Words == {"Bug", "Bugs", "ENABLED", "WF_vars", "(*"}
-			`)(lock).replace(/^App ==$/m, 'App == (* no Bug is read here *)')
+				\\* Bug(o) (* opens no block
+				\\* Next == App
+				Words == {"Bug", "Bugs", "ENABLED", "WF_vars", "(*", "*)", "===="} \\* Bug(o)
+			`)(lock).replace(/^App ==$/m, 'App == \\* no Bug is read here')
 		);
 		assert.deepEqual(failures, []);
 	});
@@ -69,40 +70,14 @@ describe('pnpm formal, over comments and strings', () => {
 		assert.match(failures[0] ?? '', /^Lock: Lock\.tla defines MaxAsks, a constant LEAST gives/);
 	});
 
-	it('refuses a size that only a comment in a block names', () => {
+	it('refuses a size that only a comment names', () => {
 		const failures = lock_failures((lock) =>
-			lock.replace('asks < MaxAsks', 'asks < 3 (* MaxAsks *)')
+			lock.replace('asks < MaxAsks', 'asks < 3 \\* MaxAsks')
 		);
 		assert.match(
 			failures[0] ?? '',
 			/^Lock: neither Init nor any step of Lock\.tla reads MaxAsks, through any definition/
 		);
-	});
-});
-
-describe('pnpm formal, over what the checker reads of a module', () => {
-	const ENABLED = /^Lock: Lock\.tla reads ENABLED:/;
-	const BUGS = /^Lock: Lock\.tla reads Bugs:/;
-	const DEFINES_NEXT = /^Lock: Lock\.tla defines Next itself:/;
-
-	for (const [what, text, refused] of [
-		['ENABLED', 'Asked == IF TRUE THEN(* a *)ENABLED App ELSE FALSE', ENABLED],
-		['ENABLED, past lines', 'Asked == IF TRUE THEN(* a\n*)ENABLED App ELSE FALSE', ENABLED],
-		['Bugs', 'Asked == {b \\in(* a *)Bugs : TRUE}', BUGS],
-		['a definition of Next', 'Asked == 1 (*\n*)Next == App', DEFINES_NEXT]
-	] as const)
-		it(`refuses ${what} written right after a block comment`, () => {
-			assert.match(lock_failures(before_init(text))[0] ?? '', refused);
-		});
-
-	it('refuses a property that reads Bug through a definition with a comment of two lines in its head', () => {
-		const failures = lock_failures((lock) =>
-			before_init('Gate(* of\n*) == ~Bug("lifo")')(lock).replace(
-				/^InOrderAsked == .*$/m,
-				'$& /\\ Gate'
-			)
-		);
-		assert.match(failures[0] ?? '', /^Lock: InOrderAsked reads Bug, through Gate:/);
 	});
 
 	it('reads every variable of a declaration with a comment on a line of its own', () => {
@@ -119,77 +94,55 @@ describe('pnpm formal, over what the checker reads of a module', () => {
 		assert.match(failures[0] ?? '', /^Lock: App /);
 		assert.match(failures[0] ?? '', /state/);
 	});
+});
 
-	const CLOSED_THEN_END = dedent`
-		\\* *)
-		====
-	`;
+describe('pnpm formal, over a module it could read otherwise than the checker', () => {
+	for (const [what, text] of [
+		['a definition after a block comment of two lines', 'Asked == 1 (* a\n*)Next == App'],
+		['a definition indented by a block comment', 'Asked == 1 (* a\n*)  Gate == Bug("lifo")'],
+		[
+			'code after the operator \\\\ and a star',
+			'Asked == {1} \\\\* (*\nGate == Bug("lifo")\n\\* *)'
+		],
+		['code after an escaped line break', 'Asked == "a\\\n(*"\nGate == Bug("lifo")\nEnds == "*)"'],
+		['a block comment in a block comment', '(* a (* Bug(o) *) b *)'],
+		['ENABLED right after a block comment', 'Asked == IF TRUE THEN(* a *)ENABLED App ELSE FALSE'],
+		['a head over two lines', 'Gate(* of\n*) == ~Bug("lifo")'],
+		['an indented definition', 'Asked == 1\n  Gate == Bug("lifo")'],
+		[
+			'a definition between fields named LET and IN',
+			'A == [LET |-> 1]\n  Gate == 1\n  B == [IN |-> 1]'
+		],
+		['a module in it', '---- MODULE Inner ----\nOne == 1\n====\nAsked(o) == Bug(o)'],
+		['a second end', '====\nAsked(o) == Bug(o)']
+	] as const)
+		it(`refuses a design with ${what}`, () => {
+			const failures = lock_failures(before_init(text));
+			assert.equal(failures.length, 1);
+			assert.match(failures[0]!, UNREAD);
+		});
 
-	/** `text`, after words that open a block comment the checker never reads, closed for a reader
-	 *  that does by a comment of the module's last line. */
-	const after_open_prose = (text: string) =>
-		dedent`
-			Words the checker skips. (* never closed
-			${text.replace(/^====$/m, CLOSED_THEN_END)}
-		`;
-
-	it('refuses Bug read in a design after words that open a block comment', () => {
-		const failures = lock_failures((lock) =>
-			after_open_prose(before_init('Asked(o) == Bug(o)')(lock))
-		);
-		assert.deepEqual(failures, [READS_BUG_OF_O]);
-	});
-
-	it('refuses Bugs read in a promise a design instances, after words that open a block comment', () => {
-		const modules = edited('LockPromise', (text) =>
-			after_open_prose(
-				text.replace(
-					/^====$/m,
-					dedent`
-						CONSTANT Bugs
-						Asked == Bugs # {}
-						====
-					`
-				)
-			)
-		);
-		assert.match(
-			check_models([model('Lock')], modules).failures[0] ?? '',
-			/^Lock: LockPromise\.tla reads Bugs:/
-		);
-	});
-
-	it('runs a design with words around its module that name what only the run reads', () => {
-		const failures = lock_failures(
-			(lock) => dedent`
-				Bug, Bugs, "ENABLED.
-				${lock}
-				Bug(o), Bugs, WF_x (*
-			`
-		);
-		assert.deepEqual(failures, []);
-	});
-
-	it('refuses Bug read after a module inside a design, and after its end written in a comment', () => {
-		const inner = dedent`
-			---- MODULE Inner ----
-			One == 1
-			====
-		`;
-		const end_in_a_block = dedent`
-			(*
-			====
-			*)
-		`;
-		for (const before of [inner, end_in_a_block, '\\* ====']) {
-			const failures = lock_failures(
-				before_init(dedent`
-					${before}
-					Asked(o) == Bug(o)
-				`)
-			);
-			assert.deepEqual(failures, [READS_BUG_OF_O]);
+	it('refuses a design with words around its module', () => {
+		for (const around of [
+			(lock: string) => `Words the checker skips. (* never closed\n${lock}`,
+			(lock: string) => `${lock}\nWords the checker skips.`
+		]) {
+			const failures = lock_failures(around);
+			assert.equal(failures.length, 1);
+			assert.match(failures[0]!, UNREAD);
 		}
+	});
+
+	it('refuses each module its run reads that it cannot read for sure, by name', () => {
+		const end_of = (text: string) => text.replace(/^====$/m, '(* a *)\n====');
+		const modules = {
+			...edited('LockPromise', end_of),
+			...{ Prelude: end_of(MODULES.Prelude!), Queue: end_of(MODULES.Queue!) }
+		};
+		const { failures } = check_models([model('Lock')], modules);
+		assert.equal(failures.length, 2);
+		assert.match(failures[0]!, /^Lock: Prelude\.tla, line \d+: .*block comment/);
+		assert.match(failures[1]!, /^Lock: LockPromise\.tla, line \d+: .*block comment/);
 	});
 });
 
