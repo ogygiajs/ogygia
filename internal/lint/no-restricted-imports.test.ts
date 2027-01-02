@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const OXLINT = path.join(ROOT, 'node_modules/.bin/oxlint');
@@ -46,7 +47,10 @@ test('the core server hooks cannot import node:async_hooks', () => {
 	assert.deepEqual(
 		reported(
 			'packages/core/src/hooks.ts',
-			"import { AsyncLocalStorage } from 'node:async_hooks';\nexport { AsyncLocalStorage };\n"
+			dedent`
+				import { AsyncLocalStorage } from 'node:async_hooks';
+				export { AsyncLocalStorage };
+			`
 		),
 		[1]
 	);
@@ -56,7 +60,10 @@ test('the read trace keeps its node:async_hooks import', () => {
 	assert.deepEqual(
 		reported(
 			'packages/core/src/server/read-trace.ts',
-			"import { AsyncLocalStorage } from 'node:async_hooks';\nexport { AsyncLocalStorage };\n"
+			dedent`
+				import { AsyncLocalStorage } from 'node:async_hooks';
+				export { AsyncLocalStorage };
+			`
 		),
 		[]
 	);
@@ -66,7 +73,10 @@ test('the hooks.ts override keeps the Kit-private-import ban', () => {
 	assert.deepEqual(
 		reported(
 			'packages/core/src/hooks.ts',
-			"import { getRequestEvent } from '@sveltejs/kit/internal/server';\nexport { getRequestEvent };\n"
+			dedent`
+				import { getRequestEvent } from '@sveltejs/kit/internal/server';
+				export { getRequestEvent };
+			`
 		),
 		[1]
 	);
