@@ -154,3 +154,30 @@ test('an empty deferred region fetched when visible that runs out of tries stops
 		off();
 	}
 });
+
+test('a region waiting on anything but a visible wake takes no failed mark when its wake or its hole fails: it never had the box', async () => {
+	const errors: string[] = [];
+	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+		errors.push(args.map(String).join(' '));
+	});
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	window.fetch = async () =>
+		new Response('', { status: 403, headers: { 'x-ogygia-deny': 'bad-mac' } });
+	document.body.innerHTML =
+		`<ogygia-region style="display:contents" wake="load" entry="${ISLAND}"></ogygia-region>` +
+		`<ogygia-region style="display:contents" render="defer" when="load" endpoint="${ep('failload0001')}"></ogygia-region>`;
+	const [island, hole] = document.querySelectorAll<HTMLElement>('ogygia-region');
+	const failed: string[] = [];
+	const off = observe((name, _from, to) => {
+		if (to?.kind === 'failed') failed.push(name);
+	});
+	try {
+		bootDev();
+		await expect.poll(() => [...failed].sort(), { timeout: 5_000 }).toEqual(['hole', 'wake']);
+		expect(errors.some((e) => e.includes('island_hydrate_failed'))).toBe(true);
+		expect(island!.hasAttribute('data-og-failed'), 'the island').toBe(false);
+		expect(hole!.hasAttribute('data-og-failed'), 'the hole').toBe(false);
+	} finally {
+		off();
+	}
+});
