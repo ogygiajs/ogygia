@@ -79,10 +79,22 @@ test('a top-level call statement is refused, including wrapped calls and constru
 			void setup();
 			await other();
 			new Thing();
-			setup(), setup();
+			setup(), 0;
 		`
 	);
 	assert.deepEqual(lines(findings), [4, 5, 6, 7, 8, 9, 10]);
+	for (const finding of findings) assert.match(finding.message, /top-level call/);
+});
+
+test('a top-level dynamic import or tagged template is refused', () => {
+	const findings = reported(
+		'packages/demo/src/entry.ts',
+		dedent`
+			import('./lazy.ts');
+			tag\`template\`;
+		`
+	);
+	assert.deepEqual(lines(findings), [1, 2]);
 	for (const finding of findings) assert.match(finding.message, /top-level call/);
 });
 
@@ -165,6 +177,21 @@ test('existing side-effect sites stay allowed by file and name, and a new call i
 		),
 		[2]
 	);
+	assert.deepEqual(
+		lines(
+			reported(
+				'packages/flags/src/browser.ts',
+				dedent`
+					guard(), other();
+					other(), guard();
+					guard(), guard();
+					guard(), import('./lazy.ts');
+					guard(), tag\`template\`;
+				`
+			)
+		),
+		[1, 2, 4, 5]
+	);
 	assert.deepEqual(reported('packages/demo/src/other.ts', 'guard();\n'), [
 		{
 			line: 1,
@@ -207,6 +234,10 @@ test('a reasoned directive on the line before allows a site', () => {
 				setup();
 				// oxlint-disable-next-line ogygia/no-import-side-effects -- the stylesheet is the point
 				import './side.ts';
+				// oxlint-disable-next-line ogygia/no-import-side-effects -- a lazily registered plugin
+				import('./lazy.ts');
+				// oxlint-disable-next-line ogygia/no-import-side-effects -- a template tag that registers itself
+				tag\`template\`;
 			`
 		),
 		[]

@@ -190,33 +190,29 @@ function unwrap(node: Node | null | undefined): Node | null | undefined {
 	return current;
 }
 
-/** The call a top-level expression statement makes, if it is one (through wrappers, `void`, `await`
- *  or a comma sequence); else null. */
-function call_statement(node: Node): Node | null {
-	if (node.type !== 'ExpressionStatement') return null;
-	return direct_call(node.expression);
+/** Every call a top-level expression statement makes (through wrappers, `void`, `await` or a comma
+ *  sequence); empty when it makes none. */
+function call_statement(node: Node): Node[] {
+	if (node.type !== 'ExpressionStatement') return [];
+	return direct_calls(node.expression);
 }
 
-function direct_call(expression: Node | null | undefined): Node | null {
+function direct_calls(expression: Node | null | undefined): Node[] {
 	const e = unwrap(expression);
-	if (!e) return null;
-	if (e.type === 'UnaryExpression' && e.operator === 'void') return direct_call(e.argument as Node);
-	if (e.type === 'AwaitExpression') return direct_call(e.argument as Node);
-	if (e.type === 'SequenceExpression') {
-		for (const item of e.expressions as Node[]) {
-			const call = direct_call(item);
-			if (call) return call;
-		}
-		return null;
-	}
+	if (!e) return [];
+	if (e.type === 'UnaryExpression' && e.operator === 'void')
+		return direct_calls(e.argument as Node);
+	if (e.type === 'AwaitExpression') return direct_calls(e.argument as Node);
+	if (e.type === 'SequenceExpression')
+		return (e.expressions as Node[]).flatMap((item) => direct_calls(item));
 	if (
 		e.type === 'CallExpression' ||
 		e.type === 'NewExpression' ||
 		e.type === 'ImportExpression' ||
 		e.type === 'TaggedTemplateExpression'
 	)
-		return e;
-	return null;
+		return [e];
+	return [];
 }
 
 /** A readable name for the callee of a call node: `setup`, `SnippetRender.install`,
@@ -328,10 +324,10 @@ export const no_import_side_effects = {
 				// (a component's instance script runs per instance; only module scope has import-time calls)
 				if (file.endsWith('.svelte') && !module_script(file, context)) return;
 				for (const statement of program.body as Node[]) {
-					const call = call_statement(statement);
-					if (!call) continue;
-					if (exempted(file, 'calls', call_label(call))) continue;
-					context.report({ node: statement, message: MESSAGE_CALL });
+					for (const call of call_statement(statement)) {
+						if (exempted(file, 'calls', call_label(call))) continue;
+						context.report({ node: call, message: MESSAGE_CALL });
+					}
 				}
 			}
 		};
