@@ -67,6 +67,8 @@ it('reads a definition wherever the checker reads it, and none the checker takes
 	let hidden = 0;
 	for (let i = 0; i < MODULES; i++) {
 		const before = pieces(3);
+		// (left to chance, few blocks opened before Probe close after it)
+		const in_a_block = random() < 0.3;
 		const text = [
 			...pieces(2).filter((p) => !p.startsWith('----')),
 			'---- MODULE R ----',
@@ -74,7 +76,9 @@ it('reads a definition wherever the checker reads it, and none the checker takes
 			'Init == x = 0',
 			"Spec == Init /\\ [][x' = x]_x",
 			...before,
+			...(in_a_block ? ['(* around'] : []),
 			'Probe == x = 0',
+			...(in_a_block ? ['*)'] : []),
 			...pieces(3),
 			'====',
 			...pieces(2)
