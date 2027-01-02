@@ -346,8 +346,13 @@ const HOST_SET_IMMEDIATE: (fn: () => void) => unknown =
 	(globalThis as { setImmediate?: (fn: () => void) => unknown }).setImmediate ??
 	((fn: () => void) => globalThis.setTimeout(fn, 0));
 
+/** Default turns a probe must stay unchanged for `quiesce_gc` to call the host collected. */
+export const QUIET_TURNS = 2;
+/** Default cap on host `gc()` turns one `quiesce_gc` call may take. */
+export const MAX_SWEEP_TURNS = 32;
+
 let host_gc: (() => void) | null = null;
-const collect_now = (): void => {
+export const collect_now = (): void => {
 	if (host_gc === null) {
 		const g = (globalThis as { gc?: () => void }).gc;
 		host_gc =
@@ -357,6 +362,40 @@ const collect_now = (): void => {
 	}
 	host_gc();
 };
+
+/**
+ * Runs `gc()` between host turns until `probe()` reports the same reading for `quiet_turns`
+ * consecutive turns (at least three turns). Throws if `max_turns` is reached while the probe is
+ * still changing: a partial sweep is never silently accepted.
+ */
+export async function quiesce_gc(
+	probe: () => string,
+	options: { quiet_turns?: number; max_turns?: number; gc?: () => void } = {}
+): Promise<number> {
+	const quiet_turns = options.quiet_turns ?? QUIET_TURNS;
+	const max_turns = options.max_turns ?? MAX_SWEEP_TURNS;
+	const run_gc = options.gc ?? collect_now;
+	let prev: string | null = null;
+	let cur: string | null = null;
+	let quiet = 0;
+	for (let turn = 0; turn < max_turns; turn++) {
+		await new Promise<void>((resolve) => {
+			HOST_SET_IMMEDIATE(() => resolve());
+		});
+		run_gc();
+		cur = probe();
+		if (prev !== null && cur === prev) {
+			quiet++;
+			if (quiet >= quiet_turns && turn + 1 >= 3) return turn + 1;
+		} else {
+			prev = cur;
+			quiet = 0;
+		}
+	}
+	throw new Error(
+		`quiesce_gc reached max_turns=${max_turns} with quiet_turns=${quiet_turns} (prev=${String(prev)}, cur=${String(cur)})`
+	);
+}
 
 interface RefState {
 	readonly realm: string;
@@ -371,7 +410,7 @@ interface RegistryEntry {
 	target: object | undefined;
 	readonly weak: WeakRef<object>;
 	readonly held: unknown;
-	readonly token: object | undefined;
+	readonly token: WeakRef<object> | undefined;
 	readonly realm: string;
 	readonly callback: (held: unknown) => void;
 	dead: boolean;
@@ -388,6 +427,12 @@ interface RegistryState {
 const REF_STATE = new WeakMap<object, RefState>();
 const REGISTRY_STATE = new WeakMap<object, RegistryState>();
 
+export interface CollectorOptions {
+	readonly quiet_turns?: number;
+	readonly max_turns?: number;
+	readonly gc?: () => void;
+}
+
 /**
  * A world's collection schedule: the weak references and finalization registries its realms made,
  * held the way the run's schedule says. Between turns the collector may `sweep`: it drops every
@@ -401,9 +446,15 @@ export class Collector {
 	readonly #registries = new Set<WeakRef<SimFinalizationRegistry<unknown>>>();
 	readonly #gone_registry: FinalizationRegistry<WeakRef<SimFinalizationRegistry<unknown>>>;
 	readonly #dropped = new Set<string>();
+	readonly #quiet_turns: number;
+	readonly #max_turns: number;
+	readonly #gc: () => void;
 	#seq = 0;
 
-	constructor() {
+	constructor(options: CollectorOptions = {}) {
+		this.#quiet_turns = options.quiet_turns ?? QUIET_TURNS;
+		this.#max_turns = options.max_turns ?? MAX_SWEEP_TURNS;
+		this.#gc = options.gc ?? collect_now;
 		this.#gone_ref = new HOST_FINALIZATION_REGISTRY((tracked) => this.#refs.delete(tracked));
 		this.#gone_registry = new HOST_FINALIZATION_REGISTRY((tracked) =>
 			this.#registries.delete(tracked)
@@ -458,12 +509,26 @@ export class Collector {
 	 */
 	async sweep(loop: Loop): Promise<void> {
 		const snapshot = this.#drop_holds();
-		// (three host gc turns leave a dropped WeakRef's target alive on real seeds: a host Request's
-		// internal weak references need more to clear; six turns replay the same on seeds 1-50)
-		for (let i = 0; i < 6; i++) {
-			await new Promise<void>((resolve) => HOST_SET_IMMEDIATE(resolve));
-			collect_now();
-		}
+		const probe = (): string => {
+			let ref_wrappers = 0;
+			let ref_targets = 0;
+			for (const { tracker, state } of snapshot.refs) {
+				if (tracker.deref() !== undefined) ref_wrappers++;
+				if (state.weak.deref() !== undefined) ref_targets++;
+			}
+			let reg_targets = 0;
+			const reg_wrappers = new Set<WeakRef<SimFinalizationRegistry<unknown>>>();
+			for (const { tracker, entry } of snapshot.entries) {
+				if (tracker.deref() !== undefined) reg_wrappers.add(tracker);
+				if (entry.weak.deref() !== undefined) reg_targets++;
+			}
+			return `${ref_wrappers}:${ref_targets}:${reg_wrappers.size}:${reg_targets}`;
+		};
+		await quiesce_gc(probe, {
+			quiet_turns: this.#quiet_turns,
+			max_turns: this.#max_turns,
+			gc: this.#gc
+		});
 		let live_refs = 0;
 		let dead_refs = 0;
 		for (const { tracker, state } of snapshot.refs) {
@@ -646,7 +711,7 @@ class SimFinalizationRegistry<T = unknown> {
 			target,
 			weak: new HOST_WEAK_REF<object>(target),
 			held,
-			token: unregisterToken,
+			token: unregisterToken === undefined ? undefined : new HOST_WEAK_REF<object>(unregisterToken),
 			realm: state.realm,
 			callback: state.callback,
 			dead: false
@@ -662,7 +727,7 @@ class SimFinalizationRegistry<T = unknown> {
 		if (state === undefined) return false;
 		let removed = false;
 		for (const [seq, entry] of state.entries) {
-			if (entry.token !== unregisterToken) continue;
+			if (entry.token?.deref() !== unregisterToken) continue;
 			entry.target = undefined;
 			state.entries.delete(seq);
 			removed = true;
@@ -817,6 +882,6 @@ export function install(
 			else Object.defineProperty(o, key, d);
 		}
 		if (collector === null) StrongRef.release();
-		else collector.release();
+		else collector.drop_realm(p.realm);
 	};
 }
