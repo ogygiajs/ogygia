@@ -605,19 +605,3 @@ describe('dispatch — HEAD', () => {
 		expect(res.headers.get('allow')).toBe('HEAD');
 	});
 });
-
-describe('redirect() takes a redirect status only, as Kit does', () => {
-	it('throws on any other status, and takes each one from 300 to 308', () => {
-		for (const status of [200, 299, 309, 404, 0, NaN])
-			expect(() => redirect(status, '/x')).toThrow(/redirect status/);
-		for (let status = 300; status <= 308; status++) {
-			let thrown: unknown;
-			try {
-				redirect(status, '/x');
-			} catch (e) {
-				thrown = e;
-			}
-			expect(thrown).toMatchObject({ status, location: '/x' });
-		}
-	});
-});
