@@ -311,8 +311,6 @@ class LaidStyles {
 		const cache = (el as unknown as Cached)[PropertySymbol.cache];
 		for (const item of cache.matches.values()) item.result = null;
 		cache.matches = new Map();
-		if (cache.computedStyle) cache.computedStyle.result = null;
-		cache.computedStyle = null;
 	}
 }
 
