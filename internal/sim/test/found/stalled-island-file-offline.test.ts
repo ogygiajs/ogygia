@@ -6,8 +6,9 @@
 // off the wire: the region still waited on its import, and was judged asleep. Each seed below is one
 // of those runs: a load, then the tab offline and back. Pinned as that ordering once a fork mixed its
 // name into its parent's key (#2962); three of the six old seeds no longer went offline mid-wake on
-// main before that. With the offline break queued behind the stall again (src/network.ts `stop`),
-// each seed's wake never fails offline. (Skipped without the app built for the simulator.)
+// main before that (and seed 48 once the page it loads changed: 205 stands for it). With the offline
+// break queued behind the stall again (src/network.ts `stop`), each seed's wake never fails offline.
+// (Skipped without the app built for the simulator.)
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +29,7 @@ const PLAN: Plan = {
 };
 
 describe.skipIf(!built)('found: an island file stalled midway as its tab goes offline', () => {
-	it.each([19, 48, 69, 72])(
+	it.each([19, 69, 72, 205])(
 		'seed %i: the island wakes once the tab is back online',
 		async (seed) => {
 			const r = await run(seed, PLAN.actions.length, Infinity, undefined, PLAN);

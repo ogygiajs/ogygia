@@ -66,6 +66,7 @@ export function normalize(root: {
 	// (read once: happy-dom's `baseURI` looks for a `<base>` through the whole document, and a miss
 	// grows every element's cache list; per attribute it ran palaestra seed 216 out of memory)
 	const base = root.baseURI ?? 'https://app.test/';
+	const tail = new TailOwners(root.documentElement, base);
 	const walk = (node: Node, depth: number, out: string[]): void => {
 		if (node.nodeType === 8) return;
 		if (node.nodeType === 3) {
@@ -94,7 +95,7 @@ export function normalize(root: {
 		// (a region sheet by its built file, inlined or linked: a full load inlines it, and a router
 		// or hole answer, whose page's style policy already went out, links it: #3324)
 		if ((tag === 'style' || tag === 'link') && el.hasAttribute('data-ogygia-region-css')) {
-			out.push(`${'  '.repeat(depth)}${region_sheet(el, written_page(el) ?? base)}`);
+			out.push(`${'  '.repeat(depth)}${region_sheet(el, written_page(el) ?? base, tail)}`);
 			return;
 		}
 		if (tag === 'link' && /\b(modulepreload|preload|prefetch)\b/.test(el.getAttribute('rel') ?? ''))
@@ -113,10 +114,12 @@ export function normalize(root: {
 		if (el.matches('meta[name="ogygia-first-load"]')) return;
 		// (and its stand-ins sheet, which a page the pass failed on goes out without: gen 24, seed 5)
 		if (el.matches('style[data-og-stand-ins]')) return;
+		const owners = el.hasAttribute('data-og-head') ? tail.attr_of(el, base) : [];
 		const attrs = [...el.attributes]
 			.filter(
 				(a) =>
 					a.name !== 'nonce' &&
+					!(a.name === 'data-og-owner' && owners.length > 0) &&
 					!(
 						tag === 'ogygia-region' &&
 						(a.name === 'data-key' ||
@@ -137,6 +140,7 @@ export function normalize(root: {
 					? `${a.name}="${new URL(a.value, from).pathname}"`
 					: `${a.name}="${a.value}"`;
 			})
+			.concat(owners)
 			.sort()
 			.join(' ');
 		out.push(`${'  '.repeat(depth)}<${tag}${attrs ? ` ${attrs}` : ''}>`);
@@ -172,14 +176,64 @@ export function normalize(root: {
 	return out.join('\n');
 }
 
+const path_of = (file: string | null, from: string): string | null =>
+	file !== null && URL.canParse(file, from) ? new URL(file, from).pathname : file;
+
+/** The built file a region sheet is of, inlined or linked, by its path. */
+const sheet_file = (el: Element, from: string): string | null =>
+	path_of(
+		el.localName === 'link' ? el.getAttribute('href') : el.getAttribute('data-ogygia-region-css'),
+		from
+	);
+
+/** The owners a page's tail names for its head tags (core src/head-owners.ts): the router puts them
+ *  on the tag as it visits, a full load only once it navigates, so each tag reads with both. */
+class TailOwners {
+	readonly #sheets = new Map<string, Set<string>>();
+	readonly #heads = new Map<string, Set<string>>();
+
+	constructor(root: Element | null, base: string) {
+		for (const script of root?.querySelectorAll('script[data-og-owners]') ?? []) {
+			const by_head = script.getAttribute('data-og-owners') === 'data-og-head';
+			let record: unknown;
+			try {
+				record = JSON.parse(script.textContent ?? '');
+			} catch {
+				// ok: a record a changed byte broke names no owner, as the router reads it
+				continue;
+			}
+			if (record === null || typeof record !== 'object') continue;
+			const map = by_head ? this.#heads : this.#sheets;
+			for (const [name, owners] of Object.entries(record)) {
+				if (!Array.isArray(owners)) continue;
+				const key = by_head ? name : (path_of(name, base) ?? name);
+				const all = map.get(key) ?? new Set<string>();
+				for (const owner of owners) if (typeof owner === 'string') all.add(owner);
+				map.set(key, all);
+			}
+		}
+	}
+
+	/** `el`'s `data-og-owner`, whole and in one order, as its normalized attribute (none: empty). */
+	attr_of(el: Element, from: string): string[] {
+		const more = el.hasAttribute('data-ogygia-region-css')
+			? this.#sheets.get(sheet_file(el, from) ?? '')
+			: this.#heads.get(el.getAttribute('data-og-head') ?? '');
+		const own = (el.getAttribute('data-og-owner') ?? '').split(' ').filter(Boolean);
+		const all = new Set([...own, ...(more ?? [])]);
+		return all.size === 0 ? [] : [`data-og-owner="${[...all].sort().join(' ')}"`];
+	}
+}
+
 /** A region sheet as one normalized line: its built file's path and its other attributes. */
-function region_sheet(el: Element, from: string): string {
-	const file =
-		el.localName === 'link' ? el.getAttribute('href') : el.getAttribute('data-ogygia-region-css');
-	const path = file !== null && URL.canParse(file, from) ? new URL(file, from).pathname : file;
+function region_sheet(el: Element, from: string, tail: TailOwners): string {
+	const path = sheet_file(el, from);
 	const attrs = [...el.attributes]
-		.filter((a) => !['nonce', 'href', 'rel', 'data-ogygia-region-css'].includes(a.name))
+		.filter(
+			(a) => !['nonce', 'href', 'rel', 'data-ogygia-region-css', 'data-og-owner'].includes(a.name)
+		)
 		.map((a) => `${a.name}="${a.value}"`)
+		.concat(tail.attr_of(el, from))
 		.sort();
 	return `<region-sheet ${[`file="${path}"`, ...attrs].join(' ')}>`;
 }

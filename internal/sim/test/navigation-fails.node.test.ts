@@ -40,7 +40,7 @@ describe.skipIf(!built)('a hard navigation whose document is cut on the way', ()
 				await world.rest();
 				expect(world.uncaught).toEqual([]);
 				expect(tab.errors.filter((l) => l.startsWith('navigation: '))).toEqual([
-					'navigation: Failed to read response body. Error: network error: the stream was cut.'
+					'navigation: TypeError: network error: the stream was cut'
 				]);
 			} finally {
 				await world.end();

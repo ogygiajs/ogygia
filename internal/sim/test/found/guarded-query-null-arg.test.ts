@@ -23,11 +23,12 @@ const ready = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
 );
 
 const SEED = 2;
+const SEARCH_B = 'button og-region "Search B"';
 const PLAN: Plan = {
 	actions: [
-		{ kind: 'click', tab: 0, nth: 935 },
+		{ kind: 'click', tab: 0, nth: 935, names: ['link /plain'] },
 		{ kind: 'open', path: '/boundary' },
-		{ kind: 'twice', tab: 1, nth: 617, after: 300 }
+		{ kind: 'twice', tab: 1, nth: 617, after: 300, names: [SEARCH_B, SEARCH_B] }
 	]
 };
 
@@ -37,7 +38,25 @@ describe.skipIf(!ready)(
 		it('two quick searches send no query with a null argument, so nothing is refused', async () => {
 			process.env.SIM_APP = APP;
 			const { run } = await import('../../src/cli.ts');
-			const res = await run(SEED, PLAN.actions.length, Infinity, undefined, PLAN);
+			const searches: Array<{ at: number; ended: number }> = [];
+			const res = await run(
+				SEED,
+				PLAN.actions.length,
+				Infinity,
+				async (world) => {
+					for (const e of world.network.exchanges)
+						if (new URL(e.url).pathname.endsWith('/boxSearch'))
+							searches.push({ at: e.at, ended: e.ended_at ?? Infinity });
+				},
+				PLAN
+			);
+			expect(res.missed, 'the case it is for: both presses found "Search B"').toEqual([]);
+			const [first, second] = searches;
+			expect(second, 'the case it is for: each press sent its search').toBeDefined();
+			expect(
+				second!.at,
+				'the case it is for: the second search went out while the first was on its way'
+			).toBeLessThan(first!.ended);
 			expect(res.broken.filter((b) => /Bad Request|#1046/.test(b.detail))).toEqual([]);
 		}, 300_000);
 	}
