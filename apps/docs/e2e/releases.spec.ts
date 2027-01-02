@@ -115,7 +115,34 @@ for (const js of [true, false])
 			const v = card(page, version);
 			await expect(v).toHaveAttribute('open');
 			await expect(v.locator('summary')).toBeInViewport();
+			await expect
+				.poll(async () => {
+					const summary = await v.locator('summary').boundingBox();
+					const header = await page.locator('header.site-nav').boundingBox();
+					return summary ? summary.y - (header ? header.y + header.height : 0) : -1;
+				})
+				.toBeGreaterThanOrEqual(0);
 		};
+
+		test('a deep link on a phone keeps the summary below the top edge', async ({ page }) => {
+			await page.setViewportSize({ width: 390, height: 844 });
+			await page.goto(`${base}/releases#v0.13.0`);
+			await shown_open(page, '0.13.0');
+		});
+
+		test('a deep link to a wrapped summary leaves it below the fixed header (#2673)', async ({
+			page
+		}) => {
+			if (js) await awake(page);
+			else await page.goto(`${base}/releases`);
+			await page.evaluate(() => {
+				const style = document.createElement('style');
+				style.textContent = 'summary { max-width: 90px; }';
+				document.head.append(style);
+			});
+			await page.locator('aside.rail a[href="#v0.13.0"]').click();
+			await shown_open(page, '0.13.0');
+		});
 
 		test('a link to a folded version opens its card, with its summary on screen (#2664)', async ({
 			page,
