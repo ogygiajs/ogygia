@@ -18,7 +18,7 @@ export class MovesMade {
 	}
 
 	/** How many of `keys` the newest move of `hist` folded, by raising the floor from `from` to
-	 *  `to`: those last moved, before it, after `from` and no later than `to`. */
+	 *  `to`: those it does not move itself, last moved after `from` and no later than `to`. */
 	static folded(
 		this: void,
 		hist: readonly Move[],
@@ -26,11 +26,12 @@ export class MovesMade {
 		from: number,
 		to: number
 	): number {
-		const before = hist.slice(0, -1);
-		const last_whole = before.findLastIndex(MovesMade.is_whole);
+		const newest = hist.at(-1)?.keys ?? [];
+		const last_whole = hist.findLastIndex(MovesMade.is_whole);
 		let n = 0;
 		for (const k of keys) {
-			const last = MovesMade.last_move(before, last_whole, k);
+			if (newest.includes(k)) continue;
+			const last = MovesMade.last_move(hist, last_whole, k);
 			if (last > from && last <= to) n++;
 		}
 		return n;
