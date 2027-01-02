@@ -126,7 +126,7 @@ export const team = import.meta.og.image('./images/team.jpg', {
 
 Cropping is intentionally not an op because it is a layout decision (`aspect` and `position`). Applied ops are encoded into each variant filename so a transformed source has its own distinct files. Cloudflare supports a subset of ops, while Vercel supports none ([What each encoder can make](/docs/image/deploy#encoder-support)).
 
-Op keys are validated at build time, while op values pass straight to `sharp`. An invalid value (`blur: 0.1`, `gamma: 5`, or an unparseable `tint`) fails the build with [`image_decode_failed`](/e/image_decode_failed). When `placeholder: false` is set, the build may not decode the image during compilation, deferring the error until prerendering or warming ([`image_unsettled`](/e/image_unsettled)) or returning `500` on a live request. Cloudflare links clamp `blur` to Cloudflare's range and reject `gamma` and `tint` with [`image_encoder_cannot`](/e/image_encoder_cannot). Stay within `sharp`'s valid ranges (`blur` from 0.3 to 1000, `gamma` from 1 to 3), and stick to quarter turns for `rotate` because non-90-degree angles leave the descriptor with unrotated dimensions ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+Op keys and values are validated at build time: a value `sharp` cannot use (`blur: 0.1`, `gamma: 5`, or an unparseable `tint`) fails the build with [`image_option_invalid`](/e/image_option_invalid), naming the operation. Cloudflare links clamp `blur` to Cloudflare's range and reject `gamma` and `tint` with [`image_encoder_cannot`](/e/image_encoder_cannot). Stay within `sharp`'s valid ranges (`blur` from 0.3 to 1000, `gamma` from 1 to 3). A `rotate` that is not a quarter turn grows the image to hold its corners, and the descriptor has the grown dimensions.
 
 ```ts title=src/lib/images.ts
 export const scan = import.meta.og.image('./images/scan.jpg', {
@@ -146,7 +146,7 @@ When quality is configured in multiple places, precedence runs from most specifi
 
 Special asset types follow their own rules:
 
-- *Animated GIFs, animated WebPs, and other multi-frame sources* (including multi-page TIFFs, [#2290](https://github.com/ogygiajs/ogygia/issues/2290)) always output animated WebP regardless of `formats`, paired with a first-frame still for reduced-motion preferences ([Less motion](/docs/image/twins#reduced-motion)). Every frame is preserved; a 1200 × 800, 300-frame screen recording encodes in roughly half a second.
+- *Animated GIFs and animated WebPs* always output animated WebP regardless of `formats`, paired with a first-frame still for reduced-motion preferences ([Less motion](/docs/image/twins#reduced-motion)). Every frame is preserved; a 1200 × 800, 300-frame screen recording encodes in roughly half a second.
 - *SVGs* are served as-is with no `srcset` and no placeholder, since they scale natively.
 - *Transparent images* omit the blur placeholder so it does not show through alpha regions.
 
@@ -202,7 +202,7 @@ An `ImageDescriptor` is plain serializable data: it passes cleanly through islan
 | `height` | Natural height in pixels after EXIF orientation and `ops`. |
 | `format` | Source format: `'avif'`, `'webp'`, `'png'`, `'jpeg'`, `'gif'`, `'svg'`, or `'tiff'`. |
 | `ph` | 16-pixel-wide WebP `data:` URL blur placeholder. Omitted for transparent images, SVGs, `remoteImage()`, cards, or `placeholder: false`. |
-| `animated` | `true` when the build detected multiple frames (animated GIF or WebP, or multi-page TIFF). Omitted otherwise, including for `remoteImage()`. |
+| `animated` | `true` when the build detected multiple frames (animated GIF or WebP), or for a `remoteImage()` whose URL ends in `.gif`. Omitted otherwise, including for other `remoteImage()`. |
 | `quality` | Source-level `quality`, if set in the macro. |
 | `ops` | Source-level pixel operations, if configured. |
 | `warm` | Preset names warmed for this source at build time. |

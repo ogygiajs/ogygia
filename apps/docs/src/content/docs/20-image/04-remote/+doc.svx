@@ -137,7 +137,7 @@ Provide the image's real natural `width` and `height` from your CMS, because the
 
 The URL must use `https://` (or `http://` for a host explicitly listed with `http://`) and must not contain embedded credentials. Invalid arguments throw [`image_remote_invalid`](/e/image_remote_invalid). The source format is inferred from the URL extension (defaulting to JPEG if omitted). The descriptor has no blur placeholder, and its ID is `r` followed by a hash of the URL and `version`. Host allowlist validation happens when the image is fetched, not when `remoteImage()` is called.
 
-Because `remoteImage()` never inspects the source bytes, it cannot tell whether a GIF or WebP is animated. An animated CMS image will not receive a reduced-motion still twin and will be laid out in your standard photo formats rather than animated WebP. Use static images for `remoteImage()`, or reference known animated URLs at build time with `import.meta.og.image(url)`.
+Because `remoteImage()` never inspects the source bytes, it goes by the URL. A `.gif` URL is treated as animated: its files are WebP, which keeps every frame, and it gets a reduced-motion still twin. Any other URL is laid out in your standard photo formats, so an animated WebP shows its first frame wherever the browser picks AVIF. To keep its motion, pass `formats={['webp']}`, or reference a known animated URL at build time with `import.meta.og.image(url)`.
 
 ```ts title=src/routes/blog/[slug]/+page.server.ts
 import { error } from '@sveltejs/kit';
