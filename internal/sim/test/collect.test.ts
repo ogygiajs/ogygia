@@ -1,22 +1,21 @@
 // A seeded collection schedule: an opt-in fault class that lets the host collect between turns,
 // so a weak reference can empty and a finalization callback can run on a loop step the seed chose.
 import { existsSync } from 'node:fs';
-import { setFlagsFromString } from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { Loop } from '../src/loop.ts';
-import { Collector, install, platform } from '../src/platform.ts';
+import { Collector, collect_now, install, platform, quiesce_gc } from '../src/platform.ts';
 import { rng } from '../src/rng.ts';
 
-setFlagsFromString('--expose-gc');
-const gc = runInNewContext('gc') as () => void;
-const host_collect = async (): Promise<void> => {
-	for (let i = 0; i < 3; i++) {
-		await new Promise<void>((r) => setImmediate(r));
-		gc();
-	}
-};
+const HostWeakRef = globalThis.WeakRef;
+const HostFinalizationRegistry = globalThis.FinalizationRegistry;
+
+const host_collect = (refs: readonly WeakRef<object>[]): Promise<number> =>
+	quiesce_gc(() => {
+		let live = 0;
+		for (const ref of refs) if (ref.deref() !== undefined) live++;
+		return String(live);
+	});
 
 const realm_with = (
 	name: string,
@@ -155,7 +154,7 @@ describe('a seeded collection schedule', () => {
 				const _held = new SimWeakRef(target);
 				return new WeakRef(target);
 			})();
-			await host_collect();
+			await host_collect([dropped]);
 			expect(dropped.deref()).toBeUndefined();
 		} finally {
 			restore();
@@ -273,13 +272,13 @@ describe('a seeded collection schedule', () => {
 				registry.register(target, 'held');
 				return { ref: new SimWeakRef(target), host: new WeakRef(target) };
 			})();
-			await host_collect();
+			await host_collect([made.host]);
 			expect(made.ref.deref()).toBeDefined();
 			expect(made.host.deref()).toBeDefined();
 			expect(calls).toEqual([]);
 			restore();
 			restored = true;
-			await host_collect();
+			await host_collect([made.host]);
 			expect(made.ref.deref()).toBeUndefined();
 			expect(made.host.deref()).toBeUndefined();
 		} finally {
@@ -309,7 +308,7 @@ describe('a seeded collection schedule', () => {
 		})();
 		collector.release();
 		restore();
-		await host_collect();
+		await host_collect([made.host_ref, made.host_entry]);
 		expect(made.ref.deref()).toBeUndefined();
 		expect(made.host_ref.deref()).toBeUndefined();
 		expect(made.host_entry.deref()).toBeUndefined();
@@ -370,6 +369,118 @@ describe('a seeded collection schedule', () => {
 		};
 		expect(await assumed(false)).toEqual({ threw: false, name: 'target' });
 		expect(await assumed(true)).toEqual({ threw: true, name: undefined });
+	});
+});
+
+describe('quiescing host collection', () => {
+	it('continues past three and six turns for a real multi-hop Request and FinalizationRegistry cascade until all targets are collected', async () => {
+		const loop = new Loop(rng(13));
+		let gc_calls = 0;
+		const collector = new Collector({
+			gc: () => {
+				gc_calls++;
+				collect_now();
+			}
+		});
+		const p = platform({ name: 'server', loop, rng: rng(13), node: true });
+		const restore = install(globalThis, p, collector);
+		try {
+			const SimWeakRef = globalThis.WeakRef as WeakRefConstructor;
+			const watched: WeakRef<object>[] = [];
+			const make_requests = (): void => {
+				let signal = new AbortController().signal;
+				for (let i = 0; i < 8; i++) {
+					const request = new Request(`https://example.test/${i}`, { signal });
+					watched.push(new HostWeakRef(request));
+					signal = request.signal;
+				}
+			};
+			const finalizer = new HostFinalizationRegistry<object>(() => {});
+			const make_registry_chain = (): void => {
+				const targets = Array.from({ length: 8 }, () => ({}));
+				for (let i = 0; i < targets.length - 1; i++) finalizer.register(targets[i], targets[i + 1]);
+				for (const target of targets) {
+					new SimWeakRef(target);
+					watched.push(new HostWeakRef(target));
+				}
+			};
+			make_requests();
+			make_registry_chain();
+			await collector.sweep(loop);
+			expect(gc_calls).toBeGreaterThan(6);
+			for (const ref of watched) expect(ref.deref()).toBeUndefined();
+		} finally {
+			restore();
+		}
+	});
+
+	it('a controlled live set that keeps dropping past six turns continues until quiet_turns unchanged turns and then stops immediately', async () => {
+		const loop = new Loop(rng(14));
+		const targets: Array<object | undefined> = Array.from({ length: 8 }, () => ({}));
+		let gc_calls = 0;
+		const collector = new Collector({
+			quiet_turns: 2,
+			max_turns: 32,
+			gc: () => {
+				gc_calls++;
+				if (gc_calls <= targets.length) targets[gc_calls - 1] = undefined;
+				collect_now();
+			}
+		});
+		const { WeakRef: SimWeakRef, restore } = realm_with('tab-1#1', loop, collector);
+		try {
+			const refs = targets.map((target) => new SimWeakRef(target as object));
+			await collector.sweep(loop);
+			expect(gc_calls).toBe(targets.length + 2);
+			for (const ref of refs) expect(ref.deref()).toBeUndefined();
+			await new Promise<void>((resolve) => setImmediate(resolve));
+			expect(gc_calls).toBe(targets.length + 2);
+		} finally {
+			restore();
+		}
+	});
+
+	it('throws an explicit bound error when max_turns is reached while the live set is still changing', async () => {
+		let turns = 0;
+		let gc_calls = 0;
+		await expect(
+			quiesce_gc(
+				() => {
+					turns++;
+					return String(turns);
+				},
+				{
+					quiet_turns: 2,
+					max_turns: 4,
+					gc: () => {
+						gc_calls++;
+					}
+				}
+			)
+		).rejects.toThrow(/max_turns=4.*quiet_turns=2.*prev=4.*cur=4/);
+		expect(turns).toBe(4);
+		expect(gc_calls).toBe(4);
+
+		const loop = new Loop(rng(15));
+		const targets: Array<object | undefined> = Array.from({ length: 8 }, () => ({}));
+		let gc_calls_2 = 0;
+		const collector = new Collector({
+			quiet_turns: 2,
+			max_turns: 3,
+			gc: () => {
+				gc_calls_2++;
+				if (gc_calls_2 <= targets.length) targets[gc_calls_2 - 1] = undefined;
+				collect_now();
+			}
+		});
+		const { WeakRef: SimWeakRef, restore } = realm_with('tab-1#1', loop, collector);
+		try {
+			for (const target of targets) new SimWeakRef(target as object);
+			await expect(collector.sweep(loop)).rejects.toThrow(/max_turns=3.*quiet_turns=2/);
+			expect(gc_calls_2).toBe(3);
+		} finally {
+			restore();
+		}
 	});
 });
 
