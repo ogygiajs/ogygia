@@ -29,7 +29,7 @@ export const router = routes({
 
 ## Redirects
 
-`redirect(status, location)` responds with the given status code, a `location` header, and `cache-control: no-store`. `location` accepts either a string or a `URL`. Use `303` after a form post, `307` or `308` to preserve the HTTP method, and `302` or `301` for standard redirects. Unlike SvelteKit, the router sends whatever status code you pass without validating that `redirect()` uses a 3xx code or that `error()` uses a 4xx/5xx code ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+`redirect(status, location)` responds with the given status code, a `location` header, and `cache-control: no-store`. `location` accepts either a string or a `URL`. Use `303` after a form post, `307` or `308` to preserve the HTTP method, and `302` or `301` for standard redirects. As in SvelteKit, `redirect()` throws an error for a status outside `300` to `308`. Unlike SvelteKit, `error()` sends whatever status you pass without checking that it is a 4xx or 5xx code.
 
 For same-origin redirects, the [SPA router](/docs/app/spa-router#redirects) follows them without triggering a full page reload.
 
