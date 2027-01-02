@@ -509,4 +509,28 @@ describe('pnpm formal', () => {
 			out.failures.join('\n')
 		);
 	});
+
+	it("fails sizes that are the app's failures, a region's place or its wake, by the size", () => {
+		const wake = small_wake();
+		for (const [size, holds] of [
+			['broke', "the app's failures"],
+			['dom', "each region's place"],
+			['wake', "each region's wake"]
+		] as const)
+			assert.deepEqual(
+				check_models(
+					[
+						{
+							...wake,
+							app_calls: {
+								...wake.app_calls!,
+								sizes: [...wake.app_calls!.sizes, size]
+							}
+						}
+					],
+					MODULES
+				).failures.map((f) => f.split(':').slice(0, 2).join(':')),
+				[`RegionWake: app_calls counts ${size} among its sizes, which is ${holds}`]
+			);
+	});
 });

@@ -79,8 +79,8 @@
 	<div class="menu-backdrop" onclick={() => (open = false)} aria-hidden="true"></div>
 	<div class="mobile-menu" role="dialog" aria-label="Menu">
 		<nav class="menu-links" aria-label="Primary">
-			<a href="/docs" class:active={on_docs}>Docs</a>
-			<a href="/blog" class:active={on_blog}>Blog</a>
+			<a href="/docs" class={{ active: on_docs }}>Docs</a>
+			<a href="/blog" class={{ active: on_blog }}>Blog</a>
 		</nav>
 		{#if on_docs}
 			<div class="menu-docs"><Sidebar /></div>
@@ -88,7 +88,7 @@
 	</div>
 {/if}
 
-<header class="nav" class:visible>
+<header class={['nav', { visible }]}>
 	<a class="home" href="/" aria-label="Homepage">
 		<!-- explicit sizes: island CSS lands after first paint; unsized imgs would flash full-width -->
 		<img class="wordmark light-only" src="/svelte.svg" alt="Svelte" width="107" height="30" />
@@ -98,7 +98,7 @@
 	<nav class="links" aria-label="Primary">
 		<!-- the dimension selector — a POPUP menu on the Docs link (svelte.dev's model), not a tab bar -->
 		<div class="menu-host">
-			<a href="/docs" class:active={on_docs} aria-haspopup="true">
+			<a href="/docs" class={{ active: on_docs }} aria-haspopup="true">
 				Docs
 				<svg
 					width="18"
@@ -122,7 +122,7 @@
 				{/each}
 			</div>
 		</div>
-		<a href="/blog" class:active={on_blog}>Blog</a>
+		<a href="/blog" class={{ active: on_blog }}>Blog</a>
 	</nav>
 
 	<div class="controls">
@@ -172,7 +172,7 @@
 			aria-pressed={font === 'boring'}
 			aria-label="Toggle font"
 		>
-			<span class="font-glyph" class:serif={font === 'elegant'}>A</span>
+			<span class={['font-glyph', { serif: font === 'elegant' }]}>A</span>
 		</button>
 		<button
 			type="button"

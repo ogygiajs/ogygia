@@ -123,7 +123,7 @@
 
 	<nav>
 		{#each nav as n (n.href)}
-			<a href={n.href} class="navi" class:on={is_here(n.href)}
+			<a href={n.href} class={['navi', { on: is_here(n.href) }]}
 				><span class="ni">{n.icon}</span>{n.label}</a
 			>
 		{/each}
@@ -133,7 +133,7 @@
 		class="status"
 		title={live ? `${live.inflight} in flight · ${live.rss_mb} MB · ${live.reports} in memory` : ''}
 	>
-		<span class="dot" class:run={live?.recording}></span>
+		<span class={['dot', { run: live?.recording }]}></span>
 		{#if live?.recording}
 			recording…
 		{:else if live}
@@ -149,7 +149,7 @@
 			<ul>
 				{#each rows as r (r.where + r.id)}
 					<li>
-						<a href="{base}/report/{r.id}" class:cur={r.id === current}>
+						<a href="{base}/report/{r.id}" class={{ cur: r.id === current }}>
 							<span class="rl">{r.label}</span>
 							<span class="rm"
 								>{ago(r.created)}{#if r.where === 'server'}

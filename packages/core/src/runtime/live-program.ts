@@ -14,7 +14,6 @@ import { boot_link } from './lazy-link.ts';
 import {
 	L_FRAMES_PEEK,
 	L_FRAMES_SUBSCRIBE,
-	L_FRAMES_TICKET,
 	L_HOOKS,
 	L_MORPH,
 	L_PAGE_VALUES_READY
@@ -47,10 +46,6 @@ export type LiveTick = {
 /** What the server painted in a baked element: the value's address and the order it stands at, or
  *  `null` for a value with no address. */
 export type LiveServed = { address: string; order: FrameOrder; from: 'store' | 'own' } | null;
-
-/** How a tick reaches the live program: the region's first value, a later one, or its last one again
- *  as the region comes back onto the page (./core.ts `#live_put_back`). */
-export type LiveArrival = 'first' | 'next' | 'put back';
 
 /** What the live program reaches in the boot: a region element's live and paint machines and
  *  mailbox, its nested regions' refresh, and the boot's helpers it shares with the element's other
@@ -99,11 +94,10 @@ type Shown = { address: string; order: FrameOrder; from: 'store' | 'own' } | nul
 // @why what a region shows is either the store's answer, named by its order, or HTML of its own the store never held, which stands at the order it came at; an order names an answer only within its address, so it keeps the address it was painted at, past the region leaving the page (test: test/browser/live-static-switch-address.test.ts › a held region switched to another address and back shows the first address again)
 class LiveState {
 	shown: Shown = null;
-	given: Shown = null;
 	ready = false;
 
-	at(address: string, of: Shown = this.shown): Shown {
-		return of?.address === address ? of : null;
+	at(address: string): Shown {
+		return this.shown?.address === address ? this.shown : null;
 	}
 }
 
@@ -119,7 +113,7 @@ function state_of(el: Element): LiveState {
 export async function apply_live(
 	el: HTMLElement,
 	desc: LiveTick,
-	arrival: LiveArrival,
+	order: FrameOrder | undefined,
 	turn: Turn,
 	link: LiveLink
 ): Promise<void> {
@@ -144,7 +138,6 @@ export async function apply_live(
 		}
 		const boot = boot_link();
 		const peek = boot[L_FRAMES_PEEK];
-		const ticket = boot[L_FRAMES_TICKET];
 		const adopted = adopt_baked(el, st);
 		const served = adopted ? desc.served : undefined;
 		// @why the element shows what the server painted, so a tick from hydration is judged against that, as any later tick is; a tick is the value the server painted only when it cannot be told apart from it: no address on either, or nothing said of the paint (test: test/browser/live-baked-served-order.test.ts › a baked held value that is another call on the client than on the server shows the client’s value once hydrated)
@@ -154,22 +147,14 @@ export async function apply_live(
 			baked
 				? said_live(el)
 				: morph_live(el, link.vouch_remote_answer(desc.html), shows, turn, link);
-		if (address === null || !peek || !ticket) {
+		if (address === null || !peek || order === undefined) {
 			if (baked) st.shown = null;
 			return own(null);
 		}
-		// @why a baked region adopted at put-back never had its first tick applied (that turn ended with the lifetime it left), so its first tick runs now and says it is live (test: test/browser/live-baked-first-tick.test.ts › a baked held region whose first tick runs after it left says it is live once, when put back)
-		const again = arrival === 'put back' && !baked;
 		const stored = peek(address);
 		const from = desc.written ? 'store' : 'own';
 		// @why a value that never went through the store is never written to it, so it can bring back no answer the store moved past; the region's first value stands before every answer there (it says nothing about when it was made), and a later one at the moment it came, so it shows over the answer it replaces (test: test/browser/live-value-judged.test.ts › a held value no decode wrote does not repaint an answer the store holds when it reaches a second region)
 		// @why a static region put back weighs its last tick at the order it was given when it came, not as a new value, so it brings back no value the store or the region moved past (test: test/browser/live-put-back-store.test.ts › two held regions at one address show what the store holds after one is put back, when versioned and unversioned answers mix)
-		const order = desc.written ??
-			(again ? st.at(address, st.given)?.order : undefined) ?? {
-				v: arrival === 'first' || baked ? 0 : ticket(address),
-				d: desc.version
-			};
-		st.given = { address, order, from };
 		if (stored !== null && (desc.written || link.older_by(order, stored) !== null)) {
 			if (baked) st.shown = { address, order, from };
 			return (

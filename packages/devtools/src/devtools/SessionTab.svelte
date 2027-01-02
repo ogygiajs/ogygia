@@ -269,7 +269,7 @@
 			</div>
 			<div><b>{last.report.counts.shifts}</b><span>shifts by themselves</span></div>
 			<div><b>{last.report.counts.mutations}</b><span>DOM changes</span></div>
-			<div class:bad={last.report.counts.errors > 0}>
+			<div class={{ bad: last.report.counts.errors > 0 }}>
 				<b>{last.report.counts.errors}</b><span>errors</span>
 			</div>
 		</div>
@@ -345,8 +345,7 @@
 						<span class="track">
 							{#each lane.items as it, i (i)}
 								<i
-									class="it {it.tone}"
-									class:point={it.t1 - it.t0 < 1}
+									class={['it', it.tone, { point: it.t1 - it.t0 < 1 }]}
 									style:left="{x_of(it.t0, tl.span)}px"
 									style:width="{Math.max(3, x_of(it.t1, tl.span) - x_of(it.t0, tl.span))}px"
 									role="presentation"
@@ -483,7 +482,7 @@
 										· {last?.data.names?.[x.fp] || region_name_by_fp(x.fp)}</span
 									>{/if}</td
 							>
-							<td class="num" class:warnc={x.duration >= 200}>{ms(x.duration)}</td>
+							<td class={['num', { warnc: x.duration >= 200 }]}>{ms(x.duration)}</td>
 						</tr>
 					{/each}
 				</tbody>

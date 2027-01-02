@@ -22,7 +22,9 @@
 \* then arms its schedule again (a revalidate, or a hole that had an answer, fetches again at once);
 \* or the page gives it up (`retrying -> failed`). A failure or a refusal with an answer for its
 \* address up rests, untold: the answer came, so the hole has not failed. One for an address it was
-\* re-minted away from is an older call's (holes.md 5.8): its fetch here still owes an answer.
+\* re-minted away from is an older call's (holes.md 5.8): its fetch here still owes an answer. Put
+\* back with an answer for its address on screen, the hole repaints that answer; a paint of an old
+\* address's answer never rests (moves to idle) a hole, and only an answer for its address does.
 \* `MaxTries` is the policy's tries as one hole sees them; the page's shared budget, its batch of
 \* waiting holes and the try a hole hands back are PageRetry.tla's. A refusal here is a final one (a
 \* whole document, a redirect, a 403 for anything but another build): with nothing for its address
@@ -53,10 +55,10 @@ HoleReads == {"page", "hole"}
 Hole == INSTANCE Machine_core_region_machines_hole WITH state <- "idle", stopped <- FALSE
 Answer == INSTANCE Machine_core_region_machines_hole_answer WITH state <- "none", stopped <- FALSE
 
-VARIABLES dom, visit, addr, bound, hole, tries, again, answer, shown, landed, fetch, current,
+VARIABLES dom, visit, addr, bound, hole, tries, again, answer, shown, landed, repaint, fetch, current,
           arrived, stored, told, stuck
 
-vars == <<dom, visit, addr, bound, hole, tries, again, answer, shown, landed, fetch, current,
+vars == <<dom, visit, addr, bound, hole, tries, again, answer, shown, landed, repaint, fetch, current,
           arrived, stored, told, stuck>>
 
 P == INSTANCE HolePromise
@@ -87,6 +89,7 @@ Init ==
     /\ answer = Answer!Initial
     /\ shown = [addr |-> "none", visit |-> 0]
     /\ landed = FALSE
+    /\ repaint = FALSE
     /\ fetch = [f \in Fetches |-> Unborn]
     /\ current = 0
     /\ arrived = 0
@@ -112,6 +115,7 @@ Paints(kind, a, v) ==
     /\ answer' = kind
     /\ shown' = [addr |-> a, visit |-> v]
     /\ landed' = TRUE
+    /\ repaint' = FALSE
 
 \* The hole binds to address `a` in lifetime `v`: the store hands it the answer it holds there.
 Handed(a, v) ==
@@ -144,6 +148,7 @@ Connects ==
                THEN hole' = "armed" /\ tries' = 0
                ELSE UNCHANGED <<hole, tries>>
             /\ landed' = FALSE
+            /\ repaint' = FALSE
             /\ UNCHANGED <<bound, answer, shown, again, fetch, current>>
        ELSE /\ bound' = TRUE
             /\ Handed(addr, visit + 1)
@@ -153,7 +158,9 @@ Connects ==
                     /\ tries' = IF hole \in {"armed", "retrying"} THEN tries ELSE 0
                     /\ again' = FALSE
                     /\ Asks(addr, visit + 1)
-               ELSE UNCHANGED <<hole, tries, again, fetch, current>>
+                    /\ repaint' = (answer = "answered")
+               ELSE /\ repaint' = FALSE
+                    /\ UNCHANGED <<hole, tries, again, fetch, current>>
     /\ KeepsTold
     /\ KeepsStuck
     /\ UNCHANGED <<addr, arrived, stored>>
@@ -169,6 +176,7 @@ Leaves ==
     /\ bound' = FALSE
     /\ current' = 0
     /\ landed' = FALSE
+    /\ repaint' = FALSE
     /\ KeepsTold
     /\ KeepsStuck
     /\ UNCHANGED <<visit, addr, tries, again, answer, shown, fetch, arrived, stored>>
@@ -189,7 +197,7 @@ Fires ==
             /\ again' = FALSE
             /\ Asks(addr, visit)
             /\ landed' = FALSE
-            /\ UNCHANGED <<answer, shown>>
+            /\ UNCHANGED <<answer, shown, repaint>>
     /\ bound' = TRUE
     /\ told' = FALSE
     /\ stuck' = FALSE
@@ -213,6 +221,7 @@ Remints ==
           ELSE /\ landed' = FALSE
                /\ UNCHANGED <<hole, tries, again, fetch, current, answer, shown>>
                /\ KeepsTold
+    /\ repaint' = FALSE
     /\ KeepsStuck
     /\ UNCHANGED <<dom, visit, bound, arrived, stored>>
 
@@ -231,7 +240,7 @@ Arrives(kind) ==
                           /\ ~(Bug("twin_keeps_retry") /\ hole = "retrying")
                        THEN "idle" ELSE hole
        ELSE /\ landed' = FALSE
-            /\ UNCHANGED <<hole, answer, shown>>
+            /\ UNCHANGED <<hole, answer, shown, repaint>>
     /\ KeepsTold
     /\ KeepsStuck
     /\ UNCHANGED <<dom, visit, addr, bound, tries, again, current>>
@@ -255,7 +264,7 @@ Lands(f, outcome) ==
        THEN /\ current' = 0
             /\ CASE outcome \in Kinds ->
                       /\ IF fetch[f].beaten
-                         THEN landed' = FALSE /\ UNCHANGED <<answer, shown, stored>>
+                         THEN landed' = FALSE /\ UNCHANGED <<answer, shown, stored, repaint>>
                          ELSE /\ Paints(outcome, fetch[f].addr, fetch[f].visit)
                               /\ stored' = [stored EXCEPT ![fetch[f].addr] = outcome]
                       /\ hole' = "idle"
@@ -274,13 +283,13 @@ Lands(f, outcome) ==
                          ELSE hole' = "failed" /\ UNCHANGED <<tries, answer>>
                       /\ landed' = FALSE
                       /\ told' = (hole' = "failed" /\ ~Bug("fail_untold"))
-                      /\ UNCHANGED <<shown, stored>>
+                      /\ UNCHANGED <<shown, stored, repaint>>
                  [] outcome = "refused" ->
                       /\ hole' = IF AnsweredHere /\ ~Bug("refusal_fails_answer") THEN "idle"
                                  ELSE IF Bug("refused_keeps_fetching") THEN hole ELSE "failed"
                       /\ landed' = FALSE
                       /\ told' = (hole' = "failed")
-                      /\ UNCHANGED <<tries, answer, shown, stored>>
+                      /\ UNCHANGED <<tries, answer, shown, stored, repaint>>
        ELSE /\ UNCHANGED current
             /\ IF Bug("late_paints") /\ outcome = "answered"
                THEN /\ Paints(outcome, fetch[f].addr, fetch[f].visit)
@@ -289,7 +298,7 @@ Lands(f, outcome) ==
                ELSE /\ landed' = FALSE
                     /\ told' = IF Bug("stale_told") /\ outcome \in {"failed", "refused"}
                                THEN TRUE ELSE told
-                    /\ UNCHANGED <<hole, tries, answer, shown, stored>>
+                    /\ UNCHANGED <<hole, tries, answer, shown, stored, repaint>>
     /\ UNCHANGED <<dom, visit, addr, bound, again, arrived>>
     /\ KeepsStuck
     /\ Arrows
@@ -304,8 +313,8 @@ GivenUp ==
     /\ hole' = "failed"
     /\ told' = ~Bug("fail_untold")
     /\ landed' = FALSE
-    /\ UNCHANGED <<dom, visit, addr, bound, tries, again, answer, shown, fetch, current, arrived,
-                   stored, stuck>>
+    /\ UNCHANGED <<dom, visit, addr, bound, tries, again, answer, shown, repaint, fetch, current,
+                   arrived, stored, stuck>>
 
 \* The page's try comes, its tries kept. A revalidate, or a hole that had an answer (its schedule
 \* spent), fetches again at once; a hole that never had one arms its schedule again.
@@ -328,21 +337,44 @@ Retries ==
             /\ stuck' = FALSE
             /\ UNCHANGED <<fetch, current>>
     /\ landed' = FALSE
-    /\ UNCHANGED <<dom, visit, addr, bound, tries, again, answer, shown, arrived, stored, told>>
+    /\ UNCHANGED <<dom, visit, addr, bound, tries, again, answer, shown, repaint, arrived, stored,
+                   told>>
+
+\* A put-back repaint of an old address's answer lands: it keeps what is on screen and does not fetch,
+\* and it rests the hole only when an answer for the hole's own address is on screen (core.ts
+\* #answered: the address check). A repaint of an old address's answer moves no failed or retrying
+\* hole.
+Repaints ==
+    /\ repaint
+    /\ repaint' = FALSE
+    /\ landed' = FALSE
+    /\ hole' = IF (AnsweredHere \/ Bug("repaint_ends_hole")) /\ hole \in {"armed", "retrying", "failed"}
+               THEN "idle" ELSE hole
+    /\ UNCHANGED <<dom, visit, addr, bound, tries, again, answer, shown, fetch, current, arrived,
+                   stored>>
+    /\ KeepsTold
+    /\ KeepsStuck
+    /\ Arrows
 
 \* What is owed: a hole on the page that waits on its own fetch or the page's try gets on (its fetch
-\* lands, the page tries or gives it up), and each fetch it no longer waits on lands.
-Owers == {<<"fetch", f>> : f \in Fetches} \cup {<<"hole", 0>>}
+\* lands, the page tries or gives it up), a pending put-back repaint lands, and each fetch it no
+\* longer waits on lands.
+Owers == {<<"fetch", f>> : f \in Fetches} \cup {<<"hole", 0>>} \cup {<<"repaint", 0>>}
 Busy(o) == IF o[1] = "hole" THEN dom = "in" /\ hole \in {"fetching", "retrying"}
+           ELSE IF o[1] = "repaint" THEN repaint
            ELSE fetch[o[2]].state = "out" /\ o[2] # current
 OwnLands == current # 0 /\ \E outcome \in Kinds \cup {"failed", "refused"} : Lands(current, outcome)
 OwedBy(o) ==
     \/ o[1] = "hole" /\ (Retries \/ GivenUp \/ OwnLands)
+    \/ o[1] = "repaint" /\ Repaints
     \/ o[1] = "fetch" /\ o[2] # current /\ \E outcome \in Kinds \cup {"failed", "refused"} :
                                              Lands(o[2], outcome)
 
 ForIt == [][shown' # shown =>
               P!ForIt(TRUE, shown'.addr, shown'.visit, addr', visit')]_vars
+RestsOnlyForItsAddress == [][P!RestsOnlyForItsAddress(dom' = "in",
+                                                    hole \in {"armed", "retrying", "failed"} /\ hole' = "idle",
+                                                    answer' # "none" /\ shown'.addr = addr')]_vars
 OnlyAnAnswerChangesIt == [][P!OnlyAnAnswerChangesIt(answer' # answer, landed')]_vars
 NoRetryOverAnswer == P!NoRetryOverAnswer(hole = "retrying", AnsweredHere)
 LeftAtRest == P!LeftAtRest(dom = "out", hole = "idle")

@@ -25,6 +25,11 @@ LeftAtRest(left, idle) == left => idle
 \* too, without a fetch": no fetch goes to an address whose refusal waits there.
 RefusalStays(at_refused) == ~at_refused
 
+\* holes.md 5.10: an old address's answer is not one for where the hole is now. A hole on the page
+\* rests only on an answer for its own address: a put-back repaint of an old address's answer
+\* never moves a failed or retrying hole to idle (#3060).
+RestsOnlyForItsAddress(on_page, rested, answered) == (on_page /\ rested) => answered
+
 \* AGENTS.md: "Every failure is handled with a reason or reported with a message code." A
 \* hole that failed (out of tries, or refused) has said so.
 FailureTold(failed, told) == failed => told

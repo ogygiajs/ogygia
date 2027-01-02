@@ -74,14 +74,15 @@ class TestNetwork {
 		const rule = mine?.get(path);
 		if (!rule) return;
 		mine!.delete(path);
-		await send_on(rule);
 		// @why Chromium strands a request in flight when Playwright's interception goes off and on, so the route stays (test: test/browser/network-routes.test.ts › module loads in flight while a network rule goes on and comes off again all land (Chromium once stranded one, and an island waiting on its graph never woke))
-		// @why WebKit with interception still on styles nothing with a data: sheet turned on later, so there it comes off (test: test/browser/nav-sheets-inert.test.ts › a sheet of the next page that loaded first does not style the page on screen)
+		// @why WebKit with interception still on styles nothing with a data: sheet turned on later, so there it comes off before the held requests go on: lifting interception turns caching back on and re-processes a stylesheet, so a sheet released first loaded from the network and styled nothing (test: test/browser/nav-sheets-inert.test.ts › a sheet of the next page that loaded first does not style the page on screen)
 		if (engine(ctx) === 'webkit' && !this.#rules_on(ctx.page)) await this.#unroute(ctx.page);
+		await send_on(rule);
 	}
 
 	#rules_on(page: BrowserCommandContext['page']): boolean {
-		for (const [frame, mine] of this.#rules) if (mine.size && frame.page() === page) return true;
+		for (const [frame, mine] of this.#rules)
+			if (mine.size && !frame.isDetached() && frame.page() === page) return true;
 		return false;
 	}
 

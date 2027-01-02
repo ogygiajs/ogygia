@@ -109,7 +109,7 @@
 						</li>
 					{/if}
 					{#each f.callees as c (c.key)}
-						<li class:faint={c.category !== 'app' && c.category !== 'component'}>
+						<li class={{ faint: c.category !== 'app' && c.category !== 'component' }}>
 							<i style="width:{Math.max(2, c.share * 80)}px"></i>
 							<b>{c.name}</b>
 							{#if c.file}<code class="cf">{c.file}</code>{/if}
@@ -121,8 +121,7 @@
 		{/if}
 		{#if peek}
 			<pre class="peek">{#each peek.lines as ln, i (i)}<span
-						class="ln"
-						class:hot={peek.start + i === peek.line}
+						class={['ln', { hot: peek.start + i === peek.line }]}
 						style={heat.has(peek.start + i)
 							? `background:rgba(232,115,74,${(0.12 + 0.5 * (heat.get(peek.start + i) ?? 0)).toFixed(2)})`
 							: ''}
@@ -141,7 +140,7 @@
 						</div>
 						<ol>
 							{#each st.frames as fr, j (j)}
-								<li class:dim={fr.c !== 'app' && fr.c !== 'component'} title={fr.c}>
+								<li class={{ dim: fr.c !== 'app' && fr.c !== 'component' }} title={fr.c}>
 									<span class="n">{fr.n}</span>{#if fr.f}<span class="f">{fr.f}</span>{/if}
 								</li>
 							{/each}

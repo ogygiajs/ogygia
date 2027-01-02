@@ -36,7 +36,7 @@ and it brings the shared stylesheet (./profiler.css, global on purpose) onto eve
 {:else}
 	<div class="app">
 		<Sidebar {base} {current} />
-		<main class="app-main" class:has-toc={toc}>
+		<main class={['app-main', { 'has-toc': toc }]}>
 			{@render children()}
 			<div class="footer">
 				ogygia/profiler — samples the whole Node process during SSR. <b>Self</b> = time (or memory)

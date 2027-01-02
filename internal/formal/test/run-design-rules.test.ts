@@ -103,7 +103,7 @@ describe('pnpm formal', () => {
 		assert.deepEqual(
 			out.failures.map((f) => f.split(/ \(never_taken\)|: what a model checks/)[0]),
 			[
-				'RegionHole: with no bug planted, the design has 12241 states at its sizes, and its model says 15813',
+				'RegionHole: with no bug planted, the design has 12345 states at its sizes, and its model says 15917',
 				'RegionHole: with no bug planted, Lands(o[2], outcome) at <<1, "kept">> never changes the state',
 				'RegionHole: with no bug planted, Lands(o[2], outcome) at <<2, "kept">> never changes the state',
 				'RegionHole: with no bug planted, Lands(o[2], outcome) at <<3, "kept">> never changes the state'
@@ -323,6 +323,16 @@ describe('pnpm formal', () => {
 		);
 		assert.deepEqual(out.failures, [
 			'Queue: Queue.tla defines Spec itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
+		]);
+	});
+
+	it('fails a design whose fairness is strong, and says so', () => {
+		const out = check_models(
+			[model('Mailbox')],
+			edited('Mailbox', (text) => before_app(text, 'Fair == SF_vars(AppPosts(1))'))
+		);
+		assert.deepEqual(out.failures, [
+			'Mailbox: Mailbox.tla states fairness itself (SF_...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes'
 		]);
 	});
 });

@@ -131,7 +131,7 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 	}, 'og-theme')}
 </svelte:head>
 
-<div class="og-shell" class:og-headerless={header !== undefined}>
+<div class={['og-shell', { 'og-headerless': header !== undefined }]}>
 	<!-- Every region below follows ONE pattern:
 	     {#if x}{@render x()}{:else if x !== null}built-in{/if}
 	     — absent = batteries-included, a snippet = yours, null = gone. -->

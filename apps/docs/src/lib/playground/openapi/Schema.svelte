@@ -36,7 +36,7 @@
 {:else if type === 'object' && fields.length}
 	<div class="oa-object">
 		<button class="oa-object-head" onclick={() => (toggled = !expanded)} aria-expanded={expanded}>
-			<span class="oa-caret" class:oa-open={expanded}>▸</span>
+			<span class={['oa-caret', { 'oa-open': expanded }]}>▸</span>
 			<span class="oa-type">{s.name ?? 'object'}</span>
 			<span class="oa-count">{fields.length} field{fields.length === 1 ? '' : 's'}</span>
 		</button>

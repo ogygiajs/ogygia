@@ -34,13 +34,15 @@ with no line, or a line naming something that does not exist (`internal/checks/i
 
 **A retry's status:** whether a failed retry's own file came is read from its resource timing. WebKit's has no status, so the runtime asks the same URL once with a `HEAD` (`import-again.ts` `status_told`, 5 s at most). A code origin that answers without CORS (a CDN that sends no `Access-Control-Allow-Origin`) rejects that ask, which reads as no response: the retry falls back to the download rule's backoff (`network.ts` `download_next`), never to a stuck loader or a reload (`packages/core/test/import-again.test.ts`). A page whose CSP `connect-src` does not allow the code origin blocks that ask the same way, and it reads the same: no response. A server that does not take `HEAD` (405, 501) says nothing of the file, so its answer reads as no status too (`runtime/status-told.ts`, `packages/core/test/status-told.test.ts`).
 
+**Known limit (retry cut mid-body, #3181):** In Chromium and Firefox, a retry (`?og-retry=…`) whose body breaks mid-stream after a 2xx head still emits a 2xx resource-timing entry indistinguishable from a complete body whose dependency failed (`import-again.ts:304-310`). Two consecutive mid-body cuts therefore mark the file `stuck`, fail the island for the tab, and emit `chunk_reload_needed` once recovery gives up (`entry-locations.ts:274-278`). Comparing `encodedBodySize` to `HEAD` `Content-Length` is unsound across chunked/compressed streams, missing `Timing-Allow-Origin`, and `connect-src` CSP.
+
 **Do not:**
 
 - Call `import_file` with anything but a `CodeUrl` (only `runtime/code-origins.ts` makes one; the type stops the rest).
 - Re-read `data-og-origins` after boot, or from a script outside the head (a later one would widen the list).
 - Accept a location that is not the same island's file, even on the page's own origin (an uploaded `.js` is on it too).
 
-**Enforced by:** `packages/core/test/browser/code-origins.test.ts`, `packages/core/test/code-origins.test.ts`, `packages/federation/test/code-origins.test.ts`, `packages/rewrite/test/browser/restore.test.ts` (the og-r case)
+**Enforced by:** `packages/core/test/browser/code-origins.test.ts`, `packages/core/test/code-origins.test.ts`, `packages/federation/test/code-origins.test.ts`, `packages/rewrite/test/browser/restore.test.ts` (the og-r case), `packages/core/test/import-file.test.ts > two consecutive mid-body cuts (200 timing entries) leave the file stuck and not dropped (#3181)`
 
 ---
 
@@ -265,7 +267,21 @@ a kept island’s live query then freezes and its next read throws (#817,
 
 **Known limit:** an orderless live value (made by hand, never decoded in the browser, so never written to the store) paints only its own region, and a first one never shows over an answer the store already holds at its address (`live-program.ts` `apply_live`: it stands before every answer there).
 
-**Enforced by:** `packages/core/test/browser/live-leave-ready-wait.test.ts > a static held region that leaves while an answer waits on its stylesheet paints that answer once put back`, `packages/core/test/browser/live-baked-first-tick.test.ts > a baked held region shows the store’s answer on its first tick, when the store moved past the value it was served with`, `packages/core/test/browser/live-baked-first-tick.test.ts > a baked held region whose first tick runs after it left says it is live once, when put back`, `packages/core/test/browser/live-put-back-store.test.ts > a put-back does not repaint a tick the store dropped, when an answer asked before the tick lands after it`, `packages/core/test/browser/live-put-back-store.test.ts > a first tick no write judged does not beat newer data in the store`, `packages/core/test/browser/live-value-judged.test.ts > a held value no decode wrote does not repaint an answer the store holds when it reaches a second region`
+**Enforced by:** `packages/core/test/browser/live-leave-ready-wait.test.ts > a static held region that leaves while an answer waits on its stylesheet paints that answer once put back`, `packages/core/test/browser/live-baked-first-tick.test.ts > a baked held region shows the store’s answer on its first tick, when the store moved past the value it was served with`, `packages/core/test/browser/live-baked-first-tick.test.ts > a baked held region whose first tick runs after it left says it is live once, when put back`, `packages/core/test/browser/live-put-back-store.test.ts > a put-back does not repaint a tick the store dropped, when an answer asked before the tick lands after it`, `packages/core/test/browser/live-put-back-store.test.ts > a first tick no write judged does not beat newer data in the store`, `packages/core/test/browser/live-value-judged.test.ts > a held value no decode wrote does not repaint an answer the store holds when it reaches a second region`, `packages/core/test/browser/live-put-back-forgotten.test.ts > a static held region put back after the store let its address go shows its last tick, which it never painted`, `packages/core/test/browser/live-put-back-orderless-unrun.test.ts > an orderless tick sent while its region is out of the page paints on put back, not the tick before it`
+
+---
+
+## WAKE-LIFETIME — a wake's waits are tasks of its visit
+
+**What:** A region's wake is one visit of its wake machine (`#wake.visit()` in `packages/core/src/runtime/core.ts`), and every wait in `#hydrate` is a task of that visit (`visit.task(() => work)`). Ending the visit — a connected `#sleep()` (a static live tick superseding an interactive one), the wake leaving for another state, or `#teardown()` — cancels every in-flight wait with STALE, so the wake starts no fetch, takes no hydrate turn and mounts nothing more. This is the canonical wake-cancellation rule. The other three guards must stay because each owns an invariant the visit task does not: the mailbox's `held.wait` under the region's `#life` yields and re-acquires `#box` across async waits without starving other region events (`applyLive`, connect), and `#life.close()` settles those waits STALE (`Mailbox._close`); `this.isConnected` in `turn.wait` guards the pre-teardown microtask window (`disconnectedCallback` defers `#teardown()` by a microtask), when the visit and life are still open; `unregister_region` in `#teardown()` is the scheduler's cleanup, and removing it leaks `turns_of` and stalls below-the-fold islands up to 1000 ms through `L.on_screen`.
+
+**Why:** A wake that kept waiting after it stopped being the current wake (or after its region left) could finish its code load, take a hydrate turn and mount an island with stale code or on an off-page element. Choosing `visit.task` as the rule makes the other three guards defend their own orthogonal needs instead of sharing one vague "wake is over" check.
+
+**Known mutation limit:** Deleting only the `no_stale_end` or `late_asks_turn` mark-enforcing check in `packages/core/src/runtime/core.ts` is equivalent to today's code, because an old wake after a region leaves is still stopped by the other guards; the abstract bugs `no_stale_end` (`internal/formal/designs/RegionWake.tla:226`) and `late_asks_turn` (`internal/formal/designs/RegionWake.tla:337`) remain valid design bugs in `RegionWake.tla` and are kept. When RegionWake's anumana model lands, each mark carries its own per-mark anumana waiver naming that equivalence.
+
+**Do not:** Drop any of the four wake guards, or cancel a wake by closing the region's life or mailbox early. Write a wake wait as a bare promise wait or a hand check of the wake epoch instead of a task of the wake visit.
+
+**Enforced by:** `packages/core/test/browser/region-left-mid-wake.test.ts`, `packages/core/test/browser/load-slot-left.test.ts`, `packages/core/test/browser/formal-region-wake.test.ts`, `packages/core/test/browser/wake-guard-roles.test.ts`
 
 ---
 

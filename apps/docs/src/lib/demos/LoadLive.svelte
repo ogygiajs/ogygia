@@ -9,7 +9,7 @@
 	});
 </script>
 
-<div class="widget" class:widget--asleep={!wokeAt}>
+<div class={['widget', { 'widget--asleep': !wokeAt }]}>
 	<div class="widget-head">
 		<span class="widget-label">Load island</span>
 		<span class="widget-state">{wokeAt ? 'awake' : 'asleep'}</span>

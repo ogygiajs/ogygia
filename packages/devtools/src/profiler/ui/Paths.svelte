@@ -125,11 +125,9 @@
 					{/if}
 				{/each}
 				{#each l.nodes as n (n.n.key + n.x + n.y + 'n')}
-					<a href={href(n.n) ?? undefined} class:dead={!href(n.n)}>
+					<a href={href(n.n) ?? undefined} class={{ dead: !href(n.n) }}>
 						<g
-							class="node"
-							class:hot={n.n.hot}
-							class:owner={n.depth === 0}
+							class={['node', { hot: n.n.hot, owner: n.depth === 0 }]}
 							transform="translate({n.x},{n.y})"
 						>
 							<title

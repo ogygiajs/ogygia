@@ -214,7 +214,7 @@ under `base`, and on the list anywhere else.
 			aria-expanded={menu_open}
 			onclick={() => (menu_open ? (open = false) : openMenu())}
 		>
-			<span class="og-cbar-bars" class:og-open={menu_open}
+			<span class={['og-cbar-bars', { 'og-open': menu_open }]}
 				><span></span><span></span><span></span></span
 			>
 		</button>
@@ -255,8 +255,7 @@ under `base`, and on the list anywhere else.
 					<!-- Two levels on one strip: the list and the tree side by side. The strip slides
 					     between them while its height follows the panel in view, on one curve. -->
 					<div
-						class="og-sheet-track"
-						class:og-deep={level === 'nav'}
+						class={['og-sheet-track', { 'og-deep': level === 'nav' }]}
 						{@attach strip}
 						ontransitionend={landed}
 					>

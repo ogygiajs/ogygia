@@ -93,7 +93,7 @@
 			<span class="n">{count(t.seeded)}</span><span class="what">Seeded race simulations</span>
 		</li>
 		<li><span class="n">{count(t.benches)}</span><span class="what">Step-count benches</span></li>
-		<li class:fail={failing > 0}>
+		<li class={{ fail: failing > 0 }}>
 			<span class="n">{count(failing)}</span><span class="what">Failing</span>
 		</li>
 	</ul>
@@ -117,7 +117,7 @@
 					<tr>
 						<th scope="row">{e.label}</th>
 						<td class="num">{count(e.pass)}</td>
-						<td class="num" class:fails={e.fail > 0}>{count(e.fail)}</td>
+						<td class={['num', { fails: e.fail > 0 }]}>{count(e.fail)}</td>
 						<td class="num">{count(e.skip)}</td>
 						<td class="cov">
 							<span class="split" aria-hidden="true">
@@ -175,7 +175,7 @@
 						<td class="num">{percent(p.coverage?.functions)}</td>
 						<td class="num">{percent(p.coverage?.statements)}</td>
 						<td class="num">{ratio(p.testLines, p.srcLines)}</td>
-						<td class="num" class:fails={p.fail > 0}>{count(p.fail)}</td>
+						<td class={['num', { fails: p.fail > 0 }]}>{count(p.fail)}</td>
 					</tr>
 				{/each}
 			</tbody>

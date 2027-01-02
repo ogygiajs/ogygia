@@ -15,6 +15,7 @@ It breaks ForIt.
      told = FALSE
      stored = [a1 |-> "none", a2 |-> "none"]
      arrived = 0
+     repaint = FALSE
      visit = 0
      tries = 0
      hole = "idle"

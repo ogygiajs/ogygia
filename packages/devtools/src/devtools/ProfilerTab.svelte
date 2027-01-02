@@ -254,7 +254,7 @@
 				<table data-og-profile-assets>
 					<tbody>
 						{#each prof.assets.files as f, i (f.name + i)}
-							<tr class:lazyrow={f.lazy}>
+							<tr class={{ lazyrow: f.lazy }}>
 								<td class="url" title={f.name}>{f.name}</td>
 								<td class="muted">{f.kind}{f.lazy ? ' · on demand' : ''}</td>
 								<td class="num">{kb(f.bytes)}</td>
@@ -269,7 +269,7 @@
 				<h3>On this page <span class="muted">hover to light up, click to pin</span></h3>
 				<ul class="anchors" data-og-profile-anchors>
 					{#each anchors as a (a.key)}
-						<li class:pinned={pinned === a.key}>
+						<li class={{ pinned: pinned === a.key }}>
 							<button
 								data-anchor={a.key}
 								onmouseenter={() => show(a)}
@@ -324,8 +324,7 @@
 				<ul class="findings" data-og-profile-findings>
 					{#each prof.findings.slice(0, 12) as f, i (f.code + i)}
 						<li
-							class={f.severity}
-							class:lit={!!f.fps}
+							class={[f.severity, { lit: !!f.fps }]}
 							data-code={f.code}
 							onmouseenter={f.fps ? () => highlighter.show(regions_of(f.fps!), f.code) : undefined}
 							onmouseleave={f.fps ? unshow : undefined}
@@ -350,7 +349,7 @@
 					<tbody>
 						{#each prof.islands as i, k (i.fp ?? i.name + k)}
 							<tr
-								class:here={here(i.fp)}
+								class={{ here: here(i.fp) }}
 								onmouseenter={() => (focus = el_of(i.fp))}
 								onmouseleave={() => (focus = null)}
 								onclick={() => {

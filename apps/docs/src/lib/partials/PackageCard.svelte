@@ -17,8 +17,7 @@
 	<p class="pkg-card-tagline">{tagline}</p>
 	<button
 		type="button"
-		class="pkg-card-star"
-		class:on={starred}
+		class={['pkg-card-star', { on: starred }]}
 		aria-pressed={starred}
 		onclick={() => (starred = !starred)}
 	>
