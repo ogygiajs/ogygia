@@ -131,6 +131,8 @@ A flag is *pure* when it has no `rule`, `target`, or `eligible` function, bucket
 
 Because flag and variant names appear in cookies, headers, and query strings, they are restricted to URL- and header-safe characters. Flag names may use lowercase letters, digits, and `@._/-`, up to 96 characters. Variant names may use letters, digits, and `_.:@/-`, up to 64 characters. Invalid names throw [`flags_name_invalid`](/e/flags_name_invalid).
 
+Do not name a variant with a whole number, such as `'10'`. JavaScript moves whole-number keys to the front of an object, in ascending order, whatever order you write them in, so `{ control: 50, '10': 50 }` makes `'10'` the control. Name it `v10` or `ten` instead. An [assignment](/docs/flags/traits#assignments) lists its variants in an array, so its ids can be numbers.
+
 Each flag name must be unique within an instance. In production, declaring the same name twice throws [`flags_name_taken`](/e/flags_name_taken). On the dev server, the new declaration replaces the previous one so hot module reloads work cleanly.
 
 ## Payloads

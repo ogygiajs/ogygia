@@ -84,7 +84,7 @@ All supported budget keys by report type:
 |  | `errors` | Total uncaught errors, unhandled rejections, and `console.error` calls ≤ the limit. |
 |  | `cls` | Unexpected layout shifts without user input ≤ the limit. |
 |  | `longTaskMs` | Total session long task duration ≤ the limit, in ms. |
-|  | `failedRequests` | Failed requests among the session's `requests` (the twelve slowest) ≤ the limit. |
+|  | `failedRequests` | Every request of the session that returned status 400 or higher ≤ the limit. |
 |  | `serverBusyMs` | With `server: true`, server busy CPU time ≤ the limit, in ms. |
 | [`profile()`](/docs/testing/profiles) | `score` | Page score is *at least* the limit. |
 |  | `renderMs` | Median server render duration ≤ the limit, in ms. |
