@@ -165,6 +165,7 @@ import { is_blank } from './blank.ts';
 import { on_media } from './arm-media.ts';
 import { say_trigger } from './schedule-said.ts';
 import {
+	find_sheet,
 	note_code_sheets,
 	place_sheet,
 	sheet_of,
@@ -410,12 +411,6 @@ export function region_fragment(html: VerifiedHtml, region: Element, owner: Life
 			);
 		}
 	} else if (links.length) {
-		const existing = new Map(
-			Array.from(document.head.querySelectorAll('link[rel="stylesheet"]'), (l) => [
-				(l as HTMLLinkElement).href,
-				l as HTMLLinkElement
-			])
-		);
 		// @why a sheet whose download failed can never load, so its `$wait` gives STALE: the answer paints without it, as soon as the download ends (test: packages/core/test/browser/region-sheet-failed.test.ts › an answer after a failed region sheet fetches it again, and paints styled without the 5 s wait)
 		const until_settled = (sheet: RegionSheet): Promise<void> =>
 			sheet.$wait('loaded').then(() => undefined);
@@ -425,9 +420,13 @@ export function region_fragment(html: VerifiedHtml, region: Element, owner: Life
 			if (!href) continue;
 			const same = resolved_urls.resolve(href, document.baseURI);
 			if (!same) continue;
-			const present = existing.get(same.href);
+			const present = find_sheet(same);
 			if (present) {
-				const sheet = sheet_of(present);
+				if (present.localName === 'style') {
+					sheets.push(place_sheet(present, same));
+					continue;
+				}
+				const sheet = sheet_of(present as HTMLLinkElement);
 				if (sheet.$kind === 'loading') pending.push(until_settled(sheet));
 				if (sheet.$kind !== 'failed') {
 					sheets.push(place_sheet(present, same));
@@ -441,24 +440,23 @@ export function region_fragment(html: VerifiedHtml, region: Element, owner: Life
 			clone.setAttribute(OGYGIA_REGION_CSS, '');
 			const loading = sheet_of(clone);
 			const placed = place_sheet(clone, same);
-			if (placed === clone) {
-				pending.push(until_settled(loading));
-				existing.set(same.href, clone);
-			}
+			if (placed === clone) pending.push(until_settled(loading));
 			sheets.push(placed);
 		}
 	}
 	for (const style of frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {
-		const id = style.getAttribute(OGYGIA_REGION_CSS) || '';
+		const id = style.getAttribute(OGYGIA_REGION_CSS)?.trim() ?? '';
 		style.remove();
 		if (!id) continue;
+		const same = resolved_urls.resolve(id, document.baseURI);
+		if (!same) continue;
 		const el = document.createElement('style');
-		el.setAttribute(OGYGIA_REGION_CSS, id);
-		el.textContent = style.textContent || '';
-		const q = CSS.escape(id);
-		sheets.push(
-			place_sheet(el, `style[${OGYGIA_REGION_CSS}="${q}"],link[rel=stylesheet][href="${q}"]`)
+		el.setAttribute(
+			OGYGIA_REGION_CSS,
+			same.origin === location.origin ? same.pathname + same.search + same.hash : same.href
 		);
+		el.textContent = style.textContent || '';
+		sheets.push(place_sheet(el, same));
 	}
 	const ready: Promise<void | Stale> = pending.length
 		? owner.task(

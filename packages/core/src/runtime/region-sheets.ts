@@ -83,19 +83,29 @@ export function wait_on_sheets(
 	return waiting_on.set(region, sheets, owner);
 }
 
-/** How a sheet is found in the head: a selector (its kind and key), or, for a stylesheet link, the
- *  URL it loads, compared resolved, as a server's relative href and a preloader's full URL differ. */
+/** How a sheet is found in the head: a selector (its kind and key), or, for a stylesheet link or
+ *  an inlined region style, the URL it is for, compared resolved, as a server's relative href and a
+ *  preloader's full URL differ. */
 export type SameSheet = string | { readonly href: string };
 
 const STYLESHEET_REL_RE = /(?:^|\s)stylesheet(?:\s|$)/i;
 const ALTERNATE_REL_RE = /(?:^|\s)alternate(?:\s|$)/i;
 const placed_as = new WeakMap<Element, SameSheet>();
 
-function find_same(same: SameSheet): Element | null {
+export function find_sheet(same: SameSheet): Element | null {
 	if (typeof same === 'string') return document.head.querySelector(same);
-	for (const l of document.head.querySelectorAll('link'))
-		if (STYLESHEET_REL_RE.test(l.rel) && !ALTERNATE_REL_RE.test(l.rel) && l.href === same.href)
-			return l;
+	for (const node of document.head.querySelectorAll(`link, style[${OGYGIA_REGION_CSS}]`)) {
+		if (node.localName === 'link') {
+			const l = node as HTMLLinkElement;
+			if (STYLESHEET_REL_RE.test(l.rel) && !ALTERNATE_REL_RE.test(l.rel) && l.href === same.href)
+				return l;
+			continue;
+		}
+		const value = node.getAttribute(OGYGIA_REGION_CSS)?.trim();
+		if (!value) continue;
+		const url = resolved_urls.resolve(value, document.baseURI);
+		if (url !== null && url.href === same.href) return node;
+	}
 	return null;
 }
 
@@ -108,7 +118,7 @@ function find_same(same: SameSheet): Element | null {
  */
 export function place_sheet(sheet: Element, same: SameSheet): Element {
 	const head = document.head;
-	let placed = find_same(same);
+	let placed = find_sheet(same);
 	if (placed === null) {
 		runtime_session.claim_page_head(sheet);
 		if (sheet.localName === 'style' && sheet.hasAttribute(OGYGIA_REGION_CSS)) {
