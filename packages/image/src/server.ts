@@ -4,7 +4,8 @@
  * - on a live server and in dev, the build's static file for a warmed preset (in dev a signed URL),
  *   the encoder's own link (`virtual:ogygia-image/namer`), or else a recipe's URL signed with the
  *   app's key in this plugin's own domain (`app.sign`: no expiry, so a recipe has one URL on every
- *   render, in every process, and a CDN keeps it forever);
+ *   render, in every process, and a CDN keeps it forever). A share card where no encoder makes files
+ *   (`vercel()` alone) is its own PNG, whatever file is asked for;
  * - in Kit's prerender, every file is one the build makes: a static file under the app folder, named
  *   by its recipe alone, the same in every build with no key. Each recipe is noted on disk (the
  *   prerender runs in a worker) and the build is told, which starts its file at once; the build's
@@ -202,6 +203,7 @@ function start(app: ServerApp<unknown>, disk: OnDisk | null): void {
 	const signed = cache<string, string>({ name: 'image URLs', max: SIGNED_MAX });
 	set_minter((recipe, built) => {
 		if (built && !dev) return built_url(config.paths, recipe);
+		if (recipe.from === 'card' && recipe.src !== '' && config.cards === false) return recipe.src;
 		const link = !built && linkable(recipe) ? name(recipe) : null;
 		if (link !== null) return link;
 		const path = recipe_path(recipe, recipe_tail(recipe, PREFIXES));

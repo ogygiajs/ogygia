@@ -146,7 +146,8 @@ function render_config(
 	paths: AppPaths,
 	warmed: boolean,
 	widths: readonly number[] | null,
-	stills: boolean
+	stills: boolean,
+	cards: boolean
 ): RenderConfig {
 	return {
 		formats: opts.formats ?? DEFAULT_FORMATS,
@@ -157,7 +158,8 @@ function render_config(
 		warmed,
 		...(widths ? { widths } : {}),
 		...(opts.theme ? { themed: true as const } : {}),
-		...(stills ? {} : { stills: false as const })
+		...(stills ? {} : { stills: false as const }),
+		...(cards ? {} : { cards: false as const })
 	};
 }
 
@@ -434,7 +436,14 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			if (id.split('?', 1)[0] === THEME_FILE) return theme_css(opts.theme);
 			if (id === `\0${CONFIG_ID}`) {
 				if (!paths) throw new OgygiaError('image_no_kit');
-				const cfg = render_config(opts, paths, build(), widths, !build() || stills);
+				const cfg = render_config(
+					opts,
+					paths,
+					build(),
+					widths,
+					!build() || stills,
+					!build() || maker_of(encoders) !== null
+				);
 				return `export default ${JSON.stringify(cfg)};\n`;
 			}
 			if (id === `\0${SOURCES_ID}`)
@@ -535,7 +544,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 					try {
 						await write_built(
 							run,
-							render_config(opts, app, true, widths, stills),
+							render_config(opts, app, true, widths, stills, true),
 							warmed.values(),
 							output,
 							remote ? (url, where) => remote.file(run.remote, url, where) : undefined,

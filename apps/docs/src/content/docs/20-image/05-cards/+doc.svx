@@ -185,7 +185,7 @@ export async function load({ params }) {
 
 ### Put it in the head
 
-The descriptor's `src` points to the full-size PNG for the card. Convert it to an absolute URL for `og:image` ([Make a URL absolute](/docs/image/urls#usage)). Because a card descriptor is a regular image descriptor, you can also pass it to `<Img>` or `getImage()`, though those request resized AVIF and WebP variants. On dynamic pages, resizing a card requires an encoder that supports it (`sharp()`, or `[vercel(), sharp()]`). With `vercel()` alone or on Cloudflare Workers, use `data.share.src` directly or prerender the page ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+The descriptor's `src` points to the full-size PNG for the card. Convert it to an absolute URL for `og:image` ([Make a URL absolute](/docs/image/urls#usage)). Because a card descriptor is a regular image descriptor, you can also pass it to `<Img>` or `getImage()`, though those request resized AVIF and WebP variants. On dynamic pages, resizing a card requires an encoder that supports it (`sharp()`, or `[vercel(), sharp()]`). With `vercel()` alone, every file `<Img>` names is the card's own full-size PNG. On Cloudflare Workers, use `data.share.src` directly or prerender the page ([Output files](#output-files)).
 
 ```svelte title=src/routes/blog/[slug]/+page.svelte
 <script lang="ts">
