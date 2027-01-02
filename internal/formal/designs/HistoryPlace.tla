@@ -6,16 +6,17 @@
 \* The visitor clicks a link (a new page goes in on a new entry) or presses Back or Forward. The app
 \* pushes an entry of its own (`history.pushState`, at an address of its own: the router hears
 \* nothing), with a state of its own or with the state of the entry it is on copied into it (as
-\* `{ ...history.state }` does, the router's id with it: the router then takes both for one), or
-\* writes its own state over the entry the browser is on (`history.replaceState`), and sets its
+\* `{ ...history.state }` does, the router's id with it: the browser's key for the copy is not the
+\* one the router last saw that entry by, so the router takes the copy for an entry with no id,
+\* #2887), or writes its own state over the entry the browser is on (`history.replaceState`), and sets its
 \* guard (a `beforeNavigate` that cancels every Back and Forward, or lets each through). The browser
 \* keeps its steps in one line, in the order they were asked for, and takes them one at a time: a
 \* Back or Forward from wherever it is, past either end going nowhere; a step to an entry by its key
 \* (`navigation.traverseTo`) onto that entry, going nowhere when the browser is already on it or has
 \* no entry with that key. A step that lands fires its `navigate` event, with the `info` it was
 \* asked with, then the router's popstate. The router knows an entry by the id it writes into its
-\* state, and again by the browser's key for it (the Navigation API's, in every engine the rig runs)
-\* once the app wrote over that state; it keeps, for each of its entries, the key of the browser's
+\* state while the browser's key for it is the one it last saw that entry by, and again by that key
+\* (the Navigation API's, in every engine the rig runs) once the app wrote over that state; it keeps, for each of its entries, the key of the browser's
 \* entry it last saw it on. On a popstate it says whether the step is the visitor's (`landed`): its
 \* own step back carries its mark (the `info` of its `navigate` event), so a landing with the mark
 \* is the router's, wherever and however late it lands, and one without it the visitor's; a step of
@@ -33,10 +34,10 @@
 \* the browser takes while a page loads (Navigation holds its races), a link clicked or an entry
 \* pushed while a step is in the line, a step of the router's the browser drops (the router stops
 \* waiting for it after its time: router-history-own-step.test.ts), an engine with no Navigation
-\* API (the router's step is then a move counted on its lines: router-history-guard.test.ts), a
-\* refresh, a fragment link, an entry of another document, a hand-off, a Back or Forward of more
-\* than one entry, and the app's own state on an entry and the address of the router's entry once
-\* the app copied its state into another (History holds them, #2887).
+\* API (the router's step is then a move counted on its lines: router-history-guard.test.ts, and
+\* a copied state is not told from its source's), a refresh, a fragment link, an entry of another
+\* document, a hand-off, a Back or Forward of more than one entry, and the app's own state on an
+\* entry (History holds it).
 EXTENDS Prelude, Planted, Integers
 
 CONSTANTS MaxSteps
@@ -96,10 +97,14 @@ View(l) == [h |-> hist, b |-> at, ents |-> ents, cur |-> cur, place |-> place, s
 SameLine(v, f, t) == v.ents[f].line = v.ents[t].line
 Dist(v, f, t) == v.ents[t].index - v.ents[f].index
 
+\* The id in entry i's state names the router's entry the browser is on: the router last saw that
+\* entry by i's key. An id copied into an entry the app pushed names none (#2887).
+Names(v, i) == v.h[i].id # 0 /\ v.ents[v.h[i].id].key = v.h[i].n
+
 \* The router's entry the browser's key names for entry i (0: none).
 Keyed(v, i) == IF Bug("forgets_key") THEN 0 ELSE v.h[i].e
 
-\* The browser is on entry i, which no id names: the router's own the key names, or else a new
+\* The browser is on entry i, which no id names (or one copied into it): the router's own the key names, or else a new
 \* entry of its own on a line of its own; its id goes into the state.
 Adopt(v, i) ==
     IF Keyed(v, i) # 0
@@ -115,7 +120,7 @@ Settle(v, e) == [v EXCEPT !.cur = e, !.place = On(e)]
 \* The router reads its entry of the page on screen (`current`), the browser on entry i: one no id
 \* names is adopted, and one it never met is the page's from now on.
 Read(v, i) ==
-    IF v.h[i].id # 0 THEN v
+    IF Names(v, i) THEN v
     ELSE LET a == Adopt(v, i)
          IN IF Keyed(v, i) = 0 THEN Settle(a, a.h[i].id) ELSE a
 
@@ -265,7 +270,7 @@ Browse ==
                /\ last' = Last("nowhere", "", FALSE, FALSE, FALSE, 0)
                /\ UNCHANGED <<at, screen, credit>>
           ELSE LET v0 == [View(Tail(line)) EXCEPT !.b = i]
-                   v1 == IF hist[i].id # 0
+                   v1 == IF Names(v0, i)
                          THEN [v0 EXCEPT !.h[i].e = hist[i].id,
                                          !.h[i].was = IF @ = 0 THEN hist[i].id ELSE @]
                          ELSE Adopt(v0, i)
@@ -311,7 +316,7 @@ OwedBy(o) == Browse
 
 Pending == line # <<>> \/ place.kind = "returning"
 \* The router's entry the browser is on, as it knows it: by the id in its state, else by its key.
-Here == IF hist[at].id # 0 THEN hist[at].id ELSE hist[at].e
+Here == IF Names(View(line), at) THEN hist[at].id ELSE hist[at].e
 
 OnPage == Here = cur
 \* The router can step back to the page's entry: it knows the entry the browser is on, and the
