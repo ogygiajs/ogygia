@@ -571,3 +571,37 @@ describe('layout names — one name, one layout, across the table', () => {
 		).not.toThrow();
 	});
 });
+
+describe('dispatch — HEAD', () => {
+	const ran: string[] = [];
+	const answer = (verb: string) => () => {
+		ran.push(verb);
+		return new Response(null, { headers: { 'x-verb': verb } });
+	};
+	const app = routes({
+		'/both': { GET: answer('GET'), HEAD: answer('HEAD') },
+		'/head-only': { HEAD: answer('HEAD') },
+		'/get-only': { GET: answer('GET') }
+	});
+
+	it('runs the HEAD handler an endpoint has, and GET when it has none', async () => {
+		for (const [path, verb] of [
+			['/both', 'HEAD'],
+			['/head-only', 'HEAD'],
+			['/get-only', 'GET']
+		]) {
+			ran.length = 0;
+			const res = (await app.fetch(req(path, { method: 'HEAD' })))!;
+			expect(res.status).toBe(200);
+			expect(res.headers.get('x-verb')).toBe(verb);
+			expect(ran).toEqual([verb]);
+		}
+	});
+
+	it('a GET never runs the HEAD handler', async () => {
+		expect((await app.fetch(req('/both')))!.headers.get('x-verb')).toBe('GET');
+		const res = (await app.fetch(req('/head-only')))!;
+		expect(res.status).toBe(405);
+		expect(res.headers.get('allow')).toBe('HEAD');
+	});
+});

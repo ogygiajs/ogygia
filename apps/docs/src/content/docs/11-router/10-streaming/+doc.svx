@@ -147,7 +147,7 @@ export const router = routes({
 - A rejected promise replaces only its own slot with an error card while other slots continue streaming normally. As with streamed pages, thrown `error(status, message)` values display their message, while unexpected rejections log [`late_region_failed`](/e/late_region_failed) on the server without exposing details.
 - Late regions can nest additional `<Region of>` slots inside them; those stream as well, and the response remains open until every slot settles.
 - Pages containing late regions carry `cache-control: no-transform`, just like streamed pages.
-- Each promise must resolve to a region or an HTML string. Resolving to anything else terminates the stream: that slot and any remaining pending slots stay on their placeholders, and on a streamed page the page's own slot is replaced by an error card ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+- Each promise must resolve to a region or an HTML string. Resolving to anything else puts an error card in that slot alone; every other slot still streams in.
 
 ### After a form post
 

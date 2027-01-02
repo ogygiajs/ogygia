@@ -93,7 +93,7 @@ A single page can expose multiple actions. The `default` action handles posts to
 
 - Posting to a page with no actions returns `405` with an `Allow: GET, HEAD` header.
 - Posting to a named action that does not exist returns `404` through the page's error page; it does not fall back to `default`.
-- Posting without `?/name` to a page that only defines named actions returns `405` (note that its `Allow` header still includes `POST` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293))).
+- Posting without `?/name` to a page that only defines named actions returns `405` with an `Allow: GET, HEAD` header.
 
 In the example below, `logout` clears the session cookie and redirects, and the cleared cookie is attached to the redirect response.
 

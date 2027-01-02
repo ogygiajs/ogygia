@@ -57,7 +57,7 @@ export const router = routes({
 
 Endpoints support `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and `OPTIONS`. Define only the methods you need:
 
-- `HEAD` requests automatically invoke the `GET` handler. A custom `HEAD` handler is never called, so an endpoint defining only `HEAD` responds with `405` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+- `HEAD` requests run the endpoint's `HEAD` handler, or its `GET` handler when it has none.
 - `OPTIONS` requests without a custom handler respond with `204` and an `Allow` header listing the endpoint's supported methods.
 - Any other unsupported method returns `405` with the same `Allow` header.
 
