@@ -1361,12 +1361,18 @@ class OgygiaRegion extends HTMLElement {
 		return a.kind !== 'none' && a.address === this.#frame_address;
 	}
 
+	// @why the failed mark is shared by both machines: only the last failed one to leave failed clears it
+	#clear_failed(): void {
+		if (this.#hole_run?.$kind !== 'failed' && this.#wake.$kind !== 'failed')
+			this.removeAttribute(OG_FAILED);
+	}
+
 	#gave_up(): void {
 		if (!this.#answered_here()) {
 			this.#hole.$go('failed');
 			if (HAS & F_VISIBLE) {
 				this.setAttribute(OG_FAILED, '');
-				this.#hole.visit().defer(() => this.removeAttribute(OG_FAILED));
+				this.#hole.visit().defer(() => this.#clear_failed());
 			}
 			return;
 		}
@@ -1550,7 +1556,7 @@ class OgygiaRegion extends HTMLElement {
 					this.#wake.$go('failed', failure);
 					if (HAS & F_VISIBLE) {
 						this.setAttribute(OG_FAILED, '');
-						this.#wake.visit().defer(() => this.removeAttribute(OG_FAILED));
+						this.#wake.visit().defer(() => this.#clear_failed());
 					}
 				} else if (again) this.#wake_again(again.error, again.next, tries + 1);
 				else if (tick !== null)
