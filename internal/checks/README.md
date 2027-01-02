@@ -16,6 +16,7 @@ request and every push to `main`.
 | script                 | checks                                                                                                                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `attack-surface.ts`    | `internal/notes/ATTACK-SURFACE.md` is the map the code makes now: run it after a change                                                                                                     |
+| `blocked-filenames.ts` | browser-shipped source paths and client chunk naming sources hold no ad-blocker trigger word (#2977)                                                                                        |
 | `changeset-private.ts` | a changeset names a public package, never only private ones (`packages/config`, `packages/tooling`; `e2e.yml`'s `lint` job)                                                                 |
 | `fixed-group-npm.ts`   | every public package in the changesets fixed group is on npm before `release.yml` publishes                                                                                                 |
 | `doc-imports.ts`       | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports                                                                                                   |
