@@ -468,3 +468,190 @@ test('a helper with an aliased kit import, a re-export or a local export is acce
 		[]
 	);
 });
+
+const BARE_RETURN_HELPER = `import { kit_render_context } from './kit-context.ts';
+export function maybe_context(flag: boolean): Map<unknown, unknown> | undefined {
+	if (flag) return kit_render_context();
+	return;
+}
+`;
+
+const FALLTHROUGH_HELPER = `import { kit_render_context } from './kit-context.ts';
+export function maybe_context(flag: boolean): Map<unknown, unknown> | undefined {
+	if (flag) return kit_render_context();
+}
+`;
+
+const CONSUMER_MAYBE = `import { render } from 'svelte/server';
+import { maybe_context } from './maybe-helper.ts';
+declare const C: never;
+render(C, { props: {}, context: maybe_context(true) });
+`;
+
+test('a helper with a bare return or a missing return path is refused', () => {
+	assert.deepEqual(
+		reported(
+			{
+				'packages/core/src/maybe-helper.ts': BARE_RETURN_HELPER,
+				'packages/core/src/consumer-bare.ts': CONSUMER_MAYBE
+			},
+			'packages/core/src/consumer-bare.ts'
+		),
+		[4]
+	);
+	assert.deepEqual(
+		reported(
+			{
+				'packages/core/src/maybe-helper.ts': FALLTHROUGH_HELPER,
+				'packages/core/src/consumer-fallthrough.ts': CONSUMER_MAYBE
+			},
+			'packages/core/src/consumer-fallthrough.ts'
+		),
+		[4]
+	);
+});
+
+const PARAM_REASSIGNED = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+const wrap = (context: Map<unknown, unknown>) => {
+	context = new Map();
+	return context;
+};
+render(C, { props: {}, context: wrap(kit_render_context()) });
+`;
+
+const LOCAL_REASSIGNED = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+let make = () => kit_render_context();
+make = () => new Map();
+render(C, { props: {}, context: make() });
+`;
+
+const EXPORTED_REASSIGNED_HELPER = `import { kit_render_context } from './kit-context.ts';
+export let helper = () => kit_render_context();
+helper = () => new Map();
+`;
+
+const CONSUMER_EXPORTED_REASSIGNED = `import { render } from 'svelte/server';
+import { helper } from './exported-reassigned-helper.ts';
+declare const C: never;
+render(C, { props: {}, context: helper() });
+`;
+
+const VAR_REDECLARED = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+var ctx = kit_render_context();
+var ctx = new Map();
+render(C, { props: {}, context: ctx });
+`;
+
+test('a reassigned parameter, local helper, exported helper or var redeclaration is not trusted', () => {
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/param-reassigned.ts': PARAM_REASSIGNED },
+			'packages/core/src/param-reassigned.ts'
+		),
+		[8]
+	);
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/local-reassigned.ts': LOCAL_REASSIGNED },
+			'packages/core/src/local-reassigned.ts'
+		),
+		[7]
+	);
+	assert.deepEqual(
+		reported(
+			{
+				'packages/core/src/exported-reassigned-helper.ts': EXPORTED_REASSIGNED_HELPER,
+				'packages/core/src/consumer-exported-reassigned.ts': CONSUMER_EXPORTED_REASSIGNED
+			},
+			'packages/core/src/consumer-exported-reassigned.ts'
+		),
+		[4]
+	);
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/var-redeclared.ts': VAR_REDECLARED },
+			'packages/core/src/var-redeclared.ts'
+		),
+		[6]
+	);
+});
+
+const COMPOUND_ASSIGNMENTS = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+let bad = new Map();
+render(C, { props: {}, context: (bad ||= kit_render_context()) });
+render(C, { props: {}, context: (bad ??= kit_render_context()) });
+render(C, { props: {}, context: (bad &&= kit_render_context()) });
+`;
+
+test('a compound assignment does not pass as a kit context', () => {
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/compound-assign.ts': COMPOUND_ASSIGNMENTS },
+			'packages/core/src/compound-assign.ts'
+		),
+		[5, 6, 7]
+	);
+});
+
+const OPTIONAL_CALL = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+declare const maybe: ((context: Map<unknown, unknown>) => Map<unknown, unknown>) | null;
+render(C, { props: {}, context: maybe?.(kit_render_context()) });
+`;
+
+test('an optional call that may return undefined is not a kit context', () => {
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/optional-call.ts': OPTIONAL_CALL },
+			'packages/core/src/optional-call.ts'
+		),
+		[5]
+	);
+});
+
+const WRAPPED_FN = `import { render } from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+type Fn = () => Map<unknown, unknown>;
+declare const C: never;
+const make = (() => kit_render_context()) as Fn;
+render(C, { props: {}, context: make() });
+`;
+
+test('a wrapped function initializer is still a kit context helper', () => {
+	assert.deepEqual(
+		reported({ 'packages/core/src/wrapped-fn.ts': WRAPPED_FN }, 'packages/core/src/wrapped-fn.ts'),
+		[]
+	);
+});
+
+const NAMESPACE_ALIAS = `import { render } from 'svelte/server';
+import * as svelte from 'svelte/server';
+import { kit_render_context } from './server/kit-context.ts';
+declare const C: never;
+const s = svelte;
+s.render(C, { props: {} });
+const { render: r } = svelte;
+r(C, { props: {} });
+s.render(C, { props: {}, context: kit_render_context() });
+const { render: r2 } = s;
+r2(C, { props: {}, context: kit_render_context() });
+`;
+
+test('namespace aliases and destructured render bindings are followed', () => {
+	assert.deepEqual(
+		reported(
+			{ 'packages/core/src/namespace-alias.ts': NAMESPACE_ALIAS },
+			'packages/core/src/namespace-alias.ts'
+		),
+		[6, 8]
+	);
+});
