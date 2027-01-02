@@ -44,8 +44,10 @@ export function derive_mac_key(secret: string): KeyObject {
 	return key;
 }
 
-/** HKDF-SHA256 → 16-byte id salt (hex). Empty input must not be used — caller gates on env. */
+/** HKDF-SHA256 → 16-byte id salt (hex). A blank secret is refused: its salt would be the same in
+ *  every app. An app with no secret has no salt (the compiler's `id_salt` is `''`). */
 export function derive_id_salt(secret: string): string {
+	if (!secret.trim()) throw new TypeError('derive_id_salt: a blank secret salts nothing');
 	return Buffer.from(
 		hkdfSync('sha256', Buffer.from(secret, 'utf8'), Buffer.alloc(0), ID_SALT_INFO, 16)
 	).toString('hex');
