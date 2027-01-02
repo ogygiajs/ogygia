@@ -35,7 +35,7 @@ export interface Ctx<
 	/** Set response headers from a load, action or handler, on the response the router builds (Kit's
 	 *  own `event.setHeaders` reaches only responses `resolve()` builds). Served from the hook, a
 	 *  header the response already carries is kept; from a catch-all, Kit sets them on top. Set each
-	 *  header once per request (Kit answers 500 on a repeat, `server-timing` aside), and never
+	 *  header once per request (Kit answers 500 on a repeat; `server-timing` values join), and never
 	 *  `set-cookie`: use `cookies`. */
 	setHeaders?: RequestEvent['setHeaders'];
 	/** @internal headers collected via setHeaders — the dispatcher merges them onto the response. */
@@ -86,7 +86,11 @@ export function make_ctx(
 		cookies: event?.cookies,
 		locals: event?.locals,
 		setHeaders: (headers) => {
-			for (const [k, v] of Object.entries(headers)) collected_headers.set(k.toLowerCase(), v);
+			for (const [k, v] of Object.entries(headers)) {
+				const name = k.toLowerCase();
+				const before = name === 'server-timing' ? collected_headers.get(name) : undefined;
+				collected_headers.set(name, before === undefined ? v : `${before}, ${v}`);
+			}
 			event?.setHeaders?.(headers); // still forward to Kit for resolve()-built responses
 		},
 		platform: event?.platform,
