@@ -220,3 +220,58 @@ test('components are PascalCase and their scripts follow the internal rules', ()
 test('outside package source is not linted', () => {
 	assert.deepEqual(reported('apps/demo/src/index.ts', PUBLIC), []);
 });
+
+test('wildcard package.json exports mark matching source files as public entries', () => {
+	const findings = reported(
+		'packages/demo/src/sub/item.ts',
+		dedent`
+			export function bad_name() {}
+			export function islandThing() {}
+		`,
+		{
+			'packages/demo/package.json': JSON.stringify({
+				name: '@ogygia/demo',
+				exports: {
+					'.': { default: './src/index.ts' },
+					'./sub/*.ts': { default: './dist/sub/*.js' }
+				}
+			}),
+			'packages/demo/src/index.ts': 'export const ok = 1;\n'
+		}
+	);
+	assert.deepEqual(lines(findings), [1, 2]);
+	assert.match(findings[0]!.message, /bad_name/);
+	assert.match(findings[1]!.message, /islandThing/);
+});
+
+test('export * from a .js specifier resolves the matching .ts helper', () => {
+	const findings = reported('packages/demo/src/index.ts', "export * from './helper.js';\n", {
+		'packages/demo/src/helper.ts': dedent`
+			export function bad_export() {}
+			export function islandHelper() {}
+		`
+	});
+	assert.equal(findings.length, 2);
+	assert.match(findings[0]!.message, /bad_export/);
+	assert.match(findings[1]!.message, /islandHelper/);
+});
+
+test("export * from a workspace package resolves that package's exports", () => {
+	const findings = reported('packages/a/src/index.ts', "export * from '@ogygia/b';\n", {
+		'packages/a/package.json': JSON.stringify({
+			name: '@ogygia/a',
+			exports: { '.': './src/index.ts' }
+		}),
+		'packages/b/package.json': JSON.stringify({
+			name: '@ogygia/b',
+			exports: { '.': './src/index.ts' }
+		}),
+		'packages/b/src/index.ts': dedent`
+			export function bad_export() {}
+			export function islandHelper() {}
+		`
+	});
+	assert.equal(findings.length, 2);
+	assert.match(findings[0]!.message, /bad_export/);
+	assert.match(findings[1]!.message, /islandHelper/);
+});

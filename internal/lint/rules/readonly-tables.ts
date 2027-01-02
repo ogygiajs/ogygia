@@ -47,215 +47,44 @@ const SKIPPED_KEYS: ReadonlySet<string> = new Set([
 	'raw'
 ]);
 
-type Leg = { file: string; names: ReadonlySet<string>; reason: string };
-
-/** Scoped exemptions for tables that predate the rule; a new table never joins this list. */
-const LEGACY: readonly Leg[] = [
-	{
-		file: 'packages/bake/src/bake.ts',
-		names: new Set(['INDEX_EXTS']),
-		reason:
-			'INDEX_EXTS is an existing module table in packages/bake/src/bake.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/bake/src/bake.ts',
-		names: new Set(['RESOLVE_EXTS']),
-		reason:
-			'RESOLVE_EXTS is an existing module table in packages/bake/src/bake.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/compiler/src/fouc-css.ts',
-		names: new Set(['RESOLVE_SUFFIXES']),
-		reason:
-			'RESOLVE_SUFFIXES is an existing module table in packages/compiler/src/fouc-css.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/compiler/src/kit.ts',
-		names: new Set(['LAYOUT_SERVER']),
-		reason:
-			'LAYOUT_SERVER is an existing module table in packages/compiler/src/kit.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/compiler/src/kit.ts',
-		names: new Set(['LAYOUT_UNIVERSAL']),
-		reason:
-			'LAYOUT_UNIVERSAL is an existing module table in packages/compiler/src/kit.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/compiler/src/kit.ts',
-		names: new Set(['PAGE_SERVER']),
-		reason:
-			'PAGE_SERVER is an existing module table in packages/compiler/src/kit.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/compiler/src/kit.ts',
-		names: new Set(['PAGE_UNIVERSAL']),
-		reason:
-			'PAGE_UNIVERSAL is an existing module table in packages/compiler/src/kit.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/compiler/src/link/router-css.ts',
-		names: new Set(['RESOLVE_SUFFIXES']),
-		reason:
-			'RESOLVE_SUFFIXES is an existing module table in packages/compiler/src/link/router-css.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/compiler/src/link/runtime-entry.ts',
-		names: new Set(['FEATURE_ORDER']),
-		reason:
-			'FEATURE_ORDER is an existing module table in packages/compiler/src/link/runtime-entry.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/compiler/src/ownership-stamps.ts',
-		names: new Set(['CHILD_KEYS']),
-		reason:
-			'CHILD_KEYS is an existing module table in packages/compiler/src/ownership-stamps.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/compiler/src/vite/kit-dirs.ts',
-		names: new Set(['CONFIG_FILES']),
-		reason:
-			'CONFIG_FILES is an existing module table in packages/compiler/src/vite/kit-dirs.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/config/src/tsdown.ts',
-		names: new Set(['SHARED']),
-		reason:
-			'SHARED is an existing module table in packages/config/src/tsdown.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/content/src/vite/index.ts',
-		names: new Set(['DEFAULT_EXTENSIONS']),
-		reason:
-			'DEFAULT_EXTENSIONS is an existing module table in packages/content/src/vite/index.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/core/src/contract/hydration-hazards.ts',
-		names: new Set(['BROWSER_READS']),
-		reason:
-			'BROWSER_READS is an existing module table in packages/core/src/contract/hydration-hazards.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/core/src/contract/markup-text.ts',
-		names: new Set(['RUNTIME_MARKS']),
-		reason:
-			'RUNTIME_MARKS is an existing module table in packages/core/src/contract/markup-text.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/core/src/open-elements.ts',
-		names: new Set(['HEADINGS']),
-		reason:
-			'HEADINGS is an existing module table in packages/core/src/open-elements.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/core/src/server/dead-kit-resolves.ts',
-		names: new Set(['SCRIPT_BYTES']),
-		reason:
-			'SCRIPT_BYTES is an existing module table in packages/core/src/server/dead-kit-resolves.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/core/src/server/page-stream.ts',
-		names: new Set(['BODY_CLOSE_BYTES']),
-		reason:
-			'BODY_CLOSE_BYTES is an existing module table in packages/core/src/server/page-stream.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/devtools/src/devtools/ledger-dom.ts',
-		names: new Set(['DOCK_MARKS']),
-		reason:
-			'DOCK_MARKS is an existing module table in packages/devtools/src/devtools/ledger-dom.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/devtools/src/devtools/styles.ts',
-		names: new Set(['STATES']),
-		reason:
-			'STATES is an existing module table in packages/devtools/src/devtools/styles.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/devtools/src/profiler/crypto.ts',
-		names: new Set(['MAGIC']),
-		reason:
-			'MAGIC is an existing module table in packages/devtools/src/profiler/crypto.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/devtools/src/profiler/index.ts',
-		names: new Set(['REPORT_IDENTITY']),
-		reason:
-			'REPORT_IDENTITY is an existing module table in packages/devtools/src/profiler/index.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/devtools/src/profiler/index.ts',
-		names: new Set(['SCRIPT_MODULE_EXTS']),
-		reason:
-			'SCRIPT_MODULE_EXTS is an existing module table in packages/devtools/src/profiler/index.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/devtools/src/profiler/ledger.ts',
-		names: new Set(['REGEXP_METHODS']),
-		reason:
-			'REGEXP_METHODS is an existing module table in packages/devtools/src/profiler/ledger.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/devtools/src/profiler/patterns.ts',
-		names: new Set(['RULES']),
-		reason:
-			'RULES is an existing module table in packages/devtools/src/profiler/patterns.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/devtools/src/profiler/source-scan.ts',
-		names: new Set(['WRITE_VERBS']),
-		reason:
-			'WRITE_VERBS is an existing module table in packages/devtools/src/profiler/source-scan.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/devtools/src/profiler/visit.ts',
-		names: new Set(['RESOURCE_TYPES']),
-		reason:
-			'RESOURCE_TYPES is an existing module table in packages/devtools/src/profiler/visit.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/federation/src/shared-state.ts',
-		names: new Set(['KEYED_WRITES']),
-		reason:
-			'KEYED_WRITES is an existing module table in packages/federation/src/shared-state.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/insights/src/third-party.ts',
-		names: new Set(['KNOWN']),
-		reason:
-			'KNOWN is an existing module table in packages/insights/src/third-party.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/machine/src/stage.ts',
-		names: new Set(['STAGE_COMPILED']),
-		reason:
-			'STAGE_COMPILED is an existing module table in packages/machine/src/stage.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/postrender/src/backends/define.ts',
-		names: new Set(['CAPS_CONSISTENCY']),
-		reason:
-			'CAPS_CONSISTENCY is an existing module table in packages/postrender/src/backends/define.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/postrender/src/backends/define.ts',
-		names: new Set(['CAPS_TTL']),
-		reason:
-			'CAPS_TTL is an existing module table in packages/postrender/src/backends/define.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/postrender/src/tags.ts',
-		names: new Set(['OPTIONAL_ORDER']),
-		reason:
-			'OPTIONAL_ORDER is an existing module table in packages/postrender/src/tags.ts that this module never mutates (predates #2599)'
-	},
-	{
-		file: 'packages/tooling/src/e2e/run.ts',
-		names: new Set(['EXCLUSIVE']),
-		reason:
-			'EXCLUSIVE is an existing module table in packages/tooling/src/e2e/run.ts that this module never mutates (predates #2599)'
-	}
-];
+/**
+ * Pre-#2599 baseline: existing module tables that are never mutated in their module. Frozen so
+ * new code is checked; burning these down (making each table readonly or proving it mutates) is a
+ * follow-up.
+ */
+const LEGACY: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+	['packages/bake/src/bake.ts', new Set(['INDEX_EXTS', 'RESOLVE_EXTS'])],
+	['packages/compiler/src/fouc-css.ts', new Set(['RESOLVE_SUFFIXES'])],
+	[
+		'packages/compiler/src/kit.ts',
+		new Set(['LAYOUT_SERVER', 'LAYOUT_UNIVERSAL', 'PAGE_SERVER', 'PAGE_UNIVERSAL'])
+	],
+	['packages/compiler/src/link/router-css.ts', new Set(['RESOLVE_SUFFIXES'])],
+	['packages/compiler/src/link/runtime-entry.ts', new Set(['FEATURE_ORDER'])],
+	['packages/compiler/src/ownership-stamps.ts', new Set(['CHILD_KEYS'])],
+	['packages/compiler/src/vite/kit-dirs.ts', new Set(['CONFIG_FILES'])],
+	['packages/config/src/tsdown.ts', new Set(['SHARED'])],
+	['packages/content/src/vite/index.ts', new Set(['DEFAULT_EXTENSIONS'])],
+	['packages/core/src/contract/hydration-hazards.ts', new Set(['BROWSER_READS'])],
+	['packages/core/src/contract/markup-text.ts', new Set(['RUNTIME_MARKS'])],
+	['packages/core/src/open-elements.ts', new Set(['HEADINGS'])],
+	['packages/core/src/server/dead-kit-resolves.ts', new Set(['SCRIPT_BYTES'])],
+	['packages/core/src/server/page-stream.ts', new Set(['BODY_CLOSE_BYTES'])],
+	['packages/devtools/src/devtools/ledger-dom.ts', new Set(['DOCK_MARKS'])],
+	['packages/devtools/src/devtools/styles.ts', new Set(['STATES'])],
+	['packages/devtools/src/profiler/crypto.ts', new Set(['MAGIC'])],
+	['packages/devtools/src/profiler/index.ts', new Set(['REPORT_IDENTITY', 'SCRIPT_MODULE_EXTS'])],
+	['packages/devtools/src/profiler/ledger.ts', new Set(['REGEXP_METHODS'])],
+	['packages/devtools/src/profiler/patterns.ts', new Set(['RULES'])],
+	['packages/devtools/src/profiler/source-scan.ts', new Set(['WRITE_VERBS'])],
+	['packages/devtools/src/profiler/visit.ts', new Set(['RESOURCE_TYPES'])],
+	['packages/federation/src/shared-state.ts', new Set(['KEYED_WRITES'])],
+	['packages/insights/src/third-party.ts', new Set(['KNOWN'])],
+	['packages/machine/src/stage.ts', new Set(['STAGE_COMPILED'])],
+	['packages/postrender/src/backends/define.ts', new Set(['CAPS_CONSISTENCY', 'CAPS_TTL'])],
+	['packages/postrender/src/tags.ts', new Set(['OPTIONAL_ORDER'])],
+	['packages/tooling/src/e2e/run.ts', new Set(['EXCLUSIVE'])]
+]);
 
 const MESSAGE = (name: string, hint: string): string =>
 	`${name} is a module table this module never mutates: type it readonly (${hint}) so importers see it cannot grow.`;
@@ -474,12 +303,12 @@ function collect_block_bindings(scope: Scope, block: Node): void {
 	}
 }
 
-function resolve_table(scope: Scope, name: string, seen: Set<string>): string | null {
-	if (seen.has(name)) return null;
-	seen.add(name);
+function resolve_table(scope: Scope, name: string, seen: Set<Binding>): string | null {
 	for (let current: Scope | null = scope; current; current = current.parent) {
 		const binding = current.bindings.get(name);
 		if (!binding) continue;
+		if (seen.has(binding)) return null;
+		seen.add(binding);
 		if (binding.kind === 'table') return binding.target ?? name;
 		if (binding.kind === 'alias' && binding.scope)
 			return resolve_table(binding.scope, binding.target ?? '', seen);
@@ -495,7 +324,7 @@ function mutated_tables(program: Node, tracked: ReadonlySet<string>): Set<string
 	const mutated = new Set<string>();
 	const mark = (name: string | undefined, scope: Scope): void => {
 		if (name === undefined) return;
-		const table = resolve_table(scope, name, new Set());
+		const table = resolve_table(scope, name, new Set<Binding>());
 		if (table !== null) mutated.add(table);
 	};
 	const mark_pattern = (node: Node | null | undefined, scope: Scope): void => {
@@ -550,7 +379,7 @@ function mutated_tables(program: Node, tracked: ReadonlySet<string>): Set<string
 			visit(node.body as Node, current);
 			return;
 		}
-		if (node.type === 'BlockStatement') {
+		if (node.type === 'BlockStatement' || node.type === 'StaticBlock') {
 			const block_scope = make_scope(current);
 			collect_block_bindings(block_scope, node);
 			for (const child of children(node)) visit(child, block_scope);
@@ -696,9 +525,9 @@ function rel_file(file: string): string {
 
 function exempted(file: string, name: string): boolean {
 	const rel = rel_file(file);
-	return LEGACY.some(
-		(leg) => (rel === leg.file || rel.endsWith(`/${leg.file}`)) && leg.names.has(name)
-	);
+	for (const [file_name, names] of LEGACY)
+		if ((rel === file_name || rel.endsWith(`/${file_name}`)) && names.has(name)) return true;
+	return false;
 }
 
 export const readonly_tables = {

@@ -773,6 +773,79 @@ const LEGACY_PUBLIC_EXPORTS: readonly Exemption[] = [
 		names: new Set(['js_specifiers', 'strip_markup_ts']),
 		reason:
 			'the tsdown plugin entry keeps pre-#2598 snake_case transform helpers (`js_specifiers`, `strip_markup_ts`)'
+	},
+	{
+		file: 'packages/tooling/src/e2e/browsers.ts',
+		names: new Set([
+			'console_text',
+			'needs_attachment_downloads',
+			'needs_cdp',
+			'needs_js_self_profiling',
+			'page_errors',
+			'shares_report_links'
+		]),
+		reason:
+			'`packages/tooling/src/e2e/browsers.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`console_text`, `needs_attachment_downloads`, `needs_cdp`\u2026) are kept for compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/build.ts',
+		names: new Set(['assert_e2e_output', 'build_app', 'e2e_output', 'global_build', 'sync_app']),
+		reason:
+			'`packages/tooling/src/e2e/build.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`assert_e2e_output`, `build_app`, `e2e_output`\u2026) are kept for compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/config.ts',
+		names: new Set(['e2e_browsers']),
+		reason:
+			'`packages/tooling/src/e2e/config.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`e2e_browsers`) are kept for compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/downloads.ts',
+		names: new Set(['hear_downloads']),
+		reason:
+			'`packages/tooling/src/e2e/downloads.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`hear_downloads`) are kept for compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/packed.ts',
+		names: new Set(['pack_ogygia', 'use_packed']),
+		reason:
+			'`packages/tooling/src/e2e/packed.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`pack_ogygia`, `use_packed`) are kept for compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/routes.ts',
+		names: new Set(['test_fetch', 'while_open']),
+		reason:
+			'`packages/tooling/src/e2e/routes.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`test_fetch`, `while_open`) are kept for compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/server-log.ts',
+		names: new Set([
+			'append_server_log',
+			'said_rules',
+			'server_log',
+			'server_log_since',
+			'server_log_size'
+		]),
+		reason:
+			'`packages/tooling/src/e2e/server-log.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`append_server_log`, `said_rules`, `server_log`\u2026) are kept for compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/servers.ts',
+		names: new Set(['spawn_server']),
+		reason:
+			'`packages/tooling/src/e2e/servers.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`spawn_server`) are kept for compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/sim-observe.ts',
+		names: new Set(['calm_actions', 'island_throws_by_design']),
+		reason:
+			'`packages/tooling/src/e2e/sim-observe.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`calm_actions`, `island_throws_by_design`) are kept for compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/sim-replay.ts',
+		names: new Set(['eager_waits_for', 'judge_errors', 'judge_perf', 'perf_watch', 'sim_replay']),
+		reason:
+			'`packages/tooling/src/e2e/sim-replay.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its pre-#2598 snake_case helpers (`eager_waits_for`, `judge_errors`, `judge_perf`\u2026) are kept for compatibility'
 	}
 ];
 
@@ -881,6 +954,18 @@ const LEGACY_ISLAND_EXPORTS: readonly Exemption[] = [
 		names: new Set(['island_graph']),
 		reason:
 			'`packages/tooling/src/e2e/index.ts` still exports legacy island-named public names (`island_graph`) from before the region wording (#2598); kept for API compatibility'
+	},
+	{
+		file: 'packages/tooling/src/e2e/re.ts',
+		names: new Set(['ISLAND_GRAPH_SCRIPT_G_RE', 'ISLAND_HINT_G_RE']),
+		reason:
+			'`packages/tooling/src/e2e/re.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its legacy island-named exports (`ISLAND_GRAPH_SCRIPT_G_RE`, `ISLAND_HINT_G_RE`) predate the region wording (#2598)'
+	},
+	{
+		file: 'packages/tooling/src/e2e/sim-observe.ts',
+		names: new Set(['ISLAND_THROWS_BY_DESIGN', 'island_throws_by_design']),
+		reason:
+			'`packages/tooling/src/e2e/sim-observe.ts` is an e2e harness entry behind the tooling `./e2e/*.ts` export; its legacy island-named exports (`ISLAND_THROWS_BY_DESIGN`, `island_throws_by_design`) predate the region wording (#2598)'
 	}
 ];
 
@@ -1476,8 +1561,22 @@ type PackageInfo = {
 	dir: string;
 	workspace: boolean;
 	entries: Set<string>;
+	entry_patterns: RegExp[];
 	bad_exports: string[];
 };
+
+function escape_regex(text: string): string {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function wildcard_source_pattern(dir: string, target: string): RegExp | null {
+	const rel = target.replace(/^\.\//, '');
+	if (!/^(?:src|dist)\//.test(rel) || !rel.includes('*')) return null;
+	const stem = rel.replace(/^dist\//, 'src/').replace(/\.d\.ts$|\.(?:[cm]?[jt]s|tsx|svelte)$/, '');
+	const parts = stem.split('*').map(escape_regex).join('[^/]+');
+	const root = path.resolve(dir).replaceAll('\\', '/');
+	return new RegExp(`^${escape_regex(root)}/${parts}\\.(?:ts|tsx|js|svelte)$`);
+}
 
 const package_cache = new Map<string, PackageInfo | null>();
 
@@ -1494,19 +1593,27 @@ function package_of(file: string): PackageInfo | null {
 				info = null;
 			} else {
 				const entries = new Set<string>();
+				const entry_patterns: RegExp[] = [];
 				const bad_exports: string[] = [];
 				const exports_ = json.exports;
+				const add_target = (target: string): void => {
+					if (target.includes('*')) {
+						const pattern = wildcard_source_pattern(dir, target);
+						if (pattern) entry_patterns.push(pattern);
+						return;
+					}
+					const source = source_of(dir, target);
+					if (source) entries.add(source);
+				};
 				if (exports_ && typeof exports_ === 'object' && !Array.isArray(exports_)) {
 					for (const [key, value] of Object.entries(exports_)) {
 						const targets = leaves(value);
-						for (const target of targets) {
-							const source = source_of(dir, target);
-							if (source) entries.add(source);
-						}
+						for (const target of targets) add_target(target);
 						if (ISLAND.test(key) || targets.some((target) => ISLAND.test(target)))
 							bad_exports.push(key);
 					}
 				} else if (typeof exports_ === 'string') {
+					add_target(exports_);
 					if (ISLAND.test(exports_)) bad_exports.push(exports_);
 				} else {
 					const single = source_of(dir, './src/index.ts');
@@ -1514,7 +1621,7 @@ function package_of(file: string): PackageInfo | null {
 				}
 				const name = json.name ?? '';
 				const workspace = name === 'ogygia' || name.startsWith('@ogygia/');
-				info = { dir, workspace, entries, bad_exports };
+				info = { dir, workspace, entries, entry_patterns, bad_exports };
 			}
 			package_cache.set(manifest, info);
 			return info;
@@ -1529,8 +1636,11 @@ function package_of(file: string): PackageInfo | null {
 function is_public_entry(file: string, info: PackageInfo | null): boolean {
 	if (!info) return true;
 	if (!info.workspace) return true;
-	if (info.entries.size === 0) return true;
-	return info.entries.has(path.resolve(file).replaceAll('\\', '/'));
+	if (info.entries.size === 0 && info.entry_patterns.length === 0) return true;
+	const absolute = path.resolve(file).replaceAll('\\', '/');
+	return (
+		info.entries.has(absolute) || info.entry_patterns.some((pattern) => pattern.test(absolute))
+	);
 }
 
 function class_like_init(init: Node | null | undefined): boolean {
@@ -1566,14 +1676,18 @@ function workspace_packages(packages_dir: string): Map<string, string> {
 function resolve_module(from: string, specifier: string): string | null {
 	if (specifier.startsWith('.')) {
 		const base = path.resolve(path.dirname(from), specifier);
-		const candidates = [
-			base,
+		const candidates = [base];
+		if (/\.[cm]?js$/.test(base)) {
+			const stem = base.replace(/\.[cm]?js$/, '');
+			candidates.push(`${stem}.ts`, `${stem}.tsx`);
+		}
+		candidates.push(
 			`${base}.ts`,
 			`${base}.tsx`,
 			`${base}.js`,
 			path.join(base, 'index.ts'),
 			path.join(base, 'index.js')
-		];
+		);
 		for (const candidate of candidates) {
 			try {
 				if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;

@@ -146,3 +146,35 @@ test('Object.defineProperty, Reflect.set and Object.assign mutate a module table
 	`;
 	assert.deepEqual(reported('packages/demo/src/object.ts', source), []);
 });
+
+test('a shadowed alias chain still marks the module table it reaches; a self-cycle reports the table', () => {
+	const chain = dedent`
+		const A = [1];
+		const B = A;
+		function f() {
+			const A = B;
+			A.push(2);
+		}
+	`;
+	assert.deepEqual(reported('packages/demo/src/alias-chain.ts', chain), []);
+	const cycle = dedent`
+		const A = [1];
+		function f() {
+			const A = A;
+		}
+	`;
+	assert.deepEqual(reported('packages/demo/src/self-cycle.ts', cycle), [1]);
+});
+
+test('a class static block binding shadows a module table of the same name', () => {
+	const source = dedent`
+		const A = [1];
+		class C {
+			static {
+				const A = [2];
+				A.push(3);
+			}
+		}
+	`;
+	assert.deepEqual(reported('packages/demo/src/static-block.ts', source), [1]);
+});
