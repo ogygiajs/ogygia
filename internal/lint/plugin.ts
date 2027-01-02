@@ -23,6 +23,7 @@ import { owned_effects } from './rules/owned-effects.ts';
 import { ports } from './rules/ports.ts';
 import { prefer_class_for_state } from './rules/prefer-class-for-state.ts';
 import { prefer_dedent } from './rules/prefer-dedent.ts';
+import { render_context } from './rules/render-context.ts';
 import { runes_as_fields } from './rules/runes-as-fields.ts';
 import { stale_whole } from './rules/stale-whole.ts';
 import { structured_comments } from './rules/structured-comments.ts';
@@ -53,6 +54,7 @@ export default {
 		'dollar-members': dollar_members,
 		'one-signed-hop': one_signed_hop,
 		'prefer-class-for-state': prefer_class_for_state,
+		'render-context': render_context,
 		'runes-as-fields': runes_as_fields,
 		ports
 	}

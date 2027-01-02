@@ -93,6 +93,10 @@
 			"rules": { "ogygia/ports": "off" }
 		},
 		{
+			"files": ["packages/core/src/**"],
+			"rules": { "ogygia/render-context": "error" }
+		},
+		{
 			"files": [
 				"packages/compiler/src/**",
 				"packages/tooling/src/**",
