@@ -27,7 +27,7 @@
 				<h3>{group.label}</h3>
 				<ul class="pages">
 					{#each group.items as item (item.href)}
-						<li class="page-item" class:current={is_current(item)}>
+						<li class={['page-item', { current: is_current(item) }]}>
 							<a class="page" href={item.href} aria-current={is_current(item) ? 'page' : undefined}
 								>{item.title}</a
 							>

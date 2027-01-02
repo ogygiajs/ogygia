@@ -51,8 +51,7 @@
 
 <div
 	bind:this={panel}
-	class="twoslash-tooltip"
-	class:visible={open}
+	class={['twoslash-tooltip', { visible: open }]}
 	style="left:{x}px; top:{y}px"
 	role="tooltip"
 	onmouseenter={() => clearTimeout(hide_timer)}
