@@ -9345,6 +9345,12 @@
 			"reason": "a blank secret is refused, so no app gets the one salt every other would share: the throw removed turns the test red",
 			"test": "packages/core/test/id-salt-blank.test.ts",
 			"name": "is never derived from a blank secret (%s)"
+		},
+		{
+			"site": "packages/tsdown-plugin-svelte/src/index.ts > write_types_config > throw:0",
+			"reason": "a library with no tsconfig.json or jsconfig.json from its source folder up stops the build: the test expects the plugin's own error, naming the folder and the `dts: false` way out; proved by hand: the throw taken out turns the test red",
+			"test": "packages/tsdown-plugin-svelte/test/plugin.test.ts",
+			"name": "missing everywhere fails the build, naming the plugin, the folder and the way out"
 		}
 	],
 	"impossible": [

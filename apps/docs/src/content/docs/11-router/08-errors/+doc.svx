@@ -153,7 +153,7 @@ A route disabled for the current request by [`when()`](/docs/router/routes#condi
 
 ### Answer unmatched paths with miss
 
-`miss(c)` follows the same return conventions as an endpoint handler: a returned `Response` is sent as-is, any other value serializes as JSON, a thrown `redirect()` redirects, and a thrown `error()` returns JSON with its status. It runs for all HTTP methods with empty `c.params` and `c.route.id === ''`. Unlike a regular endpoint handler, headers set with `c.setHeaders()` inside `miss` are not attached when served from the hook ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)), so attach custom headers directly to the `Response` you return.
+`miss(c)` follows the same return conventions as an endpoint handler: a returned `Response` is sent as-is, any other value serializes as JSON, a thrown `redirect()` redirects, and a thrown `error()` returns JSON with its status. It runs for all HTTP methods with empty `c.params` and `c.route.id === ''`. Headers set with `c.setHeaders()` are attached to whatever it answers.
 
 `miss` has no effect unless the table has a `base`.
 

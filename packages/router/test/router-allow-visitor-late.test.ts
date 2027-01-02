@@ -22,7 +22,8 @@ describe('a page’s verbs', () => {
 	const app = routes({
 		'/plain': page(body),
 		'/form': page(body, { actions: { default: () => ({ ok: true }) } }),
-		'/none': page(body, { actions: {} })
+		'/none': page(body, { actions: {} }),
+		'/named': page(body, { actions: { save: () => ({ ok: true }) } })
 	});
 
 	it('OPTIONS on a page answers 204 with the verbs it takes', async () => {
@@ -38,6 +39,15 @@ describe('a page’s verbs', () => {
 		const res = (await app.fetch(req('/plain', { method: 'DELETE' })))!;
 		expect(res.status).toBe(405);
 		expect(res.headers.get('allow')).toBe('GET, HEAD');
+	});
+
+	it('a page with only named actions lists POST for a URL that names one, not for the bare URL', async () => {
+		const bare = (await app.fetch(req('/named', { method: 'POST' })))!;
+		expect(bare.status).toBe(405);
+		expect(bare.headers.get('allow')).toBe('GET, HEAD');
+		const named = (await app.fetch(req('/named?/save', { method: 'DELETE' })))!;
+		expect(named.status).toBe(405);
+		expect(named.headers.get('allow')).toBe('GET, HEAD, POST');
 	});
 
 	it('an empty actions table takes no POST', async () => {

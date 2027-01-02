@@ -50,7 +50,7 @@ It also strips `lang="ts"` (along with its preceding space) from both instance a
 
 ## `js_specifiers`
 
-`js_specifiers(source)` rewrites every relative import specifier starting with `./` or `../` that ends in `.ts` to end in `.js`, covering static imports, dynamic `import()` calls, and JSDoc `import()` types. Because shipped components sit next to compiled JavaScript modules, `./util.ts` must resolve to `./util.js`. Bare package specifiers and other file extensions are left untouched. The plugin runs `js_specifiers` on every emitted `.svelte` file and `.svelte.d.ts` file.
+`js_specifiers(source)` rewrites every relative import specifier starting with `./` or `../` that ends in `.ts` to end in `.js`, covering static imports, dynamic `import()` calls, and JSDoc `import()` types. Because shipped components sit next to compiled JavaScript modules, `./util.ts` must resolve to `./util.js`. Bare package specifiers and other file extensions are left untouched. The plugin makes the same rewrite in every `.svelte` and `.svelte.d.ts` file it ships, with the extension your build writes in place of `.js`.
 
 ```ts title=scripts/specifiers.ts
 import { js_specifiers } from '@ogygia/tsdown-plugin-svelte';

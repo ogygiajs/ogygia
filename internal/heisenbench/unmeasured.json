@@ -15695,6 +15695,46 @@
 		{
 			"id": "packages/postrender/src/postrender.ts > postrender > plugin > request > once:1~6335dd",
 			"reason": "prints one coded warning (postrender_strip_conflict), at most once per parameter set per process"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > built_extension",
+			"reason": "build time: once per output of a library's build, a scan of its files that stops at the first module; proven against real tsdown builds in packages/tsdown-plugin-svelte/test/plugin.test.ts (the .mjs, .es.js, symlink and CommonJS cases)"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > built_specifiers",
+			"reason": "build time: one regex replace over a component's text, per component of a library's build; proven in packages/tsdown-plugin-svelte/test/js-specifiers.test.ts and, against real tsdown builds, in packages/tsdown-plugin-svelte/test/plugin.test.ts"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > built_specifiers > replace:1~57eab0",
+			"reason": "build time: one regex replace over a component's text, per component of a library's build; proven in packages/tsdown-plugin-svelte/test/js-specifiers.test.ts and, against real tsdown builds, in packages/tsdown-plugin-svelte/test/plugin.test.ts"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > contains",
+			"reason": "build time: one path comparison (constant work), at most three times per output of a library's build; proven in packages/tsdown-plugin-svelte/test/plugin.test.ts (the parent folder and outside-the-package cases)"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > nearest_config",
+			"reason": "build time: reads the disk for a config file, a few lookups per folder from the sources up, once per output of a library's build; proven in packages/tsdown-plugin-svelte/test/plugin.test.ts (the missing, parent folder and jsconfig cases)"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > nearest_config > find:0~5fdc2a",
+			"reason": "build time: reads the disk for a config file, a few lookups per folder from the sources up, once per output of a library's build; proven in packages/tsdown-plugin-svelte/test/plugin.test.ts (the missing, parent folder and jsconfig cases)"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > nearest_config > map:0~3a3cab",
+			"reason": "build time: reads the disk for a config file, a few lookups per folder from the sources up, once per output of a library's build; proven in packages/tsdown-plugin-svelte/test/plugin.test.ts (the missing, parent folder and jsconfig cases)"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > svelte > folder",
+			"reason": "build time: one path resolve (constant work) per build hook; proven in packages/tsdown-plugin-svelte/test/plugin.test.ts (the CommonJS build that shares the output folder)"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > svelte > generateBundle",
+			"reason": "build time: a bundler hook over the live output bundle (not recorded), once per output of a library's build; proven against real tsdown builds in packages/tsdown-plugin-svelte/test/plugin.test.ts"
+		},
+		{
+			"id": "packages/tsdown-plugin-svelte/src/index.ts > write_types_config",
+			"reason": "build time: writes one scratch config to the disk, once per output of a library's build; proven in packages/tsdown-plugin-svelte/test/plugin.test.ts (the describe on the tsconfig the component types are emitted with)"
 		}
 	]
 }

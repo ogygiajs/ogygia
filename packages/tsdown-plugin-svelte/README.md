@@ -58,7 +58,7 @@ export default defineConfig({
 
 `unbundle: true` keeps one output file per source file, so `import Button from './Button.svelte'` in your `.ts` still points at the shipped component.
 
-The examples use tsdown 0.23's option names. `fixedExtension: false` makes tsdown write `.js` in a `"type": "module"` package. The plugin points a component's `./util.ts` import at `./util.js`, so without it, recent tsdown versions write `util.mjs` and the shipped component imports a file that isn't there.
+The examples use tsdown 0.23's option names. `fixedExtension: false` makes tsdown write `.js` in a `"type": "module"` package; without it, recent tsdown versions write `.mjs`. A component's `./util.ts` import is pointed at whichever file tsdown writes. Keep `.js` if you ship `.svelte.ts` rune modules: Svelte's Vite plugin does not compile `.svelte.mjs` files by default.
 
 Then expose the components to Svelte-aware tools with the `svelte` export condition:
 
@@ -125,14 +125,14 @@ svelte({
 });
 ```
 
-| Option       | Default                            | What it does                                                       |
-| ------------ | ---------------------------------- | ------------------------------------------------------------------ |
-| `root`       | `process.cwd()`                    | The package root that `src`, `out` and `tsconfig` are relative to. |
-| `src`        | `'src'`                            | Where your components and `.css` files live.                       |
-| `out`        | `'dist'`                           | Where they are written. Match tsdown's `outDir`.                   |
-| `preprocess` | `vitePreprocess({ script: true })` | Svelte preprocessors for the script and styles (one or a list).    |
-| `dts`        | `true`                             | Write a `.svelte.d.ts` beside each component.                      |
-| `tsconfig`   | `'tsconfig.json'`                  | The tsconfig the component types are generated with.               |
+| Option       | Default                            | What it does                                                                                          |
+| ------------ | ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `root`       | `process.cwd()`                    | The package root that `src`, `out` and `tsconfig` are relative to.                                    |
+| `src`        | `'src'`                            | Where your components and `.css` files live.                                                          |
+| `out`        | `'dist'`                           | Where they are written. Match tsdown's `outDir`.                                                      |
+| `preprocess` | `vitePreprocess({ script: true })` | Svelte preprocessors for the script and styles (one or a list).                                       |
+| `dts`        | `true`                             | Write a `.svelte.d.ts` beside each component.                                                         |
+| `tsconfig`   | `'tsconfig.json'`                  | The tsconfig the component types are generated with; if it is missing, the nearest one from `src` up. |
 
 In a monorepo, set `root` to the package's own folder when tsdown runs from somewhere else:
 
