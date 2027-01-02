@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	utimesSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +17,7 @@ import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import {
 	answering,
 	inline_scripts,
+	mask_chunk_hashes,
 	page_apps,
 	page_faults,
 	page_plan,
@@ -17,6 +25,7 @@ import {
 	PAGES,
 	size_dist_packages,
 	size_filters,
+	stale_builds,
 	size_tool_files,
 	size_tool_key,
 	size_tool_reads,
@@ -331,4 +340,78 @@ test("the size job's skip key changes with the size job's own steps and with the
 		JSON.stringify({ name: 'rolldown', version: '1.0.1' })
 	);
 	assert.notEqual(size_tool_key(root), before, 'rolldown moved');
+});
+
+test('chunk hashes in file names are masked before brotli, so a different hash of the same code measures the same (#2559)', () => {
+	const a = dedent`
+		import("./lazy-BU5Ymvjl.js");
+		import("./shared-_ZsPDXJh.js");
+		import("./lazy-Bi-tiGMa.js");
+	`;
+	const b = dedent`
+		import("./lazy-Xy12_-aB.js");
+		import("./shared-0aB_cD9e.js");
+		import("./lazy-7x7wU4Hb.js");
+	`;
+	assert.equal(
+		mask_chunk_hashes(a),
+		dedent`
+			import("./lazy-00000000.js");
+			import("./shared-00000000.js");
+			import("./lazy-00000000.js");
+		`
+	);
+	assert.equal(mask_chunk_hashes(a), mask_chunk_hashes(b));
+	assert.equal(mask_chunk_hashes(a).length, a.length, 'the mask keeps every byte length');
+	assert.equal(
+		mask_chunk_hashes('a-1234567.js b-123456789.js c-12345678.json d-12345678.mjs'),
+		'a-1234567.js b-123456789.js c-12345678.json d-12345678.mjs'
+	);
+	const page = (hash: string) =>
+		page_total('<html><script>import("./lazy.js")</script></html>', [
+			Buffer.from(`import("./lazy-${hash}.js");`)
+		]);
+	const first = page('BU5Ymvjl');
+	const other = page('Xy12_-aB');
+	assert.equal(first.brotli, other.brotli, 'a chunk hash change moves no measured brotli bytes');
+	assert.notEqual(first.hash, other.hash, 'the raw content hash still sees the different bytes');
+});
+
+test('a package dist that is missing or older than its source or build config is stale (#2559)', () => {
+	const root = mkdtempSync(join(tmpdir(), 'size-stale-'));
+	const pkg = 'packages/core';
+	const pkgDir = join(root, pkg);
+	mkdirSync(join(pkgDir, 'src'), { recursive: true });
+	mkdirSync(join(pkgDir, 'dist'), { recursive: true });
+	const source = join(pkgDir, 'src/index.ts');
+	const output = join(pkgDir, 'dist/index.js');
+	const manifest = join(pkgDir, 'package.json');
+	const config = join(pkgDir, 'tsdown.config.ts');
+	writeFileSync(source, 'export const a = 1;');
+	writeFileSync(output, 'export const a = 1;');
+	writeFileSync(manifest, '{"name":"@ogygia/core"}');
+	const at = (file: string, ms: number) => utimesSync(file, new Date(ms), new Date(ms));
+
+	assert.deepEqual(stale_builds(root, [pkg]), [`${pkg}: its dist is missing`]);
+	at(manifest, 100);
+	at(source, 1000);
+	at(output, 2000);
+	assert.deepEqual(stale_builds(root, [pkg]), []);
+	at(source, 3000);
+	assert.deepEqual(stale_builds(root, [pkg]), [
+		`${pkg}: its dist is stale: ${pkg}/src/index.ts is newer than ${pkg}/dist/index.js`
+	]);
+	at(source, 1000);
+	writeFileSync(config, 'export default {};');
+	at(config, 4000);
+	assert.deepEqual(stale_builds(root, [pkg]), [
+		`${pkg}: its dist is stale: ${pkg}/tsdown.config.ts is newer than ${pkg}/dist/index.js`
+	]);
+	assert.equal(stale_builds(root, ['packages/missing']).length, 0, 'a package not here is skipped');
+});
+
+test('the size gate masks chunk hashes before compressing and refuses a stale dist (#2559)', () => {
+	const gate = readFileSync(join(REPO, 'apps/palaestra/e2e/bundle-size.ts'), 'utf8');
+	assert.match(gate, /\bmask_chunk_hashes\(/);
+	assert.match(gate, /\bstale_builds\(/);
 });
