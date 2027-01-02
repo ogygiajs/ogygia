@@ -12,6 +12,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import type { World } from '../../src/world.ts';
 
 const APP = fileURLToPath(new URL('../../../../apps/palaestra', import.meta.url));
 const ready = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
@@ -30,7 +31,7 @@ describe.skipIf(!ready)('found: a remote answer whose key a changed byte renamed
 			try {
 				const res = await run(seed, steps);
 				// (every world the run ended: a run may end a reference world after the visitor's)
-				const changed = (ends.mock.contexts as InstanceType<typeof World>[]).flatMap((w) =>
+				const changed = (ends.mock.contexts as World[]).flatMap((w) =>
 					w.network.exchanges.filter(
 						(e) => e.tampered && new URL(e.url).pathname.startsWith('/_app/remote/')
 					)
