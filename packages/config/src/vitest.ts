@@ -76,7 +76,7 @@ export function test_browsers(): TestBrowser[] {
  */
 export async function browser_runs(): Promise<{
 	provider: NonNullable<NonNullable<ViteUserConfig['test']>['browser']>['provider'];
-	instances: { browser: string }[];
+	instances: { browser: string; fileParallelism?: boolean }[];
 	headless: boolean;
 }> {
 	const browsers = test_browsers();
@@ -101,7 +101,9 @@ export async function browser_runs(): Promise<{
 	const { playwright } = await import('@vitest/browser-playwright');
 	return {
 		provider: playwright(),
-		instances: browsers.map((browser) => ({ browser })),
+		instances: browsers.map((browser) =>
+			browser === 'webkit' ? { browser, fileParallelism: false } : { browser }
+		),
 		headless: true
 	};
 }
