@@ -21,6 +21,9 @@ export interface SuiteOptions {
 	build?: string;
 	/** Extra env for the served app. */
 	env?: Record<string, string>;
+	/** A name for this suite's CI report file, for a package that runs more than one suite (each
+	 *  suite's report would otherwise overwrite the other's). */
+	report?: string;
 }
 
 /** Playwright's engines a suite runs in: `OGYGIA_BROWSERS` (a comma list; CI runs one per job),
@@ -90,7 +93,7 @@ export function suite(opts: SuiteOptions): PlaywrightTestConfig {
 					[
 						'json',
 						{
-							outputFile: `playwright-results/${process.env.OGYGIA_BROWSERS || 'chromium'}${process.env.E2E_SHARD ? `-${process.env.E2E_SHARD.replace('/', 'of')}` : ''}.json`
+							outputFile: `playwright-results/${process.env.OGYGIA_BROWSERS || 'chromium'}${process.env.E2E_SHARD ? `-${process.env.E2E_SHARD.replace('/', 'of')}` : ''}${opts.report ? `-${opts.report}` : ''}.json`
 						}
 					]
 				]
