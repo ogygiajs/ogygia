@@ -196,14 +196,16 @@
 				<div class="row">
 					<span class="lbl">{label}</span>
 					<button
-						class:on={changes[label] === 'parallel'}
+						class={{ on: changes[label] === 'parallel' }}
 						onclick={() => set_change(label, 'parallel')}>parallel</button
 					>
-					<button class:on={changes[label] === 'cache'} onclick={() => set_change(label, 'cache')}
-						>cache</button
+					<button
+						class={{ on: changes[label] === 'cache' }}
+						onclick={() => set_change(label, 'cache')}>cache</button
 					>
-					<button class:on={changes[label] === 'remove'} onclick={() => set_change(label, 'remove')}
-						>remove</button
+					<button
+						class={{ on: changes[label] === 'remove' }}
+						onclick={() => set_change(label, 'remove')}>remove</button
 					>
 				</div>
 			{/each}

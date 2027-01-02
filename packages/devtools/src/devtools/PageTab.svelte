@@ -393,8 +393,10 @@
 			<div class="wf">
 				{#each view.report.rows as r (r.fp)}
 					<div
-						class="row"
-						class:bad={r.recovered || r.changed || r.early_ms !== null || r.shift >= 0.01}
+						class={[
+							'row',
+							{ bad: r.recovered || r.changed || r.early_ms !== null || r.shift >= 0.01 }
+						]}
 						role="button"
 						tabindex="0"
 						onmouseenter={() => light([r.fp])}
@@ -507,8 +509,7 @@
 				{/each}
 				{#each view.holes ?? [] as h, i (h.endpoint ?? i)}
 					<div
-						class="row"
-						class:bad={!h.below_fold && h.wait_ms >= 1000}
+						class={['row', { bad: !h.below_fold && h.wait_ms >= 1000 }]}
 						role="button"
 						tabindex="0"
 						onmouseenter={() => (focus = hole_el(h.endpoint))}

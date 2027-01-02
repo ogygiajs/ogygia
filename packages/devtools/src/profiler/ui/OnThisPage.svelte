@@ -56,9 +56,7 @@
 			{#each entries as e, i (i)}
 				<li>
 					<button
-						class:on={i === active}
-						class:part={e.level === 0}
-						class:sub={e.level === 1}
+						class={{ on: i === active, part: e.level === 0, sub: e.level === 1 }}
 						onclick={() => jump(e)}
 					>
 						{#if e.n}<span class="n">{e.n}</span>{/if}{e.t}

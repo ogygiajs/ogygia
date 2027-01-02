@@ -27,7 +27,7 @@
 </script>
 
 <div class="demo-sw">
-	<time class:running>{shown}</time>
+	<time class={{ running }}>{shown}</time>
 	<button type="button" onclick={toggle}>{running ? 'Stop' : 'Start'}</button>
 	<button type="button" class="ghost" onclick={reset}>Reset</button>
 </div>

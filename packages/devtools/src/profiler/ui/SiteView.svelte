@@ -200,8 +200,7 @@
 				cy={y(p.ms)}
 				r={p.status >= 500 ? 4 : 2.6}
 				fill={color(p.route)}
-				class="dot"
-				class:err={p.status >= 500}
+				class={['dot', { err: p.status >= 500 }]}
 				role="presentation"
 				onmouseenter={(e) => (hover = { p, x: e.clientX, y: e.clientY })}
 			/>

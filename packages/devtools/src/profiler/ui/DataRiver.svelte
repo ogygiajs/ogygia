@@ -139,8 +139,7 @@
 		<text
 			x={p.x + NODE_W + 5}
 			y={p.y + Math.min(p.h, 14) / 2 + 4}
-			class="label"
-			class:waste={p.n.kind === 'key' && waste_keys.has(p.n.label)}
+			class={['label', { waste: p.n.kind === 'key' && waste_keys.has(p.n.label) }]}
 			>{p.n.label.length > 34 ? p.n.label.slice(0, 32) + '…' : p.n.label}
 			<tspan class="val">{fmt(p.n.value, unit_of(p.n))}</tspan></text
 		>

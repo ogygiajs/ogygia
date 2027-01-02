@@ -161,9 +161,7 @@ are left out: their clock has another origin.
 				<div class="track" style:width="{trackW}px">
 					{#if lane.bar}
 						<div
-							class="bar"
-							class:open={lane.bar.open}
-							class:failed={lane.bar.failed}
+							class={['bar', { open: lane.bar.open, failed: lane.bar.failed }]}
 							style:left="{lane.bar.left}px"
 							style:width="{lane.bar.width}px"
 						></div>

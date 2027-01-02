@@ -246,7 +246,7 @@
 			<span class="url">localhost:5173/shop</span>
 			<button class="run" onclick={run} disabled={running}>{running ? 'loading…' : '▶ run'}</button>
 		</div>
-		<div class="body" class:plain={!overlay}>
+		<div class={['body', { plain: !overlay }]}>
 			<div class="row">
 				<span class="logo" aria-hidden="true"></span>
 				{@render box(REGIONS[0], 'wide')}
@@ -265,7 +265,7 @@
 
 	<div class="dock">
 		<div class="title">
-			<span class="brand"><i class="led" class:busy={running}></i>ogygia devtools</span>
+			<span class="brand"><i class={['led', { busy: running }]}></i>ogygia devtools</span>
 			<span class="hint">a mock of seven of the dock's ten tabs; the numbers are made up</span>
 			<span class="chrome" aria-hidden="true">trace ✕</span>
 		</div>
@@ -278,7 +278,7 @@
 					aria-selected={active === t.id}
 					aria-controls="{uid}-panel"
 					tabindex={active === t.id ? 0 : -1}
-					class:on={active === t.id}
+					class={{ on: active === t.id }}
 					onclick={() => (active = t.id)}>{t.label}</button
 				>
 			{/each}
@@ -316,11 +316,11 @@
 				{/if}
 			{:else if active === 'lens'}
 				<div class="actions">
-					<button class:on={overlay} onclick={() => (overlay = !overlay)}
+					<button class={{ on: overlay }} onclick={() => (overlay = !overlay)}
 						>{overlay ? 'hide overlay' : 'show overlay'}</button
 					>
 					<button
-						class:on={picking}
+						class={{ on: picking }}
 						onclick={() => {
 							picking = !picking;
 							if (picking) overlay = true;
@@ -353,7 +353,7 @@
 			{:else if active === 'hydration'}
 				<div class="actions">
 					{#each hydration_counts as [s, n] (s)}
-						<span class="badge" class:cold={s === 'asleep'} class:warn={s === 'markup changed'}
+						<span class={['badge', { cold: s === 'asleep', warn: s === 'markup changed' }]}
 							>{s} {n}</span
 						>
 					{/each}
@@ -361,13 +361,12 @@
 				<div class="grid">
 					{#each by_rank.map((r) => [r, hydration_of(r)] as const) as [r, s] (r.id)}
 						<button
-							class="tr hy"
-							class:lit={hovered === r.id}
+							class={['tr hy', { lit: hovered === r.id }]}
 							onclick={() => press_hydration(r)}
 							onpointerenter={() => (hovered = r.id)}
 							onpointerleave={() => (hovered = null)}
 						>
-							<span class="badge" class:cold={s === 'asleep'} class:warn={s === 'markup changed'}
+							<span class={['badge', { cold: s === 'asleep', warn: s === 'markup changed' }]}
 								>{s}</span
 							>
 							<span>{r.name} <span class="wait">{r.wake}</span></span>
@@ -405,7 +404,7 @@
 			{:else if active === 'record'}
 				<div class="actions">
 					<button
-						class:on={recording}
+						class={{ on: recording }}
 						onclick={() => {
 							recording = !recording;
 							if (recording) clicks = [];
@@ -446,8 +445,7 @@
 								{#if done !== undefined}
 									<i style:left="0%" style:width="{pct_of(done)}%"></i>
 									<span
-										class="dur"
-										class:inside={pct_of(done) > 60}
+										class={['dur', { inside: pct_of(done) > 60 }]}
 										style:left={pct_of(done) > 60 ? null : `${pct_of(done)}%`}
 										style:right={pct_of(done) > 60 ? `${100 - pct_of(done)}%` : null}
 										>{Math.round(done)} ms</span
@@ -467,10 +465,16 @@
 
 {#snippet box(r: Region, size: string)}
 	<button
-		class="box {r.kind} {size}"
-		class:dashed={r.kind === 'island' && woke[r.id] === undefined}
-		class:lit={hovered === r.id || picked === r.id || flashed === r.id}
-		class:hl={(hovered === r.id && active === 'hydration' && !current) || flashed === r.id}
+		class={[
+			'box',
+			r.kind,
+			size,
+			{
+				dashed: r.kind === 'island' && woke[r.id] === undefined,
+				lit: hovered === r.id || picked === r.id || flashed === r.id,
+				hl: (hovered === r.id && active === 'hydration' && !current) || flashed === r.id
+			}
+		]}
 		onclick={() => poke(r)}
 		onpointerenter={() => (hovered = r.id)}
 		onpointerleave={() => (hovered = null)}
@@ -491,8 +495,7 @@
 			</div>
 			{#each REGIONS as r (r.id)}
 				<button
-					class="tr"
-					class:lit={hovered === r.id}
+					class={['tr', { lit: hovered === r.id }]}
 					onclick={() => (picked = r.id)}
 					onpointerenter={() => (hovered = r.id)}
 					onpointerleave={() => (hovered = null)}
@@ -515,7 +518,7 @@
 
 {#snippet row(r: Region, cells: (r: Region) => string[], role: 'cell' | undefined)}
 	<span {role}><i class="sw {r.kind}"></i>{r.name}</span>
-	{#each cells(r) as c, i (i)}<span {role} class:cold={c === 'cold'}>{c}</span>{/each}
+	{#each cells(r) as c, i (i)}<span {role} class={{ cold: c === 'cold' }}>{c}</span>{/each}
 {/snippet}
 
 <style>

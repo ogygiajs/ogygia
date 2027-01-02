@@ -109,8 +109,7 @@ apply your own active state); `.og-toc*` hooks for CSS.
 				     whenever no heading is. -->
 				<li class="og-toc-item og-toc-d2 og-toc-title">
 					<a
-						class="og-toc-link"
-						class:og-active={active === ''}
+						class={['og-toc-link', { 'og-active': active === '' }]}
 						href={top_href}
 						onclick={to_top}
 						aria-current={active === '' ? 'true' : undefined}>{title}</a
@@ -121,8 +120,7 @@ apply your own active state); `.og-toc*` hooks for CSS.
 				<li class={`og-toc-item og-toc-d${h.depth}`}>
 					{#if item}{@render item(h)}{:else}
 						<a
-							class="og-toc-link"
-							class:og-active={h.id === active}
+							class={['og-toc-link', { 'og-active': h.id === active }]}
 							href={`#${h.id}`}
 							aria-current={h.id === active ? 'true' : undefined}>{h.text}</a
 						>

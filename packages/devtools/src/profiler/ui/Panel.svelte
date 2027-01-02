@@ -14,7 +14,7 @@
 	}: { id: string; title: string; sub?: string; wide?: boolean; children: Snippet } = $props();
 </script>
 
-<section class="panel" class:wide {id}>
+<section class={['panel', { wide }]} {id}>
 	<h2>
 		{title}{#if sub}<span class="hint">{sub}</span>{/if}
 	</h2>

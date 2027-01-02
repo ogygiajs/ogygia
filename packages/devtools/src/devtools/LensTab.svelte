@@ -69,17 +69,15 @@
 
 <div class="controls">
 	<button
-		class="btn"
+		class={['btn', { on: overlay }]}
 		data-og-overlay-toggle
-		class:on={overlay}
 		onclick={() => (overlay = !overlay)}
 	>
 		<span class="eye"></span>{overlay ? 'hide overlay' : 'show overlay'}
 	</button>
 	<button
-		class="btn pick"
+		class={['btn pick', { on: picking }]}
 		data-og-pick
-		class:on={picking}
 		onclick={toggle_pick}
 		title="then click an island on the page"
 	>
@@ -104,8 +102,7 @@
 	<tbody>
 		{#each regions as { r, name, js } (r.el)}
 			<tr
-				class:on={focus === r.el}
-				class:cold={r.kind === 'island' && !r.hydrated}
+				class={{ on: focus === r.el, cold: r.kind === 'island' && !r.hydrated }}
 				onmouseenter={() => (focus = r.el)}
 				onmouseleave={() => (focus = null)}
 				onclick={() => {
@@ -128,7 +125,7 @@
 					{:else if js}{kb(js.bytes)}
 					{:else}<span class="muted">—</span>{/if}
 				</td>
-				<td class:coldstate={r.kind === 'island' && !r.hydrated}>{state_of(r)}</td>
+				<td class={{ coldstate: r.kind === 'island' && !r.hydrated }}>{state_of(r)}</td>
 			</tr>
 		{:else}
 			<tr><td colspan="4" class="muted">no regions on this page</td></tr>

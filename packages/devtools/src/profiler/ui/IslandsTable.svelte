@@ -84,24 +84,21 @@
 		<tr>
 			<th>island</th>
 			<th
-				class="num sort"
-				class:active={s.key === 'copies'}
+				class={['num sort', { active: s.key === 'copies' }]}
 				onclick={() => s.click('copies')}
 				{@attach pressable}
 				aria-sort={s.aria('copies')}>copies<span class="arr">{s.arrow('copies')}</span></th
 			>
 			<th>wake</th>
 			<th
-				class="num sort"
-				class:active={s.key === 'ssr_ms'}
+				class={['num sort', { active: s.key === 'ssr_ms' }]}
 				title="the component's server render time, per render"
 				onclick={() => s.click('ssr_ms')}
 				{@attach pressable}
 				aria-sort={s.aria('ssr_ms')}>SSR ms<span class="arr">{s.arrow('ssr_ms')}</span></th
 			>
 			<th
-				class="num sort"
-				class:active={s.key === 'props_bytes'}
+				class={['num sort', { active: s.key === 'props_bytes' }]}
 				title="the props sidecar as shipped (one per fingerprint)"
 				onclick={() => s.click('props_bytes')}
 				{@attach pressable}
@@ -109,16 +106,14 @@
 			>
 			<th title="JSON parses on the fast lane; devalue when a leaf needs it">lane</th>
 			<th
-				class="num sort"
-				class:active={s.key === 'refs'}
+				class={['num sort', { active: s.key === 'refs' }]}
 				title="props that point into page.data instead of shipping again"
 				onclick={() => s.click('refs')}
 				{@attach pressable}
 				aria-sort={s.aria('refs')}>seed refs<span class="arr">{s.arrow('refs')}</span></th
 			>
 			{#if hasJs}<th
-					class="num sort"
-					class:active={s.key === 'js_sort'}
+					class={['num sort', { active: s.key === 'js_sort' }]}
 					title="the island's module and its chunks, shared code included; '· only it' is the part no other island needs"
 					onclick={() => s.click('js_sort')}
 					{@attach pressable}
@@ -126,8 +121,7 @@
 				>{/if}
 			<th title="what the build found in the island's components">interactivity</th>
 			{#if hasClient}<th
-					class="num sort"
-					class:active={s.key === 'client_ms'}
+					class={['num sort', { active: s.key === 'client_ms' }]}
 					title="wake → hydrated in the browser, p50 (the runtime's beacon)"
 					onclick={() => s.click('client_ms')}
 					{@attach pressable}
@@ -140,10 +134,8 @@
 	<tbody>
 		{#each s.sorted as r (r.fp)}
 			<tr
-				class="row"
+				class={['row', { open: open === r.fp, flag: !!r.advice }]}
 				id={first_fp.get(r.name) === r.fp ? row_id('island', r.name) : undefined}
-				class:open={open === r.fp}
-				class:flag={!!r.advice}
 				onclick={() => (open = open === r.fp ? null : r.fp)}
 				{@attach pressable}
 			>
@@ -182,7 +174,7 @@
 								>{/if}{:else}—{/if}
 					</td>
 				{/if}
-				<td class="marks" class:inert={r.marks === 0}>{marks_text(r)}</td>
+				<td class={['marks', { inert: r.marks === 0 }]}>{marks_text(r)}</td>
 				{#if hasClient}
 					<td class="num"
 						>{#if r.client}{fmt_ms(r.client.p50_ms)}<span class="hint">

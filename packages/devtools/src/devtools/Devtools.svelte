@@ -290,8 +290,7 @@ shadow boundary keeps it from the dock — a built dock opened unstyled. -->
 <div class="og-root">
 	{#if open}
 		<section
-			class="win"
-			class:busy={winResize.isResizing || winDrag.isDragging}
+			class={['win', { busy: winResize.isResizing || winDrag.isDragging }]}
 			data-og-win
 			{...winDrag.attach}
 			{...winResize.attach}
@@ -330,13 +329,12 @@ shadow boundary keeps it from the dock — a built dock opened unstyled. -->
 					<div class="tabs" role="tablist" aria-label="devtools instruments">
 						{#each TABS as t}
 							<button
-								class="tab"
+								class={['tab', { on: tab === t.id }]}
 								{...winCancel}
 								role="tab"
 								aria-selected={tab === t.id}
 								aria-controls="og-dt-panel"
 								data-og-tab={t.id}
-								class:on={tab === t.id}
 								onclick={() => (tab = t.id)}
 							>
 								{t.label}
@@ -398,8 +396,7 @@ shadow boundary keeps it from the dock — a built dock opened unstyled. -->
 	{/if}
 
 	<div
-		class="launch-wrap"
-		class:lifted={launchLift > 0}
+		class={['launch-wrap', { lifted: launchLift > 0 }]}
 		style:bottom="{launchLift}px"
 		bind:this={launchWrap}
 		{...launchDrag.attach}
@@ -407,10 +404,8 @@ shadow boundary keeps it from the dock — a built dock opened unstyled. -->
 		onpointerleave={() => (launchHover = false)}
 	>
 		<button
-			class="launch"
+			class={['launch', { on: open, up: open || launchHover }]}
 			data-og-panel-toggle
-			class:on={open}
-			class:up={open || launchHover}
 			title="ogygia devtools (Alt+O)"
 			onclick={toggle_open}
 		>

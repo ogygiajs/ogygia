@@ -102,7 +102,7 @@
 {:else}
 	<div class="summary">
 		<span class="path">{model.from ?? '?'} → <b>{model.last.to}</b></span>
-		<span class="pill" class:good={model.last.reconciled}
+		<span class={['pill', { good: model.last.reconciled }]}
 			>{model.last.reconciled ? 'reconciled in place' : 'full swap'}</span
 		>
 		<span class="pill">{model.last.ms.toFixed(1)} ms</span>
@@ -113,8 +113,7 @@
 	<div class="counts">
 		{#each ORDER as name}
 			<span
-				class="chip"
-				class:zero={!model.counts[name]}
+				class={['chip', { zero: !model.counts[name] }]}
 				style:--c={DECISION[name].c}
 				title={DECISION[name].help}
 			>
