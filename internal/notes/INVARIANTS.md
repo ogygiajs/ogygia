@@ -269,6 +269,20 @@ a kept island’s live query then freezes and its next read throws (#817,
 
 ---
 
+## WAKE-LIFETIME — a wake's waits are tasks of its visit
+
+**What:** A region's wake is one visit of its wake machine (`#wake.visit()` in `packages/core/src/runtime/core.ts`), and every wait in `#hydrate` is a task of that visit (`visit.task(() => work)`). Ending the visit — a connected `#sleep()` (a static live tick superseding an interactive one), the wake leaving for another state, or `#teardown()` — cancels every in-flight wait with STALE, so the wake starts no fetch, takes no hydrate turn and mounts nothing more. This is the canonical wake-cancellation rule. The other three guards must stay because each owns an invariant the visit task does not: the mailbox's `held.wait` under the region's `#life` yields and re-acquires `#box` across async waits without starving other region events (`applyLive`, connect), and `#life.close()` settles those waits STALE (`Mailbox._close`); `this.isConnected` in `turn.wait` guards the pre-teardown microtask window (`disconnectedCallback` defers `#teardown()` by a microtask), when the visit and life are still open; `unregister_region` in `#teardown()` is the scheduler's cleanup, and removing it leaks `turns_of` and stalls below-the-fold islands up to 1000 ms through `L.on_screen`.
+
+**Why:** A wake that kept waiting after it stopped being the current wake (or after its region left) could finish its code load, take a hydrate turn and mount an island with stale code or on an off-page element. Choosing `visit.task` as the rule makes the other three guards defend their own orthogonal needs instead of sharing one vague "wake is over" check.
+
+**Known mutation limit:** Deleting only the `no_stale_end` or `late_asks_turn` mark-enforcing check in `packages/core/src/runtime/core.ts` is equivalent to today's code, because an old wake after a region leaves is still stopped by the other guards; the abstract bugs `no_stale_end` (`internal/formal/designs/RegionWake.tla:226`) and `late_asks_turn` (`internal/formal/designs/RegionWake.tla:337`) remain valid design bugs in `RegionWake.tla` and are kept. When RegionWake's anumana model lands, each mark carries its own per-mark anumana waiver naming that equivalence.
+
+**Do not:** Drop any of the four wake guards, or cancel a wake by closing the region's life or mailbox early. Write a wake wait as a bare promise wait or a hand check of the wake epoch instead of a task of the wake visit.
+
+**Enforced by:** `packages/core/test/browser/region-left-mid-wake.test.ts`, `packages/core/test/browser/load-slot-left.test.ts`, `packages/core/test/browser/formal-region-wake.test.ts`, `packages/core/test/browser/wake-guard-roles.test.ts`
+
+---
+
 ## PAGE-CSR — a page's csr is Kit's rule; a layout's world derives from its pages
 
 **What:** `compiler/kit.ts` computes every `+page.svelte` leaf's Kit-effective csr exactly the way Kit does — the option-file chain root → page dir (`+layout.*` then the page's own `+page.*`), deepest declaration wins — walked ONCE per routesDir and memoized (`page_worlds`). Every other csr decision DERIVES from that map:
