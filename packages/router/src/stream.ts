@@ -158,10 +158,10 @@ export function stream_document(
 	return new Response(body, { status: res.status, headers });
 }
 
-/** The in-slot failure card — a stream must never end broken or empty. It shows the message of an
- *  `error(status, message)` thrown on purpose, as Kit shows an expected error, and the code of
- *  ogygia's own failure (never its arguments); anything else shows the visitor no detail. All but
- *  `error()` are said on the server. */
+/** The in-slot failure card — a stream must never end broken or empty. It shows the message of the
+ *  router's own `error(status, message)` thrown on purpose, and the code of ogygia's own failure
+ *  (never its arguments); anything else, `error()` from `@sveltejs/kit` included, shows the visitor
+ *  no detail. All but the router's `error()` are said on the server (`late_region_failed`). */
 export function error_card_html(e: unknown): string {
 	if (is_http_error(e)) return error_card(` ${escape_text(e.message)}`);
 	late_failed(e);
