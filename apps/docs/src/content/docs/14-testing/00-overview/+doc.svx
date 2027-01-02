@@ -103,7 +103,7 @@ The fixture provides four measurement methods, a settling helper, and a trace he
 | `ogygia.hydration()` | Hydration status for every island on the page, including markup diffs when an island changed. | [Hydration checks](/docs/testing/hydration) |
 | `ogygia.record(actions)` | Interactive session metrics: slow interactions, dead clicks, network requests, long tasks, layout shifts, errors, and optional server metrics. | [Session recording](/docs/testing/sessions) |
 | `ogygia.profile(path)` | The SSR profiler report for a path: score, forecast, findings, render timings, and page weight. | [Server profiles](/docs/testing/profiles) |
-| `ogygia.trace(options?)` | An `OgygiaTraceReport`: the devtools events, a plain-text story of each region, and any server restore mismatches. | [Tracing](#tracing) |
+| `ogygia.trace(options?)` | An `OgygiaTraceReport`: the devtools events, a plain-text story of each region, and any server restore mismatches. | [Tracing](#primitives-tracing) |
 | `ogygia.settled()` | Resolves to `true` once no islands are waking or hydrating, or `false` if the timeout elapses first. | [Page load](/docs/testing/page-load#settling) |
 
 ### Tracing

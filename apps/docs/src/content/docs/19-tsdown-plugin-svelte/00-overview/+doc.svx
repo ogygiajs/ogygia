@@ -22,7 +22,7 @@ The plugin works for any Svelte library, not just packages built for ogygia apps
 - *Author in TypeScript, ship plain JavaScript.* TypeScript syntax is stripped from both `<script>` blocks and templates, so `{item as Row}`, `{user!.name}`, and `{#snippet row(item: Row)}` all work cleanly without requiring consumers to configure TypeScript.
 - *Typed props.* A `.svelte.d.ts` declaration file is generated beside every component using `svelte2tsx`, the same engine `svelte-package` uses.
 - *AST-based stripping.* Types are located with Svelte's own parser rather than regular expressions, so strings and comments that happen to look like TypeScript syntax are never touched.
-- *Working relative imports.* Relative `./util.ts` imports inside components are rewritten to `./util.js` so they resolve to the built modules beside them.
+- *Working relative imports.* Relative `./util.ts` imports inside components are rewritten to the built module beside them, with the extension tsdown gives it: `./util.js`, `./util.mjs`, or your own from `outExtensions`.
 - *Styles included.* Plain `.css` files under `src` are copied straight through to `dist`.
 
 ## Installation
@@ -57,8 +57,8 @@ export default defineConfig({
 });
 ```
 
-- `unbundle: true` preserves one output file per source file so `import Button from './Button.svelte'` in your TypeScript still points to the shipped component, and a component's `./util.ts` import resolves to `./util.js`.
-- `fixedExtension: false` tells tsdown to emit `.js` files in a `"type": "module"` package. Without it, recent tsdown versions (such as 0.23) emit `.mjs`, while the plugin rewrites component `./util.ts` imports to `./util.js`, leaving broken imports. See [Limits](#limits).
+- `unbundle: true` preserves one output file per source file so `import Button from './Button.svelte'` in your TypeScript still points to the shipped component, and a component's `./util.ts` import has a built file to resolve to.
+- `fixedExtension: false` tells tsdown to emit `.js` files in a `"type": "module"` package, which the `exports` below name. Without it, recent tsdown versions (such as 0.23) emit `.mjs`; component imports follow, but rune modules need `.js`. See [Limits](#limits).
 - `deps.neverBundle` keeps both `svelte` and your `.svelte` components external to your compiled JavaScript.
 
 All examples in this section use tsdown 0.23 option names.
@@ -88,7 +88,7 @@ Expose your components to Svelte-aware tooling with the `svelte` export conditio
 
 ## How it works
 
-The plugin hooks into two build lifecycle phases so tsdown stays responsible for your `.ts` modules and their declarations. During `buildStart`, it preprocesses every component, strips any remaining TypeScript from its template, and emits both the component and any `.css` files as build assets. During `writeBundle`, it runs `svelte2tsx` to generate component declarations and copies only the `.svelte.d.ts` files next to their components. See [How it works](/docs/tsdown-plugin-svelte/how-it-works) for a step-by-step breakdown.
+The plugin hooks into a few build phases so tsdown stays responsible for your `.ts` modules and their declarations. During `buildStart`, it preprocesses every component, strips any remaining TypeScript from its template, and emits both the component and any `.css` files as build assets. During `generateBundle`, it points each component's imports at the modules the build made. During `writeBundle`, it runs `svelte2tsx` to generate component declarations and copies only the `.svelte.d.ts` files next to their components. See [How it works](/docs/tsdown-plugin-svelte/how-it-works) for a step-by-step breakdown.
 
 ## Integrations
 
@@ -96,10 +96,10 @@ A component library packaged this way works out of the box with ogygia apps. Con
 
 ## Limits
 
-- *`.mjs` output.* The plugin always rewrites relative `./x.ts` imports inside components to `./x.js`. If tsdown emits `.mjs` files (the default in recent versions), those imports will point to missing files without a build error. Set `fixedExtension: false` in a `"type": "module"` package as shown above, or configure `outExtensions: () => ({ js: '.js', dts: '.d.ts' })` ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 1).
-- *Rune modules.* A `.svelte.ts` file like `counter.svelte.ts` is handled directly by tsdown, which emits `counter.svelte.js` with runes preserved. Make sure it matches `entry` (which `src/**/*.ts` covers); the plugin leaves it alone.
+- *CommonJS output.* Components are ES modules, so they import your ES module output, also when a CommonJS build shares the folder. In a build with only CommonJS output, their imports name `./x.js`, whatever extension the build writes.
+- *Rune modules.* A `.svelte.ts` file like `counter.svelte.ts` is handled directly by tsdown, which emits `counter.svelte.js` with runes preserved. Keep `fixedExtension: false`: `@sveltejs/vite-plugin-svelte` compiles runes in `.svelte.js` files by default, not in `.svelte.mjs` ones. Make sure it matches `entry` (which `src/**/*.ts` covers); the plugin leaves it alone.
 - *All files under `src` ship.* Every `.svelte` and `.css` file under `src` is emitted, including test fixtures. Keep non-shipped fixtures outside `src` or point the `src` option at a narrower directory.
-- *`tsconfig.json` required for types.* When `dts` is enabled, the package must have a `tsconfig.json` (or `jsconfig.json`) in `src` or an ancestor directory (usually `root`), otherwise the build fails with `Failed to locate tsconfig or jsconfig` ([Types](/docs/tsdown-plugin-svelte/options#types), [#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 15).
+- *`tsconfig.json` required for types.* When `dts` is enabled, the package must have a `tsconfig.json` (or `jsconfig.json`) in `src` or an ancestor directory (usually `root`), otherwise the build fails with an error that names the folders it looked in ([Types](/docs/tsdown-plugin-svelte/options#types)).
 - *Source output only.* This plugin ships uncompiled Svelte source for consumers to compile. If you want to compile `.svelte` components into an application bundle, use `@sveltejs/vite-plugin-svelte` or `rollup-plugin-svelte`.
 
 ## Package contents
