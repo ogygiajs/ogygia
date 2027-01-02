@@ -218,9 +218,9 @@ describe('the config seal table: region half', () => {
 
 	it('unknown key in any bag → config-load error, each vocabulary closed', () => {
 		expect(code_of(() => ogygia({ nope: true } as never))).toBe('option_unknown');
-		expect(
-			code_of(() => ogygia({ presets: { card: { wakee: 'load' } as never } }))
-		).toBe('preset_key_unknown');
+		expect(code_of(() => ogygia({ presets: { card: { wakee: 'load' } as never } }))).toBe(
+			'preset_key_unknown'
+		);
 	});
 
 	it('empty preset → config-load error', () => {

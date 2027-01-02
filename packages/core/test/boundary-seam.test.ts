@@ -17,11 +17,7 @@ import {
 	store_tag,
 	is_store
 } from '../src/store-transport.ts';
-import {
-	classify_boundary,
-	boundary_problems,
-	configure_boundary
-} from '../src/boundary.ts';
+import { classify_boundary, boundary_problems, configure_boundary } from '../src/boundary.ts';
 import { serialize_provided_context, serialize_context } from '../src/context-bridge.ts';
 import { REF_WIRE_KEY, ref_reviver } from '../src/ref.ts';
 
@@ -290,7 +286,6 @@ describe('boundary classifier', () => {
 	});
 });
 
-
 // ─── Boundary traps (census C4/C10/C16/C17/C19) ───────────────────────────────
 
 describe('boundary traps', () => {
@@ -314,7 +309,9 @@ describe('boundary traps', () => {
 		const secret = 'eyJhbGciOi...';
 		expect(dec_client(enc({ emailToken: secret }))).toEqual({ emailToken: secret });
 		expect(
-			classify_boundary(secret, 'emailToken').some((f) => f.kind === 'refuse' && /secret/.test(f.detail))
+			classify_boundary(secret, 'emailToken').some(
+				(f) => f.kind === 'refuse' && /secret/.test(f.detail)
+			)
 		).toBe(true);
 		try {
 			configure_boundary({ allow: ['emailToken'] });

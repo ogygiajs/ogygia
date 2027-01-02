@@ -3,7 +3,11 @@ import type { Component } from 'svelte';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { load_devalue } from '../../src/runtime/devalue-lane.ts';
-import { hydrate_island, repair_if_drifted, sequence_differs } from '../../src/runtime/hydrate-core.ts';
+import {
+	hydrate_island,
+	repair_if_drifted,
+	sequence_differs
+} from '../../src/runtime/hydrate-core.ts';
 import { morph_children } from '../../src/runtime/morph.ts';
 import { attributes_writer, owner_of } from '../../src/runtime/ownership.ts';
 import { ours_on_kit_document, region_ssr_truncated } from '../../src/runtime/region-attrs.ts';

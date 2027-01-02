@@ -324,7 +324,8 @@ describe('config in a second home is not representable', () => {
 	});
 
 	it('handle() behaves identically with or without plugin config values', async () => {
-		const html = '<!doctype html><html><head><title>t</title></head><body><p>page</p></body></html>';
+		const html =
+			'<!doctype html><html><head><title>t</title></head><body><p>page</p></body></html>';
 		const ev = event('/p');
 		const through = async (opts: OgygiaHandleOptions = {}): Promise<string> => {
 			let out = '';
@@ -334,7 +335,7 @@ describe('config in a second home is not representable', () => {
 					out = (await o!.transformPageChunk!({ html, done: true })) ?? '';
 					return new Response(out, { headers: { 'content-type': 'text/html' } });
 				}
-			} as never);
+			});
 			return out;
 		};
 		const plugin_config = {

@@ -121,9 +121,9 @@ describe('the config seal table: content half', () => {
 	});
 
 	it('unknown key in any bag → config-load error, each vocabulary closed', () => {
-		expect(
-			code_of(() => content({ markdown: {}, presets: { pg: { router: {} } as never } }))
-		).toBe('content_preset_unknown_key');
+		expect(code_of(() => content({ markdown: {}, presets: { pg: { router: {} } as never } }))).toBe(
+			'content_preset_unknown_key'
+		);
 		expect(code_of(() => ogygiaPreprocess({ heading_ids: true } as never))).toBe(
 			'content_markdown_option_unknown'
 		);
@@ -149,8 +149,8 @@ describe('the config seal table: content half', () => {
 	});
 
 	it('empty preset → config-load error', () => {
-		expect(
-			code_of(() => content({ markdown: {}, presets: { pg: {} } }))
-		).toBe('content_preset_empty');
+		expect(code_of(() => content({ markdown: {}, presets: { pg: {} } }))).toBe(
+			'content_preset_empty'
+		);
 	});
 });
