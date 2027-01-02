@@ -7501,6 +7501,18 @@
 			"reason": "the sharp encoder (native, reads and writes image bytes), once per source at build and once per file at settle, then cached on disk; test/plan.test.ts and test/server.test.ts run it"
 		},
 		{
+			"id": "packages/image/src/pixels.ts > with_ops",
+			"reason": "takes and returns a sharp pipeline, a native handle no replay can copy; one step per operation asked for, run by packages/image/test/ops.test.ts"
+		},
+		{
+			"id": "packages/image/src/pixels.ts > refused_op > map:0~ce423b",
+			"reason": "build only, once per source with ops: one pass over its few operations; packages/image/test/ops.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/pixels.ts > refused_op > find:0~c578a5",
+			"reason": "build only, once per source with ops: one pass over its few operations; packages/image/test/ops.test.ts runs it"
+		},
+		{
 			"id": "packages/image/src/pixels.ts > metadata_of",
 			"reason": "the sharp encoder (native, reads and writes image bytes), once per source at build and once per file at settle, then cached on disk; test/plan.test.ts and test/server.test.ts run it"
 		},

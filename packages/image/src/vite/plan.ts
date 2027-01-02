@@ -9,6 +9,7 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import { BuildCache } from '@ogygia/compiler';
 import type { Metadata } from 'sharp';
 import type { ImageFormat, ImageOps } from '../descriptor.ts';
@@ -49,6 +50,10 @@ const plans = new BuildCache<Plan>('image');
  *  test/encode-settings.test.ts holds what each version asks sharp for. */
 export const PLAN_VERSION = 3;
 
+/** Bump when the same source is measured another way (its shown size, whether it moves): every kept
+ *  plan is made again. test/measure-version.test.ts holds what each version measures. */
+export const MEASURE_VERSION = 2;
+
 const VECTOR_RE = /\.svg$/i;
 const FORMAT_OF: Readonly<Record<string, ImageFormat>> = {
 	jpeg: 'jpeg',
@@ -83,9 +88,25 @@ export async function plan_image(file: string, settings: Settings): Promise<Plan
 	} catch {
 		throw new OgygiaError('image_not_found', { file, src: file });
 	}
-	const { metadata_of, placeholder_of, shown_size, too_large, VIPS_VERSION } = await pixels();
+	const { metadata_of, moves, placeholder_of, refused_op, shown_size, too_large, VIPS_VERSION } =
+		await pixels();
+	const refused = VECTOR_RE.test(file) ? null : refused_op(settings.ops);
+	if (refused !== null)
+		throw new OgygiaError('image_option_invalid', {
+			where: path.basename(file),
+			key: `ops.${refused.key}`,
+			rule: refused.rule
+		});
 	const id = await source_id(bytes);
-	const key = digest([id, JSON.stringify({ ...settings, plan: PLAN_VERSION, vips: VIPS_VERSION })]);
+	const key = digest([
+		id,
+		JSON.stringify({
+			...settings,
+			plan: PLAN_VERSION,
+			measure: MEASURE_VERSION,
+			vips: VIPS_VERSION
+		})
+	]);
 	const kept = plans.get(key);
 	if (kept) return kept;
 
@@ -108,8 +129,8 @@ export async function plan_image(file: string, settings: Settings): Promise<Plan
 		plans.set(key, plan);
 		return plan;
 	}
-	const animated = (meta.pages ?? 1) > 1;
-	const size = shown_size(meta, settings.ops, animated);
+	const animated = moves(meta);
+	const size = shown_size(meta, settings.ops);
 	const ph = settings.placeholder
 		? await placeholder_of(bytes, settings.ops, size).catch((e: unknown) => {
 				throw decode_failed(file, e);

@@ -42,7 +42,8 @@ export interface LayoutRequest {
 	layout?: ImageLayout;
 	/** Display width in CSS pixels. */
 	width?: number;
-	/** Display height in CSS pixels. With `width`, the image is cropped to that box. */
+	/** Display height in CSS pixels. With `width`, the image is cropped to that box (`fullWidth`: to
+	 *  its shape, as wide as the page). */
 	height?: number;
 	/** The box's shape (`16 / 9`, `'1/1'`): the files are cropped to it. */
 	aspect?: number | string;
@@ -289,7 +290,7 @@ function lay_one(
 	else if (asked_height !== undefined) width = at_least_one(asked_height * ratio);
 	else width = widest;
 	if (layout === 'constrained' && !svg && !boxed) width = Math.min(width, widest);
-	const height = boxed ? asked_height : at_least_one(width / ratio);
+	const height = boxed && layout !== 'fullWidth' ? asked_height : at_least_one(width / ratio);
 	const cover = shape !== null;
 
 	if (svg)

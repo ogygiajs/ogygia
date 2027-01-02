@@ -14,24 +14,42 @@ import { FRAME_PIXELS_MAX, REMOTE_TAIL } from './recipe.ts';
 /** The libvips version the files are made with: part of every cache key. */
 export const VIPS_VERSION: string = sharp.versions.vips;
 
-/** A source's shown size: its stored size turned by its EXIF orientation and its operations. */
-export function shown_size(
-	meta: Metadata,
-	ops: ImageOps,
-	animated: boolean
-): { width: number; height: number } {
-	let w = meta.width;
-	let h = animated && meta.pageHeight ? meta.pageHeight : meta.height;
-	// @why EXIF orientations 5–8 store the picture turned a quarter, so its stored width is its shown height (test: packages/image/test/plan.test.ts › EXIF orientation is applied: a portrait stored sideways reports its shown size)
-	if ((meta.orientation ?? 1) >= 5) [w, h] = [h, w];
-	if (ops.rotate && Math.abs(ops.rotate) % 180 === 90) [w, h] = [h, w];
-	return { width: w, height: h };
+const FRAMED: ReadonlySet<string> = new Set(['gif', 'webp']);
+
+/** Whether a source with `meta` moves: a GIF or a WebP of more than one frame. The pages of a TIFF
+ *  or an AVIF are pictures of their own, not frames: its first is the image. */
+export function moves(meta: Metadata): boolean {
+	return FRAMED.has(meta.format) && (meta.pages ?? 1) > 1;
 }
 
-/** The source's metadata, every frame counted. Its header only: no pixel is read, so no limit
- *  applies (see {@link too_large}). */
-export function metadata_of(bytes: Uint8Array): Promise<Metadata> {
-	return sharp(bytes, { animated: true, limitInputPixels: false }).metadata();
+/** A source's shown size: one frame's stored size turned by its EXIF orientation and its
+ *  operations (a turn that is no quarter grows the picture to hold its corners, as sharp does). */
+export function shown_size(meta: Metadata, ops: ImageOps): { width: number; height: number } {
+	let w = meta.width;
+	let h = meta.pageHeight ?? meta.height;
+	// @why EXIF orientations 5–8 store the picture turned a quarter, so its stored width is its shown height (test: packages/image/test/plan.test.ts › EXIF orientation is applied: a portrait stored sideways reports its shown size)
+	if ((meta.orientation ?? 1) >= 5) [w, h] = [h, w];
+	return ops.rotate ? turned(w, h, ops.rotate) : { width: w, height: h };
+}
+
+function turned(w: number, h: number, degrees: number): { width: number; height: number } {
+	const angle = (degrees * Math.PI) / 180;
+	const cos = Math.abs(Math.cos(angle));
+	const sin = Math.abs(Math.sin(angle));
+	return { width: Math.round(w * cos + h * sin), height: Math.round(w * sin + h * cos) };
+}
+
+/** The source's metadata, every frame counted; the first page's alone for a file whose pages are of
+ *  different sizes (a scan and its thumbnail), which libvips does not read together. Its header
+ *  only: no pixel is read, so no limit applies (see {@link too_large}). */
+export async function metadata_of(bytes: Uint8Array): Promise<Metadata> {
+	try {
+		return await sharp(bytes, { animated: true, limitInputPixels: false }).metadata();
+	} catch (e) {
+		const first = await sharp(bytes, { limitInputPixels: false }).metadata();
+		if (moves(first)) throw e;
+		return first;
+	}
 }
 
 export { FRAME_PIXELS_MAX };
@@ -53,7 +71,7 @@ export function too_large(meta: Metadata): string | null {
 	const frame = meta.width * (pages > 1 && meta.pageHeight ? meta.pageHeight : meta.height);
 	if (frame > FRAME_PIXELS_MAX)
 		return `${meta.width} × ${frame / meta.width} pixels a frame, past the ${FRAME_PIXELS_MAX} one frame may have`;
-	if (pages > 1 && frame * pages > ANIMATION_PIXELS_MAX)
+	if (moves(meta) && frame * pages > ANIMATION_PIXELS_MAX)
 		return `${pages} frames of ${meta.width} × ${frame / meta.width} pixels, ${frame * pages} in all, past the ${ANIMATION_PIXELS_MAX} an animation may have`;
 	return null;
 }
@@ -69,7 +87,11 @@ export function pipeline(
 	position?: string,
 	pixels: number = FRAME_PIXELS_MAX
 ): Sharp {
-	let img = sharp(bytes, { animated, limitInputPixels: pixels }).autoOrient();
+	const img = with_ops(sharp(bytes, { animated, limitInputPixels: pixels }).autoOrient(), ops);
+	return img.resize({ width, height, fit: 'cover', position: position_of(position) });
+}
+
+function with_ops(img: Sharp, ops: ImageOps): Sharp {
 	if (ops.rotate) img = img.rotate(ops.rotate);
 	if (ops.flip) img = img.flip();
 	if (ops.flop) img = img.flop();
@@ -81,7 +103,42 @@ export function pipeline(
 	if (ops.gamma) img = img.gamma(ops.gamma);
 	if (ops.tint) img = img.tint(ops.tint);
 	if (ops.modulate) img = img.modulate(ops.modulate);
-	return img.resize({ width, height, fit: 'cover', position: position_of(position) });
+	return img;
+}
+
+const OP_RULES: Readonly<Record<string, string>> = {
+	rotate: 'a number of degrees',
+	blur: 'a number from 0.3 to 1000',
+	gamma: 'a number from 1 to 3',
+	tint: "a CSS color, like '#3366ff'",
+	modulate: 'an object of numbers, { brightness, saturation, hue, lightness }',
+	'modulate.brightness': 'a number, 0 or more',
+	'modulate.saturation': 'a number, 0 or more',
+	'modulate.hue': 'a number of degrees',
+	'modulate.lightness': 'a number'
+};
+
+function takes(ops: ImageOps): boolean {
+	try {
+		with_ops(sharp({ create: { width: 1, height: 1, channels: 3, background: '#000000' } }), ops);
+		return true;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- sharp throws at once on a value it cannot use: that is the answer
+	} catch {
+		return false;
+	}
+}
+
+/** The first operation of `ops` whose value sharp refuses, by its path (`modulate.hue`), and what it
+ *  must be; or null when sharp takes them all. sharp checks a value when it is handed it, before
+ *  any pixel is read, so nothing is decoded. */
+export function refused_op(ops: ImageOps): { key: string; rule: string } | null {
+	const each: [string, ImageOps][] = Object.entries(ops.modulate ?? {}).map(([k, v]) => [
+		`modulate.${k}`,
+		{ modulate: { [k]: v } }
+	]);
+	for (const [k, v] of Object.entries(ops)) each.push([k, { [k]: v }]);
+	const key = each.find(([, one]) => !takes(one))?.[0];
+	return key === undefined ? null : { key, rule: OP_RULES[key] ?? 'a value sharp takes' };
 }
 
 function position_of(position: string | undefined): string | number {
@@ -156,10 +213,10 @@ export async function placeholder_of(
 	return `data:image/webp;base64,${tiny.toString('base64')}`;
 }
 
-/** One recipe's file from its original's bytes (every frame kept when the original moves, its
- *  first only for a `still`), AVIF at `avif_effort`. An original {@link too_large} to read, or
- *  whose header or pixels do not decode, fails as `SourceUnreadable`, saying why; any other failure
- *  (memory) is thrown as it is. */
+/** One recipe's file from its original's bytes, AVIF at `avif_effort`. Every frame is kept when the
+ *  original moves and the format holds frames; a `still`, and an AVIF, PNG or JPEG, is the first
+ *  alone. An original {@link too_large} to read, or whose header or pixels do not decode, fails as
+ *  `SourceUnreadable`, saying why; any other failure (memory) is thrown as it is. */
 export async function encode_recipe(
 	bytes: Uint8Array,
 	recipe: {
@@ -179,9 +236,9 @@ export async function encode_recipe(
 	});
 	const why = too_large(meta);
 	if (why !== null) throw new SourceUnreadable(`the original is too large to read: ${why}`);
-	const animated = !recipe.still && (meta.pages ?? 1) > 1;
+	const animated = !recipe.still && moves(meta) && FRAMED.has(recipe.format);
 	const box = recipe.tail?.startsWith(REMOTE_TAIL)
-		? within(recipe, shown_size(meta, recipe.ops ?? {}, animated))
+		? within(recipe, shown_size(meta, recipe.ops ?? {}))
 		: recipe;
 	return encode(bytes, box, animated, pixels_read(meta), avif_effort).catch((e: unknown) => {
 		throw source_failure(e);

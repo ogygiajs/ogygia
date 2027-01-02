@@ -65,7 +65,7 @@ When an art twin crops a source that also has a dark variant, the dark crop come
 
 ## Dark mode
 
-Pass the dark asset to the macro via the `dark` option, using a path relative to the calling file. It is read at build time as its own source. Its blur placeholder is only painted when [`image({ theme })`](#dark-mode-follow-your-apps-theme-switch) is configured; without `theme`, the `<img>` paints the light asset's placeholder, so visitors in dark mode briefly see a light blur until the dark file loads ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Pass `placeholder: false` to a dark-twinned source if you want to avoid that flash.
+Pass the dark asset to the macro via the `dark` option, using a path relative to the calling file. It is read at build time as its own source. Each asset has its own blur placeholder, and visitors in dark mode see the dark one while the file loads.
 
 The dark asset must have the same aspect ratio as the light one, or the build fails with [`image_option_invalid`](/e/image_option_invalid), since a mismatched shape would cause layout shift when the theme changes. Dark variants must be local files (a remote URL fails with the same error) and are not supported on globs.
 
@@ -190,7 +190,7 @@ export const hero = import.meta.og.image('./images/hero.jpg', {
 
 Animated images automatically get a still twin made from their first frame, encoded in your configured formats (AVIF and WebP by default) and served under `(prefers-reduced-motion: reduce)`. Visitors who prefer reduced motion see the static frame with no client JavaScript. The still variant appends `-s` after its dimensions in the filename.
 
-Any source that `sharp` reads as having multiple frames is treated as animated. That includes animated GIFs and WebPs, as well as multi-page TIFFs such as document scans, which will also be served as animated WebP ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). If you have a multi-page scan that should display as a still image, export its first page as a separate file.
+Animated GIFs and WebPs are treated as animated. A multi-page TIFF, such as a document scan, is not: it displays as a still image of its first page.
 
 Keep in mind that the still twin only responds to the OS preference and does not render a pause button. If a long or looping animation needs manual playback controls (WCAG 2.2.2, Pause, Stop, Hide), you should provide those yourself.
 

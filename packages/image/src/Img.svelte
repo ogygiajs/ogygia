@@ -123,13 +123,13 @@ light one's `<img>`.
 		};
 	}
 
-	function css(l: Laid, ph: string | undefined): string | undefined {
+	function css(l: Laid, paint: string): string | undefined {
 		const boxes_differ = l.sources.some(
 			(s) => s.width !== undefined && s.width * l.height !== s.height! * l.width
 		);
 		return (
 			[
-				(placeholder ?? p.placeholder ?? true) ? placeholder_style(ph) : '',
+				(placeholder ?? p.placeholder ?? true) ? paint : '',
 				l.cover
 					? `object-fit:cover${boxes_differ ? '' : `;aspect-ratio:${l.width}/${l.height}`}`
 					: '',
@@ -160,7 +160,7 @@ light one's `<img>`.
 	{/if}
 </svelte:head>
 
-{#snippet img(l: Laid, files: Files, theme: Theme | undefined, ph: string | undefined)}
+{#snippet img(l: Laid, files: Files, theme: Theme | undefined, paint: string)}
 	<!-- svelte-ignore hydration_attribute_changed -- the browser cannot sign: it keeps the server's URLs, read back by keep() -->
 	<img
 		{@attach keep(theme, l)}
@@ -180,16 +180,11 @@ light one's `<img>`.
 		decoding={first ? 'sync' : 'async'}
 		fetchpriority={first ? 'high' : undefined}
 		data-og-img={shown}
-		style={css(l, ph)}
+		style={css(l, paint)}
 	/>
 {/snippet}
 
-{#snippet pic(
-	l: Laid,
-	theme: Theme | undefined,
-	ph: string | undefined,
-	files: Files = files_of(theme, l)
-)}
+{#snippet pic(l: Laid, theme: Theme | undefined, paint: string, files: Files = files_of(theme, l))}
 	{#if l.sources.length || theme}
 		<picture data-og-theme={theme}>
 			{#each l.sources as source, i (`${source.media}|${source.type}`)}
@@ -203,18 +198,18 @@ light one's `<img>`.
 					height={source.height}
 				/>
 			{/each}
-			{@render img(l, files, theme, ph)}
+			{@render img(l, files, theme, paint)}
 		</picture>
 	{:else}
-		{@render img(l, files, theme, ph)}
+		{@render img(l, files, theme, paint)}
 	{/if}
 {/snippet}
 
 {#if laid.dark}
-	{@render pic(laid, 'light', of.ph)}
-	{@render pic(laid.dark, 'dark', dark_of?.ph)}
+	{@render pic(laid, 'light', placeholder_style(of.ph))}
+	{@render pic(laid.dark, 'dark', placeholder_style(dark_of?.ph))}
 {:else}
-	{@render pic(laid, undefined, of.ph)}
+	{@render pic(laid, undefined, placeholder_style(of.ph, dark_of))}
 {/if}
 
 <style>
@@ -225,5 +220,10 @@ light one's `<img>`.
 	:global(:where(img[data-og-img='fullWidth'])) {
 		width: 100%;
 		height: auto;
+	}
+	@media (prefers-color-scheme: dark) {
+		:global(:where(img[data-og-img])) {
+			--og-ph: var(--og-ph-dark);
+		}
 	}
 </style>

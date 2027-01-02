@@ -76,9 +76,11 @@ export function remote_id(href: string, version: string | number | undefined): s
 /**
  * An image known only at request, by its URL: a descriptor for `<Img>` and `getImage()`. `width`
  * and `height` are the image's own (the page reserves its box from them); its format is read from
- * the URL's extension (JPEG when it names none). It has no placeholder. The URL's host must be in
- * `image({ remote: { hosts } })`: one it does not list gets no encoder link (the CDN would fetch
- * it), only the endpoint's URL, which answers 404 and says why (`image_remote_refused`).
+ * the URL's extension (JPEG when it names none). A `.gif` is taken to move, since only its bytes
+ * could say it does not: its files are WebP, which keeps every frame, with a still for reduced
+ * motion. It has no placeholder. The URL's host must be in `image({ remote: { hosts } })`: one it
+ * does not list gets no encoder link (the CDN would fetch it), only the endpoint's URL, which
+ * answers 404 and says why (`image_remote_refused`).
  */
 export function remoteImage(url: string, options: RemoteImageOptions): ImageDescriptor {
 	let at: URL | null = null;
@@ -114,12 +116,14 @@ export function remoteImage(url: string, options: RemoteImageOptions): ImageDesc
 	)
 		invalid('version', version, 'a string or a number');
 	const ext = EXT_RE.exec(at.pathname)?.[1]?.toLowerCase();
+	const format = (ext !== undefined && FORMAT_OF_EXT.get(ext)) || 'jpeg';
 	return {
 		id: remote_id(at.href, version),
 		src: at.href,
 		width,
 		height,
-		format: (ext !== undefined && FORMAT_OF_EXT.get(ext)) || 'jpeg',
+		format,
+		...(format === 'gif' ? { animated: true } : {}),
 		from: 'remote',
 		...(options.alt !== undefined ? { alt: options.alt } : {})
 	};
