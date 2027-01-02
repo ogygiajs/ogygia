@@ -42,7 +42,7 @@ test('home hydrates cleanly', async () => {
 
 ## Ogygia
 
-`new Ogygia(driver, options?)` accepts an [`OgygiaDriver`](#driver) and the same options as the fixture's `ogygiaOptions` (`profilerKey`, `profilerBase`, `timeout`, `islandKey`, `ignoreAttributes`, and `cpuFunctions`), excluding `attach` and `lean`, which are fixture-specific. The instance exposes `page()`, `hydration()`, `record()`, `profile()`, `settled()`, and `reports` (an ordered array of every report captured so far).
+`new Ogygia(driver, options?)` accepts an [`OgygiaDriver`](#driver) and the same options as the fixture's `ogygiaOptions` (`profilerKey`, `profilerBase`, `timeout`, `islandKey`, `ignoreAttributes`, and `cpuFunctions`), excluding `attach` and `lean`, which are fixture-specific. The instance exposes `page()`, `hydration()`, `record()`, `profile()`, `trace()` (returning an `OgygiaTraceReport`), `settled()`, and `reports` (an ordered array of every report captured so far).
 
 Create the `Ogygia` instance before the page's first navigation. Its constructor immediately passes the engine script to `driver.addInitScript`, but because constructors are synchronous it cannot await that registration yet ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). If a navigation starts before `addInitScript` resolves, the page loads without the engine and every measurement call fails with [`testing_api_absent`](/e/testing_api_absent). Capture the promise returned by `addInitScript` and `await` it before calling `goto`, just as the Puppeteer and Playwright examples on this page demonstrate; if injection fails, awaiting it surfaces the error immediately.
 

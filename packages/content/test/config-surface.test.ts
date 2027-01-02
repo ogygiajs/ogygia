@@ -7,6 +7,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { content } from '../src/vite/index.ts';
 import { rewrite_loaders, extract_preset } from '../src/macros/loaders.ts';
+import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { bridge } from '../src/bridge.ts';
 
 const saved: Partial<typeof bridge> = {};
@@ -88,5 +89,68 @@ describe('loader macro preset door', () => {
 		const { preset, args } = extract_preset(`{ convention: { preset: dated() } }`, 'test');
 		expect(preset).toBeNull();
 		expect(args).toContain('convention');
+	});
+});
+
+const code_of = (fn: () => unknown): string | undefined => {
+	try {
+		fn();
+	} catch (e) {
+		return (e as { code?: string }).code;
+	}
+};
+
+describe('the config seal table: content half', () => {
+	beforeEach(() => {
+		bridge.contentPresets = { alpha: { markdown: {} }, beta: { markdown: {} } };
+	});
+
+	it('use site names an unknown preset → build-voice error listing that subsystem’s preset names', () => {
+		expect(
+			code_of(() =>
+				rewrite_loaders(
+					`export const g = content({ loader: import.meta.og.loader.folder('../d', { preset: 'nope' }) });`
+				)
+			)
+		).toBe('content_preset_unknown');
+		expect(() =>
+			rewrite_loaders(
+				`export const g = content({ loader: import.meta.og.loader.folder('../d', { preset: 'nope' }) });`
+			)
+		).toThrow(/unknown content preset 'nope'\. Configured: alpha, beta\./);
+	});
+
+	it('unknown key in any bag → config-load error, each vocabulary closed', () => {
+		expect(code_of(() => content({ markdown: {}, presets: { pg: { router: {} } as never } }))).toBe(
+			'content_preset_unknown_key'
+		);
+		expect(code_of(() => ogygiaPreprocess({ heading_ids: true } as never))).toBe(
+			'content_markdown_option_unknown'
+		);
+	});
+
+	it('dynamic preset name → error: literal only, the macro-argument law', () => {
+		expect(
+			code_of(() =>
+				rewrite_loaders(
+					`const p = 'alpha'; export const g = content({ loader: import.meta.og.loader.folder('../d', { preset: p }) });`
+				)
+			)
+		).toBe('content_preset_not_literal');
+	});
+
+	it('one file globbed by two collections carrying different presets → NOT an error, each gets its own module variant', () => {
+		const { code } = rewrite_loaders(
+			`export const a = content({ loader: import.meta.og.loader.folder('../docs', { preset: 'alpha' }) });\nexport const b = content({ loader: import.meta.og.loader.folder('../docs', { preset: 'beta' }) });`
+		);
+		expect(code).toContain('query: { og_preset: "alpha" }');
+		expect(code).toContain('query: { og_preset: "beta" }');
+		expect(code.match(/: "alpha"|: "beta"/g)).toHaveLength(2);
+	});
+
+	it('empty preset → config-load error', () => {
+		expect(code_of(() => content({ markdown: {}, presets: { pg: {} } }))).toBe(
+			'content_preset_empty'
+		);
 	});
 });

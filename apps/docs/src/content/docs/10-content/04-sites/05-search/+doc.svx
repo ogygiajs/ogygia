@@ -147,7 +147,7 @@ On a fully static site with no server runtime, prerender `<SearchPage />` withou
 
 Both `docs.emit.search()` and `docs.search` index the exact same section documents:
 
-- *Markdown pages* are split at `##`, `###`, and `####` headings. Each section becomes a document linking to its heading anchor, and the introductory prose before the first heading becomes a document linking to the page itself. Frontmatter, fenced code blocks, HTML tags, and markdown formatting are stripped while inline code words are preserved. Splitting follows the headings recognized by the markdown parser, so `##` lines inside code fences, HTML comments, HTML blocks, or `<script>` tags do not start sections, while headings inside `:::` callouts and tabs do.
+- *Markdown pages* are split at `##`, `###`, and `####` headings. Each section becomes a document linking to its heading anchor, and the introductory prose before the first heading becomes a document linking to the page itself. Frontmatter, fenced code blocks, HTML tags, and markdown formatting are stripped while inline code words are preserved. Splitting follows the headings recognized by the markdown parser, so `##` lines inside code fences, HTML comments, HTML blocks, or `<script>` tags do not start sections, while headings inside `:::` callouts, tabs, and containers each start their own. Sources with CRLF or lone CR line endings split the same as LF ones. A collected heading the source does not show keeps an empty section, so the anchors after it do not shift.
 - *Non-markdown pages* (such as JSON entries) become a single document containing `summary` and every other string field in `data`.
 - *Every document* also includes the page's `title` and its top-level `section` label.
 
@@ -269,9 +269,9 @@ export const docs = site({
 ## Error handling
 
 - *Index fetch fails*: the worker reports [`content_search_index_fetch_failed`](/e/content_search_index_fetch_failed) with the URL and HTTP status. Verify that `emit.search()` is mounted at `{base}/search.json` or update `endpoint`.
-- *Palette cannot load the index*: it logs [`content_search_unavailable`](/e/content_search_unavailable) and displays the error in place of results. The next search retries immediately once, then backs off progressively if failures persist.
+- *Palette cannot load the index*: it logs [`content_search_unavailable`](/e/content_search_unavailable) and displays the error in place of results. The next search retries immediately once, then waits longer between retries while failures persist.
 - *Single query fails*: the palette logs [`content_search_query_failed`](/e/content_search_query_failed) and shows the error for that term. If a server `query` fails transiently, the next query retries normally.
-- *Worker crashes or fails to spawn*: the next query starts a new worker and reloads the index, using the same exponential backoff on repeated failures.
+- *Worker crashes or the page refuses to start it*: the next query starts a new worker and reloads the index, waiting longer between retries while it keeps failing. A page can refuse to start the worker when a Content Security Policy blocks it.
 
 ## Sections for your own index
 

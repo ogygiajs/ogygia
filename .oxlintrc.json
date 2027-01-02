@@ -138,6 +138,26 @@
 			}
 		},
 		{
+			"files": ["packages/core/src/hooks.ts"],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"group": ["@sveltejs/kit/internal", "@sveltejs/kit/internal/*"],
+								"message": "Kit's private modules are imported only by packages/core/src/server/kit-request-store.ts (#1724): read the event through server/live-event.ts (Kit's public getRequestEvent), or add the read there with its canary"
+							},
+							{
+								"group": ["node:async_hooks"],
+								"message": "the core server hooks must not import node:async_hooks (per-request cost, perf-audit P4): keep the read trace in server/read-trace.ts"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"files": ["packages/core/src/server/kit-request-store.ts"],
 			"rules": { "no-restricted-imports": "off" }
 		},
