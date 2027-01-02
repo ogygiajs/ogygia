@@ -66,6 +66,19 @@ describe('c.setHeaders() in a handler (#2293)', () => {
 		expect(res.headers.get('server-timing')).toBe('guard;dur=1, handler;dur=2');
 	});
 
+	it('sends its server-timing values next to the ones the returned answer already has', async () => {
+		const app = routes({
+			'/timed': {
+				GET: (c) => {
+					c.setHeaders({ 'server-timing': 'load;dur=1' });
+					return new Response('ok', { headers: { 'server-timing': 'upstream;dur=5' } });
+				}
+			}
+		});
+		const res = (await app.fetch(req('/timed')))!;
+		expect(res.headers.get('server-timing')).toBe('upstream;dur=5, load;dur=1');
+	});
+
 	it('reaches a returned fetch() answer, whose own headers cannot be changed', async () => {
 		const upstream = async () => {
 			const res = Response.redirect('http://x/elsewhere', 302);
