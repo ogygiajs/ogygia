@@ -301,12 +301,11 @@ export function routes<const T extends KeyedTable<T>>(
 
 		// @why Kit's setHeaders reaches only resolve()-built responses, and the router builds its own (test: packages/router/test/router-dispatch.test.ts › applies collected headers to the built response)
 		const with_collected = (res: Response): Response => {
-			if (ctx.collected_headers?.size) {
-				for (const [k, v] of ctx.collected_headers) {
-					if (!res.headers.has(k)) res.headers.set(k, v);
-				}
-			}
-			return res;
+			const missing = [...(ctx.collected_headers ?? [])].filter(([k]) => !res.headers.has(k));
+			if (missing.length === 0) return res;
+			const out = new Response(res.body, res);
+			for (const [k, v] of missing) out.headers.set(k, v);
+			return out;
 		};
 
 		try {

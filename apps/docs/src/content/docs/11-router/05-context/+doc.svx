@@ -61,7 +61,7 @@ Call `c.setHeaders({ name: value })` from a load, action, or endpoint handler to
 - *Once per header, per request.* Because `c.setHeaders` also forwards headers to SvelteKit, setting the same header twice in a single request (such as both a layout load and a page load setting `x-robots-tag`) causes SvelteKit to respond with `500`. Set each header in one place. `server-timing` is the one exception: its values are joined into one header.
 - *Not `set-cookie`.* SvelteKit rejects `set-cookie` in `setHeaders` with a `500`. Use [`c.cookies`](#cookies) instead.
 - *`cache-control` depends on [how the table is served](/docs/router/serve#differences).* Pages and JSON responses (from returned values or `c.json()`) start with `cache-control: no-store`. In hook mode, headers already present on the response are not overwritten, so `c.setHeaders({ 'cache-control': … })` has no effect there. In a catch-all route, SvelteKit applies `setHeaders` on top, so it does replace `no-store`. For endpoints that need consistent behavior in both modes, pass the header directly to `c.json(data, { headers })` or return a custom `Response`.
-- *Responses returned from `fetch()`* have immutable headers. Returning one from a handler after calling `c.setHeaders` results in a `500`. Clone it first with `new Response(res.body, res)`.
+- *Responses returned from `fetch()`* work too. Their own headers cannot be changed, so the router answers with a copy that carries yours; a header the response already has is kept.
 
 These inconsistencies are tracked in [#2293](https://github.com/ogygiajs/ogygia/issues/2293).
 
