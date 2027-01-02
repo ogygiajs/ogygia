@@ -963,9 +963,10 @@ function median(xs: number[]): number {
 
 function failed_requests(r: OgygiaSessionReport): number {
 	const failed = r.failed as OgygiaSessionReport['failed'] | undefined;
-	return failed
-		? failed.length
-		: r.requests.filter((q) => q.status !== null && q.status >= 400).length;
+	if (failed) return failed.length;
+	let count = 0;
+	for (const q of r.requests) if (q.status !== null && q.status >= 400) count++;
+	return count;
 }
 
 /** Each line of a budget against a report: `{ key, measured, limit, ok }`. */
