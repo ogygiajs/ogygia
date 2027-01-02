@@ -121,3 +121,34 @@ it('walks a graph of 50k+ states in linear time, not the square of its steps', (
 		`walks() took ${Math.round(elapsed)} ms on ${g.states.length} states; it must stay linear`
 	);
 });
+
+it('every rig walk starts at an init state and ends at a rest whenever one is reachable', () => {
+	for (const m of MODELS) {
+		if (m.rig === undefined) continue;
+		const plan = rig_plan(m.name);
+		const in_of = plan.states.map((): number[] => []);
+		for (const [a, b] of plan.edges) in_of[b]!.push(a);
+		const can_end = new Uint8Array(plan.states.length);
+		const line: number[] = [];
+		for (let s = 0; s < plan.states.length; s++)
+			if (m.rig.rests(plan.states[s]!)) {
+				can_end[s] = 1;
+				line.push(s);
+			}
+		for (let i = 0; i < line.length; i++)
+			for (const a of in_of[line[i]!]!)
+				if (!can_end[a]) {
+					can_end[a] = 1;
+					line.push(a);
+				}
+		for (const w of plan.walks) {
+			assert.ok(plan.init.includes(w[0]!), `${m.name}: a walk starts at an init state`);
+			const last = w.at(-1)!;
+			assert.equal(
+				can_end[last] === 1,
+				m.rig.rests(plan.states[last]!),
+				`${m.name}: a walk ends at a rest when one is reachable`
+			);
+		}
+	}
+});
