@@ -82,6 +82,29 @@ test('with no image({ theme }), a dark file is a <source media> row the system t
 	}
 });
 
+test("with no image({ theme }), a dark visitor's placeholder is the dark file's own blur, and a style of the image's own still replaces it", async ({
+	page
+}) => {
+	const painted = (alt: string): Promise<string> =>
+		page
+			.locator(`img[alt="${alt}"]`)
+			.evaluate((el: HTMLImageElement) => getComputedStyle(el).backgroundImage);
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto('/base/twins');
+	const light = await painted('A chart');
+	const hills = await painted('Hills, art-directed by the macro');
+	expect(light).toMatch(/^url\("data:image\/webp;base64,/);
+	await page.emulateMedia({ colorScheme: 'dark' });
+	const dark = await painted('A chart');
+	expect(dark).toMatch(/^url\("data:image\/webp;base64,/);
+	expect(dark).not.toBe(light);
+	expect(await painted('Hills, art-directed by the macro')).toBe(hills);
+	await page
+		.locator('img[alt="A chart"]')
+		.evaluate((el: HTMLImageElement) => (el.style.backgroundImage = 'none'));
+	expect(await painted('A chart')).toBe('none');
+});
+
 test("no file of the build keeps the build's mark, its SPA fallback page included", async ({
 	request
 }) => {
