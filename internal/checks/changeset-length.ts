@@ -9,14 +9,46 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const MAX_SENTENCES = 1;
 const MAX_WORDS = 40;
-const FRONTMATTER = /^---\n[\s\S]*?\n---\n/;
+const FRONTMATTER = /^---\n[\s\S]*?\n---(?:\n|$)/;
+const FENCE_OPEN = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 const CODE_SPAN = /`[^`\n]*`/g;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
-const SENTENCE_BREAK = /[.!?]\s+(?=[A-Z"'([])/g;
+const SENTENCE_BREAK = /[.!?]+["')\]]*(?=\s+[A-Z"'([])/g;
+const ABBREVIATION_END = /(?:e\.g|i\.e)\.$/i;
+
+function strip_fences(text: string): string {
+	const out: string[] = [];
+	let fence: string | null = null;
+	for (const line of text.split('\n')) {
+		if (fence !== null) {
+			const close = FENCE_CLOSE.exec(line);
+			if (close && close[1]![0] === fence[0] && close[1]!.length >= fence.length) fence = null;
+			continue;
+		}
+		const open = FENCE_OPEN.exec(line);
+		if (open) {
+			fence = open[1]!;
+			out.push('');
+			continue;
+		}
+		out.push(line);
+	}
+	return out.join('\n');
+}
+
+function sentence_breaks(unit: string): number {
+	let count = 0;
+	for (const match of unit.matchAll(SENTENCE_BREAK)) {
+		if (ABBREVIATION_END.test(unit.slice(0, match.index + 1))) continue;
+		count++;
+	}
+	return count;
+}
 
 /** The body of a changeset file (its text after the frontmatter): how many sentences and words. */
 export function measure(text: string): { sentences: number; words: number } {
-	const body = text.replace(FRONTMATTER, '').trim();
+	const body = strip_fences(text.replace(/\r\n?/g, '\n').replace(FRONTMATTER, '')).trim();
 	const plain = body.replace(CODE_SPAN, 'Code');
 	const units: string[] = [];
 	for (const paragraph of plain.split(/\n\s*\n/)) {
@@ -30,10 +62,7 @@ export function measure(text: string): { sentences: number; words: number } {
 		}
 		if (prose.length > 0) units.push(prose.join(' '));
 	}
-	const sentences = units.reduce(
-		(sum, unit) => sum + 1 + (unit.match(SENTENCE_BREAK)?.length ?? 0),
-		0
-	);
+	const sentences = units.reduce((sum, unit) => sum + 1 + sentence_breaks(unit), 0);
 	const words = units.reduce((sum, unit) => sum + unit.split(/\s+/).filter(Boolean).length, 0);
 	return { sentences, words };
 }
