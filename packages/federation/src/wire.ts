@@ -220,7 +220,7 @@ export function sign_headers(
 	audience?: string
 ): Record<string, string> {
 	const key = private_key(privateKey);
-	const ts = String(clock.wall()); // wall: signed, and checked by the peer's clock
+	const ts = String(clock.wall());
 	const pathq = url.pathname + url.search;
 	const user_b64 = claims ? Buffer.from(JSON.stringify(claims)).toString('base64') : '';
 	const bhash = body_hash(body);
@@ -304,7 +304,7 @@ export function verify_signed_request(
 	const bhash = body_hash(body);
 	const pathq = url.pathname + url.search;
 	const token = request.headers.get(CAP_HEADER);
-	const now = clock.wall(); // wall: against the sender's signed timestamp
+	const now = clock.wall();
 	// A call with the capability is checked by it alone (a bad one is not saved by legacy headers)
 	if (token !== null) {
 		const fields = call_fields(request.method, pathq, bhash, user_b64);

@@ -53,7 +53,7 @@ function render_read_keyed_vary(): boolean {
 }
 
 export function capability_lifetime(app: LifetimeSettings): CapabilityLifetime {
-	const now_sec = () => Math.floor(clock.wall() / 1000); // wall: epoch expiries signed into URLs
+	const now_sec = () => Math.floor(clock.wall() / 1000);
 	return {
 		mint_expiry(session) {
 			const stored = app.building || current_facts()?.storable === true;
