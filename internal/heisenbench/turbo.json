@@ -1,0 +1,16 @@
+{
+	"$schema": "https://turborepo.com/schema.json",
+	"extends": ["//"],
+	"tasks": {
+		"test": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!e2e/**",
+				"!playwright.config.ts",
+				"$TURBO_ROOT$/.github/workflows/heisenbench.yml",
+				"$TURBO_ROOT$/packages/federation/bench/owners.bench.ts",
+				"$TURBO_ROOT$/packages/core/bench/runtime.bench.ts"
+			]
+		}
+	}
+}

@@ -114,6 +114,7 @@ export function make_app(
 		devtools: record_server_event,
 		keepAlive: keep_alive,
 		warn(message) {
+			// oxlint-disable-next-line ogygia/console-has-code -- a plugin's own warning passes through as it wrote it
 			warned.once(message, () => console.warn(`[${name}] ${message}`));
 		},
 		visitor: chain_visitor,

@@ -4,6 +4,7 @@
  */
 
 import { compiler_boundary } from './rules/compiler-boundary.ts';
+import { console_has_code } from './rules/console-has-code.ts';
 import { dispose_by_close } from './rules/dispose-by-close.ts';
 import { dollar_members } from './rules/dollar-members.ts';
 import { downloads_heard } from './rules/downloads-heard.ts';
@@ -11,6 +12,7 @@ import { fake_timers_whole } from './rules/fake-timers-whole.ts';
 import { html_sink } from './rules/html-sink.ts';
 import { markup_from_vocabulary } from './rules/markup-from-vocabulary.ts';
 import { naming } from './rules/naming.ts';
+import { no_hand_generation } from './rules/no-hand-generation.ts';
 import { no_macro_in_svelte } from './rules/no-macro-in-svelte.ts';
 import { no_promise_cache } from './rules/no-promise-cache.ts';
 import { no_silent_failures } from './rules/no-silent-failures.ts';
@@ -58,6 +60,8 @@ export default {
 		'dollar-members': dollar_members,
 		'one-signed-hop': one_signed_hop,
 		'prefer-class-for-state': prefer_class_for_state,
+		'console-has-code': console_has_code,
+		'no-hand-generation': no_hand_generation,
 		'render-context': render_context,
 		'runes-as-fields': runes_as_fields,
 		ports

@@ -159,6 +159,16 @@ jobs:
       - name: No Claude co-author trailer
         run: node internal/checks/no-ai-coauthor.ts --base "$LINT_BASE"
 
+      # a CHANGELOG.md is written by the release workflow, never by hand
+      # (internal/checks/no-changelog-edits.ts)
+      - name: No hand-edited CHANGELOG
+        run: node internal/checks/no-changelog-edits.ts --base "$LINT_BASE"
+
+      # every fix commit a pull request adds comes after a commit that touches only test files
+      # (internal/checks/test-first-commits.ts)
+      - name: A fix commit lands its test first
+        run: node internal/checks/test-first-commits.ts --base "$LINT_BASE"
+
       # a comment the change adds in packages/*/src is one of structured-comments' shapes; old ones are
       # the #512 sweep's (internal/checks/new-comments.ts)
       - name: No new unstructured comments
