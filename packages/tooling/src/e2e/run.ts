@@ -373,6 +373,7 @@ ${tail(log)}
 
 main().catch((e) => {
 	kill_all();
+	// oxlint-disable-next-line ogygia/console-has-code -- the e2e runner's top-level failure prints the thrown error
 	console.error(e);
 	process.exit(1);
 });

@@ -29,6 +29,7 @@ function load_restorer(w: PageGlobals): Promise<void> {
 			saying.add(
 				import('./messages.ts').then(
 					({ OgygiaError }) => console.error(new OgygiaError('restorer_unloaded'), error),
+					// oxlint-disable-next-line ogygia/console-has-code -- the messages module did not load: no code exists to print
 					() => console.error(error)
 				)
 			);

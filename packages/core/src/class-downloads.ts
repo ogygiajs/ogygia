@@ -151,5 +151,6 @@ export function page_value_reviver(inner: (ref: never) => unknown): (ref: never)
 const unimported = import.meta.env?.DEV ? say() : null;
 
 const say_unimported: (error: Error) => void = $dev(function say_unimported(error: Error): void {
+	// oxlint-disable-next-line ogygia/console-has-code -- dev warning: prints the failed import's own error
 	if (error.cause === undefined) unimported?.once(error.message, () => console.warn(error));
 });
