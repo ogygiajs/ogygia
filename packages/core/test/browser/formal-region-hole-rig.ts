@@ -77,8 +77,20 @@ let said: unknown[][] = [];
 let uncaught: unknown[] = [];
 let hole_now: { kind: string; attempts?: number } = { kind: 'idle' };
 let answer_now = 'none';
+let paint_now = 'idle';
+let repaint_armed = false;
+let repaint_addr: string | null = null;
+let repaint_gate: PromiseWithResolvers<void> | null = null;
 let hole_el: Element | null = null;
 let setup: Scope = scope();
+
+/** Lets a put-back repaint the rig held go on (or gives it up as superseded). */
+function release_repaint(): void {
+	repaint_armed = false;
+	repaint_addr = null;
+	repaint_gate?.resolve();
+	repaint_gate = null;
+}
 
 /** The page's retries, as the design takes them: a hole that waits is let go at the design's
  *  step, and nothing else of the page's (its budget, its batch) is here. */
@@ -117,12 +129,21 @@ const REAL_INPUT = [
 	'keydown'
 ] as const;
 
-/** The rig's realm: it hears `holeFailed`, as an app's realm does. */
+/** The rig's realm: it hears `holeFailed`, as an app's realm does, and holds a put-back repaint
+ *  until the design takes its step. */
 const REALMS = [
 	{
 		name: 'formal-region-hole',
 		client: {
 			hooks: {
+				answerParsed: ({ fragment }) => {
+					if (!repaint_armed) return;
+					const answer = fragment.querySelector('[data-answer]');
+					if (answer?.getAttribute('data-answer') !== repaint_addr) return;
+					repaint_armed = false;
+					repaint_gate = Promise.withResolvers<void>();
+					return repaint_gate.promise;
+				},
 				holeFailed: (e: HoleFailedEvent) => {
 					if (e.el === hole_el) told++;
 				}
@@ -190,6 +211,7 @@ export async function rig_setup(): Promise<void> {
 			if (to === undefined) return;
 			if (name === 'hole') hole_now = to as typeof hole_now;
 			else if (name === 'hole-answer') answer_now = (to as { kind: string }).kind;
+			else if (name === 'region-paint') paint_now = (to as { kind: string }).kind;
 		})
 	);
 	subscribe_realms(REALMS);
@@ -261,7 +283,7 @@ function outcome_of(s: State, t: State, f: number): string {
 }
 
 type Step =
-	| { kind: 'connects' | 'leaves' | 'fires' | 'retries' | 'given_up' }
+	| { kind: 'connects' | 'leaves' | 'fires' | 'retries' | 'given_up' | 'repaints' }
 	| { kind: 'remints'; to: string }
 	| { kind: 'arrives'; how: string }
 	| { kind: 'lands'; f: number; how: string };
@@ -276,6 +298,7 @@ function step_of(s: State, t: State): Step {
 	const after = fetches_of(t);
 	const f = before.findIndex((x, i) => x.state === 'out' && after[i]!.state === 'landed');
 	if (f >= 0) return { kind: 'lands', f: f + 1, how: outcome_of(s, t, f + 1) };
+	if (s.repaint && !t.repaint) return { kind: 'repaints' };
 	if (s.hole === 'retrying') return { kind: t.hole === 'failed' ? 'given_up' : 'retries' };
 	return { kind: 'fires' };
 }
@@ -313,6 +336,8 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 	uncaught = [];
 	hole_now = { kind: 'idle' };
 	answer_now = 'none';
+	paint_now = 'idle';
+	release_repaint();
 	runtime_session.visit.retries = PAGE;
 	const live = document.createElement('ogygia-region');
 	live.setAttribute('live', '');
@@ -341,6 +366,11 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 			const step = step_of(s, t);
 			switch (step.kind) {
 				case 'connects':
+					if (t.repaint === true) {
+						release_repaint();
+						repaint_armed = true;
+						repaint_addr = (s.shown as Shown).addr;
+					}
 					live.replaceChildren(el);
 					break;
 				case 'leaves':
@@ -365,6 +395,12 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 					r.answer(RESPONSES[step.how]!(r.addr));
 					break;
 				}
+				case 'repaints': {
+					release_repaint();
+					const t0 = performance.now();
+					while (paint_now !== 'idle' && performance.now() - t0 < FAIL_AFTER_MS) await tick();
+					break;
+				}
 				case 'retries':
 				case 'given_up': {
 					const wait = waits.find((x) => !x.done);
@@ -374,6 +410,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 					break;
 				}
 			}
+			if (s.repaint && !t.repaint && step.kind !== 'repaints') release_repaint();
 			if ((t.landed as boolean) && t.answer === 'answered') shown = (t.shown as Shown).addr;
 			if (!(s.told as boolean) && (t.told as boolean)) times_told++;
 			const d = await shows(el, wanted(t, shown, times_told));
@@ -381,6 +418,7 @@ async function walk(plan: Plan, path: number[], w: number): Promise<string | nul
 		}
 		return null;
 	} finally {
+		release_repaint();
 		el.remove();
 		live.remove();
 		for (const r of requests) r.answer(new Response(null, { status: 204 }));
