@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THE WORKSPACE KEEPS ITS SHAPE (AGENTS.md, How work lands). Four rules a reviewer used to hold:
+ * THE WORKSPACE KEEPS ITS SHAPE (AGENTS.md, How work lands). Five rules a reviewer used to hold:
  *
  * - a dependency more than one workspace member installs takes its version from the pnpm catalog
  *   (`"x": "catalog:"`), so the repository has one version of it (a peer range is exempt);
@@ -8,7 +8,10 @@
  * - a package's code lives in `src/` (its tests, e2e suite, benches and build scripts beside it in
  *   `test/`, `e2e/`, `bench/`, `scripts/`; a `*.config.*` or `.d.ts` file at its root);
  * - no dependency cycle between the packages (`dependencies`, `peerDependencies`,
- *   `optionalDependencies`; a test-only `devDependencies` edge may point back).
+ *   `optionalDependencies`; a test-only `devDependencies` edge may point back);
+ * - `packages/ogygia` depends only on `@ogygia/core` and `@ogygia/compiler` in its runtime
+ *   dependency fields and no file under its `src/` forwards to another `@ogygia/*` package (no
+ *   plugin subpath).
  *
  * The members are the root package.json and every one a `packages:` glob in pnpm-workspace.yaml
  * covers (read as YAML). A named catalog (`catalog:<name>`) counts as the catalog: it is a second
@@ -21,6 +24,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseSync } from 'rolldown/utils';
+import { parse as parse_svelte } from 'svelte/compiler';
 import { parse as parse_yaml } from 'yaml';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -32,6 +37,7 @@ const RUNTIME_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencie
 const PACKAGE_DIRS: ReadonlySet<string> = new Set(['src', 'test', 'e2e', 'bench', 'scripts']);
 const CODE_RE = /\.(ts|js|svelte|mjs|cjs|mts|cts)$/;
 const ROOT_FILE_OK_RE = /(\.config\.[a-z]+|\.d\.ts)$/;
+const FRONT_DOOR: ReadonlySet<string> = new Set(['@ogygia/core', '@ogygia/compiler']);
 
 /** One workspace member's package.json, by its directory. */
 export interface Member {
@@ -42,16 +48,90 @@ export interface Member {
 	};
 }
 
-/** What the check reads: the tracked files and the workspace members. */
+/** What the check reads: the tracked files, their text where a rule reads it, and the members. */
 export interface Workspace {
 	readonly files: readonly string[];
 	readonly members: readonly Member[];
+	readonly texts?: Readonly<Record<string, string>>;
 }
 
 const deps_of = (m: Member, fields: readonly string[]): Array<[string, string]> =>
 	fields.flatMap((f) => Object.entries((m.json[f] as Record<string, string> | undefined) ?? {}));
 
-/** Every break of the four rules, one line each. */
+/** The string a Literal or zero-expression TemplateLiteral holds, else null. */
+function string_value(node: unknown): string | null {
+	const n = node as {
+		type?: string;
+		value?: unknown;
+		expressions?: unknown[];
+		quasis?: Array<{ value?: { cooked?: string | null } | null }>;
+	} | null;
+	if (!n) return null;
+	if (n.type === 'Literal' && typeof n.value === 'string') return n.value;
+	if (
+		n.type === 'TemplateLiteral' &&
+		Array.isArray(n.expressions) &&
+		n.expressions.length === 0 &&
+		Array.isArray(n.quasis) &&
+		n.quasis.length === 1
+	) {
+		const cooked = n.quasis[0]?.value?.cooked;
+		return typeof cooked === 'string' ? cooked : null;
+	}
+	return null;
+}
+
+/** Every module specifier in `text`: the import declarations, exports, dynamic imports and require calls. */
+function specifiers(file: string, text: string): { specs: string[]; error: string | null } {
+	const specs: string[] = [];
+	const seen = new Set<object>();
+	const add = (node: unknown): void => {
+		const value = string_value(node);
+		if (value !== null) specs.push(value);
+	};
+	const walk = (node: unknown): void => {
+		if (Array.isArray(node)) {
+			for (const child of node) walk(child);
+			return;
+		}
+		if (!node || typeof node !== 'object' || seen.has(node)) return;
+		seen.add(node);
+		const n = node as Record<string, unknown> & { type?: string };
+		if (n.type === 'ImportDeclaration') add(n.source);
+		else if (n.type === 'ExportNamedDeclaration' || n.type === 'ExportAllDeclaration') {
+			if (n.source) add(n.source);
+		} else if (n.type === 'ImportExpression') add(n.source);
+		else if (n.type === 'CallExpression') {
+			const callee = n.callee as { type?: string; name?: string } | undefined;
+			if (callee?.type === 'Identifier' && callee.name === 'require') {
+				const args = n.arguments as unknown[] | undefined;
+				add(args?.[0]);
+			}
+		} else if (n.type === 'TSExternalModuleReference') add(n.expression);
+		else if (n.type === 'TSImportType') {
+			const argument = n.argument as { literal?: unknown } | undefined;
+			add(n.source ?? argument?.literal);
+		}
+		for (const [key, value] of Object.entries(n)) {
+			if (key === 'parent' || key === 'loc' || key === 'metadata') continue;
+			if (value && typeof value === 'object') walk(value);
+		}
+	};
+	if (file.endsWith('.svelte')) {
+		try {
+			walk(parse_svelte(text, { modern: true }));
+		} catch (error) {
+			return { specs, error: error instanceof Error ? error.message : String(error) };
+		}
+		return { specs, error: null };
+	}
+	const { program, errors } = parseSync(file, text);
+	if (errors.length > 0) return { specs, error: errors[0]!.message ?? 'a syntax error' };
+	walk(program);
+	return { specs, error: null };
+}
+
+/** Every break of the five rules, one line each. */
 export function check_workspace(ws: Workspace): string[] {
 	const problems: string[] = [];
 	if (!ws.members.some((m) => /^packages\/[^/]+$/.test(m.dir)))
@@ -122,6 +202,34 @@ export function check_workspace(ws: Workspace): string[] {
 		state.set(name, 'done');
 	};
 	for (const name of [...edges.keys()].sort()) visit(name, []);
+
+	const ogygia = ws.members.find((m) => m.dir === 'packages/ogygia');
+	if (ogygia) {
+		for (const field of RUNTIME_FIELDS)
+			for (const [dep, spec] of deps_of(ogygia, [field]))
+				if (!FRONT_DOOR.has(dep) && (field !== 'peerDependencies' || dep.startsWith('@ogygia/')))
+					problems.push(
+						`${ogygia.dir}/package.json: "${dep}": "${spec}" in ${field}; ogygia depends only on @ogygia/core and @ogygia/compiler`
+					);
+		for (const f of ws.files) {
+			if (!f.startsWith(`${ogygia.dir}/src/`) || !CODE_RE.test(f)) continue;
+			const text = ws.texts?.[f];
+			if (text === undefined) continue;
+			const parsed = specifiers(f, text);
+			if (parsed.error !== null) {
+				problems.push(`${f}: does not parse: ${parsed.error}`);
+				continue;
+			}
+			for (const spec of parsed.specs) {
+				if (!spec.startsWith('@ogygia/')) continue;
+				const name = spec.split('/').slice(0, 2).join('/');
+				if (!FRONT_DOOR.has(name))
+					problems.push(
+						`${f}: forwards to "${spec}"; no ogygia/* path forwards to a plugin package`
+					);
+			}
+		}
+	}
 	return problems;
 }
 
@@ -143,7 +251,11 @@ export function disk_workspace(root: string = ROOT): Workspace {
 		.map((f) => f.slice(0, -'/package.json'.length))
 		.filter((dir) => include.some((re) => re.test(dir)) && !exclude.some((re) => re.test(dir)))
 		.map(read);
-	return { files, members: [read('.'), ...members] };
+	const texts: Record<string, string> = {};
+	for (const f of files)
+		if (f.startsWith('packages/ogygia/src/') && CODE_RE.test(f))
+			texts[f] = readFileSync(path.join(root, f), 'utf8');
+	return { files, members: [read('.'), ...members], texts };
 }
 
 /** The `packages:` globs of a pnpm-workspace.yaml, however it quotes or orders them. */
@@ -167,6 +279,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		process.exit(1);
 	}
 	console.log(
-		'workspace: one catalog version per shared dependency, no .mjs, code in src/, no cycles'
+		'workspace: one catalog version per shared dependency, no .mjs, code in src/, no cycles, ogygia depends only on core and compiler'
 	);
 }
