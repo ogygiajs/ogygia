@@ -23,10 +23,6 @@
 	"type": "module",
 	"sideEffects": false,
 	"exports": {
-		".": {
-			"types": "./dist/index.d.ts",
-			"default": "./src/index.ts"
-		},
 		"./vite": {
 			"types": "./dist/vite.d.ts",
 			"default": "./src/vite.ts"
@@ -38,10 +34,6 @@
 	},
 	"publishConfig": {
 		"exports": {
-			".": {
-				"types": "./dist/index.d.ts",
-				"default": "./dist/index.js"
-			},
 			"./vite": {
 				"types": "./dist/vite.d.ts",
 				"default": "./dist/vite.js"

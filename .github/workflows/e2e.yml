@@ -946,8 +946,8 @@ jobs:
           key: size-pass-${{ needs.plan.outputs.size_hash }}
 
   # THE required check: green when every job the plan asked for passed, and jobs it left out on
-  # purpose were skipped (a version PR, a push that changes nothing to test, slices whose tasks all
-  # replay). Red when any needed job failed or was cancelled. The matrices are dynamic, so no other
+  # purpose were skipped (a push that changes nothing to test, slices whose tasks all replay; a
+  # version PR runs them all since #2656). Red when any needed job failed or was cancelled. The matrices are dynamic, so no other
   # job name can be required: a name the plan leaves out would wait forever.
   ci-ok:
     name: ci ok

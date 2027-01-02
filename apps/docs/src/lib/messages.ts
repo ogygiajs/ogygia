@@ -109,6 +109,35 @@ export function message_list(): Array<{ code: string; kind: Kind; summary: Run[]
 		.sort((a, b) => a.code.localeCompare(b.code));
 }
 
+/** Every tombstone of every table: a code kept only to point at a removed spelling, and the release
+ *  that deletes it (`until`, `major.minor`). */
+export function message_tombstones(): Array<{ code: string; until: string }> {
+	const out: Array<{ code: string; until: string }> = [];
+	for (const [code, { entry }] of MESSAGES)
+		if (entry.until !== undefined) out.push({ code, until: entry.until });
+	return out;
+}
+
+const minor_of = (v: string): [number, number] => {
+	const [major = NaN, minor = NaN] = v.split('.').map(Number);
+	return [major, minor];
+};
+
+/** The codes of `tombstones` due at `version` (the packages', one fixed version): those whose release
+ *  is at or below it, so they are deleted in that release. */
+export function due_tombstones(
+	tombstones: ReadonlyArray<{ code: string; until: string }>,
+	version: string
+): string[] {
+	const [major, minor] = minor_of(version);
+	return tombstones
+		.filter(({ until }) => {
+			const [m, n] = minor_of(until);
+			return m < major || (m === major && n <= minor);
+		})
+		.map(({ code }) => code);
+}
+
 /**
  * One code's page. `params` are the link's arguments: each fills its place in the wording; a missing
  * one shows as `‹name›`. `'true'` / `'false'` read as booleans (a message chooses its wording by them).
