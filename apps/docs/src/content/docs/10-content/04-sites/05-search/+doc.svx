@@ -269,9 +269,9 @@ export const docs = site({
 ## Error handling
 
 - *Index fetch fails*: the worker reports [`content_search_index_fetch_failed`](/e/content_search_index_fetch_failed) with the URL and HTTP status. Verify that `emit.search()` is mounted at `{base}/search.json` or update `endpoint`.
-- *Palette cannot load the index*: it logs [`content_search_unavailable`](/e/content_search_unavailable) and displays the error in place of results. The next search retries immediately once, then waits longer before each retry while failures persist.
+- *Palette cannot load the index*: it logs [`content_search_unavailable`](/e/content_search_unavailable) and displays the error in place of results. The next search retries immediately once, then waits longer between retries while failures persist.
 - *Single query fails*: the palette logs [`content_search_query_failed`](/e/content_search_query_failed) and shows the error for that term. If a server `query` fails transiently, the next query retries normally.
-- *Worker crashes or the page refuses to start it*: the next query starts a new worker and reloads the index, waiting longer between retries each time while it keeps failing. A page can refuse to start the worker when a Content Security Policy blocks it.
+- *Worker crashes or the page refuses to start it*: the next query starts a new worker and reloads the index, waiting longer between retries while it keeps failing. A page can refuse to start the worker when a Content Security Policy blocks it.
 
 ## Sections for your own index
 

@@ -335,8 +335,9 @@ export const CONTENT_BUILD_ERRORS = {
 		details: (): string => prose`
 			\`import.meta.og.loader.git()\` takes a repository as \`owner/repo\`, optionally with a
 			ref (\`@main\`, a tag, a full sha) and a folder inside it (\`:docs\`). No part may start
-			with \`-\`; a ref under \`refs/\` must be a branch (\`refs/heads/…\`) or a tag
-			(\`refs/tags/…\`); the folder may not climb out with \`..\` or hold glob characters.
+			with \`-\`, and a ref may not start with \`+\` or \`^\`; a ref under \`refs/\` must be a
+			branch (\`refs/heads/…\`) or a tag (\`refs/tags/…\`); the folder may not climb out with
+			\`..\` or hold glob characters.
 		`
 	},
 	content_git_sha_unreachable: {
