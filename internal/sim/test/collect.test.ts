@@ -256,6 +256,26 @@ describe('a seeded collection schedule', () => {
 		collector.release();
 	});
 
+	it('a single realm install undo lets go of what that realm’s weak references held, and keeps a sibling realm’s', async () => {
+		const loop = new Loop(rng(10));
+		const collector = new Collector();
+		const a = realm_with('tab-1#1', loop, collector);
+		const b = realm_with('tab-2#1', loop, collector);
+		const made = (Ref: WeakRefConstructor): { ref: WeakRef<object>; host: WeakRef<object> } => {
+			const target = {};
+			return { ref: new Ref(target), host: new HostWeakRef(target) };
+		};
+		const left = made(a.WeakRef);
+		const sibling = made(b.WeakRef);
+		a.restore();
+		await host_collect([left.host, sibling.host]);
+		expect(left.host.deref()).toBeUndefined();
+		expect(left.ref.deref()).toBeUndefined();
+		expect(sibling.ref.deref()).toBeDefined();
+		b.restore();
+		collector.release();
+	});
+
 	it('is off by default: WeakRef stays strong and FinalizationRegistry never calls back', async () => {
 		const loop = new Loop(rng(4));
 		const {
@@ -438,6 +458,31 @@ describe('quiescing host collection', () => {
 		} finally {
 			restore();
 		}
+	});
+
+	it('waits for every host registry a gc left to clean up, though the host cleans one a turn and the probe reads the same meanwhile', async () => {
+		const registries: FinalizationRegistry<object>[] = [];
+		let cleaned = 0;
+		const leave = (held: object): void => {
+			const registry = new HostFinalizationRegistry<object>(() => cleaned++);
+			registries.push(registry);
+			registry.register({}, held);
+		};
+		// (a gc per registry queues their cleanups in this order, the one that pins the target last)
+		for (let i = 0; i < 12; i++) {
+			leave({});
+			collect_now();
+		}
+		const pinned = (() => {
+			const target = {};
+			leave(target);
+			return new HostWeakRef(target);
+		})();
+		collect_now();
+		expect(cleaned).toBe(0);
+		await host_collect([pinned]);
+		expect(cleaned).toBe(registries.length);
+		expect(pinned.deref()).toBeUndefined();
 	});
 
 	it('throws an explicit bound error when max_turns is reached while the live set is still changing', async () => {
