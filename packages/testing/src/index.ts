@@ -961,8 +961,6 @@ function median(xs: number[]): number {
 	return s.length ? s[s.length >> 1] : 0;
 }
 
-/** Every request of the session that failed. `requests` holds only the slowest ones: it is counted
- *  for an older site's engine alone, which lists no `failed`. */
 function failed_requests(r: OgygiaSessionReport): number {
 	const failed = r.failed as OgygiaSessionReport['failed'] | undefined;
 	return failed
