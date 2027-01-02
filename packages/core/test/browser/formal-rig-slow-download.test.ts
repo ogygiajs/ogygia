@@ -88,12 +88,17 @@ it_with_network_routes(
 	'a walk whose island code lands after its lifetime ended, and reaches the rig’s server later than a step may take to settle, still takes the design’s steps (#2776)',
 	async () => {
 		const plan: Plan = await commands.formal_rig(NAME);
-		// its first landing a late one, with no load holding a place in the downloads line then
+		// its first landing a late one, with no place of the downloads line held then but a late
+		// load's own (a download keeps its place until it lands)
 		const late = plan.walks.find((path) => {
 			const k = path.findIndex((s) => (plan.states[s]!.call as Call).kind === 'module');
 			if (k < 0 || (plan.states[path[k]!]!.call as Call).n !== 0) return false;
-			const places = plan.states[path[k - 1]!]!.places as Record<string, number[]>;
-			return Object.values(places).every((held) => held.length === 0);
+			const before = plan.states[path[k - 1]!]!;
+			const places = before.places as Record<string, number[]>;
+			const late_loads = before.late as Record<string, number[]>;
+			return Object.entries(places).every(([r, held]) =>
+				held.every((v) => late_loads[r]!.includes(v))
+			);
 		});
 		expect(late, 'a walk whose island code lands late').toBeDefined();
 		expect(await walk_held(plan, late!)).toEqual([]);

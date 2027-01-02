@@ -79,6 +79,8 @@ It breaks EndsOnce.
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      run: [r1 |-> "loading", r2 |-> "none"]
        -> [r1 |-> "broke", r2 |-> "none"]
+     places: [r1 |-> {1}, r2 |-> {}]
+       -> [r1 |-> {}, r2 |-> {}]
 11. Owed by.
      wake: [r1 |-> "waking", r2 |-> "cold"]
        -> [r1 |-> "cold", r2 |-> "cold"]
@@ -94,7 +96,5 @@ It breaks EndsOnce.
        -> [r1 |-> "none", r2 |-> "none"]
      hooked: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 0, r2 |-> 0]
-     places: [r1 |-> {1}, r2 |-> {}]
-       -> [r1 |-> {}, r2 |-> {}]
      ends: [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
        -> [r1 |-> <<2, 0>>, r2 |-> <<0, 0>>]

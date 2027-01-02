@@ -60,11 +60,11 @@ It leaves the design stuck.
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      run: [r1 |-> "loading", r2 |-> "none"]
        -> [r1 |-> "landed", r2 |-> "none"]
+     places: [r1 |-> {1}, r2 |-> {}]
+       -> [r1 |-> {}, r2 |-> {}]
 8. Takes.
      run: [r1 |-> "landed", r2 |-> "none"]
        -> [r1 |-> "queued", r2 |-> "none"]
-     places: [r1 |-> {1}, r2 |-> {}]
-       -> [r1 |-> {}, r2 |-> {}]
 9. Gets turn.
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]

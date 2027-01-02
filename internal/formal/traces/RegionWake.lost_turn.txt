@@ -103,11 +103,11 @@ It breaks WakeSettles.
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      run: [r1 |-> "loading", r2 |-> "slot"]
        -> [r1 |-> "landed", r2 |-> "slot"]
+     places: [r1 |-> {2}, r2 |-> {}]
+       -> [r1 |-> {}, r2 |-> {}]
 13. Takes.
      run: [r1 |-> "landed", r2 |-> "slot"]
        -> [r1 |-> "queued", r2 |-> "slot"]
-     places: [r1 |-> {2}, r2 |-> {}]
-       -> [r1 |-> {}, r2 |-> {}]
 14. Slot comes.
      run: [r1 |-> "queued", r2 |-> "slot"]
        -> [r1 |-> "queued", r2 |-> "asking"]
@@ -140,6 +140,8 @@ It breaks WakeSettles.
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      run: [r1 |-> "none", r2 |-> "loading"]
        -> [r1 |-> "none", r2 |-> "broke"]
+     places: [r1 |-> {}, r2 |-> {1}]
+       -> [r1 |-> {}, r2 |-> {}]
 20. Owed by.
      checks: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 0, r2 |-> 0]
@@ -154,6 +156,4 @@ It breaks WakeSettles.
        -> [r1 |-> "none", r2 |-> "none"]
      hooked: [r1 |-> 1, r2 |-> 1]
        -> [r1 |-> 1, r2 |-> 0]
-     places: [r1 |-> {}, r2 |-> {1}]
-       -> [r1 |-> {}, r2 |-> {}]
 Then nothing more happens, for ever.

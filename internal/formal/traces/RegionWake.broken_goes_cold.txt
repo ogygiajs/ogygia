@@ -62,6 +62,8 @@ It breaks FailureSaid.
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      run: [r1 |-> "loading", r2 |-> "none"]
        -> [r1 |-> "broke", r2 |-> "none"]
+     places: [r1 |-> {1}, r2 |-> {}]
+       -> [r1 |-> {}, r2 |-> {}]
 8. Takes.
      wake: [r1 |-> "waking", r2 |-> "cold"]
        -> [r1 |-> "cold", r2 |-> "cold"]
@@ -71,5 +73,3 @@ It breaks FailureSaid.
        -> [r1 |-> "none", r2 |-> "none"]
      hooked: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 0, r2 |-> 0]
-     places: [r1 |-> {1}, r2 |-> {}]
-       -> [r1 |-> {}, r2 |-> {}]

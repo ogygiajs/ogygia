@@ -33,8 +33,10 @@
 \*
 \* A teardown makes what its lifetime had in flight STALE, never gone: a load out lands later
 \* (`late`), its module's code runs, and its answer mounts nothing; a throw of its code is said. A
-\* slot still to come is left in the line (`late_slot`), handed back as it comes; a slot held gives
-\* its place back (`places`, the lifetimes holding one).
+\* slot still to come is left in the line (`late_slot`), handed back as it comes. A slot held is a
+\* place of the line (`places`, the lifetimes holding one), and the place is its download's: it
+\* goes back as the download settles (the module's code returned or threw), a late one's too, or
+\* at the teardown of a lifetime that had not asked for its code yet.
 EXTENDS Prelude, Planted
 
 CONSTANTS Regions, MaxVisits, MaxLeaves, MaxRenders
@@ -114,8 +116,8 @@ Init ==
     \* What each region's plugins were told: its regionMount hooks less its regionUnmount hooks.
     /\ hooked = [r \in Regions |-> 0]
     \* The lifetimes whose slot is still in the downloads line though they ended, and the lifetimes
-    \* holding a place of the line (from their slot's coming until their code's answer is taken, or
-    \* their lifetime ends).
+    \* holding a place of the line (from their slot's coming until their download settles, or their
+    \* lifetime ends before it asked for its code).
     /\ late_slot = [r \in Regions |-> {}]
     /\ places = [r \in Regions |-> {}]
 
@@ -251,7 +253,8 @@ Checkpoint ==
            IF Stale(r) /\ run[r] = "loading" THEN late[r] \cup {run_of[r]} ELSE late[r]]
     /\ late_slot' = [r \in Regions |->
            IF Stale(r) /\ run[r] = "slot" THEN late_slot[r] \cup {run_of[r]} ELSE late_slot[r]]
-    /\ places' = [r \in Regions |-> IF Stale(r) THEN places[r] \ {run_of[r]} ELSE places[r]]
+    /\ places' = [r \in Regions |->
+           IF Stale(r) /\ run[r] = "asking" THEN places[r] \ {run_of[r]} ELSE places[r]]
     /\ owed_say' = [r \in Regions |->
            IF OwesSay(r) /\ ~(Bug("left_throw_unsaid") /\ run[r] = "fxthrew")
            THEN owed_say[r] \cup {run_of[r]}
@@ -326,12 +329,14 @@ LandsLate(r, v) ==
     /\ UNCHANGED <<late_slot, places>>
     /\ Told
 
-\* The module's code returns, or throws (a broken module). Its lifetime's own load is answered in a
-\* microtask (`Takes`); a STALE one's answer mounts nothing, and what it threw is said.
+\* The module's code returns, or throws (a broken module): its download settles, and gives its place
+\* back. Its lifetime's own load is answered in a microtask (`Takes`); a STALE one's answer mounts
+\* nothing, and what it threw is said.
 Evaluated(r, ok) ==
     /\ call.kind = "module"
     /\ call.r = r
     /\ call' = NoCall
+    /\ places' = [places EXCEPT ![r] = @ \ {call.v}]
     /\ IF call.n = 0
        THEN /\ IF ok
                THEN IF Bug("late_asks_turn") /\ run[r] = "none" /\ life[r] # "detached"
@@ -347,7 +352,7 @@ Evaluated(r, ok) ==
             /\ UNCHANGED <<run_of, owed_say>>
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, late, app, app_of, fx, ends, mounts, said,
                    rr, renders, markup>>
-    /\ UNCHANGED <<late_slot, places>>
+    /\ UNCHANGED late_slot
     /\ Told
 
 \* The module's answer is taken (a microtask): one that loaded waits for its turn; a broken one
@@ -355,7 +360,6 @@ Evaluated(r, ok) ==
 Takes(r) ==
     /\ AfterCheckpoint
     /\ run[r] \in {"landed", "broke"}
-    /\ places' = [places EXCEPT ![r] = @ \ {run_of[r]}]
     /\ IF run[r] = "landed"
        THEN /\ run' = [run EXCEPT ![r] = "queued"]
             /\ UNCHANGED <<run_of, wake, said>>
@@ -368,7 +372,7 @@ Takes(r) ==
                     /\ wake' = [wake EXCEPT ![r] = "failed"]
                     /\ said' = [said EXCEPT ![r][run_of[r]] = "wake"]
     /\ UNCHANGED <<dom, left, checks, life, visit, late, call, app, app_of, fx, ends, mounts, broke,
-                   owed_say, rr, renders, markup, late_slot>>
+                   owed_say, rr, renders, markup, late_slot, places>>
     /\ Told
 
 \* The drain gives r its turn (a task): its component's code starts to run.
@@ -562,7 +566,8 @@ WakesOnce == \A r \in Regions : \A v \in Visits : P!WakesOnce(mounts[r][v])
 EndsOnce == \A r \in Regions : \A v \in Visits : P!EndsOnce(ends[r][v])
 LeftAtRest == \A r \in Regions :
     P!LeftAtRest(dom[r] = "out" /\ checks[r] = 0 /\ call.r # r,
-                 life[r] = "detached", wake[r] = "cold", app[r], run[r] # "none" \/ places[r] # {})
+                 life[r] = "detached", wake[r] = "cold", app[r],
+                 run[r] # "none" \/ places[r] \ late[r] # {})
 FailureSaid == \A r \in Regions :
     /\ \A v \in Visits : P!FailureSaid(broke[r][v], Quiet, said[r][v] # Unsaid)
     /\ visit[r] > 0 =>

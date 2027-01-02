@@ -326,7 +326,7 @@ const field = (st: State, v: string, r: string) => (st[v] as Record<string, unkn
 const call_of = (st: State) => st.call as Call;
 /** The lifetimes of `r` whose island code is on its way in the design's state `st`: its run's, as
  *  it asks for that code or waits for it (`asking`, `loading`), and each lifetime that ended with
- *  its load out (`late`: its slot handed back, its code still to land). */
+ *  its load out (`late`: its code still to land, its place in the downloads line still held). */
 const on_its_way = (st: State, r: string): number[] => [
 	...(field(st, 'late', r) as number[]),
 	...(['asking', 'loading'].includes(field(st, 'run', r) as string)
