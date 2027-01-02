@@ -558,10 +558,12 @@ export function routes<const T extends KeyedTable<T>>(
 
 // @why Kit's setHeaders reaches only resolve()-built responses, and the router builds its own (test: packages/router/test/router-dispatch.test.ts › applies collected headers to the built response)
 function with_collected(ctx: Ctx, res: Response): Response {
-	const missing = [...(ctx.collected_headers ?? [])].filter(([k]) => !res.headers.has(k));
-	if (missing.length === 0) return res;
+	if (!ctx.collected_headers?.size) return res;
 	const out = new Response(res.body, res);
-	for (const [k, v] of missing) out.headers.set(k, v);
+	for (const [k, v] of ctx.collected_headers) {
+		if (k === 'server-timing') out.headers.append(k, v);
+		else if (!out.headers.has(k)) out.headers.set(k, v);
+	}
 	return out;
 }
 
