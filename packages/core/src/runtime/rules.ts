@@ -56,6 +56,7 @@ import { MESSAGE_PAGES } from '../contract/message-link.ts';
 import type { PageGlobals } from '../page-globals.ts';
 import {
 	OG_BLANK,
+	OG_FAILED,
 	OG_PREFIX,
 	OG_SLOT,
 	OGYGIA_EMPTY_STYLE,
@@ -512,7 +513,7 @@ function empty_region_styled(): string | null {
 function blank_regions_boxed(): string | null {
 	if (typeof document === 'undefined') return null;
 	for (const el of document.querySelectorAll(
-		`ogygia-region[${OG_BLANK}]:not([data-hydrated],[data-nested],[hidden]):is([wake=visible],[when=visible])`
+		`ogygia-region[${OG_BLANK}]:not([data-hydrated],[data-nested],[hidden],[${OG_FAILED}]):is([wake=visible],[when=visible])`
 	)) {
 		if (!is_blank(el)) return `${entry_of(el)} is marked blank but draws content`;
 		if (getComputedStyle(el).display === 'contents')

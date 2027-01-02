@@ -15,6 +15,7 @@ import type { Life, Run } from '@ogygia/machine';
 import { frameAddress, older_by, type FrameOrder } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
 import {
+	OG_FAILED,
 	OG_FP,
 	OG_HEAD,
 	OG_HOLE,
@@ -1363,6 +1364,10 @@ class OgygiaRegion extends HTMLElement {
 	#gave_up(): void {
 		if (!this.#answered_here()) {
 			this.#hole.$go('failed');
+			if (HAS & F_VISIBLE) {
+				this.setAttribute(OG_FAILED, '');
+				this.#hole.visit().defer(() => this.removeAttribute(OG_FAILED));
+			}
 			return;
 		}
 		// @why an endpoint on another origin gives up before any fetch moves the hole, so an answered hole re-minted there is already at rest (test: packages/core/test/browser/hole-fetch-gates.test.ts › an answered hole a live tick re-mints on another origin keeps its answer and stays at rest: region_fetch_failed is said once, holeFailed is not told (#3103))
@@ -1541,8 +1546,13 @@ class OgygiaRegion extends HTMLElement {
 			// took it out of the scheduler (the scheduler's mark, if any, is the new visit's).
 			if (this.#wake.epoch === mine) {
 				hydrate_settled(this);
-				if (failure) this.#wake.$go('failed', failure);
-				else if (again) this.#wake_again(again.error, again.next, tries + 1);
+				if (failure) {
+					this.#wake.$go('failed', failure);
+					if (HAS & F_VISIBLE) {
+						this.setAttribute(OG_FAILED, '');
+						this.#wake.visit().defer(() => this.removeAttribute(OG_FAILED));
+					}
+				} else if (again) this.#wake_again(again.error, again.next, tries + 1);
 				else if (tick !== null)
 					this.#wake.$go(holds() && live!.$kind === 'live' ? 'awake' : 'cold');
 				else {
