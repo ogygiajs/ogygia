@@ -51,8 +51,8 @@ const plans = new BuildCache<Plan>('image');
 export const PLAN_VERSION = 3;
 
 /** Bump when the same source is measured another way (its shown size, whether it moves): every kept
- *  plan is made again. */
-const MEASURE_VERSION = 2;
+ *  plan is made again. test/measure-version.test.ts holds what each version measures. */
+export const MEASURE_VERSION = 2;
 
 const VECTOR_RE = /\.svg$/i;
 const FORMAT_OF: Readonly<Record<string, ImageFormat>> = {
