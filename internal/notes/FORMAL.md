@@ -442,7 +442,7 @@ with it; `internal/formal/test/rig-table.test.ts` fails while it holds any other
 | PeerEndpoint      | `packages/federation/test/formal-peer-endpoint.test.ts`           | 2 origins, 1 renewal each                                  | 241    | 254   | 253    | 127   |
 | ScrollHold        | `packages/core/test/browser/formal-scroll-hold.test.ts`           | 2 islands above the saved place, 2 page heights            | 307    | 901   | 2336   | 1152  |
 | History           | `packages/core/test/browser/formal-history-forks.test.ts`         | 2 pages, 5 steps of the visitor's or the app's             | 7794   | 11372 | 15946  | 13052 |
-| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                      | 10936  | 20057 | 36456  | 20733 |
+| HistoryPlace      | `packages/core/test/browser/formal-history-place-forks.test.ts`   | 5 steps of the visitor's or the app's                      | 9116   | 17689 | 33844  | 19110 |
 | SoftRefresh       | `packages/core/test/browser/formal-soft-refresh-forks.test.ts`    | 2 pages, 2 refreshes, 2 navigations                        | 2964   | 4690  | 7498   | 2781  |
 | FormContinuity    | `packages/core/test/browser/formal-form-continuity-forks.test.ts` | 2 pages, 2 values typed, 2 navigations                     | 1566   | 5028  | 13818  | 6370  |
 | PageSheets        | `packages/core/test/browser/formal-page-sheets-forks.test.ts`     | 2 pages, 2 navigations, 1 deferred region                  | 334    | 658   | 1128   | 541   |

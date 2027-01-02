@@ -6234,7 +6234,7 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'HistoryPlace',
 		code: ['packages/core/src/runtime/router.ts'],
-		states: 10936,
+		states: 9116,
 		constants: { MaxSteps: '5' },
 		invariants: ['AtMostOnce', 'MovesNowhere', 'KnowsWhere'],
 		properties: [],

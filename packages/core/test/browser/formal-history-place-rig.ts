@@ -24,8 +24,8 @@
  *
  * What it compares, after each step: the page on screen, the address bar's page, the router's mark
  * on the entry the browser is on, the router's entry of the page on screen (read only while that
- * mark is there, as reading it elsewhere would take the entry over, and with the address the read
- * writes into it put back), the router's place (heard
+ * mark names the entry the browser is on, as reading it elsewhere, with no mark or with one the app
+ * copied from another entry, would take the entry over), the router's place (heard
  * through `observe()`: its kind, its entries and its step), the line of steps, how many times the
  * guard was asked and the page was left (`leave`) in the step, the pages fetched in it, and the
  * navigation machine's state. The design's entries are each held to one id of the code's, read
@@ -55,6 +55,7 @@ const html_of = (page: string) =>
 	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><meta name="ogygia-csr" content="false"><title>${page}</title></head><body>${body_of(page)}</body></html>`;
 
 type Entry = { n: number; e: number; id: number; was: number };
+type RouterEntry = { line: number; index: number; key: number };
 type Place = { kind: string; at: number; pos: number; to: number };
 type Step = { by: number; to: number; who: string };
 /** A step in the rig's line: a Back or Forward of the visitor's, or the router's held step to the
@@ -270,17 +271,12 @@ class Ids {
 	}
 }
 
-/** The id of the router's entry of the page on screen, read as `current` reads it, with the address
- *  that read writes into the entry put back: an entry whose state the app copied names the page's
- *  entry, and the read would move that entry to the copy's address, which this design does not
- *  hold (History does). */
-function current_id(r: SpaRouter): string {
+/** The id of the router's entry of the page on screen, read as `current` reads it, while the mark
+ *  on the entry the browser is on names it; null otherwise (no mark, or one the app copied from
+ *  another entry, #2887), where the read would take the entry over. */
+function current_id(r: SpaRouter): string | null {
 	const found = r.history.find(history.state);
-	const entry = found === 'foreign' ? null : found;
-	const url = entry?.url;
-	const id = r.history.current.id;
-	if (entry && url) entry.url = url;
-	return id;
+	return found === null || found === 'foreign' ? null : r.history.current.id;
 }
 
 const place_of = (p: CodePlace) => ({
@@ -299,7 +295,7 @@ function seen(r: SpaRouter) {
 		screen: document.querySelector('main[data-page]')?.getAttribute('data-page') ?? null,
 		address: page_of(location.pathname),
 		mark,
-		current: mark === null ? null : current_id(r),
+		current: current_id(r),
 		place: place_of(place),
 		line: line.map(step_of),
 		asked,
@@ -314,11 +310,12 @@ function wanted(s: State, ids: Ids) {
 	const x = hist_of(s)[(s.at as number) - 1]!;
 	const p = s.place as Place;
 	const last = last_of(s);
+	const names = x.id !== 0 && (s.ents as RouterEntry[])[x.id - 1]!.key === x.n;
 	return {
 		screen: `p${s.screen as number}`,
 		address: `p${x.n}`,
 		mark: x.id === 0 ? null : ids.of(x.id),
-		current: x.id === 0 ? null : ids.of(s.cur as number),
+		current: names ? ids.of(s.cur as number) : null,
 		place: {
 			kind: p.kind,
 			at: ids.of(p.at),
