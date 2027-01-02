@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
 import { parse } from 'yaml';
@@ -177,6 +177,15 @@ export function without_speculation_rules(html: string): string {
 	);
 }
 
+const CHUNK_HASH_RE = /-[A-Za-z0-9_-]{8}\.js\b/g;
+const CHUNK_HASH_MASK = '00000000';
+
+/** `code` with each 8-character chunk hash in a `name-hash.js` file name replaced by a fixed mask,
+ *  so brotli measures the code and not one compression of a hash (#2559). The length stays. */
+export function mask_chunk_hashes(code: string): string {
+	return code.replace(CHUNK_HASH_RE, `-${CHUNK_HASH_MASK}.js`);
+}
+
 type Size = { raw: number; brotli: number };
 const size = (buf: Buffer): Size => ({ raw: buf.length, brotli: brotliCompressSync(buf).length });
 
@@ -322,6 +331,57 @@ export function size_tool_key(root: string): string {
 	).jobs.size;
 	hash.update(JSON.stringify(job));
 	return hash.digest('hex').slice(0, 16);
+}
+
+/** Each package under `packages` whose `dist` is missing or older than its source or build config;
+ *  a package directory with no manifest is skipped (a base checkout from before it existed). */
+export function stale_builds(root: string, packages: readonly string[]): string[] {
+	const out: string[] = [];
+	for (const pkg of packages) {
+		const dir = join(root, pkg);
+		if (!existsSync(join(dir, 'package.json'))) continue;
+		const outputs = files_under(join(dir, 'dist'));
+		if (outputs.length === 0) {
+			out.push(`${pkg}: its dist is missing`);
+			continue;
+		}
+		const inputs = [
+			...files_under(join(dir, 'src')),
+			...BUILD_INPUT_FILES.map((name) => join(dir, name)).filter((file) => existsSync(file))
+		];
+		const newest = inputs.reduce<string | null>(
+			(best, file) =>
+				best === null || statSync(file).mtimeMs > statSync(best).mtimeMs ? file : best,
+			null
+		);
+		if (newest === null) continue;
+		const oldest = outputs.reduce((best, file) =>
+			statSync(file).mtimeMs < statSync(best).mtimeMs ? file : best
+		);
+		if (statSync(newest).mtimeMs > statSync(oldest).mtimeMs) {
+			const show = (file: string) => relative(root, file).split(sep).join('/');
+			out.push(`${pkg}: its dist is stale: ${show(newest)} is newer than ${show(oldest)}`);
+		}
+	}
+	return out;
+}
+
+const BUILD_INPUT_FILES = [
+	'package.json',
+	'tsdown.config.ts',
+	'macros.config.ts',
+	'svelte.config.js'
+];
+
+function files_under(dir: string): string[] {
+	const out: string[] = [];
+	if (!existsSync(dir)) return out;
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const path = join(dir, entry.name);
+		if (entry.isDirectory()) out.push(...files_under(path));
+		else if (entry.isFile()) out.push(path);
+	}
+	return out;
 }
 
 /** What says a measured load was not a working page: none when it was. */

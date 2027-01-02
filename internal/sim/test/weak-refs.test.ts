@@ -2,7 +2,10 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { Browsers } from '../src/browser.ts';
+import { completion_on_the_loop, history_by_document, navigation_starts } from '../src/happy.ts';
 import { Loop } from '../src/loop.ts';
+import { Network } from '../src/network.ts';
 import { install, platform } from '../src/platform.ts';
 import { rng } from '../src/rng.ts';
 
@@ -70,5 +73,53 @@ describe("a realm's platform", () => {
 		await collect();
 		expect(kept.loop.deref()).toBeUndefined();
 		expect(kept.left.Date.now()).toBe(kept.left.Date.now());
+	});
+});
+
+describe('a document a tab has left', () => {
+	it('lets go of its window while its machine moves can still be read (the moves reader kept every left document’s window, its DOM and its styles, and 40 actions ran a worker out of heap: #3162)', async () => {
+		history_by_document();
+		navigation_starts();
+		const loop = new Loop(rng(1));
+		completion_on_the_loop(loop);
+		const r = rng(1);
+		const network = new Network({ loop, rng: r, faults: new Set() });
+		const browsers = new Browsers({
+			loop,
+			rng: r,
+			network,
+			origin: 'https://app.test',
+			route: async () =>
+				new Response('<!doctype html><html><head></head><body><p>hi</p></body></html>', {
+					headers: { 'content-type': 'text/html; charset=utf-8' }
+				})
+		});
+		try {
+			const tab = browsers.open(browsers.visitor('v'));
+			const nav = async (path: string): Promise<void> => {
+				let done = false;
+				void browsers.navigate(tab, 'goto', path).then(() => {
+					done = true;
+				});
+				await loop.settle();
+				for (let n = 0; !done && n < 1000; n++) if (!(await loop.step())) break;
+				await loop.settle();
+			};
+			await nav('/a');
+			const first = tab.realm;
+			const ref = (() => {
+				const old = tab.page.mainFrame.window as unknown as { __ogygia_moves?: () => string };
+				old.__ogygia_moves = () => 'moves-a';
+				return new WeakRef(old);
+			})();
+			await nav('/b');
+			expect(tab.realm).not.toBe(first);
+			await collect();
+			expect(ref.deref() === undefined, 'the left document’s window is let go').toBe(true);
+			expect(tab.moves_by.get(first)?.()).toBe('moves-a');
+		} finally {
+			completion_on_the_loop(null);
+			await browsers.end();
+		}
 	});
 });

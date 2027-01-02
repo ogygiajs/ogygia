@@ -106,17 +106,22 @@ else.
 
 ### Thin coordinator / dispatcher
 
-- The coordinator is `opencode-go/deepseek-v4.1-flash` (`high`, build mode). It coordinates only: it
-  never edits repository source or test files.
+- The coordinator is `opencode-go/deepseek-v4.1-flash` (`high`, `agent: "coordinator"`). It
+  coordinates only: it never edits repository source or test files. Thin dispatch is enforced
+  mechanically.
 - It never merges a Hard-tier PR without citing a fresh Neon High review thread link on that exact
   SHA.
-- Standing owner pre-authorization lets it self-rotate through `t3_thread_launch` every 150 runs or
-  so: write a handoff summary, drain active workers, and send a one-line `t3_thread_send` wakeup to
-  successor `N+1` as draining workers finish.
+- Standing owner pre-authorization lets it self-rotate automatically at ~300K context tokens (or
+  ~150 runs) through `t3_thread_launch`: write a handoff summary, drain active workers, and send a
+  one-line `t3_thread_send` wakeup to successor `N+1` as draining workers finish.
+- A successor coordinator (`N+1`) never reuses a predecessor's child threads via `t3_thread_send`;
+  it always spawns fresh delegates.
 
 ### Implementation workers
 
-- Use the `opencode` provider with the `opencode-go/` prefix only, never `opencode/`.
+- Use the `opencode` provider with the `opencode-go/` prefix in `build` mode by default. Fall back
+  to BYOK `opencode/deepseek-v4.1-flash` (`variant: "high"`, `agent: "build"`) ONLY if OpenCode Go
+  denies requests on a 5h/weekly quota cap; never use other `opencode/` API models.
 - #1 default: `opencode-go/deepseek-v4.1-flash` (`high` or `max`), rotated every 2-3 PRs or about
   250 steps.
 - #2 short surgical hard-logic only (under 50 steps, no long polling):

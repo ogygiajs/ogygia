@@ -508,7 +508,7 @@ export class IslandsEndpoint {
 			return 'shape';
 		const expiry = expiry_refusal(
 			cap.exp,
-			Math.floor(clock.wall() / 1000), // wall: against the capability's signed epoch expiry
+			Math.floor(clock.wall() / 1000),
 			renewal,
 			app_lifetime.renew_window
 		);

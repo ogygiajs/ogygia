@@ -265,6 +265,30 @@ export function gate_closure(graph: Graph): Set<string> {
 	return reach(roots, graph).run;
 }
 
+/** Every bench file of the repository's packages: `packages/<pkg>/bench/*.bench.ts`. */
+export function bench_roots(graph: Graph): string[] {
+	return [...graph.keys()]
+		.filter((f) => /^packages\/[^/]+\/bench\/[^/]+\.bench\.ts$/.test(f))
+		.sort();
+}
+
+/** Every package's node-test roots: its test files and its vitest config, for each package that
+ *  has one (`packages/<pkg>/vitest.config.ts`). */
+export function test_roots(graph: Graph): { pkg: string; roots: string[] }[] {
+	const files = [...graph.keys()].sort();
+	const packages = files
+		.filter((f) => /^packages\/[^/]+\/vitest\.config\.ts$/.test(f))
+		.map((f) => f.split('/')[1]!);
+	return packages.map((pkg) => ({
+		pkg,
+		roots: files.filter(
+			(f) =>
+				(f.startsWith(`packages/${pkg}/test/`) && /\.test\.[cm]?[jt]s$/.test(f)) ||
+				f === `packages/${pkg}/vitest.config.ts`
+		)
+	}));
+}
+
 /** What one bench file or one package's tests reach (`reach`). */
 export type Reached = { run: ReadonlySet<string>; read: ReadonlySet<string> };
 

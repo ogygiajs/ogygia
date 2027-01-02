@@ -51,7 +51,9 @@ export function heisenbench_record(): Array<{
 		(inner ??= (
 			import(
 				pathToFileURL(
-					createRequire(join(REPO_ROOT, 'package.json')).resolve('@bench/heisenbench/coverage')
+					createRequire(new URL('../../../package.json', import.meta.url)).resolve(
+						'@bench/heisenbench/coverage'
+					)
 				).href
 			) as Promise<RecordPluginFactory>
 		).then((m) =>

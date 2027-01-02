@@ -7513,6 +7513,7 @@ function mem_mark(step: string): void {
 	if (!process.env.OGYGIA_PROFILER_DEBUG) return;
 	const m = process.memoryUsage();
 	const mb = (n: number) => Math.round(n / 1048576);
+	// oxlint-disable-next-line ogygia/console-has-code -- OGYGIA_PROFILER_DEBUG memory line, not a failure
 	console.error(
 		`[ogygia/profiler] memory ${step} @${Math.round(performance.now())} ms: rss ${mb(m.rss)} heap ${mb(m.heapUsed)} external ${mb(m.external)} buffers ${mb(m.arrayBuffers)} MB`
 	);

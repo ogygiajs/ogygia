@@ -420,6 +420,11 @@ export class Browsers {
 		const tab = this.#find(window);
 		// (a frame inside the page is not the tab's document)
 		if (tab === undefined || (tab.page.mainFrame.window as unknown) !== window) return;
+		// (happy-dom points a new document's window at the window it replaced: a top-level
+		// window's parent and top are itself, as a browser's are, so the left window is let go)
+		const self = window as unknown as Record<symbol, unknown>;
+		self[PropertySymbol.parent] = window;
+		self[PropertySymbol.top] = window;
 		this.#claim(tab, window);
 		tab.awaiting = false;
 		tab.before = null;
@@ -1002,6 +1007,12 @@ export class Browsers {
 	/** The tab leaves the document it shows (it moves on, or closes): a browser unloads it, so its
 	 *  tasks go with it and nothing on the network reaches it any more. */
 	#leave(tab: Tab): void {
+		const read = tab.moves_by.get(tab.realm);
+		if (read !== undefined) {
+			const final = read();
+			tab.moves_by.set(tab.realm, () => final);
+		}
+		tab.platform?.end();
 		this.#o.loop.drop(tab.realm);
 		this.#o.collector?.drop_realm(tab.realm);
 		this.#o.network.leave(tab.realm);

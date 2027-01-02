@@ -88,8 +88,16 @@ test("every file a PR of which plans lint alone is no turbo task's input", () =>
 	const files = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean);
 	const inert = files.filter((f) => cheap_plan([f], INPUTS) === 'lint');
 	assert.ok(inert.includes('README.md') && inert.some((f) => f.startsWith('.changeset/')));
+	const rescued = files.filter((f) => cheap_plan([f], new Set()) === 'lint' && INPUTS.has(f));
+	assert.ok(rescued.length > 0, 'turbo inputs rescue files that would otherwise plan lint alone');
+	for (const f of rescued) assert.notEqual(cheap_plan([f], INPUTS), 'lint', f);
 	assert.deepEqual(
-		inert.filter((f) => INPUTS.has(f)),
+		inert.filter(
+			(f) =>
+				/^packages\/[^/]+\/README\.md$/.test(f) ||
+				f.startsWith('internal/notes/flows/') ||
+				f === 'internal/notes/FORMAL.md'
+		),
 		[]
 	);
 });

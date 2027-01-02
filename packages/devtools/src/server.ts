@@ -105,7 +105,6 @@ function never_stored(res: Response): Response {
 		res.headers.set('cache-control', 'private, no-store');
 		return res;
 	} catch {
-		// ok: immutable headers (a fetched response passed through): the same response, new headers
 		const headers = new Headers(res.headers);
 		headers.set('cache-control', 'private, no-store');
 		return new Response(res.body, { status: res.status, statusText: res.statusText, headers });

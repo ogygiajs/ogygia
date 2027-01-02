@@ -1,0 +1,23 @@
+{
+	"$schema": "https://turborepo.com/schema.json",
+	"extends": ["//"],
+	"tasks": {
+		"check": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!e2e/app/**",
+				"$TURBO_ROOT$/internal/compiler-dst/mutants.json",
+				"$TURBO_ROOT$/apps/sim-gen/vite.config.ts"
+			]
+		},
+		"test": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!e2e/**",
+				"!playwright.config.ts",
+				"$TURBO_ROOT$/internal/compiler-dst/mutants.json",
+				"$TURBO_ROOT$/apps/sim-gen/vite.config.ts"
+			]
+		}
+	}
+}

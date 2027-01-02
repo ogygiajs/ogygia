@@ -29,6 +29,13 @@ export function rig_arrival(name: string): PromiseWithResolvers<void> {
 	return (arrivals[name] ??= Promise.withResolvers<void>());
 }
 
+/** Forgets every gate and arrival the rigs waited on, as a walk ends. */
+export function rig_clear(): void {
+	const r = rig();
+	for (const gates of [r.gates, r.arrivals])
+		for (const name of Object.keys(gates)) delete gates[name];
+}
+
 /** What runs as the app's code runs (it may throw). */
 export function rig_on_call(run: OnCall | null): void {
 	rig().called = run;

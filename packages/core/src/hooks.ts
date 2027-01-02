@@ -313,6 +313,7 @@ set_page_recorder((snapshot, seed, remotes, entry) => {
 set_tail_reader(() => bag_of()?.tail ?? null);
 set_measure_memo_reader(() => bag_of()?.measure_memo ?? null);
 configure_render_page({
+	// oxlint-disable-next-line ogygia/console-has-code -- the render page hands over the already coded line
 	warn: dev ? (m) => console.warn(m) : null,
 	nodes: route_page_nodes
 });
