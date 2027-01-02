@@ -117,3 +117,12 @@ it('a put that lands while a prefix evict clears its id stays clearable by prefi
 	expect(await b.evict({ idPrefix: '/' })).toEqual(['/a/']);
 	expect(await b.get('k/a/')).toBeNull();
 });
+
+it('a prefix evict whose last batch is full lists a page stored again mid-evict once', async () => {
+	const b = put_lands_mid_evict('/p/000/');
+	const ids = Array.from({ length: 511 }, (_, i) => `/p/${String(i).padStart(3, '0')}/`);
+	for (const id of ids) await put(b, id, []);
+	const out = await b.evict({ idPrefix: '/p/' });
+	expect(out.length).toBe(new Set(out).size);
+	expect([...out].sort()).toEqual(ids);
+});
