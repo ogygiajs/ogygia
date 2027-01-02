@@ -11,6 +11,7 @@ import { downloads_heard } from './rules/downloads-heard.ts';
 import { fake_timers_whole } from './rules/fake-timers-whole.ts';
 import { html_sink } from './rules/html-sink.ts';
 import { markup_from_vocabulary } from './rules/markup-from-vocabulary.ts';
+import { naming } from './rules/naming.ts';
 import { no_hand_generation } from './rules/no-hand-generation.ts';
 import { no_import_side_effects } from './rules/no-import-side-effects.ts';
 import { no_macro_in_svelte } from './rules/no-macro-in-svelte.ts';
@@ -26,6 +27,7 @@ import { owned_effects } from './rules/owned-effects.ts';
 import { ports } from './rules/ports.ts';
 import { prefer_class_for_state } from './rules/prefer-class-for-state.ts';
 import { prefer_dedent } from './rules/prefer-dedent.ts';
+import { readonly_tables } from './rules/readonly-tables.ts';
 import { render_context } from './rules/render-context.ts';
 import { runes_as_fields } from './rules/runes-as-fields.ts';
 import { stale_whole } from './rules/stale-whole.ts';
@@ -36,6 +38,8 @@ export default {
 	meta: { name: 'ogygia' },
 	rules: {
 		'html-sink': html_sink,
+		naming,
+		'readonly-tables': readonly_tables,
 		'one-markup-walk': one_markup_walk,
 		'markup-from-vocabulary': markup_from_vocabulary,
 		'one-hash': one_hash,
