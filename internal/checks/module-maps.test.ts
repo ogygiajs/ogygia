@@ -102,7 +102,12 @@ test('a static table that the module grows is an error, by its write', () => {
 	);
 	assert.deepEqual(
 		found.map((f) => `${f.line}:${f.name}:${f.kind}`),
-		['5:CODES:static-grown', '5:LIMITS:static-grown', '5:QUEUE:static-grown', '5:SLOTS:static-grown']
+		[
+			'5:CODES:static-grown',
+			'5:LIMITS:static-grown',
+			'5:QUEUE:static-grown',
+			'5:SLOTS:static-grown'
+		]
 	);
 	assert.match(found[0]!.fix, /fixed|readonly/);
 });

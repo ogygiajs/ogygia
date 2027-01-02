@@ -888,7 +888,6 @@ function last_body_end(html: string): number {
 	return at;
 }
 
-// static: one search for `body_end`, reset before each use
 const BODY_END_RE = /<\/body[\t\n\f\r />]/gi;
 const ANY_TEMPLATE_RE = /<template/gi;
 
