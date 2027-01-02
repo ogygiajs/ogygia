@@ -17,7 +17,6 @@ const KIT_CONTEXT_MODULE = /(^|\/)kit-context(\.[cm]?[jt]s)?$/;
 const KIT_PRODUCERS = new Set(['kit_render_context', 'held_root_context']);
 const WRAPPERS = new Set([
 	'ParenthesizedExpression',
-	'ChainExpression',
 	'TSAsExpression',
 	'TSSatisfiesExpression',
 	'TSNonNullExpression',
@@ -39,6 +38,7 @@ type Module = {
 	kitProducers: Set<string>;
 	renderAliases: Set<string>;
 	renderNamespaces: Set<string>;
+	renderDestructures: DeclEntry[];
 	functions: Map<string, Ast>;
 	declarations: DeclEntry[];
 	reassigned: Set<string>;
@@ -222,14 +222,42 @@ function parse_program(file: string, text: string): Ast | null {
 	return is_node(program) ? program : null;
 }
 
-function return_arguments(fn: Ast): Ast[] {
-	const out: Ast[] = [];
-	const body = clean(fn.body) ?? (is_node(fn.body) ? fn.body : null);
-	if (!body) return out;
-	if (body.type !== 'BlockStatement') {
-		out.push(body);
-		return out;
+/** Whether `statement` never completes normally (every path returns or throws). */
+function terminates(statement: Ast | null): boolean {
+	if (!statement) return false;
+	if (statement.type === 'ReturnStatement' || statement.type === 'ThrowStatement') return true;
+	if (statement.type === 'BlockStatement') {
+		for (const child of (statement.body as Ast[] | undefined) ?? []) {
+			if (terminates(child)) return true;
+		}
+		return false;
 	}
+	if (statement.type === 'IfStatement')
+		return (
+			is_node(statement.alternate) &&
+			terminates(clean(statement.consequent)) &&
+			terminates(clean(statement.alternate))
+		);
+	if (statement.type === 'LabeledStatement') return terminates(clean(statement.body));
+	if (statement.type === 'TryStatement') {
+		const finalizer = is_node(statement.finalizer) ? statement.finalizer : null;
+		if (finalizer && terminates(finalizer)) return true;
+		const block = is_node(statement.block) ? statement.block : null;
+		const handler = is_node(statement.handler) ? statement.handler : null;
+		if (!block || !terminates(block)) return false;
+		if (handler && is_node(handler.body) && !terminates(handler.body)) return false;
+		return true;
+	}
+	return false;
+}
+
+/** Every explicit return expression (null for a bare `return;`) and whether the body cannot fall through. */
+function return_expressions(fn: Ast): { complete: boolean; entries: Array<Ast | null> } {
+	const raw_body = is_node(fn.body) ? fn.body : null;
+	const body = raw_body ? (clean(raw_body) ?? raw_body) : null;
+	if (!body) return { complete: false, entries: [] };
+	if (body.type !== 'BlockStatement') return { complete: true, entries: [body] };
+	const entries: Array<Ast | null> = [];
 	const visit = (node: unknown): void => {
 		if (!is_node(node)) return;
 		if (
@@ -238,14 +266,11 @@ function return_arguments(fn: Ast): Ast[] {
 			node.type === 'ArrowFunctionExpression'
 		)
 			return;
-		if (node.type === 'ReturnStatement') {
-			const argument = clean(node.argument);
-			if (argument) out.push(argument);
-		}
+		if (node.type === 'ReturnStatement') entries.push(clean(node.argument));
 		for (const child of ast_children(node)) visit(child);
 	};
 	visit(body);
-	return out;
+	return { complete: terminates(body), entries };
 }
 
 function mark_reassigned(module: Module, target: unknown, scope: Scope): void {
@@ -255,6 +280,16 @@ function mark_reassigned(module: Module, target: unknown, scope: Scope): void {
 		const key = binding_key(scope, name);
 		if (key) module.reassigned.add(key);
 	}
+}
+
+function is_namespace_value(module: Module, node: unknown): boolean {
+	const n = clean(node);
+	if (!n) return false;
+	if (n.type === 'Identifier') {
+		const key = binding_key_at(module, n);
+		return key !== null && module.renderNamespaces.has(key);
+	}
+	return is_svelte_server_import(n);
 }
 
 function is_render_value(module: Module, node: unknown): boolean {
@@ -311,8 +346,8 @@ function function_returns_kit(
 	args: Ast[] | undefined,
 	seen: ReadonlySet<string>
 ): boolean {
-	const returns = return_arguments(fn);
-	if (returns.length === 0) return false;
+	const { complete, entries } = return_expressions(fn);
+	if (!complete || entries.length === 0) return false;
 	const fn_scope = module.at.get(fn);
 	const param_indices = new Map<string, number>();
 	if (fn_scope) {
@@ -321,11 +356,13 @@ function function_returns_kit(
 				const name = ident_name(identifier);
 				if (!name) continue;
 				const key = binding_key(fn_scope, name);
-				if (key && !param_indices.has(key)) param_indices.set(key, index);
+				if (key && !module.reassigned.has(key) && !param_indices.has(key))
+					param_indices.set(key, index);
 			}
 		});
 	}
-	return returns.every((returned) => {
+	return entries.every((returned) => {
+		if (!returned) return false;
 		const expr = clean(returned);
 		if (expr?.type === 'Identifier') {
 			const key = binding_key_at(module, expr);
@@ -355,6 +392,7 @@ function is_kit_value(module: Module, node: unknown, seen: ReadonlySet<string>):
 				if (module.kitProducers.has(key)) return true;
 				const fn = module.functions.get(key);
 				if (fn) {
+					if (module.reassigned.has(key)) return false;
 					const key_fn = fn_key(module, fn);
 					if (seen.has(key_fn)) return false;
 					const inner = new Set(seen);
@@ -377,7 +415,10 @@ function is_kit_value(module: Module, node: unknown, seen: ReadonlySet<string>):
 		const exprs = n.expressions as Ast[] | undefined;
 		return !!exprs && exprs.length > 0 && is_kit_value(module, exprs[exprs.length - 1], seen);
 	}
-	if (n.type === 'AssignmentExpression') return is_kit_value(module, n.right, seen);
+	if (n.type === 'AssignmentExpression') {
+		if (n.operator !== '=') return false;
+		return is_kit_value(module, n.right, seen);
+	}
 	if (n.type === 'AwaitExpression') return is_kit_value(module, n.argument, seen);
 	return false;
 }
@@ -388,13 +429,13 @@ function root_value_target(
 	seen: ReadonlySet<string>
 ): Target | null {
 	const key = binding_key(module.root, local_name);
-	if (!key) return null;
+	if (!key || module.reassigned.has(key)) return null;
 	const imported = module.imports.get(key);
 	if (imported) return resolve_import_target(module, imported, seen);
 	const fn = module.functions.get(key);
 	if (fn) return { kind: 'function', module, node: fn };
-	const declaration = module.declarations.find((entry) => entry.key === key);
-	if (declaration) return { kind: 'value', module, node: declaration.init };
+	const declarations = module.declarations.filter((entry) => entry.key === key);
+	if (declarations.length === 1) return { kind: 'value', module, node: declarations[0]!.init };
 	return null;
 }
 
@@ -510,6 +551,7 @@ function analyze_module(file: string, text: string): Module | null {
 		kitProducers: new Set(),
 		renderAliases: new Set(),
 		renderNamespaces: new Set(),
+		renderDestructures: [],
 		functions: new Map(),
 		declarations: [],
 		reassigned: new Set(),
@@ -564,11 +606,11 @@ function analyze_module(file: string, text: string): Module | null {
 								(fn_init.type === 'ArrowFunctionExpression' ||
 									fn_init.type === 'FunctionExpression')
 							)
-								module.functions.set(key, init);
+								module.functions.set(key, fn_init);
 						}
 					}
 				}
-			} else if (id?.type === 'ObjectPattern' && init && is_svelte_server_import(init)) {
+			} else if (id?.type === 'ObjectPattern' && init) {
 				for (const prop of (id.properties as Ast[] | undefined) ?? []) {
 					if (!is_node(prop) || prop.type !== 'Property') continue;
 					if (static_property_key(prop) !== 'render') continue;
@@ -576,7 +618,7 @@ function analyze_module(file: string, text: string): Module | null {
 						const name = ident_name(identifier);
 						if (!name) continue;
 						const key = binding_key(inner, name);
-						if (key) module.renderAliases.add(key);
+						if (key) module.renderDestructures.push({ key, init });
 					}
 				}
 			}
@@ -597,18 +639,41 @@ function analyze_module(file: string, text: string): Module | null {
 	while (changed) {
 		changed = false;
 		for (const declaration of module.declarations) {
-			if (module.renderAliases.has(declaration.key)) continue;
-			if (is_render_value(module, declaration.init)) {
+			if (
+				!module.renderNamespaces.has(declaration.key) &&
+				is_namespace_value(module, declaration.init)
+			) {
+				module.renderNamespaces.add(declaration.key);
+				changed = true;
+			}
+			if (!module.renderAliases.has(declaration.key) && is_render_value(module, declaration.init)) {
 				module.renderAliases.add(declaration.key);
 				changed = true;
 			}
 		}
+		for (const destructure of module.renderDestructures) {
+			if (
+				!module.renderAliases.has(destructure.key) &&
+				is_namespace_value(module, destructure.init)
+			) {
+				module.renderAliases.add(destructure.key);
+				changed = true;
+			}
+		}
 	}
+	const declaration_counts = new Map<string, number>();
+	for (const declaration of module.declarations)
+		declaration_counts.set(declaration.key, (declaration_counts.get(declaration.key) ?? 0) + 1);
 	changed = true;
 	while (changed) {
 		changed = false;
 		for (const declaration of module.declarations) {
-			if (module.derived.has(declaration.key) || module.reassigned.has(declaration.key)) continue;
+			if (
+				(declaration_counts.get(declaration.key) ?? 0) !== 1 ||
+				module.derived.has(declaration.key) ||
+				module.reassigned.has(declaration.key)
+			)
+				continue;
 			if (is_kit_value(module, declaration.init, new Set())) {
 				module.derived.add(declaration.key);
 				changed = true;
@@ -650,8 +715,10 @@ function load_module(file: string): Module | null {
  * through scoped local bindings and branches, a local wrapper or a verified cross-file helper.
  *
  * Limits: an unresolved or imported wrapper called with a kit-context argument
- * (`nested_context(base)`) is trusted to preserve it; spread or non-object options fail closed;
- * `Map.clear()` and passing `render` higher-order are out of scope.
+ * (`nested_context(base)`) is trusted to preserve it; spread, non-object or duplicate-property
+ * options and compound assignments fail closed; a helper whose complete return path cannot be
+ * proven (for example through a loop or `switch`) fails closed; `Map.clear()` and passing `render`
+ * higher-order are out of scope.
  */
 export const render_context = {
 	meta: {

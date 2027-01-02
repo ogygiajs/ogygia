@@ -561,7 +561,7 @@ test('a reassigned parameter, local helper, exported helper or var redeclaration
 			{ 'packages/core/src/local-reassigned.ts': LOCAL_REASSIGNED },
 			'packages/core/src/local-reassigned.ts'
 		),
-		[7]
+		[6]
 	);
 	assert.deepEqual(
 		reported(
