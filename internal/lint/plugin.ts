@@ -12,6 +12,7 @@ import { fake_timers_whole } from './rules/fake-timers-whole.ts';
 import { html_sink } from './rules/html-sink.ts';
 import { markup_from_vocabulary } from './rules/markup-from-vocabulary.ts';
 import { no_hand_generation } from './rules/no-hand-generation.ts';
+import { no_import_side_effects } from './rules/no-import-side-effects.ts';
 import { no_macro_in_svelte } from './rules/no-macro-in-svelte.ts';
 import { no_promise_cache } from './rules/no-promise-cache.ts';
 import { no_silent_failures } from './rules/no-silent-failures.ts';
@@ -39,6 +40,7 @@ export default {
 		'markup-from-vocabulary': markup_from_vocabulary,
 		'one-hash': one_hash,
 		'one-message-link': one_message_link,
+		'no-import-side-effects': no_import_side_effects,
 		'no-macro-in-svelte': no_macro_in_svelte,
 		'no-promise-cache': no_promise_cache,
 		'owned-effects': owned_effects,
