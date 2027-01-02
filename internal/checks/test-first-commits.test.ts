@@ -218,7 +218,10 @@ test('run passes a test-first range, fails a fix with no earlier test-only commi
 		repo.git('switch', '--quiet', '-c', 'feature');
 		repo.commit('fix(core): fix the bug', { 'packages/core/src/a.ts': 'export const a = 1;\n' });
 		assert.equal(run(repo.dir, ['--base', 'main'], {}), 1);
-		const told = explain([{ sha: 'a'.repeat(40), subject: 'fix(core): fix the bug' }], 'origin/main');
+		const told = explain(
+			[{ sha: 'a'.repeat(40), subject: 'fix(core): fix the bug' }],
+			'origin/main'
+		);
 		assert.match(told, /fix\(core\): fix the bug/);
 		assert.match(told, /only test files/);
 		assert.match(told, /fix is two commits/i);
@@ -232,10 +235,7 @@ test('run skips a push, saying so: only a pull request is judged', () => {
 		repo.git('switch', '--quiet', '-c', 'feature');
 		repo.commit('fix(core): fix the bug', { 'packages/core/src/a.ts': 'export const a = 1;\n' });
 		assert.equal(run(repo.dir, ['--base', 'main'], { GITHUB_EVENT_NAME: 'push' }), 0);
-		assert.equal(
-			run(repo.dir, ['--base', 'main'], { GITHUB_EVENT_NAME: 'pull_request' }),
-			1
-		);
+		assert.equal(run(repo.dir, ['--base', 'main'], { GITHUB_EVENT_NAME: 'pull_request' }), 1);
 	});
 });
 

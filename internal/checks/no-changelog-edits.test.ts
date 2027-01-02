@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 import {
 	changelog_edits,
 	explain,
@@ -106,7 +107,13 @@ test('a branch that changes no CHANGELOG, only a changeset, passes', () => {
 		repo.git('switch', '--quiet', '-c', 'feature');
 		repo.commit('feat(core): add a thing', {
 			'packages/core/src/a.ts': 'export const a = 1;\n',
-			'.changeset/a.md': '---\n"@ogygia/core": patch\n---\n\nA thing.\n'
+			'.changeset/a.md': dedent`
+				---
+				"@ogygia/core": patch
+				---
+
+				A thing.
+			`
 		});
 		assert.deepEqual(changelog_edits(repo.dir, 'main'), []);
 		assert.equal(run(repo.dir, ['--base', 'main'], {}), 0);
@@ -114,7 +121,10 @@ test('a branch that changes no CHANGELOG, only a changeset, passes', () => {
 });
 
 test("the release workflow's version commit passes, on a pull request and on a push", () => {
-	for (const subject of ['chore: update versions (main)', 'chore: update versions (main) (#2752)']) {
+	for (const subject of [
+		'chore: update versions (main)',
+		'chore: update versions (main) (#2752)'
+	]) {
 		with_repo((repo) => {
 			repo.git('switch', '--quiet', '-c', 'feature');
 			repo.commit(subject, {
@@ -135,7 +145,11 @@ test('a release commit beside a hand-edited CHANGELOG still fails', () => {
 			'packages/core/CHANGELOG.md': '## 0.1.0\n'
 		});
 		repo.commit('docs: tweak the release notes', {
-			'packages/core/CHANGELOG.md': '## 0.1.0\n\nTweaked.\n'
+			'packages/core/CHANGELOG.md': dedent`
+				## 0.1.0
+
+				Tweaked.
+			`
 		});
 		assert.equal(release_commits_only(repo.dir, 'main'), false);
 		assert.equal(run(repo.dir, ['--base', 'main'], {}), 1);
