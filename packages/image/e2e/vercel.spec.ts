@@ -12,12 +12,13 @@ import { fileURLToPath } from 'node:url';
 import { srcsetCandidates } from '@ogygia/core/plugin/utils';
 import sharp from 'sharp';
 import { test, expect } from '@ogygia/tooling/e2e';
-import { ASKED_PATH, MARK_PATH, REMOTE_ORIGIN } from './app/remote-host.ts';
+import { ASKED_PATH, MARK_PATH, REMOTE_ORIGIN } from './remote-host.ts';
 import { photo_card_misses } from './card-pixels.ts';
 import { remove_dir } from '../test/remove-dir.ts';
 import { WHOLE_LINKS, linked, VERCEL_IMAGES } from './vercel-links.ts';
 
 const APP = fileURLToPath(new URL('./app/', import.meta.url));
+const REMOTE_HOST = fileURLToPath(new URL('./remote-host.ts', import.meta.url));
 const OUTPUT = path.join(APP, '.vercel/output');
 const FUNC = path.join(OUTPUT, 'functions/![-]/catchall.func');
 const PRERENDERED = ['/', '/blog/first-post', '/blog/second-post', '/blog/third-post', '/island'];
@@ -313,15 +314,16 @@ function link_modules(from: string, to: string): void {
 
 test('a build whose adapter images lack a width vercel() names fails image_vercel_config, after the adapter wrote its output', () => {
 	test.setTimeout(BUILD_MS);
-	const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-vercel-'));
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-vercel-'));
+	const copy = path.join(root, 'app');
 	try {
+		fs.symlinkSync(REMOTE_HOST, path.join(root, 'remote-host.ts'));
 		for (const name of [
 			'src',
 			'package.json',
 			'svelte.config.js',
 			'vite.config.ts',
-			'image.config.ts',
-			'remote-host.ts'
+			'image.config.ts'
 		])
 			fs.cpSync(path.join(APP, name), path.join(copy, name), { recursive: true });
 		link_modules(path.join(APP, 'node_modules'), path.join(copy, 'node_modules'));
@@ -348,6 +350,6 @@ test('a build whose adapter images lack a width vercel() names fails image_verce
 		) as { images: { sizes: number[] } };
 		expect(written.images.sizes).toEqual([128, 256, 640, 1280, 2048]);
 	} finally {
-		remove_dir(copy);
+		remove_dir(root);
 	}
 });

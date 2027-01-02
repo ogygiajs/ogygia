@@ -1,8 +1,8 @@
 import http from 'node:http';
 import sharp from 'sharp';
 
-// The fixture's remote image host, listed in vite.config.ts (`image({ remote: { hosts } })`): a
-// plain HTTP server on 127.0.0.1:4176, started by the config of whichever process loads it first
+// The fixture's remote image host, listed in app/vite.config.ts (`image({ remote: { hosts } })`):
+// a plain HTTP server on 127.0.0.1:4176, started by the config of whichever process loads it first
 // (the build, the dev server), never keeping that process alive. Its pictures are drawn by sharp,
 // with an etag, so a build that keeps the cache revalidates with a 304. `/moved/…` redirects to
 // `/photos/…`. `/huge.jpg` is 30 MB (past the default `remote.maxBytes`), and `/slow.jpg` sends
@@ -27,7 +27,7 @@ async function picture(width: number, height: number, background: string): Promi
 		.toBuffer();
 }
 
-/** The path of the small WebP the photo card draws (src/lib/cards/PhotoCard.svelte). */
+/** The path of the small WebP the photo card draws (app/src/lib/cards/PhotoCard.svelte). */
 export const MARK_PATH = '/photos/mark.webp';
 /** The path that answers how many times this host was asked for each path, as JSON. */
 export const ASKED_PATH = '/__asked';

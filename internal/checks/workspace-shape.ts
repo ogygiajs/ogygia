@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THE WORKSPACE KEEPS ITS SHAPE (AGENTS.md, How work lands). Five rules a reviewer used to hold:
+ * THE WORKSPACE KEEPS ITS SHAPE (AGENTS.md, How work lands). Six rules a reviewer used to hold:
  *
  * - a dependency more than one workspace member installs takes its version from the pnpm catalog
  *   (`"x": "catalog:"`), so the repository has one version of it (a peer range is exempt);
@@ -11,7 +11,10 @@
  *   `optionalDependencies`; a test-only `devDependencies` edge may point back);
  * - `packages/ogygia` depends only on `@ogygia/core` and `@ogygia/compiler` in its runtime
  *   dependency fields and no file under its `src/` forwards to another `@ogygia/*` package (no
- *   plugin subpath).
+ *   plugin subpath);
+ * - a test Vite runs (one not on `node:test`, which reads no tsconfig) imports no file of another
+ *   folder whose tsconfig extends one `svelte-kit sync` writes (an app's): it would fail wherever
+ *   nothing had synced that app yet.
  *
  * The members are the root package.json and every one a `packages:` glob in pnpm-workspace.yaml
  * covers (read as YAML). A named catalog (`catalog:<name>`) counts as the catalog: it is a second
@@ -47,6 +50,11 @@ export interface Member {
 		[field: string]: unknown;
 	};
 }
+
+const TEST_FILE_RE = /\.(test|test-d)\.[cm]?[jt]s$/;
+const TS_RE = /\.[cm]?tsx?$/;
+/** What a tsconfig can name that only `svelte-kit sync` writes. */
+const GENERATED_RE = /\.svelte-kit\//;
 
 /** What the check reads: the tracked files, their text where a rule reads it, and the members. */
 export interface Workspace {
@@ -131,7 +139,77 @@ function specifiers(file: string, text: string): { specs: string[]; error: strin
 	return { specs, error: null };
 }
 
-/** Every break of the five rules, one line each. */
+/** The nearest tsconfig.json above `file`, as Vite picks the one it transforms a file under. */
+function tsconfig_of(file: string, files: ReadonlySet<string>): string | null {
+	for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
+		const config = path.posix.join(dir, 'tsconfig.json');
+		if (files.has(config)) return config;
+		if (dir === '.') return null;
+	}
+}
+
+/** Whether `config`, or a config of the repository it extends, names a generated file. */
+function extends_generated(config: string, texts: Readonly<Record<string, string>>): boolean {
+	const named = /"extends"\s*:\s*(\[[^\]]*\]|"[^"]*")/.exec(texts[config] ?? '')?.[1] ?? '';
+	return [...named.matchAll(/"([^"]*)"/g)].some(([, spec]) => {
+		if (GENERATED_RE.test(spec!)) return true;
+		const next = path.posix.join(path.posix.dirname(config), spec!);
+		return spec!.startsWith('.') && next !== config && extends_generated(next, texts);
+	});
+}
+
+/** The tracked file a relative import in `from` names, or null (a package, a virtual module). */
+function imported(from: string, spec: string, files: ReadonlySet<string>): string | null {
+	if (!spec.startsWith('.')) return null;
+	const base = path.posix.join(path.posix.dirname(from), spec.split('?')[0]!);
+	const tries = [
+		base,
+		`${base}.ts`,
+		`${base}.js`,
+		base.replace(/\.js$/, '.ts'),
+		`${base}/index.ts`
+	];
+	return tries.find((f) => files.has(f)) ?? null;
+}
+
+/** Each test Vite runs that reaches, by relative imports, a TypeScript file under a generated
+ *  tsconfig that is not the test's own. */
+function generated_imports(ws: Workspace): string[] {
+	const texts = ws.texts ?? {};
+	const files = new Set(ws.files);
+	const parsed = new Map<string, { specs: string[]; error: string | null }>();
+	const read_of = (file: string): { specs: string[]; error: string | null } => {
+		let read = parsed.get(file);
+		if (!read) parsed.set(file, (read = specifiers(file, texts[file] ?? '')));
+		return read;
+	};
+	const problems: string[] = [];
+	for (const test_file of ws.files.filter((f) => TEST_FILE_RE.test(f)).sort()) {
+		if (read_of(test_file).specs.includes('node:test')) continue;
+		const own = tsconfig_of(test_file, files);
+		const seen = new Set([test_file]);
+		for (const file of seen) {
+			const read = read_of(file);
+			if (read.error !== null) {
+				problems.push(`${file}: does not parse: ${read.error}`);
+				continue;
+			}
+			for (const spec of read.specs) {
+				const next = imported(file, spec, files);
+				if (next === null || seen.has(next) || !CODE_RE.test(next)) continue;
+				const config = TS_RE.test(next) ? tsconfig_of(next, files) : null;
+				if (config !== null && config !== own && extends_generated(config, texts))
+					problems.push(
+						`${test_file}: imports ${next}, whose tsconfig (${config}) extends a file \`svelte-kit sync\` writes; move it out of the app`
+					);
+				else seen.add(next);
+			}
+		}
+	}
+	return problems;
+}
+
+/** Every break of the six rules, one line each. */
 export function check_workspace(ws: Workspace): string[] {
 	const problems: string[] = [];
 	if (!ws.members.some((m) => /^packages\/[^/]+$/.test(m.dir)))
@@ -230,7 +308,7 @@ export function check_workspace(ws: Workspace): string[] {
 			}
 		}
 	}
-	return problems;
+	return [...problems, ...generated_imports(ws)];
 }
 
 /** The workspace at `root`: git's tracked files, the root package.json, and every tracked
@@ -253,7 +331,7 @@ export function disk_workspace(root: string = ROOT): Workspace {
 		.map(read);
 	const texts: Record<string, string> = {};
 	for (const f of files)
-		if (f.startsWith('packages/ogygia/src/') && CODE_RE.test(f))
+		if (CODE_RE.test(f) || f.endsWith('tsconfig.json'))
 			texts[f] = readFileSync(path.join(root, f), 'utf8');
 	return { files, members: [read('.'), ...members], texts };
 }
@@ -279,6 +357,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		process.exit(1);
 	}
 	console.log(
-		'workspace: one catalog version per shared dependency, no .mjs, code in src/, no cycles, ogygia depends only on core and compiler'
+		'workspace: one catalog version per shared dependency, no .mjs, code in src/, no cycles, ogygia depends only on core and compiler, no test imports from an app'
 	);
 }

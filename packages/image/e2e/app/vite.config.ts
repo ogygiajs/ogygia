@@ -4,7 +4,7 @@ import { content } from '@ogygia/content/vite';
 import { image } from '@ogygia/image/vite';
 import { defineConfig } from 'vite';
 import { encoder } from './image.config.ts';
-import { REMOTE_ORIGIN, REMOTE_TIMEOUT, serve_remote_host } from './remote-host.ts';
+import { REMOTE_ORIGIN, REMOTE_TIMEOUT, serve_remote_host } from '../remote-host.ts';
 
 await serve_remote_host();
 

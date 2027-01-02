@@ -1,7 +1,8 @@
 // The e2e fixture's static build, counted: each file it writes is encoded once into the build
 // cache, and a build that keeps the cache encodes nothing and writes the same bytes. Counts, not
 // time (bench/build-time.ts times it). The fixture is copied to a folder of its own, its
-// node_modules linked entry by entry, so its build cache and output are this test's alone.
+// node_modules linked entry by entry, so its build cache and output are this test's alone; the
+// remote host its config imports is linked beside the copy.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,17 +14,18 @@ import { BUILD_ENV } from '../src/handoff.ts';
 import { remove_dir } from './remove-dir.ts';
 
 const FIXTURE = fileURLToPath(new URL('../e2e/app', import.meta.url));
+const REMOTE_HOST = fileURLToPath(new URL('../e2e/remote-host.ts', import.meta.url));
 const COPIED: readonly string[] = [
 	'src',
 	'package.json',
 	'svelte.config.js',
 	'vite.config.ts',
 	'image.config.ts',
-	'remote-host.ts',
 	'tsconfig.json'
 ];
 const BUILD_MS = 180_000;
 
+let root = '';
 let app = '';
 
 function link_modules(from: string, to: string): void {
@@ -37,14 +39,16 @@ function link_modules(from: string, to: string): void {
 }
 
 beforeAll(() => {
-	app = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-counts-'));
+	root = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-counts-'));
+	app = path.join(root, 'app');
+	fs.symlinkSync(REMOTE_HOST, path.join(root, 'remote-host.ts'));
 	for (const name of COPIED)
 		fs.cpSync(path.join(FIXTURE, name), path.join(app, name), { recursive: true });
 	link_modules(path.join(FIXTURE, 'node_modules'), path.join(app, 'node_modules'));
 });
 
 afterAll(() => {
-	if (app) remove_dir(app);
+	if (root) remove_dir(root);
 });
 
 function build(): void {
