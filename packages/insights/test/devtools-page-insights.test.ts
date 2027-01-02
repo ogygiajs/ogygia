@@ -2098,6 +2098,21 @@ describe('analyze_page', () => {
 		expect(codes(below)).toContain('held-idle');
 	});
 
+	it('held-idle for an even count of islands says the mean of the two middle waits', () => {
+		const held = analyze_page(
+			page({
+				islands: [
+					{ fp: 'a', t0: 50, loaded: 60, done: 352, turn: 350 },
+					{ fp: 'b', t0: 50, loaded: 60, done: 752, turn: 750 }
+				]
+			}),
+			[region('a', 'Early', 'load', { top: 3000 }), region('b', 'Late', 'load', { top: 3000 })],
+			[],
+			3000
+		).findings.find((f) => f.code === 'held-idle')!;
+		expect(held.message).toContain('2 islands had their code but waited about 329 ms');
+	});
+
 	describe('the slowest interaction, explained (slow-interaction)', () => {
 		const origin = 'https://a.test';
 		const at = (over: Partial<PageInput['visit'] & object>) => ({
