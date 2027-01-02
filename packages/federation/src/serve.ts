@@ -226,6 +226,8 @@ function expose_target(origin: string, base: string, path: string, search: strin
 	return target.origin === origin ? target : null;
 }
 
+const is_redirect_status = (status: number): boolean => status >= 300 && status < 400;
+
 // ── expose: the whole route table as a fragment document ─────────────────────────────────────
 async function serve_expose(fed: Federation, event: RequestEvent): Promise<Response | null> {
 	if (!fed.expose) return json_error(404, 'this app exposes no route table (federate({ expose }))');
@@ -261,8 +263,10 @@ async function serve_expose(fed: Federation, event: RequestEvent): Promise<Respo
 	const capture = new SourceCapture(request);
 	const sources = capture.sources;
 	let res: Response | null;
+	let html = '';
 	try {
 		res = await fed.expose.fetch(fwd, event);
+		if (res && !is_redirect_status(res.status)) html = await res.text();
 	} finally {
 		capture.end();
 	}
@@ -288,7 +292,7 @@ async function serve_expose(fed: Federation, event: RequestEvent): Promise<Respo
 	};
 
 	if (!res) return doc({ status: 404, title: 'not found', css: [], body: 'router did not match' });
-	if (res.status >= 300 && res.status < 400)
+	if (is_redirect_status(res.status))
 		return doc({
 			status: res.status,
 			location: res.headers.get('location') ?? '/',
@@ -296,7 +300,6 @@ async function serve_expose(fed: Federation, event: RequestEvent): Promise<Respo
 			css: [],
 			body: ''
 		});
-	const html = await res.text();
 	return doc({ status: res.status, path: fed.base + path, ...lift_document(html, url.origin) });
 }
 
