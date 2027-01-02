@@ -447,6 +447,26 @@ test('an island whose hydrate failed keeps every part its walk never owned: a ke
 	expect(region.querySelector('p')!.textContent).toBe('3');
 });
 
+test('an island whose hydrate failed after it changed a typed field’s type puts back what the visitor typed, as the server’s field holds it (#2633)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = KEPT_THEN_READ;
+	document.body.append(region);
+	region.querySelector('input')!.value = 'typed';
+	const { value, error } = given_up_value();
+	const mod = with_props(KeptThenRead, {
+		read: () => {
+			region.querySelector('input')!.setAttribute('type', 'checkbox');
+			return String(value.count);
+		}
+	});
+	expect(() => hydrate_island(region, '/kept-then-read', mod, KEPT_THEN_READ, true)).toThrow(error);
+	const field = region.querySelector('input')!;
+	expect([field.type, field.value], 'the server’s field, with what the visitor typed').toEqual([
+		'text',
+		'typed'
+	]);
+});
+
 const FILE_THEN_READ = from_b64(inject('file_then_read_render_b64'));
 
 test('an island whose hydrate failed with a file the visitor picked is put back, keeps that file and its tick, and fails with its own error (#2437 review 5)', () => {
@@ -466,6 +486,26 @@ test('an island whose hydrate failed with a file the visitor picked is put back,
 	expect(file_after.files?.[0]?.name, 'the file the visitor picked').toBe('note.txt');
 	expect(box_after.checked, 'the visitor’s tick').toBe(true);
 	expect(region.querySelector('p')!.textContent).toBe('3');
+});
+
+test('an island whose hydrate failed after it made a picked file field a text field names that field lost, and fails with its own error (#2633)', () => {
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = FILE_THEN_READ;
+	document.body.append(region);
+	const picked = new DataTransfer();
+	picked.items.add(new File(['hi'], 'note.txt', { type: 'text/plain' }));
+	region.querySelector('input')!.files = picked.files;
+	const { value, error } = given_up_value();
+	const mod = with_props(FileThenRead, {
+		read: () => {
+			region.querySelector('input')!.setAttribute('type', 'text');
+			return String(value.count);
+		}
+	});
+	expect(() => hydrate_island(region, '/file-then-read', mod, FILE_THEN_READ, true)).toThrow(error);
+	expect(region.querySelector('input')!.type, 'the server’s field').toBe('file');
+	expect(put_back_said().join('')).toContain('input[name="f"]');
+	region.remove();
 });
 
 const STATE_THEN_READ = from_b64(inject('state_then_read_render_b64'));
