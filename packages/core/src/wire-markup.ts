@@ -190,6 +190,9 @@ export const OG_EXP = 'data-og-exp';
 /** On a region waiting on a visible wake whose wake failed (its island's hydrate threw, or its hole
  *  ran out of tries): the empty-region style leaves it its own display (./empty-region-style.ts). */
 export const OG_FAILED = 'data-og-failed';
+/** A region that waits on a visible wake, as a selector: its own `wake`, or a deferred or live
+ *  region fetched when visible. Only such a region is ever boxed, or marked {@link OG_FAILED}. */
+export const WAITS_VISIBLE = ':is([wake=visible],[when=visible])';
 export const OG_FORMAT = 'data-og-format';
 export const OG_FP = 'data-og-fp';
 export const OG_FRAGMENT_FAILED = 'data-og-fragment-failed';
