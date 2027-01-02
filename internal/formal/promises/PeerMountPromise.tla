@@ -98,4 +98,8 @@ Shows(streamed, got, status, shown, shown_status) ==
 \* Mounting apps: "An outage on another team cannot hang your page." A read that started ends: it is
 \* answered, fails, or its request ends.
 Settled(waiting) == ~waiting
+
+\* packages/federation/src/hop.ts `drop_answer`: "Every answer a request to a peer does not read
+\* goes here." No answer the peer sent is left unread and not let go.
+Released(loose) == loose = 0
 ====
