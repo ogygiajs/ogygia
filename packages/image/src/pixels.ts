@@ -23,14 +23,20 @@ export function moves(meta: Metadata): boolean {
 }
 
 /** A source's shown size: one frame's stored size turned by its EXIF orientation and its
- *  operations. */
+ *  operations (a turn that is no quarter grows the picture to hold its corners, as sharp does). */
 export function shown_size(meta: Metadata, ops: ImageOps): { width: number; height: number } {
 	let w = meta.width;
 	let h = meta.pageHeight ?? meta.height;
 	// @why EXIF orientations 5–8 store the picture turned a quarter, so its stored width is its shown height (test: packages/image/test/plan.test.ts › EXIF orientation is applied: a portrait stored sideways reports its shown size)
 	if ((meta.orientation ?? 1) >= 5) [w, h] = [h, w];
-	if (ops.rotate && Math.abs(ops.rotate) % 180 === 90) [w, h] = [h, w];
-	return { width: w, height: h };
+	return ops.rotate ? turned(w, h, ops.rotate) : { width: w, height: h };
+}
+
+function turned(w: number, h: number, degrees: number): { width: number; height: number } {
+	const angle = (degrees * Math.PI) / 180;
+	const cos = Math.abs(Math.cos(angle));
+	const sin = Math.abs(Math.sin(angle));
+	return { width: Math.round(w * cos + h * sin), height: Math.round(w * sin + h * cos) };
 }
 
 /** The source's metadata, every frame counted; the first page's alone for a file whose pages are of
