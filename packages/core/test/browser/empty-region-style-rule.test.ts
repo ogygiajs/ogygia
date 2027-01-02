@@ -57,6 +57,14 @@ test('the style gives an empty region waiting on a visible wake an inline box un
 	expect(getComputedStyle(el).display).toBe('contents');
 });
 
+test('the style leaves an empty nested region waiting on a visible wake display:contents: it wakes with its parent, never on its own (#2750)', () => {
+	styled();
+	document.body.innerHTML =
+		'<ogygia-region style="display:contents" data-hydrated><ogygia-region style="display:contents" wake="visible" data-nested></ogygia-region></ogygia-region>';
+	const nested = document.querySelector('[data-nested]')!;
+	expect(getComputedStyle(nested).display).toBe('contents');
+});
+
 const boxes = (attrs: string, inner = '') => {
 	if (!document.head.querySelector('style[data-ogygia-empty-style]')) styled();
 	document.body.innerHTML = `<ogygia-region style="display:contents" ${attrs}>${inner}</ogygia-region>`;
