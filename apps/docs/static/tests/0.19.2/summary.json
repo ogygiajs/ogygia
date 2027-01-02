@@ -1,0 +1,703 @@
+{
+	"version": "0.19.2",
+	"commit": "fbf1a935ddd8cfed5a0d68a77b6d315c267fdb02",
+	"date": "2026-12-08T19:09:56.316Z",
+	"engines": [
+		"chromium",
+		"firefox",
+		"webkit"
+	],
+	"e2e": true,
+	"totals": {
+		"tests": 12887,
+		"byKind": {
+			"unit": 9908,
+			"browser": 2370,
+			"e2e": 592,
+			"types": 0,
+			"rules": 17
+		},
+		"byEngine": {
+			"chromium": {
+				"pass": 2968,
+				"fail": 0,
+				"skip": 6
+			},
+			"firefox": {
+				"pass": 2930,
+				"fail": 0,
+				"skip": 38
+			},
+			"webkit": {
+				"pass": 2927,
+				"fail": 0,
+				"skip": 41
+			}
+		},
+		"regression": 1153,
+		"seeded": 854,
+		"benches": 387,
+		"srcLines": 191643,
+		"testLines": 226112,
+		"ratio": 1.18,
+		"ratioDefinition": "non-blank lines of test code across the repo (*.test.ts, *.test-d.ts, *.spec.ts, and the .ts helpers in test/ and e2e/ folders; no fixtures, fixture apps, stubs or benches), over non-blank lines of packages/*/src (no .d.ts or generated files)",
+		"coverage": {
+			"lines": 80.72,
+			"branches": 74.29,
+			"functions": 74.34,
+			"statements": 78.64
+		}
+	},
+	"packages": {
+		"@ogygia/bake": {
+			"tests": 37,
+			"byKind": {
+				"unit": 37,
+				"browser": 0,
+				"e2e": 0,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 88.55,
+				"branches": 70.68,
+				"functions": 86.84,
+				"statements": 87.23
+			},
+			"srcLines": 507,
+			"testLines": 471,
+			"fail": 0
+		},
+		"@ogygia/barrels": {
+			"tests": 98,
+			"byKind": {
+				"unit": 98,
+				"browser": 0,
+				"e2e": 0,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 97.16,
+				"branches": 86.56,
+				"functions": 91.42,
+				"statements": 96.5
+			},
+			"srcLines": 758,
+			"testLines": 2102,
+			"fail": 0
+		},
+		"@ogygia/compiler": {
+			"tests": 2757,
+			"byKind": {
+				"unit": 2757,
+				"browser": 0,
+				"e2e": 0,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 97.6,
+				"branches": 88.87,
+				"functions": 97.49,
+				"statements": 95.96
+			},
+			"srcLines": 23508,
+			"testLines": 34902,
+			"fail": 0
+		},
+		"@ogygia/content": {
+			"tests": 879,
+			"byKind": {
+				"unit": 777,
+				"browser": 100,
+				"e2e": 2,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 93.5,
+				"branches": 83.82,
+				"functions": 84.1,
+				"statements": 90.92
+			},
+			"srcLines": 13290,
+			"testLines": 13723,
+			"fail": 0
+		},
+		"@ogygia/core": {
+			"tests": 3783,
+			"byKind": {
+				"unit": 2373,
+				"browser": 1393,
+				"e2e": 0,
+				"types": 0,
+				"rules": 17
+			},
+			"coverage": {
+				"lines": 93.94,
+				"branches": 86.99,
+				"functions": 91.12,
+				"statements": 92.17
+			},
+			"srcLines": 44358,
+			"testLines": 66986,
+			"fail": 0
+		},
+		"@ogygia/datashake": {
+			"tests": 303,
+			"byKind": {
+				"unit": 303,
+				"browser": 0,
+				"e2e": 0,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 95.7,
+				"branches": 86.19,
+				"functions": 98.97,
+				"statements": 93.36
+			},
+			"srcLines": 1423,
+			"testLines": 2896,
+			"fail": 0
+		},
+		"@ogygia/devtools": {
+			"tests": 967,
+			"byKind": {
+				"unit": 931,
+				"browser": 0,
+				"e2e": 36,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 58.14,
+				"branches": 54.28,
+				"functions": 47.32,
+				"statements": 55.59
+			},
+			"srcLines": 64689,
+			"testLines": 27637,
+			"fail": 0
+		},
+		"@ogygia/federation": {
+			"tests": 275,
+			"byKind": {
+				"unit": 258,
+				"browser": 0,
+				"e2e": 17,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 79.18,
+				"branches": 72.09,
+				"functions": 67.01,
+				"statements": 76.57
+			},
+			"srcLines": 3171,
+			"testLines": 5080,
+			"fail": 0
+		},
+		"@ogygia/flags": {
+			"tests": 81,
+			"byKind": {
+				"unit": 81,
+				"browser": 0,
+				"e2e": 0,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 94.73,
+				"branches": 73.82,
+				"functions": 88.09,
+				"statements": 89.95
+			},
+			"srcLines": 1184,
+			"testLines": 1231,
+			"fail": 0
+		},
+		"@ogygia/image": {
+			"tests": 643,
+			"byKind": {
+				"unit": 637,
+				"browser": 0,
+				"e2e": 6,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 90.69,
+				"branches": 83.54,
+				"functions": 83.35,
+				"statements": 88.8
+			},
+			"srcLines": 9989,
+			"testLines": 13695,
+			"fail": 0
+		},
+		"@ogygia/insights": {
+			"tests": 131,
+			"byKind": {
+				"unit": 131,
+				"browser": 0,
+				"e2e": 0,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 79.03,
+				"branches": 68.47,
+				"functions": 74.35,
+				"statements": 75.81
+			},
+			"srcLines": 6088,
+			"testLines": 3740,
+			"fail": 0
+		},
+		"@ogygia/jumpstart": {
+			"tests": 65,
+			"byKind": {
+				"unit": 54,
+				"browser": 0,
+				"e2e": 11,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 96.23,
+				"branches": 88.38,
+				"functions": 91.53,
+				"statements": 95.05
+			},
+			"srcLines": 1187,
+			"testLines": 1902,
+			"fail": 0
+		},
+		"@ogygia/machine": {
+			"tests": 1126,
+			"byKind": {
+				"unit": 571,
+				"browser": 555,
+				"e2e": 0,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 97.24,
+				"branches": 94.8,
+				"functions": 90.84,
+				"statements": 96.25
+			},
+			"srcLines": 6299,
+			"testLines": 8626,
+			"fail": 0
+		},
+		"@ogygia/postrender": {
+			"tests": 215,
+			"byKind": {
+				"unit": 198,
+				"browser": 0,
+				"e2e": 17,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 95.17,
+				"branches": 87.32,
+				"functions": 91.32,
+				"statements": 94.45
+			},
+			"srcLines": 2608,
+			"testLines": 4626,
+			"fail": 0
+		},
+		"@ogygia/rewrite": {
+			"tests": 748,
+			"byKind": {
+				"unit": 425,
+				"browser": 322,
+				"e2e": 1,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 97.88,
+				"branches": 94.09,
+				"functions": 93.67,
+				"statements": 97.26
+			},
+			"srcLines": 5344,
+			"testLines": 9737,
+			"fail": 0
+		},
+		"@ogygia/router": {
+			"tests": 183,
+			"byKind": {
+				"unit": 162,
+				"browser": 0,
+				"e2e": 21,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 96,
+				"branches": 83.57,
+				"functions": 92.36,
+				"statements": 93.42
+			},
+			"srcLines": 2141,
+			"testLines": 2867,
+			"fail": 0
+		},
+		"@ogygia/testing": {
+			"tests": 52,
+			"byKind": {
+				"unit": 42,
+				"browser": 0,
+				"e2e": 10,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 77.44,
+				"branches": 66.08,
+				"functions": 65.5,
+				"statements": 76.44
+			},
+			"srcLines": 1695,
+			"testLines": 1349,
+			"fail": 0
+		},
+		"@ogygia/tooling": {
+			"tests": 73,
+			"byKind": {
+				"unit": 73,
+				"browser": 0,
+				"e2e": 0,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": {
+				"lines": 29.91,
+				"branches": 26.71,
+				"functions": 26.38,
+				"statements": 28.92
+			},
+			"srcLines": 2165,
+			"testLines": 956,
+			"fail": 0
+		},
+		"docs": {
+			"tests": 41,
+			"byKind": {
+				"unit": 0,
+				"browser": 0,
+				"e2e": 41,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": null,
+			"srcLines": 0,
+			"testLines": 0,
+			"fail": 0
+		},
+		"palaestra": {
+			"tests": 430,
+			"byKind": {
+				"unit": 0,
+				"browser": 0,
+				"e2e": 430,
+				"types": 0,
+				"rules": 0
+			},
+			"coverage": null,
+			"srcLines": 0,
+			"testLines": 0,
+			"fail": 0
+		}
+	},
+	"robustness": {
+		"simulation": {
+			"steps": {
+				"total": 217,
+				"reached": 161,
+				"covered": 56,
+				"dead": 0
+			},
+			"failures": {
+				"total": 1993,
+				"fired": 39,
+				"covered": 1122,
+				"impossible": 15,
+				"equivalent": 30,
+				"baseline": 787,
+				"proved": 32
+			},
+			"mutants": {
+				"groups": {
+					"core": {
+						"total": 58,
+						"equivalent": 8,
+						"judged": 7,
+						"killed": 7
+					},
+					"federation": {
+						"total": 19,
+						"equivalent": 5,
+						"judged": 0,
+						"killed": 0
+					},
+					"rewrite": {
+						"total": 54,
+						"equivalent": 2,
+						"judged": 28,
+						"killed": 28
+					}
+				},
+				"judgedAt": "2026-12-08T15:57:54.318Z"
+			},
+			"buggifyPoints": 21,
+			"generators": 36,
+			"sweepApps": 8
+		},
+		"compilerSimulation": {
+			"oracles": 8,
+			"runs": 500
+		},
+		"fuzzing": {
+			"differential": 40,
+			"differentialFiles": 15,
+			"properties": 111,
+			"propertyFiles": 66
+		},
+		"speed": {
+			"benches": 387,
+			"benchFiles": 57,
+			"functions": 13537,
+			"measured": 5033,
+			"exempt": 3204
+		},
+		"rules": {
+			"runtime": 23,
+			"lint": 42,
+			"ownLint": 21,
+			"invariants": 29,
+			"enforcers": 177
+		},
+		"comments": {
+			"flagged": {
+				"bake": 44,
+				"barrels": 35,
+				"compiler": 0,
+				"config": 57,
+				"content": 421,
+				"core": 1545,
+				"datashake": 0,
+				"devtools": 3755,
+				"federation": 183,
+				"flags": 70,
+				"image": 4,
+				"insights": 358,
+				"jumpstart": 0,
+				"machine": 160,
+				"ogygia": 2,
+				"postrender": 163,
+				"rewrite": 120,
+				"router": 24,
+				"testing": 59,
+				"tooling": 124,
+				"tsdown-plugin-svelte": 1
+			},
+			"enforced": [
+				"compiler",
+				"core"
+			]
+		},
+		"browsers": [
+			{
+				"suite": "unit tests",
+				"kind": "unit",
+				"engines": [
+					"node"
+				]
+			},
+			{
+				"suite": "packages/content browser tests",
+				"kind": "browser",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit",
+					"firefox-stable"
+				]
+			},
+			{
+				"suite": "packages/core browser tests",
+				"kind": "browser",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit",
+					"firefox-stable"
+				]
+			},
+			{
+				"suite": "packages/machine browser tests",
+				"kind": "browser",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit",
+					"firefox-stable"
+				]
+			},
+			{
+				"suite": "packages/rewrite browser tests",
+				"kind": "browser",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit",
+					"firefox-stable"
+				]
+			},
+			{
+				"suite": "apps/docs e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "apps/palaestra e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "packages/content e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "packages/devtools e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "packages/federation e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "packages/image e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "packages/jumpstart e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "packages/postrender e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "packages/rewrite e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "packages/router e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			},
+			{
+				"suite": "packages/testing e2e",
+				"kind": "e2e",
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				]
+			}
+		],
+		"region": {
+			"grid": {
+				"server": 8623104,
+				"client": 465024,
+				"hydrate": 310016,
+				"engines": [
+					"chromium",
+					"firefox",
+					"webkit"
+				],
+				"parts": 0
+			},
+			"snapshots": {
+				"files": 256,
+				"fullFiles": 256,
+				"distinct": 228570
+			},
+			"fuzz": {
+				"serverProperties": 6,
+				"serverRuns": 2000,
+				"browserProperties": 1,
+				"browserRuns": 600,
+				"nightlyRuns": 100000
+			},
+			"mutants": {
+				"total": 240,
+				"killed": 219,
+				"equivalent": 21
+			},
+			"branches": {
+				"covered": 147,
+				"total": 147
+			}
+		}
+	}
+}
