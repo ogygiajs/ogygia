@@ -258,3 +258,7 @@ trips.href('/trips/[from]-[to]', { from: 'paris' });
 // (`Router`'s own table, `RouteTable`, has no route of its own: its string index is no endpoint.)
 import type { Router } from '../src/index.ts';
 expect_type<typeof app extends Router ? true : false>(true);
+
+// `c.setHeaders` is there with or without a Kit event.
+import type { Ctx } from '../src/index.ts';
+expect_type<undefined extends Ctx['setHeaders'] ? false : true>(true);
