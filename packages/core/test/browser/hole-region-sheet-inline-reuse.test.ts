@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
+import { find_sheet } from '../../src/runtime/region-sheets.ts';
 import { region_fragment } from './_html.ts';
 
 const SHEET = '/test/browser/fixtures/region-sheet.css';
@@ -34,4 +35,25 @@ test('a hole answer linking a sheet the page already inlined reuses the style wi
 		document.head.querySelector(`style[data-ogygia-region-css="${SHEET}"]`),
 		'the inlined style is the sheet'
 	).toBe(style);
+});
+
+test('a whitespace-only region-css attr is no sheet URL', () => {
+	const blank = document.createElement('style');
+	blank.setAttribute('data-ogygia-region-css', '   ');
+	blank.textContent = '.hole-blank{color:red}';
+	document.head.append(blank);
+	expect(
+		find_sheet({ href: new URL('   ', document.baseURI).href }),
+		'find_sheet ignores a whitespace-only attr'
+	).toBeNull();
+});
+
+test('a hole answer style with a whitespace-only region-css attr is ignored', () => {
+	region_fragment(
+		`<style data-ogygia-region-css="   ">.hole-answered{letter-spacing:1px}</style><p data-answered>answered</p>`
+	);
+	expect(
+		document.head.querySelectorAll('style[data-ogygia-region-css]'),
+		'no style is hoisted for a whitespace-only attr'
+	).toHaveLength(0);
 });

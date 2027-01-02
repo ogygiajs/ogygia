@@ -237,7 +237,7 @@ const REMOTE_MUTATION_PATH = /\/remote(?:\/|$|\?)/;
 const WRITTEN_FOR = new WeakMap<Element, string>();
 
 function url_of(node: Element, attr: string): string {
-	const value = node.getAttribute(attr);
+	const value = node.getAttribute(attr)?.trim();
 	if (!value) return '';
 	const written = WRITTEN_FOR.get(node);
 	const base =
@@ -277,10 +277,11 @@ export function resolve_head_urls(head: HTMLHeadElement, page: URL): void {
 		}
 	}
 	for (const el of head.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {
-		const value = el.getAttribute(OGYGIA_REGION_CSS);
-		if (value === null || value.trim() === '') continue;
+		const raw = el.getAttribute(OGYGIA_REGION_CSS);
+		const value = raw?.trim() ?? '';
+		if (!value) continue;
 		const resolved = page_relative_resolved(value, page);
-		if (resolved !== value) el.setAttribute(OGYGIA_REGION_CSS, resolved);
+		if (resolved !== raw) el.setAttribute(OGYGIA_REGION_CSS, resolved);
 	}
 }
 
@@ -289,6 +290,15 @@ function own_live_head(page: URL): void {
 	for (const el of document.head.children) {
 		if (!owned.has(el) || WRITTEN_FOR.has(el)) continue;
 		WRITTEN_FOR.set(el, page.href);
+		if (el.localName === 'style') {
+			const raw = el.getAttribute(OGYGIA_REGION_CSS);
+			const value = raw?.trim() ?? '';
+			if (value) {
+				const resolved = page_relative_resolved(value, page);
+				if (resolved !== raw) el.setAttribute(OGYGIA_REGION_CSS, resolved);
+			}
+			continue;
+		}
 		// @why a disabled stylesheet link is fetched only once turned on, against the document's address at that moment (test: test/browser/nav-head-key-depth.test.ts › a kept parked sheet still names its file under the deeper address it was kept for (#1071))
 		// @why Chromium fetches a loaded stylesheet link again when its href is set, even to the URL it already names, so a loaded one keeps its href (test: test/browser/nav-head-key-depth.test.ts › a kept, loaded sheet is not fetched again across depths, and still names its own file (#1741))
 		if (el.localName !== 'link' || !(el as HTMLLinkElement).disabled) continue;
@@ -349,7 +359,7 @@ export function head_node_key(node: Element): string {
 		case 'STYLE': {
 			// @why SvelteKit writes one `<style data-sveltekit>` per document, holding that page's own CSS (test: test/browser/router-nav-claims.test.ts › the FOUC bag is a fresh node on every page, even with the same CSS)
 			if (node.hasAttribute('data-sveltekit')) return 'STYLE:data-sveltekit';
-			if (node.getAttribute(OGYGIA_REGION_CSS))
+			if (node.getAttribute(OGYGIA_REGION_CSS)?.trim())
 				return `LINK:stylesheet:${url_of(node, OGYGIA_REGION_CSS)}:`;
 			const vite_id = node.getAttribute('data-vite-dev-id');
 			if (vite_id) return `STYLE:vite:${vite_id}`;
@@ -1259,7 +1269,7 @@ function preload_stylesheets(
 	for (const node of Array.from(document.head.children)) {
 		if (
 			(node.tagName === 'LINK' && node.getAttribute('rel') === 'stylesheet') ||
-			(node.tagName === 'STYLE' && node.getAttribute(OGYGIA_REGION_CSS))
+			(node.tagName === 'STYLE' && Boolean(node.getAttribute(OGYGIA_REGION_CSS)?.trim()))
 		) {
 			present.add(head_node_key(node));
 		}

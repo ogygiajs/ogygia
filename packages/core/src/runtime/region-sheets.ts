@@ -101,7 +101,7 @@ export function find_sheet(same: SameSheet): Element | null {
 				return l;
 			continue;
 		}
-		const value = node.getAttribute(OGYGIA_REGION_CSS);
+		const value = node.getAttribute(OGYGIA_REGION_CSS)?.trim();
 		if (!value) continue;
 		const url = resolved_urls.resolve(value, document.baseURI);
 		if (url !== null && url.href === same.href) return node;

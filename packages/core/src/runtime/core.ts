@@ -445,13 +445,16 @@ export function region_fragment(html: VerifiedHtml, region: Element, owner: Life
 		}
 	}
 	for (const style of frag.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {
-		const id = style.getAttribute(OGYGIA_REGION_CSS) || '';
+		const id = style.getAttribute(OGYGIA_REGION_CSS)?.trim() ?? '';
 		style.remove();
 		if (!id) continue;
 		const same = resolved_urls.resolve(id, document.baseURI);
 		if (!same) continue;
 		const el = document.createElement('style');
-		el.setAttribute(OGYGIA_REGION_CSS, id);
+		el.setAttribute(
+			OGYGIA_REGION_CSS,
+			same.origin === location.origin ? same.pathname + same.search + same.hash : same.href
+		);
 		el.textContent = style.textContent || '';
 		sheets.push(place_sheet(el, same));
 	}
