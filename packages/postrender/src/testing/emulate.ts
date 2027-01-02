@@ -173,6 +173,7 @@ function origin_server(o: EmulateOptions): https.Server {
 			(o.origin as FetchOrigin)(to_request(req, url), { req })
 				.then((answer) => write_response(res, answer))
 				.catch((error: unknown) => {
+					// oxlint-disable-next-line ogygia/console-has-code -- the testing emulator prints a caught handler error
 					console.error('emulate: the origin handler threw', error);
 					if (!res.headersSent) res.writeHead(500);
 					res.end();
@@ -322,7 +323,9 @@ export async function start_emulator(
 			if (s.startsWith('og1')) lines.push(s);
 			else log(...a);
 		},
+		// oxlint-disable-next-line ogygia/console-has-code -- the testing emulator forwards the console's own arguments
 		error: (...a: unknown[]) => console.error(...a),
+		// oxlint-disable-next-line ogygia/console-has-code -- the testing emulator forwards the console's own arguments
 		warn: (...a: unknown[]) => console.warn(...a)
 	};
 
@@ -353,6 +356,7 @@ export async function start_emulator(
 		handle(to_request(req, url))
 			.then((answer) => write_response(res, answer))
 			.catch((error: unknown) => {
+				// oxlint-disable-next-line ogygia/console-has-code -- the testing emulator prints a caught edge error
 				console.error('emulate: the edge failed', error);
 				if (!res.headersSent) res.writeHead(502);
 				res.end();
@@ -437,6 +441,7 @@ export function emulate(o: EmulateOptions): {
 					console.log(`emulate: ${o.profile} edge on ${e.url}, origin on ${e.originUrl}`);
 				},
 				(error: unknown) => {
+					// oxlint-disable-next-line ogygia/console-has-code -- the testing emulator prints why it could not start
 					console.error(`emulate: the ${o.profile} edge could not start on port ${port}`, error);
 					process.exitCode = 1;
 				}

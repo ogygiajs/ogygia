@@ -299,6 +299,7 @@ export class Collection<
 		const w = this.#world;
 		let seen = from ?? w.stamp();
 		const disposals = this.#disposals;
+		// oxlint-disable-next-line ogygia/no-hand-generation -- the disposals count ends the watch loop; it never guards a late answer (world() is for facts)
 		while (this.#disposals === disposals) {
 			if (!w.fresh(seen)) {
 				seen = w.stamp();
