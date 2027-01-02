@@ -10,16 +10,15 @@
 //   - a fixed table, filled by its initializer and never grown, marked by its TYPE: `ReadonlySet<…>`,
 //     `ReadonlyMap<…>`, `ReadonlyArray<…>` / `readonly T[]`, or `as const`. tsc then refuses a mutation
 //     from any module; this check also refuses a `.set` / `.add` / `.push` / `.unshift` / `.splice`
-//     on it, or a write to an index of it, in its own module. (The older mark, `// static: <why>` on
-//     its line or the line before, still counts until every one moves to the type.)
+//     on it, or a write to an index of it, in its own module.
 //
 // All are `const`: a module-level `let` holding a collection is growth (it is reassigned:
 // `x = [...x, o]`, `x = new Map(x)`, `x ||= …`), marked or not.
 //
 // One owned by a scope does not live at module level: it is made inside its owner (the scope's
 // function, the class), which this check does not flag. A comment claiming ownership is no pass.
-// A mark with no reason does not count. `WeakMap` / `WeakSet` hold nothing alive and pass. Parsed
-// with oxc (`rolldown/utils`, as core's compiler parses).
+// `WeakMap` / `WeakSet` hold nothing alive and pass. Parsed with oxc (`rolldown/utils`, as core's
+// compiler parses).
 //
 //   node internal/checks/module-maps.ts          name each offender, failing when there is one
 import { readdirSync, readFileSync } from 'node:fs';
@@ -28,10 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type Node = Record<string, unknown> & { type: string; start: number; end: number };
-type Parse = (
-	id: string,
-	code: string
-) => { program: Node; comments: { type: string; value: string; start: number; end: number }[] };
+type Parse = (id: string, code: string) => { program: Node };
 
 const repo = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const { parseSync } = createRequire(path.join(repo, 'packages/core/package.json'))(
@@ -49,7 +45,7 @@ export type Finding = {
 
 const FIX = `make it a cache() (bounded, owned: @ogygia/machine), move it into its owner (made inside the scope, function or class that owns it), or, for a fixed table never grown, type it readonly (ReadonlySet, ReadonlyMap, readonly T[], as const)`;
 
-const FIX_GROWN = `a fixed (readonly or '// static:') table is never grown after its initializer: make it a cache(), or move it into its owner`;
+const FIX_GROWN = `a fixed (readonly) table is never grown after its initializer: make it a cache(), or move it into its owner`;
 
 const FIX_LET = `a module-level let holding a collection grows by reassignment (x = [...x, o], new Map(x), x.concat(...)): make it a const cache(), move it into its owner, or, for a fixed table, a const typed readonly (ReadonlySet, ReadonlyMap, readonly T[], as const)`;
 
@@ -59,9 +55,6 @@ function is_collection(init: Node | null | undefined): boolean {
 	if (init.type === 'ArrayExpression') return true;
 	return grows(init) !== null;
 }
-
-/** A `// static: <reason>` mark with a reason (the older mark: the readonly type replaces it). */
-const MARK_RE = /^\s*static:\s*\S/;
 
 const READONLY_NAMES: ReadonlySet<string> = new Set([
 	'ReadonlySet',
@@ -94,7 +87,7 @@ function typed_readonly(d: Node): boolean {
 }
 
 /** The calls that grow a Map, Set or array. */
-const GROWING_CALLS = new Set(['set', 'add', 'push', 'unshift', 'splice']); // static: five method names
+const GROWING_CALLS: ReadonlySet<string> = new Set(['set', 'add', 'push', 'unshift', 'splice']);
 
 /** Each place in `program` that grows a binding named in `names`: a growing call on it, or a write to
  *  an index of it. */
@@ -172,23 +165,12 @@ function grows(init: Node | null | undefined): Finding['kind'] | null {
 }
 
 /** The module-level maps, sets and growing arrays in `source` that are neither a cache() nor a
- *  marked fixed table, and each marked fixed table the module grows (by its write). */
+ *  readonly-typed fixed table, and each readonly-typed fixed table the module grows (by its write). */
 export function find_unowned(file: string, source: string): Finding[] {
-	const { program, comments } = parseSync(file, source);
+	const { program } = parseSync(file, source);
 	const line_of = (at: number): number => source.slice(0, at).split('\n').length;
-	// each line's marks (a line comment on it), and the lines whose mark stands alone (nothing
-	// before it on its line): only those mark the declaration on the line after
-	const marked = new Set<number>(); // (one per run of the check, not module-level)
-	const alone = new Set<number>(); // (same)
-	for (const c of comments) {
-		if (c.type !== 'Line' || !MARK_RE.test(c.value)) continue;
-		const line = line_of(c.start);
-		marked.add(line);
-		if (source.slice(source.lastIndexOf('\n', c.start - 1) + 1, c.start).trim() === '')
-			alone.add(line);
-	}
 	const out: Finding[] = [];
-	// the marked fixed tables, by name: the module must never grow them
+	// the readonly-typed fixed tables, by name: the module must never grow them
 	const statics = new Set<string>(); // (one per file the check reads, not module-level)
 	for (let s of program.body as Node[]) {
 		if (s.type === 'ExportNamedDeclaration' && s.declaration) s = s.declaration as Node;
@@ -197,19 +179,14 @@ export function find_unowned(file: string, source: string): Finding[] {
 			const line = line_of(d.start);
 			const id = d.id as Node;
 			const name = id.type === 'Identifier' ? String(id.name) : '(pattern)';
-			// a let is reassigned: a collection in one grows, marked or not (a static table is const)
+			// a let is reassigned: a collection in one grows, marked or not (a fixed table is const)
 			if (s.kind === 'let' && is_collection(d.init as Node | null)) {
 				out.push({ file, line, name, kind: 'let', fix: FIX_LET });
 				continue;
 			}
 			const kind = grows(d.init as Node | null);
 			if (kind === null) continue;
-			if (
-				typed_readonly(d) ||
-				marked.has(line) ||
-				alone.has(line - 1) ||
-				alone.has(line_of(s.start) - 1)
-			) {
+			if (typed_readonly(d)) {
 				statics.add(name);
 				continue;
 			}

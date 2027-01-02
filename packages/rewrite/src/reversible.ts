@@ -242,8 +242,7 @@ interface Attr {
 /** (the attributes of a tag nobody asked about: one shared empty list, never an allocation per tag) */
 const NO_ATTRS: readonly Attr[] = Object.freeze([]) as readonly Attr[];
 /** (nothing to remove from a tag without ogygia's marks; only a tag with marks ever adds to its set) */
-// static: the empty set, shared and never written
-const NO_REMOVE = new Set<string>();
+const NO_REMOVE: ReadonlySet<string> = new Set();
 const OG_C: ReadonlySet<string> = new Set(['og-c']);
 
 /** The attributes of the start tag whose name ends at `from`, read by core's tag walk as the browser
@@ -503,10 +502,6 @@ interface HostRecord {
 
 /** (the record of a host ogygia won't restore: shared, never written) */
 const NO_RECORD: Record<string, string> = Object.freeze({}) as Record<string, string>;
-// static: the empty record, shared and never written
-const NO_CHILDREN: HostRecord['children'] = new Map();
-// static: the empty record, shared and never written
-const NO_TEXTS: HostRecord['texts'] = new Map();
 
 export interface MarkRecord {
 	kind: TransformKind;
@@ -819,14 +814,12 @@ export function mark_with(
 			if (custom) {
 				host = next_k++;
 				const is_planned = planned[host] ?? false;
-				// (a host ogygia won't restore: its marks are stripped whatever the transform does —
-				// nothing about it is recorded, no maps made)
 				hosts.set(host, {
 					planned: is_planned,
 					inert: inert[host] ?? false,
 					attrs: is_planned ? attr_map(attrs) : NO_RECORD,
-					children: is_planned ? new Map() : NO_CHILDREN,
-					texts: is_planned ? new Map() : NO_TEXTS,
+					children: new Map(),
+					texts: new Map(),
 					text_next: 0,
 					inner_start: tok.end,
 					inner_end: tok.end
@@ -1450,8 +1443,8 @@ export function settle(
 			if (t === TEMPLATE_ROOT && up) up.rooted = true;
 			const hidden = (up?.hidden ?? false) || t === TEMPLATE_PLAIN;
 			// the rewrite (a tag without ogygia's marks has nothing to remove: no Set made for it)
-			const remove = has_og ? new Set<string>() : NO_REMOVE;
-			if (og_s) remove.add('og-s');
+			const remove: Set<string> | null = has_og ? new Set<string>() : null;
+			if (og_s) remove?.add('og-s');
 			// ONE attribute reset per element: a planned host's own (it honours og-keep) wins over its
 			// reset as a tagged child of the host above (the same attributes, without og-keep)
 			let reset: Record<string, string | null> | null = null;
@@ -1463,10 +1456,10 @@ export function settle(
 					if (!hidden) shown++;
 				}
 				if (og_h.name === 'og-u' || !plan.has(k)) {
-					remove.add(og_h.name);
-					remove.add('og-shadow');
-					remove.add('og-keep');
-					remove.add('og-handoff');
+					remove?.add(og_h.name);
+					remove?.add('og-shadow');
+					remove?.add('og-keep');
+					remove?.add('og-handoff');
 				} else {
 					planned_host = true;
 					const keep = new Set(
@@ -1478,7 +1471,7 @@ export function settle(
 			if (og_c) {
 				const ref = plan.size ? child_ref(og_c.value) : null;
 				const k = ref?.k ?? -1;
-				if (!plan.has(k)) remove.add('og-c');
+				if (!plan.has(k)) remove?.add('og-c');
 				// (a tagged child that is itself a host ogygia won't restore is server markup: its own runtime
 				// adopts it by the attributes the render gave it — they are not Svelte's to reset)
 				else if (!planned_host && og_h?.name !== 'og-u') {
@@ -1494,10 +1487,10 @@ export function settle(
 				stand_ins++;
 				if (!hidden) shown++;
 			}
-			if (remove.size || add || stand_in) {
+			if (remove?.size || add || stand_in) {
 				out.push(
 					html.slice(pos, tok.start),
-					rewrite_start(html, tok, attrs, remove, add, stand_in ? 'og-as' : undefined)
+					rewrite_start(html, tok, attrs, remove ?? NO_REMOVE, add, stand_in ? 'og-as' : undefined)
 				);
 				pos = tok.end;
 			}
