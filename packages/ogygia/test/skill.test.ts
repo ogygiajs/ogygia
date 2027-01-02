@@ -34,4 +34,11 @@ describe('the skill the ogygia package ships', () => {
 	it('refuses a skill with no monorepo part, so nothing repo-only ships unseen', () => {
 		assert.throws(() => shipped_skill('# a skill\n'), /In this monorepo/);
 	});
+
+	it('names no path that only this repo has, which an app cannot open', () => {
+		const shipped = shipped_skill(fs.readFileSync(SKILL_SOURCE, 'utf8'));
+		for (const repoOnly of ['internal/', 'AGENTS.md', 'CONTRIBUTING.md']) {
+			assert.ok(!shipped.includes(repoOnly), `the shipped skill names ${repoOnly}`);
+		}
+	});
 });
