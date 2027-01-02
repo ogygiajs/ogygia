@@ -2,7 +2,7 @@ import { registry } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import { ISLAND_SHEETS_EXPORT } from '../contract/island-sheets.ts';
 import { connected_regions } from './connected.ts';
-import { OG_FP, OGYGIA_REGION_CSS, parked_sheet } from '../wire-markup.ts';
+import { OG_FP, OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { runtime_session } from './session.ts';
 import { resolved_urls } from './resolved-url.ts';
 import { warn } from '../messages/core.ts';
@@ -91,6 +91,16 @@ export type SameSheet = string | { readonly href: string };
 const STYLESHEET_REL_RE = /(?:^|\s)stylesheet(?:\s|$)/i;
 const ALTERNATE_REL_RE = /(?:^|\s)alternate(?:\s|$)/i;
 const placed_as = new WeakMap<Element, SameSheet>();
+
+/**
+ * Whether `link` is a parked stylesheet: the disabled stand-in Kit leaves for a sheet it put inline
+ * in the page's own `<style>`. It never loads and styles nothing, so it is not the sheet it names
+ * (test/browser/nav-parked-sheet.test.ts). A link the app disabled keeps its own media, and is the
+ * app's sheet still.
+ */
+export function parked_sheet(link: Element): boolean {
+	return link.hasAttribute('disabled') && link.getAttribute('media') === '(max-width: 0)';
+}
 
 const is_sheet = (l: HTMLLinkElement): boolean =>
 	STYLESHEET_REL_RE.test(l.rel) && !ALTERNATE_REL_RE.test(l.rel) && !parked_sheet(l);

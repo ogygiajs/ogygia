@@ -36,7 +36,8 @@ import type {
 	L_STALE,
 	L_SOFT,
 	L_SRCSET_CANDIDATES,
-	L_REACH
+	L_REACH,
+	L_PARKED_SHEET
 } from './boot-link-index.ts';
 import { lazy_hooks } from 'ogygia:boot/hooks';
 import {
@@ -87,7 +88,7 @@ import { REACH } from './region-reach.ts';
 import { sleep_watch } from './drift-watch.ts';
 import { scrolled } from './scrolled.ts';
 import { answer_slots, give_answer_slots } from './slot-keep.ts';
-import { sheets_in_use } from './region-sheets.ts';
+import { parked_sheet, sheets_in_use } from './region-sheets.ts';
 import { yield_task } from './schedule.ts';
 import {
 	is_self_owned,
@@ -140,7 +141,8 @@ export type NavPlace =
 	| typeof L_STALE
 	| typeof L_SOFT
 	| typeof L_SRCSET_CANDIDATES
-	| typeof L_REACH;
+	| typeof L_REACH
+	| typeof L_PARKED_SHEET;
 
 export type BootLink = [
 	kit_hydrates_page: typeof import('./kit-boot.ts').kit_hydrates_page,
@@ -222,6 +224,7 @@ export type BootLink = [
 	answer_slots: typeof import('./slot-keep.ts').answer_slots,
 	give_answer_slots: typeof import('./slot-keep.ts').give_answer_slots,
 	noscript_ready: typeof import('./html-sink.ts').noscript_ready,
+	parked_sheet: Nav<typeof import('./region-sheets.ts').parked_sheet>,
 	view?: ViewLink
 ];
 
@@ -331,6 +334,7 @@ export function make_boot_link(): BootLink {
 		scrolled,
 		answer_slots,
 		give_answer_slots,
-		noscript_ready
+		noscript_ready,
+		HAS & F_NAV ? parked_sheet : null
 	];
 }
