@@ -544,6 +544,8 @@ export function standalone_beacon(): void {
 			' data-og-kept=""',
 			// oxlint-disable-next-line ogygia/markup-from-vocabulary -- inlined through toString(): it names nothing outside itself
 			' data-og-blank=""',
+			// oxlint-disable-next-line ogygia/markup-from-vocabulary -- inlined through toString(): it names nothing outside itself
+			' data-og-failed=""',
 			' data-revalidated=""'
 		])
 			if (html.includes(m)) html = html.split(m).join('');

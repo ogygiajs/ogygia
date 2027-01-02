@@ -533,6 +533,22 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 ---
 
+## EMPTY-REGION-STYLE — an empty region waiting on a visible wake gets a box from a style the handle ships
+
+**What:** A region that draws nothing while it waits on a visible wake (its own `wake="visible"`, or a deferred or live region fetched when visible) gets an inline box from `EMPTY_REGION_CSS` (`packages/core/src/empty-region-style.ts`), so the viewport watch can see it. The style matches `:empty` or the watch's blank mark (`data-og-blank`, set once the watch sees the region draws nothing, including a region holding only silent elements such as `style` and `script`), excludes `data-hydrated`, `data-nested`, `hidden` and a failed wait (`data-og-failed`, set when an island's hydrate throws or a hole runs out of tries), and lives in the head ogygia's handle writes; `EMPTY_REGION_SOURCE` (`packages/core/src/server/early-holes-csp.ts`) carries its hash into a CSP the handle adds to. `rule_empty_region_style` requires the style on a page whose head ogygia wrote (`ogygia-csr` meta) that holds a region; `rule_blank_region_boxed` requires a region the watch marked blank and still waits on a visible wake to be boxed, and says when the mark is stale.
+
+**Why:** An element with no box cannot be seen by IntersectionObserver, so a region waiting on `wake="visible"` or `when="visible"` whose rendered content is empty would never wake; the inline box lets the watch see it, and the exclusions give the box up once the wait ended (hydrated, nested, hidden, or failed).
+
+**Known limits:**
+
+- An empty `display:contents` wrapper inside a waiting region is box-less and opaque (`opaque()`, `packages/core/src/runtime/region-reach.ts`), so such a region wakes eagerly, before anything lands in it; it cannot wait for the wrapper's future children.
+- A page hosting regions in a head ogygia did not write (an app without the handle, or a CSP the app writes without the handle) gets neither the style nor its hash, so an empty waiting region there has no box; the style and CSP are the handle's own.
+- The rules are split: `rule_empty_region_style` checks only heads ogygia wrote (a stripped style there breaks it), while `rule_blank_region_boxed` checks the style reached a marked blank region; a foreign head is outside both by design.
+
+**Enforced by:** `rule_empty_region_style`, `rule_blank_region_boxed`, `packages/core/test/browser/empty-region-style-rule.test.ts > a foreign head) holds an empty visible region with no style and keeps the rule`
+
+---
+
 ## Related docs
 
 - Product vocabulary: the docs glossary (`apps/docs/src/content/docs/08-reference/04-glossary/+doc.svx`)

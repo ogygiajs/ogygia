@@ -510,11 +510,13 @@ export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[
 	const from = walked;
 	walked += plan.walks.length;
 	const took: number[] = [];
+	const step_counts: number[] = [];
 	try {
 		for (const [n, path] of plan.walks.entries()) {
 			const t0 = performance.now();
 			const d = await walk(plan, path, from + n);
 			took.push(performance.now() - t0);
+			step_counts.push(path.length - 1);
 			if (d !== null) {
 				const steps = path.slice(1).map((s, i) => `  ${i + 1}. ${describe(plan.states[s]!)}`);
 				out.push([d, 'the walk:', ...steps].join('\n'));
@@ -522,7 +524,7 @@ export async function walks(plan: Plan, stop_at_first: boolean): Promise<string[
 			}
 		}
 	} finally {
-		await say_took(took);
+		await say_took(took, step_counts);
 	}
 	return out;
 }

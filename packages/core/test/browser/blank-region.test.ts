@@ -54,6 +54,30 @@ test('a region waiting on a visible wake whose content is only comments and whit
 	expect(await until(() => fired() === 1)).toBe(true);
 });
 
+test('a region waiting on a visible wake whose only child is a style element is still blank: it is marked, takes a box, and wakes once scrolled to (#2735)', async () => {
+	const { el, fired } = armed(
+		below(
+			'<ogygia-region style="display:contents" wake="visible"><style>.x{color:red}</style></ogygia-region>'
+		)
+	);
+	expect(await until(() => el.hasAttribute(BLANK))).toBe(true);
+	expect(el.getClientRects().length).toBe(1);
+	await frame();
+	expect(fired()).toBe(0);
+	el.scrollIntoView({ block: 'center' });
+	expect(await until(() => fired() === 1)).toBe(true);
+});
+
+test('a region waiting on a visible wake whose only child is an empty display:contents wrapper still wakes eagerly without being marked blank (#2735)', async () => {
+	const { el, fired } = armed(
+		below(
+			'<ogygia-region style="display:contents" wake="visible"><span style="display:contents"></span></ogygia-region>'
+		)
+	);
+	expect(await until(() => fired() === 1)).toBe(true);
+	expect(el.hasAttribute(BLANK)).toBe(false);
+});
+
 test('a region waiting on a visible wake that holds only text is not marked blank and stays display:contents in a flex row with a gap (#2748)', async () => {
 	const { el } = armed(
 		'<div data-row style="display:flex; gap:24px"><span data-a>a</span><ogygia-region style="display:contents" wake="visible">some text</ogygia-region><span data-b>b</span></div>'
