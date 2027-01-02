@@ -363,10 +363,36 @@ export const collect_now = (): void => {
 	host_gc();
 };
 
+const host_turn = (): Promise<void> =>
+	new Promise<void>((resolve) => {
+		HOST_SET_IMMEDIATE(() => resolve());
+	});
+
+/** Host turns `quiesce_gc` waits for the host's queued finalization cleanups before it gives up. */
+const MAX_CLEANUP_TURNS = 1000;
+const HOST_CLEANED = new HOST_FINALIZATION_REGISTRY<{ done: boolean }>((cleanup) => {
+	cleanup.done = true;
+});
+
+/** A marker object the next `gc()` collects: the host cleans registries one a turn, in the order
+ *  they were queued, so its cleanup comes after every one an earlier `gc()` queued. */
+function cleanup_marker(): {
+	readonly marker: WeakRef<object>;
+	readonly cleanup: { done: boolean };
+} {
+	const target = {};
+	const cleanup = { done: false };
+	HOST_CLEANED.register(target, cleanup);
+	return { marker: new HOST_WEAK_REF<object>(target), cleanup };
+}
+
 /**
  * Runs `gc()` between host turns until `probe()` reports the same reading for `quiet_turns`
  * consecutive turns (at least three turns). Throws if `max_turns` is reached while the probe is
  * still changing: a partial sweep is never silently accepted.
+ *
+ * A held value pins what it points at until the host runs its registry's cleanup, so each turn
+ * also waits for the cleanups earlier turns queued: a wait on them is never read as quiet.
  */
 export async function quiesce_gc(
 	probe: () => string,
@@ -379,10 +405,19 @@ export async function quiesce_gc(
 	let cur: string | null = null;
 	let quiet = 0;
 	for (let turn = 0; turn < max_turns; turn++) {
-		await new Promise<void>((resolve) => {
-			HOST_SET_IMMEDIATE(() => resolve());
-		});
+		const { marker, cleanup } = cleanup_marker();
+		await host_turn();
 		run_gc();
+		// (a `gc` that collected nothing queued no cleanup to wait for)
+		if (marker.deref() === undefined) {
+			for (let waited = 0; !cleanup.done; waited++) {
+				if (waited === MAX_CLEANUP_TURNS)
+					throw new Error(
+						`quiesce_gc waited ${MAX_CLEANUP_TURNS} host turns for finalization cleanups that never ran`
+					);
+				await host_turn();
+			}
+		}
 		cur = probe();
 		if (prev !== null && cur === prev) {
 			quiet++;
@@ -631,6 +666,19 @@ export class Collector {
 			}
 		}
 		return { refs, entries };
+	}
+
+	/** A realm's platform was undone: its weak references let go, and its callbacks no longer run. */
+	release_realm(realm: string): void {
+		for (const weak of this.#refs) {
+			const ref = weak.deref();
+			const state = ref === undefined ? undefined : REF_STATE.get(ref);
+			if (state === undefined || state.realm !== realm) continue;
+			state.target = undefined;
+			state.dead = true;
+			this.#refs.delete(weak);
+		}
+		this.drop_realm(realm);
 	}
 
 	/** The run is over: every hold is dropped, and every registry entry is let go. */
@@ -882,6 +930,6 @@ export function install(
 			else Object.defineProperty(o, key, d);
 		}
 		if (collector === null) StrongRef.release();
-		else collector.drop_realm(p.realm);
+		else collector.release_realm(p.realm);
 	};
 }
