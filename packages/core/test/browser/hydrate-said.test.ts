@@ -1468,3 +1468,74 @@ test('an island whose hydrate failed keeps nested shadow hosts and one inside a 
 	).toEqual(roots);
 	region.remove();
 });
+
+test('an island whose hydrate failed drops a script-attached closed shadow root on an unmarked host without warning, and keeps it when marked data-ogygia-keep (#2636)', () => {
+	const html = '<x-closed></x-closed>';
+	const region = shadow_region(html);
+	const host = region.querySelector('x-closed')!;
+	const root = host.attachShadow({ mode: 'closed' });
+	root.innerHTML = '<input>';
+	(root.querySelector('input') as HTMLInputElement).value = 'typed';
+	fail_hydrate(region, html);
+	expect(region.querySelector('x-closed')).not.toBe(host);
+	expect(host.isConnected, 'the unmarked host and its closed root are gone').toBe(false);
+	expect(put_back_said()).toEqual([]);
+	region.remove();
+
+	const kept_html = '<x-closed data-ogygia-keep></x-closed>';
+	const kept_region = shadow_region(kept_html);
+	const kept_host = kept_region.querySelector('x-closed')!;
+	const kept_root = kept_host.attachShadow({ mode: 'closed' });
+	kept_root.innerHTML = '<input>';
+	const field = kept_root.querySelector('input') as HTMLInputElement;
+	field.value = 'typed';
+	fail_hydrate(kept_region, kept_html);
+	expect(kept_region.querySelector('x-closed'), 'the marked host').toBe(kept_host);
+	expect(
+		(kept_root.querySelector('input') as HTMLInputElement).value,
+		'what the visitor typed in the closed root'
+	).toBe('typed');
+	expect(put_back_said()).toEqual([]);
+	kept_region.remove();
+});
+
+test('an island whose hydrate failed with a manual-slot shadow root on only one of two look-alike hosts drops both the root and the sibling input, and names both lost (#2638)', () => {
+	const html = '<x-s7></x-s7><x-s7><input></x-s7>';
+	const region = shadow_region(html);
+	const sleep = rootLife();
+	watch_region(sleep, region);
+	const hosts = region.querySelectorAll('x-s7');
+	const root = hosts[0].attachShadow({ mode: 'open', slotAssignment: 'manual' });
+	root.innerHTML = '<slot></slot>';
+	const field = hosts[1].querySelector('input')!;
+	field.value = 'typed';
+	fail_hydrate(region, html);
+	sleep.close();
+	const now = region.querySelector('x-s7')!;
+	expect(now.shadowRoot, 'the manual root is gone').toBe(null);
+	expect(region.querySelector('input')!.value, 'the typed input is gone').toBe('');
+	expect(put_back_said().join('')).toContain('x-s7');
+	expect(put_back_said().join('')).toContain('input');
+	region.remove();
+});
+
+test('an island whose hydrate failed resets a kept open-root host attributes and light-child listeners to the server copy without warning (#2638)', () => {
+	const html = '<x-open-kept class="server"><button>server</button></x-open-kept>';
+	const region = shadow_region(html);
+	const host = region.querySelector('x-open-kept')!;
+	const root = host.attachShadow({ mode: 'open' });
+	root.innerHTML = '<slot></slot>';
+	host.setAttribute('aria-expanded', 'true');
+	const button = host.querySelector('button')!;
+	let clicked = 0;
+	button.addEventListener('click', () => clicked++);
+	fail_hydrate(region, html);
+	const now = region.querySelector('x-open-kept')!;
+	expect(now.shadowRoot, 'the script’s root stays').toBe(root);
+	expect(now.hasAttribute('aria-expanded'), 'the script-set attribute is gone').toBe(false);
+	expect(now.getAttribute('class')).toBe('server');
+	now.querySelector('button')!.click();
+	expect(clicked, 'the light child listener is gone').toBe(0);
+	expect(put_back_said()).toEqual([]);
+	region.remove();
+});

@@ -495,7 +495,11 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 **Why:** A third-party widget inside `{@html}`, a lake, or slot content must survive hydration, repair and morph with its node identity kept.
 
-**Enforced by:** `packages/core/test/browser/dom-ownership.test.ts > owner_of: declared foreign, region, slot, static, walk — one precedence`, `packages/core/test/browser/dom-ownership.test.ts > slot content (host-page owned) is never compared or rewritten by the repair`, `apps/palaestra/e2e/dom-ownership.spec.ts > browser: the widget reworks its light DOM, the island wakes, every node stays`
+**Known limit (failed-hydrate put-back, #2636):** A script-attached closed shadow root (`el.shadowRoot === null`) is invisible to `put_back` (`packages/core/src/runtime/hydrate-core.ts`), so an unmarked host is replaced by its server copy without warning (`island_not_put_back`); mark the host `data-ogygia-keep` or `data-persist` (`foreign`) to preserve it whole.
+
+**Known limit (shadow-root put-back, #2638):** (1) Manual-slot matching (`slotAssignment: 'manual'`) pairs only when every element sharing a `base_key` has a manual root; in a mixed group, the manual root and look-alike siblings' light fields are unpaired and named in `island_not_put_back`. (2) A kept open-root host's attributes and non-manual light children reset to the server copy (dropping script-set attributes and light-child listeners without warning); mark script-owned hosts `data-ogygia-keep` (`foreign`).
+
+**Enforced by:** `packages/core/test/browser/dom-ownership.test.ts > owner_of: declared foreign, region, slot, static, walk — one precedence`, `packages/core/test/browser/dom-ownership.test.ts > slot content (host-page owned) is never compared or rewritten by the repair`, `apps/palaestra/e2e/dom-ownership.spec.ts > browser: the widget reworks its light DOM, the island wakes, every node stays`, `packages/core/test/browser/hydrate-said.test.ts > an island whose hydrate failed drops a script-attached closed shadow root on an unmarked host without warning, and keeps it when marked data-ogygia-keep (#2636)`, `packages/core/test/browser/hydrate-said.test.ts > an island whose hydrate failed with a manual-slot shadow root on only one of two look-alike hosts drops both the root and the sibling input, and names both lost (#2638)`, `packages/core/test/browser/hydrate-said.test.ts > an island whose hydrate failed resets a kept open-root host attributes and light-child listeners to the server copy without warning (#2638)`
 
 ---
 
