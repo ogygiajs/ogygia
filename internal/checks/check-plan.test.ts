@@ -11,10 +11,22 @@ const E2E = parse(readFileSync(path.join(ROOT, '.github/workflows/e2e.yml'), 'ut
 	jobs: Record<string, { steps?: { name?: string; run?: string; 'working-directory'?: string }[] }>;
 };
 
+type DryTask = {
+	task: string;
+	taskId: string;
+	command?: string;
+	directory: string;
+	inputs?: Record<string, string>;
+};
+
+/** A turbo dry run's plan. */
+function dry_plan(cmd: string, args: string[]): { tasks?: DryTask[] } {
+	return JSON.parse(execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }));
+}
+
 /** The `check` task ids of a turbo dry run. */
 function check_tasks(cmd: string, args: string[]): string[] {
-	const json = execFileSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 });
-	const plan = JSON.parse(json) as { tasks?: { task: string; taskId: string; command?: string }[] };
+	const plan = dry_plan(cmd, args);
 	return (plan.tasks ?? [])
 		.filter((t) => t.task === 'check' && t.command !== '<NONEXISTENT>')
 		.map((t) => t.taskId)
@@ -56,6 +68,37 @@ test('the bench type check is no turbo task: a plain turbo run check would cache
 		all.filter((t) => t.startsWith('ogygia-internal-heisenbench#')),
 		[]
 	);
+});
+
+test("core's check and test hash the flow notes and their drawer, which flow-docs.test.ts reads, so a PR that changes only a note runs it (#2708)", () => {
+	const drawer = 'internal/checks/flow-graphs.ts';
+	const read = [
+		drawer,
+		...[...readFileSync(path.join(ROOT, drawer), 'utf8').matchAll(/note: '([^']+)'/g)].map(
+			(m) => m[1]!
+		)
+	];
+	assert.ok(read.length > 1, 'flow-graphs.ts names its notes');
+	const plan = dry_plan('pnpm', [
+		'exec',
+		'turbo',
+		'run',
+		'check',
+		'test',
+		'--filter=@ogygia/core',
+		'--dry=json'
+	]);
+	for (const id of ['@ogygia/core#check', '@ogygia/core#test']) {
+		const task = plan.tasks!.find((t) => t.taskId === id)!;
+		const inputs = new Set(
+			Object.keys(task.inputs ?? {}).map((f) => path.normalize(path.join(task.directory, f)))
+		);
+		assert.deepEqual(
+			read.filter((f) => !inputs.has(f)),
+			[],
+			`${id} does not hash what flow-docs.test.ts reads`
+		);
+	}
 });
 
 /** The check tasks the root check script leaves out, each with the CI step that runs it instead:
