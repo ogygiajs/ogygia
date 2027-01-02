@@ -8429,7 +8429,7 @@
 			"reason": "once per card module load: returns the card's descriptor maker; test/card.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/card.ts > card > <anonymous>~02b444",
+			"id": "packages/image/src/card.ts > card > <anonymous>~3f0d67",
 			"reason": "once per card a page names: card_json over props of at most 2048 characters, one SHA-256 of under 2.2 KB (sha256.ts, fast-checked) and one mint (measured with the recipes); test/card.test.ts and the e2e card pages run it"
 		},
 		{

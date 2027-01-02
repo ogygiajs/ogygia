@@ -38,7 +38,7 @@ export function file_url(recipe: Recipe, built: boolean): string {
 	if (built) return built_url(config.paths, recipe);
 	const link = recipe.from === 'card' || recipe.from === 'remote' ? null : name(recipe);
 	if (link !== null) return link;
-	if (typeof window === 'undefined') throw new RenderError('image_no_server');
+	if (typeof window === 'undefined') throw new RenderError('image_no_server', {});
 	return recipe.src;
 }
 

@@ -63,14 +63,24 @@ export const IMAGE_RENDER_ERRORS = {
 		`
 	},
 	image_no_server: {
-		text: (): string => prose`
-			<Img> rendered on the server, but the image plugin's server half is not running, so no file
-			URL can be signed.
-		`,
+		text: (a: { card?: 'browser' | 'server' }): string => {
+			if (a.card === 'browser')
+				return prose`
+					A share card was made in the browser, where its URL cannot be signed. Make it in a
+					server load (+page.server.ts) and pass its descriptor to the page.
+				`;
+			const who = a.card === 'server' ? 'A share card was made' : '<Img> rendered';
+			return prose`
+				${who} on the server, but the image plugin's server half is not running, so no file URL
+				can be signed.
+			`;
+		},
 		details: (): string => prose`
-			Every file an \`<Img>\` asks for is a URL the server signs and the image endpoint makes. Both
-			live in \`@ogygia/image\`'s server half, which ogygia's handle starts: list \`image()\` in
-			vite.config's plugins and export ogygia's \`handle\` from hooks.server.ts.
+			Every file an \`<Img>\` asks for, and every share card, is a URL the server signs and the
+			image endpoint makes. Both live in \`@ogygia/image\`'s server half, which ogygia's handle
+			starts: list \`image()\` in vite.config's plugins and export ogygia's \`handle\` from
+			hooks.server.ts. The browser can sign nothing, so a share card is made on the server, in a
+			\`+page.server.ts\` load or the server render of a \`csr = false\` page.
 		`
 	}
 };

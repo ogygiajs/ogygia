@@ -198,7 +198,7 @@ The animated version itself is always served as animated WebP regardless of your
 
 - *`sharp`* generates still frames on every page.
 - *Cloudflare* generates them via `anim=false`.
-- *Vercel's image optimizer* cannot extract a single frame. With `vercel()` alone, animated images omit the still twin and the build logs [`image_still_left_out`](/e/image_still_left_out). This also applies to prerendered pages, and prerendering as suggested by the warning does not restore the still ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Vercel cannot resize animated images either, so on-demand pages and dev fail with [`image_encoder_cannot`](/e/image_encoder_cannot) ([why dev differs](/docs/image/deploy#encoder-support-why-dev-refuses-more-than-production)). Add `sharp()` after `vercel()` so the image endpoint handles them ([Vercel](/docs/image/deploy#vercel)).
+- *Vercel's image optimizer* cannot extract a single frame. With `vercel()` alone, animated images omit the still twin and the build logs [`image_still_left_out`](/e/image_still_left_out). This also applies to prerendered pages. Vercel cannot resize animated images either, so on-demand pages and dev fail with [`image_encoder_cannot`](/e/image_encoder_cannot) ([why dev differs](/docs/image/deploy#encoder-support-why-dev-refuses-more-than-production)). Add `sharp()` after `vercel()` so the image endpoint handles them ([Vercel](/docs/image/deploy#vercel)).
 
 Animated descriptors set `descriptor.animated = true`, letting components select a narrower preset for motion assets. In markdown, `image({ markdown: { animated } })` handles this automatically ([Moving images in markdown](/docs/image/markdown#animated-images)).
 

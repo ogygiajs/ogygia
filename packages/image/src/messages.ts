@@ -453,11 +453,11 @@ export const IMAGE_WARNINGS = {
 		`,
 		details: (): string => prose`
 			A moving image (an animated GIF or WebP) gets a still twin: its first frame, shown at
-			\`(prefers-reduced-motion: reduce)\`, which is what WCAG 2.2.2 asks for. A file a page
-			rendered on request names is made by the app's encoder, and Vercel's optimizer serves a
-			moving source as it is, with no way to keep one frame. List \`sharp()\` after it
-			(\`encoder: [vercel(), sharp()]\`) so the app's endpoint makes stills, or prerender the
-			pages that show moving images.
+			\`(prefers-reduced-motion: reduce)\`. A file a page rendered on request names is made by
+			the app's encoder, and Vercel's optimizer serves a moving source as it is, with no way to
+			keep one frame. Whether stills are offered is one choice for the whole app, so a
+			prerendered page has none either. List \`sharp()\` after it
+			(\`encoder: [vercel(), sharp()]\`) so the app's endpoint makes stills.
 		`
 	},
 	image_owed_end: {
