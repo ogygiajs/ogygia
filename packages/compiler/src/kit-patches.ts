@@ -45,9 +45,6 @@ const KIT2_EXPLICIT_PUBLIC = '\0virtual:__sveltekit/env/public/client';
 export const KIT_PUBLIC_ENV_CLIENT_RE: RegExp =
 	/\/generated\/(?:build|dev)\/env\/public\/client\.js$|^\0virtual:(?:env\/dynamic\/public|__sveltekit\/env\/public\/client)$/;
 const KIT_ENV_READER = `import { kit_env as __og_kit_env } from 'ogygia:boot/kit-env';\n`;
-/** The id of the reader a patched module imports: a chunk closure that holds it reads Kit's dynamic
- *  public env in the browser (link/island-deps.ts `env`, what the server's `needs="env"` stamps). */
-export const KIT_ENV_READER_ID_RE: RegExp = /(?:^|\0)ogygia:boot\/kit-env$/;
 const READ = '__og_kit_env(import.meta.url)';
 const DYNAMIC_READ_RE = /=\s*env\./;
 const EXPORTS_ENV_RE = /\bexport const env\b/;

@@ -16,7 +16,6 @@ import {
 	type IslandHazard
 } from '@ogygia/core/contract';
 import { is_generated_specifier } from '../virtual/table.ts';
-import { KIT_ENV_READER_ID_RE } from '../kit-patches.ts';
 import { dev_bridge_call } from '../dev-bridge.ts';
 
 /** The server module's string slot the client leg writes the deps JSON into (link/relocations.ts). */
@@ -89,6 +88,10 @@ const TRAILING_SLASH_RE = /\/+$/;
  *   island wake imports, which a page whose islands wake at load can start early. Matched exactly.
  *   The runtime's own static imports are left out (the runtime's bootstrap preloads them). Absent →
  *   `wake` is empty.
+ * @param env_reader The runtime reader's module id (`<runtime dir>/kit-env.js`, real path), which a
+ *   patched Kit env module's pure re-export leaves in an island's chunk closure where the virtual
+ *   `ogygia:boot/kit-env` id is eliminated. A closure holding it reads Kit's public env (`env`).
+ *   Matched exactly. Absent → no closure reads it.
  * @internal Exported for unit tests.
  */
 export function collectIslandDepModulepreloads(
@@ -111,7 +114,8 @@ export function collectIslandDepModulepreloads(
 	read_source: ((id: string) => string | null) | null = null,
 	runtime_file: string | null = null,
 	entries: { islands: ReadonlyMap<string, string>; runtime: string | null } | null = null,
-	hydrate_core: string | null = null
+	hydrate_core: string | null = null,
+	env_reader: string | null = null
 ): {
 	js: Record<string, string[]>;
 	/** the hydrate core's chunk, then its static imports (public hrefs): the first wake's code */
@@ -180,6 +184,7 @@ export function collectIslandDepModulepreloads(
 	};
 	const norm = (p: string) => p.split('\\').join('/');
 	const readers = new Set(page_reader_files.map(norm));
+	const env_reader_id = env_reader === null ? null : norm(env_reader);
 	const keys_in = (fileName: string): PageKeys | null | undefined => {
 		if (!page_keys_of) return undefined;
 		let acc: PageKeys | null = null;
@@ -202,7 +207,8 @@ export function collectIslandDepModulepreloads(
 	};
 	// @why only a Kit env module that reads a dynamic variable is patched to import the reader (test: packages/compiler/test/island-deps.test.ts › an island whose closure holds Kit's env module with only static variables (left as Kit wrote it, so no reader) needs no env)
 	const reads_env = (fileName: string): boolean =>
-		(bundle[fileName]?.moduleIds ?? []).some((id) => KIT_ENV_READER_ID_RE.test(id));
+		env_reader_id !== null &&
+		(bundle[fileName]?.moduleIds ?? []).some((id) => norm(id.split('?')[0]) === env_reader_id);
 	const remotes_in = (fileName: string, acc: Set<string>): void => {
 		if (!remote_hash) return;
 		for (const id of bundle[fileName]?.moduleIds ?? []) {
