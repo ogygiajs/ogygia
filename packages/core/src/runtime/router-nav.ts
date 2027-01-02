@@ -46,6 +46,7 @@ import { OgygiaError, warn } from '../messages/lazy.ts';
 import { KNOWN_HEADER_CAP } from '../contract/known-copies.ts';
 import { add_head_owners, adopt_owner_record, head_owners } from '../head-owners.ts';
 import { release_head_nodes } from './head-release.ts';
+import { parked_sheet } from './parked-sheet.ts';
 import {
 	L_ADOPT_RESPONSE,
 	L_FETCH_PRIORITY_OF,
@@ -351,7 +352,7 @@ export function head_node_key(node: Element): string {
 			return `META:${node.outerHTML}`;
 		}
 		case 'LINK':
-			return `LINK:${node.getAttribute('rel') || ''}:${url_of(node, 'href')}:${node.getAttribute('as') || ''}`;
+			return `LINK:${node.getAttribute('rel') || ''}:${url_of(node, 'href')}:${parked_sheet(node) ? 'parked' : node.getAttribute('as') || ''}`;
 		case 'SCRIPT': {
 			const src = url_of(node, 'src');
 			if (src) return `SCRIPT:src:${src}:${node.getAttribute('type') || ''}`;
