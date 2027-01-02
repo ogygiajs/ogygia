@@ -13,7 +13,7 @@
 		"./macros-typed": "./src/macros-typed.ts"
 	},
 	"scripts": {
-		"check": "tsrs -p ."
+		"check": "tsrs -p . && vitest run"
 	},
 	"dependencies": {
 		"@ogygia/tsdown-plugin-svelte": "workspace:*",

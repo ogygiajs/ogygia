@@ -22,6 +22,23 @@ const SHARED: (string | RegExp)[] = [
 /** `import.meta.resolve('./x.ts')`: a plugin naming a realm module next to its factory. */
 const RESOLVE_TS_RE = /import\.meta\.resolve\((['"])(\.{1,2}\/[^'"]+?)\.ts\1\)/g;
 
+const by_text = (x: string, y: string): number => (x < y ? -1 : Number(x > y));
+
+// @why tsdown's glob lists entries in the order the file system answers, and rolldown orders a module's external imports by the entry that reached each first (test: test/tsdown-order.test.ts › a build writes the same module whichever order its entries come in)
+function sorted_entries() {
+	return {
+		name: 'ogygia:sorted-entries',
+		options(opts: { input?: unknown }) {
+			const input = opts.input;
+			if (typeof input !== 'object' || input === null) return null;
+			if (Array.isArray(input)) return { ...opts, input: [...(input as string[])].sort(by_text) };
+			const named = Object.entries(input as Record<string, string>);
+			named.sort(([x], [y]) => by_text(x, y));
+			return { ...opts, input: Object.fromEntries(named) };
+		}
+	};
+}
+
 /** A source file names its sibling `./x.ts`; the shipped file beside it is `./x.js` (the structure
  *  is kept, so the relative path holds). */
 function resolve_to_js() {
@@ -210,6 +227,7 @@ export function library(options: LibraryOptions = {}): UserConfig {
 		clean: true,
 		...rest,
 		plugins: [
+			sorted_entries(),
 			svelte(svelte_options),
 			resolve_to_js(),
 			inline_markup_names(),

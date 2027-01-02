@@ -2765,6 +2765,22 @@
 			"reason": "the repo's build config (private, not shipped), moved unchanged from packages/tooling: tsdown runs it once per package build; every package's dist is the proof"
 		},
 		{
+			"id": "packages/config/src/tsdown.ts > by_text",
+			"reason": "the repo's build config: compares two entry names, constant work; proven in packages/config/test/tsdown-order.test.ts (#3274)"
+		},
+		{
+			"id": "packages/config/src/tsdown.ts > sorted_entries",
+			"reason": "the repo's build config: makes the tsdown plugin object, constant work"
+		},
+		{
+			"id": "packages/config/src/tsdown.ts > sorted_entries > options",
+			"reason": "the repo's build config: rolldown's options hook, run once per package build; proven in packages/config/test/tsdown-order.test.ts (#3274)"
+		},
+		{
+			"id": "packages/config/src/tsdown.ts > sorted_entries > options > sort:0~a75687",
+			"reason": "the repo's build config: orders two entries by name, constant work"
+		},
+		{
 			"id": "packages/config/src/tsdown.ts > resolve_to_js",
 			"reason": "the repo's build config: makes the tsdown plugin object, constant work"
 		},
