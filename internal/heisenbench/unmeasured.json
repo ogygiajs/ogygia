@@ -21,6 +21,14 @@
 			"reason": "browser only: holds the head sheets a region's waiting answer uses (a keyed registry slot by a live element, owned by its lifetime, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-waiting.test.ts (#3119)"
 		},
 		{
+			"id": "packages/core/src/runtime/region-sheets.ts > parked_sheet",
+			"reason": "browser only: two attribute reads of a live link element (not cloneable), constant work; proven in packages/core/test/browser/nav-parked-sheet.test.ts (#2700)"
+		},
+		{
+			"id": "packages/core/src/runtime/region-sheets.ts > is_sheet",
+			"reason": "browser only: a live link element's rel, disabled and media read (not cloneable), constant work; proven in packages/core/test/browser/nav-parked-sheet.test.ts and region-sheets-place.test.ts (#2700)"
+		},
+		{
 			"id": "packages/core/src/runtime/closed-roots.ts > note_closed_host",
 			"reason": "dev only, folded out of production: one WeakSet add (a DOM element, not cloneable), constant work; proven in packages/core/test/browser/lake-copy-restored-roots.test.ts (#3154)"
 		},
