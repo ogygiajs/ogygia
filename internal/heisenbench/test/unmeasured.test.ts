@@ -7,6 +7,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scope } from '@ogygia/machine';
 import { REPO_ROOT } from '../src/heisenbench.ts';
+import { changed_files } from '../src/scope.ts';
 
 const GATE = fileURLToPath(new URL('../src/unmeasured.ts', import.meta.url));
 
@@ -94,7 +95,20 @@ test('a scoped run picks every contracted function and the benches and packages 
 		benches: string[];
 		packages: string[];
 	};
-	if (plan.everything !== undefined) return;
+	const changed = changed_files(REPO_ROOT, 'HEAD');
+	if (changed.length === 0) {
+		assert.equal(
+			plan.everything,
+			undefined,
+			`nothing changed from HEAD, but the gate runs everything: ${plan.everything}`
+		);
+	} else if (plan.everything !== undefined) {
+		assert.ok(
+			changed.includes(plan.everything),
+			`the gate runs everything for ${plan.everything}, which is not a changed file`
+		);
+		return;
+	}
 	const inventory = JSON.parse(readFileSync(join(out, 'inventory.json'), 'utf8')) as {
 		contracts?: { id: string }[];
 	};

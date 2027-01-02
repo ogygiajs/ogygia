@@ -91,12 +91,14 @@ import { unmirror } from './unmirror.ts';
 import { line as message_line } from './messages.ts';
 import { as_run } from './macros.ts';
 import {
+	bench_roots,
 	changed_files,
 	changes_of,
 	gate_closure,
 	module_graph,
 	plan,
 	reach,
+	test_roots,
 	tracked_files,
 	workspace_units,
 	type Reached
@@ -649,23 +651,13 @@ function scope_of(base: string):
 	const graph = module_graph(tracked_files(REPO_ROOT), units);
 	const changes = changes_of(changed_files(REPO_ROOT, base), units, gate_closure(graph));
 	if (changes.everything) return { everything: changes.because };
-	const files = [...graph.keys()];
-	const benches = bench_packages()
-		.flatMap((p) => p.files)
-		.map((file) => ({
-			file,
-			reached: reach([relative(REPO_ROOT, file).split('\\').join('/')], graph)
-		}));
-	const tests = test_packages().map((pkg) => ({
+	const benches = bench_roots(graph).map((file) => ({
+		file,
+		reached: reach([file], graph)
+	}));
+	const tests = test_roots(graph).map(({ pkg, roots }) => ({
 		pkg,
-		reached: reach(
-			files.filter(
-				(f) =>
-					(f.startsWith(`packages/${pkg}/test/`) && /\.test\.[cm]?[jt]s$/.test(f)) ||
-					f === `packages/${pkg}/vitest.config.ts`
-			),
-			graph
-		)
+		reached: reach(roots, graph)
 	}));
 	return { changed: changes.paths, benches, tests };
 }
