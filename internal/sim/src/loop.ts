@@ -33,6 +33,8 @@ export interface LoopOptions {
 	after?: (task: Task) => void;
 	/** Real ms a settle waits for the host's work before it gives up (default 10 s). */
 	settle_ms?: number;
+	/** Called between turns, after the host settled and before the next task (a collector's sweep). */
+	between?: () => Promise<void>;
 }
 
 const real_set_immediate: (fn: () => void) => unknown =
@@ -75,6 +77,7 @@ export class Loop {
 	#tasks: Task[] = [];
 	#ran = 0;
 	#after: ((task: Task) => void) | undefined;
+	#between: (() => Promise<void>) | undefined;
 	/** Every task run, `at realm label`: what the determinism oracle compares. */
 	readonly log: string[] = [];
 	/** Tasks that threw. */
@@ -84,6 +87,7 @@ export class Loop {
 		this.rng = rng.fork('loop');
 		this.horizon = options.horizon ?? 10 * 60_000;
 		this.#after = options.after;
+		this.#between = options.between;
 		this.#settle_ms = options.settle_ms ?? SETTLE_MS;
 	}
 
@@ -145,8 +149,12 @@ export class Loop {
 		this.log.push(`${this.#now} # ${line}`);
 	}
 
+	/** Realms whose tasks were dropped (`drop`): a collector skips their finalizer callbacks. */
+	readonly dropped = new Set<string>();
+
 	/** Takes every queued task of `realm` out (a tab closed, a server stopped). */
 	drop(realm: string): void {
+		this.dropped.add(realm);
 		for (const t of this.#tasks) if (t.realm === realm) t.cancelled = true;
 	}
 
@@ -204,6 +212,7 @@ export class Loop {
 	/** Runs one task (and lets what it started settle). False when nothing is left before the horizon. */
 	async step(): Promise<boolean> {
 		await this.settle();
+		if (this.#between !== undefined) await this.#between();
 		const task = this.#next();
 		if (task === null) return false;
 		this.#tasks.splice(this.#tasks.indexOf(task), 1);

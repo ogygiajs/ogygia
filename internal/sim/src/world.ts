@@ -34,7 +34,7 @@ import {
 	note_answering,
 	type FaultClass
 } from './network.ts';
-import { install, platform } from './platform.ts';
+import { Collector, install, platform } from './platform.ts';
 import { rng, type Rng } from './rng.ts';
 import { server_fetch } from './server-fetch.ts';
 import {
@@ -160,6 +160,9 @@ export interface WorldOptions {
 	/** Whether the tabs' engine has `requestIdleCallback`. Default: the seed's draw (stream `idle
 	 *  engine`: 30% of seeds are Safari's, which has none). */
 	idle?: boolean;
+	/** A seeded host collection schedule: between turns the seed may sweep weak references, letting
+	 *  the host `gc()` answer what is still reachable. Omitted: off (nothing is ever collected). */
+	collect?: { rate: number };
 }
 
 /**
@@ -187,6 +190,7 @@ export interface Deployed {
 export class World {
 	readonly seed: number;
 	readonly rng: Rng;
+	readonly collector: Collector | null;
 	readonly loop: Loop;
 	readonly network: Network;
 	readonly cdn: Cdn;
@@ -228,7 +232,22 @@ export class World {
 		this.#o = o;
 		this.seed = o.seed;
 		this.rng = rng(o.seed);
-		this.loop = new Loop(this.rng, { horizon: o.horizon });
+		const collect = o.collect;
+		const collector = collect === undefined ? null : new Collector();
+		this.collector = collector;
+		let between: (() => Promise<void>) | undefined;
+		let loop!: Loop;
+		if (collect !== undefined && collector !== null) {
+			const collect_rng = this.rng.fork('collect');
+			between = async (): Promise<void> => {
+				if (collect_rng.chance(collect.rate)) await collector.sweep(loop);
+			};
+		}
+		loop = new Loop(this.rng, {
+			horizon: o.horizon,
+			...(between === undefined ? {} : { between })
+		});
+		this.loop = loop;
 		this.network = new Network({
 			loop: this.loop,
 			rng: this.rng,
@@ -248,7 +267,8 @@ export class World {
 			buggify: (realm, point) => this.#buggify(realm, point),
 			// (the seed's browser engine, as its resource timing reads: most report each status)
 			timeline: this.rng.fork('timeline engine').chance(0.7) ? 'status' : 'start',
-			idle: this.idle
+			idle: this.idle,
+			collector: this.collector
 		});
 		this.live = o.builds[0].id;
 	}
@@ -328,7 +348,7 @@ export class World {
 			},
 			noted: (_, fact, detail) => note_answering(fact, detail)
 		});
-		const restore_platform = install(globalThis, host);
+		const restore_platform = install(globalThis, host, w.collector);
 		const restore_symbols = own_symbols();
 		const restore_env = own_env();
 		const restore = () => {
@@ -873,6 +893,7 @@ export class World {
 		} finally {
 			this.#restore?.();
 			this.#restore = null;
+			this.collector?.release();
 			for (const list of this.servers.values()) for (const s of list) s.stop();
 			for (const s of this.peers.values()) s.stop();
 		}
