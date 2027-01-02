@@ -110,16 +110,16 @@
 			{#if rec?.snapshots.length}
 				<p class="pick">
 					{#each rec.snapshots as s (s.fp)}
-						<button class:on={snap?.fp === s.fp} onclick={() => (picked = s.fp)}
+						<button class={{ on: snap?.fp === s.fp }} onclick={() => (picked = s.fp)}
 							>{name(s.fp)}</button
 						>
 					{/each}
 					<span class="hint">· server →</span>
-					<button class:on={moment === 'hydrated'} onclick={() => (moment = 'hydrated')}
+					<button class={{ on: moment === 'hydrated' }} onclick={() => (moment = 'hydrated')}
 						>hydrated</button
 					>
 					{#if snap?.final !== undefined}<button
-							class:on={moment === 'final'}
+							class={{ on: moment === 'final' }}
 							onclick={() => (moment = 'final')}>when the page left</button
 						>{/if}
 				</p>

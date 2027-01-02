@@ -197,10 +197,11 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
 - a move `APP_CODE` lists that the run gives no effect, a limit on a move it does not list, a
   limit that reads any variable but a size (through the design's definitions, so a variable
   that tracks the app code running, like a waking region's `wake`, cannot narrow a move), a
-  size that is no variable or is the app code running, and a model that calls app code
-  `APP_CODE` lists nothing for (or the other way round) are refused by name. A definition's
-  body runs to the next definition or module-level unit, so one written from the start of a
-  line is read all the same.
+  size that is no variable or is one of the four app state variables (`call`, `failed`, `page`,
+  `wake`: the app code running, its failures, each region's place and its wake), and a model
+  that calls app code `APP_CODE` lists nothing for (or the other way round) are refused by name.
+  A definition's body runs to the next definition or module-level unit, so one written from the
+  start of a line is read all the same.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -251,8 +252,11 @@ step `App` and `OwedBy` name (each call of a definition, at each value of what i
 A guard, a range or an argument on the way to a step in `App` or `OwedBy` reads no planted bug (a
 bug is read inside a step), and a range reads no state (a step is told apart by values the state
 does not change); each is refused by name. A step that goes some way only where a guard of its own
-narrows it (it fails only on the first try) is past what the run can tell; the promise's
-properties and review hold it.
+narrows it (it fails only on the first try) is past what the run can tell, and so is a bug that
+first changes a value and only then opens a step in a state the clean design never reaches; both
+are bounded by the model's pinned state count (`m.states`) and its rig, not by a per-step
+state-count pin (no pinning test; per-step pins were denied), and both limits are superseded as
+models port to `anumana`. The promise's properties and review hold them meanwhile.
 
 A bug whose `breaks` is `DEADLOCK` leaves the design stuck: its run checks `GoesOnOrRests` alone
 and must find it broken. Plant one where a stuck state can be written (a move or close that never
@@ -1888,12 +1892,16 @@ it goes back to step 8"), or "Then nothing more happens, for ever" when it stops
   (`P!Heard(caller[c] = "waiting")`); the run holds where it leads from, the elements it ranges
   over and the temporal shape, but not what each word reads. A mapping that adds a condition of
   state (`caller[c] = "waiting" /\ Cardinality(...) > 1`) narrows the property unseen, unless a
-  planted bug shows outside it or a rig holds the design to the code.
+  planted bug shows outside it or a rig holds the design to the code. Promise-owned mappings were
+  denied; this limit is bounded by the model's pinned state count (`m.states`) and its rig, and is
+  superseded as models port to `anumana` (no pinning test).
 - **What calls app code, for designs other than regions.** `APP_MOVES` and `AppCode` are
   region-shaped (a region's place, its wake), and a model says it calls app code by naming
   `app_calls`, with `APP_CODE` keeping the kinds apart from it. The router's and the server's
   designs (later rounds) call app code of other shapes (a load, a hook, a handler): they generalise
   `APP_MOVES` to their own moves, and derive from the design whether it calls app code at all.
+  Generic `APP_MOVES` was denied; this limit is bounded by the model's pinned state count
+  (`m.states`) and its rig, and is superseded as models port to `anumana` (no pinning test).
   The server core's designs (KeptFacts, RenderCache, PageLookup) call none the run needs to hold:
   each step of KeptFacts is a request the app sends, a render RenderCache runs only returns or
   throws (what it reads is its outcome), and a page load that PageLookup waits on is the upstream's
@@ -2735,7 +2743,9 @@ KIT-PUBLIC-ENV names hold them), and the
 Fairness is weak fairness on each `OwedBy(o)`, and nothing else: an owed step that stays enabled is
 taken. A promise that needs strong fairness (a step enabled now and then, never for good, is
 taken: a cache entry evicted under contention, a lock contended by owners that come and go) cannot
-be stated yet, so no design here says it.
+be stated yet, so no design here says it; the run refuses `SF_` anywhere in a design or a module
+it reads, as it does `WF_` (it builds fairness itself). Strong fairness as a run-owned rule was
+denied: this limit is superseded as models port to `anumana`.
 
 Promises in `packages/machine/README.md` (or a primitive's JSDoc) with no property and no planted
 bug yet, tracked in #2375:

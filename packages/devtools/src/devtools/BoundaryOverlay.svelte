@@ -155,17 +155,22 @@
 <svelte:window onmousemove={on_move} />
 
 {#if overlay}
-	<div class="og-overlay" data-og-overlay class:focusing={focus != null || selected != null}>
+	<div class={['og-overlay', { focusing: focus != null || selected != null }]} data-og-overlay>
 		{#each boxes as b (b.info.el)}
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 			<div
-				class="box og-{b.info.kind}"
+				class={[
+					'box',
+					`og-${b.info.kind}`,
+					{
+						cold: b.info.kind === 'island' && !b.info.hydrated,
+						on: focus === b.info.el || selected === b.info.el,
+						selected: selected === b.info.el,
+						pickable: picking
+					}
+				]}
 				data-og-box={b.info.kind}
 				data-og-fp={b.info.fp}
-				class:cold={b.info.kind === 'island' && !b.info.hydrated}
-				class:on={focus === b.info.el || selected === b.info.el}
-				class:selected={selected === b.info.el}
-				class:pickable={picking}
 				onclick={picking ? () => pick(b.info.el) : null}
 				role={picking ? 'button' : null}
 				style:left="{b.rect.left}px"

@@ -83,7 +83,7 @@
 				<span class="n">{count(p.byKind[k.id] ?? 0)}</span><span class="what">{k.label}</span>
 			</li>
 		{/each}
-		<li class:fail={p.fail > 0}>
+		<li class={{ fail: p.fail > 0 }}>
 			<span class="n">{count(p.fail)}</span><span class="what">Failing</span>
 		</li>
 	</ul>

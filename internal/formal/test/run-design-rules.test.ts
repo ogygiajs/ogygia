@@ -325,4 +325,14 @@ describe('pnpm formal', () => {
 			'Queue: Queue.tla defines Spec itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
 		]);
 	});
+
+	it('fails a design whose fairness is strong, and says so', () => {
+		const out = check_models(
+			[model('Mailbox')],
+			edited('Mailbox', (text) => before_app(text, 'Fair == SF_vars(AppPosts(1))'))
+		);
+		assert.deepEqual(out.failures, [
+			'Mailbox: Mailbox.tla states fairness itself (SF_...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes'
+		]);
+	});
 });

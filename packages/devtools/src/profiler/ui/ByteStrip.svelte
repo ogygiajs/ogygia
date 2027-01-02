@@ -88,8 +88,7 @@
 >
 	{#each strip.segments as s, i (i)}
 		<div
-			class="seg"
-			class:dim={lit && s.kind !== lit}
+			class={['seg', { dim: lit && s.kind !== lit }]}
 			style="width:{Math.max(pct(s.end - s.start), 0.15)}%;background:{COLOR[s.kind]}"
 			role="presentation"
 			onmouseenter={(e) => (tip = { s, x: e.clientX, y: e.clientY })}
@@ -119,8 +118,7 @@
 <div class="legend">
 	{#each kinds as k (k)}
 		<button
-			class="key"
-			class:on={lit === k}
+			class={['key', { on: lit === k }]}
 			onclick={() => (lit = lit === k ? null : k)}
 			title="click to light only this kind"
 		>

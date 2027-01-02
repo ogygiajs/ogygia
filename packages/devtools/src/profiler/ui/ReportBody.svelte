@@ -763,7 +763,7 @@
 			<section class="fgroup">
 				<h3 class="fgroup-h">{g.label} <span class="fgroup-n">{g.items.length}</span></h3>
 				{#each g.items as f, i (f.code + i)}
-					<div class="finding" class:warn={f.severity === 'warn'}>
+					<div class={['finding', { warn: f.severity === 'warn' }]}>
 						<p class="fmsg">{f.message}</p>
 						{#if f.fix}<p class="ffix">{f.fix}</p>{/if}
 						{#if f.pattern !== undefined && extras.patterns?.[f.pattern]}
@@ -1456,10 +1456,14 @@
 							>
 							<td
 								><span
-									class="lverdict"
-									class:warn={k.verdict === 'unread'}
-									class:note={k.verdict === 'server-only'}
-									class:good={k.verdict === 'island'}>{VERDICT_LABEL[k.verdict] ?? k.verdict}</span
+									class={[
+										'lverdict',
+										{
+											warn: k.verdict === 'unread',
+											note: k.verdict === 'server-only',
+											good: k.verdict === 'island'
+										}
+									]}>{VERDICT_LABEL[k.verdict] ?? k.verdict}</span
 								></td
 							>
 						</tr>
@@ -1559,7 +1563,7 @@
 				>
 				<tbody>
 					{#each page_assets.assets.slice(0, 25) as x (x.url)}
-						<tr class:lazy={x.lazy}>
+						<tr class={{ lazy: x.lazy }}>
 							<td class="file" title={x.url}>{x.url.split('?')[0].split('/').pop()}</td>
 							<td
 								>{x.kind}{#if x.blocking}
@@ -1689,9 +1693,10 @@
 								<td class="num">{h.avg_ms === null ? '—' : fmt_ms(h.avg_ms)}</td>
 								<td>
 									<span
-										class="hverdict"
-										class:warn={h.ttl > 0 && h.requests >= 2 && h.hit === 0}
-										class:good={h.hit > 0}>{h.verdict}</span
+										class={[
+											'hverdict',
+											{ warn: h.ttl > 0 && h.requests >= 2 && h.hit === 0, good: h.hit > 0 }
+										]}>{h.verdict}</span
 									>
 									{#if h.requests}<span class="hint">
 											· {h.hit} hit · {h.miss} miss{#if h.none}
@@ -1791,7 +1796,7 @@
 								<td class="num">{m.n}</td>
 								<td class="num"><b>{fmt_ms(m.p50_ms)}</b></td>
 								<td class="num">{fmt_ms(m.max_ms)}</td>
-								<td class="num" class:warn={m.errors > 0}>{m.errors || '—'}</td>
+								<td class={['num', { warn: m.errors > 0 }]}>{m.errors || '—'}</td>
 								<td class="hint">{m.attr_keys.join(', ') || '—'}</td>
 							</tr>
 						{/each}
@@ -1948,7 +1953,7 @@
 									: (s.count / span_runs).toFixed(1)}</td
 							>
 							<td class="num">{fmt_ms(s.total_ms / span_runs)}</td>
-							<td class="num" class:dimcell={s.self_ms < s.total_ms * 0.2}
+							<td class={['num', { dimcell: s.self_ms < s.total_ms * 0.2 }]}
 								>{fmt_ms(s.self_ms / span_runs)}</td
 							>
 							<td class="num"
@@ -1975,7 +1980,8 @@
 							<td class="num">{fmt_ms(s.max_ms)}</td>
 							<td
 								>{#if s.cache}{s.cache.hit} hit ·
-									<span class:warn={s.cache.miss > 0}>{s.cache.miss} miss</span>{:else}—{/if}</td
+									<span class={{ warn: s.cache.miss > 0 }}>{s.cache.miss} miss</span
+									>{:else}—{/if}</td
 							>
 							<td class="num">{s.errors || (s.open ? `${s.open} open` : '—')}</td>
 						</tr>
@@ -2064,7 +2070,7 @@
 											? v.ms_per_unit
 											: v.ms_per_unit.toExponential(1)}</td
 								>
-								<td class="num" class:good={v.r !== undefined && v.r >= 0.8}
+								<td class={['num', { good: v.r !== undefined && v.r >= 0.8 }]}
 									>{v.r === undefined ? '—' : v.r}</td
 								>
 							</tr>

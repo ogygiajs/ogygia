@@ -102,8 +102,7 @@
 	{#each view as s, i (i)}
 		<button
 			type="button"
-			class="seg {s.kind}"
-			class:picked={picked === i}
+			class={['seg', s.kind, { picked: picked === i }]}
 			style="width:{Math.max(pct(s), 0.2)}%;background:{fill(s)}"
 			onmouseenter={(e) => (tip = { i, x: e.clientX, y: e.clientY })}
 			onmousemove={(e) => (tip = { i, x: e.clientX, y: e.clientY })}
@@ -217,12 +216,14 @@
 	<div class="lanes">
 		{#each t.lanes as l (l.file)}
 			<div
-				class="lane"
-				class:chained={t.chain && (t.chain.page === l.file || t.chain.layout === l.file)}
+				class={[
+					'lane',
+					{ chained: t.chain && (t.chain.page === l.file || t.chain.layout === l.file) }
+				]}
 			>
 				<span class="lname" title={l.file}>
 					<code>{l.file.replace(/^routes\//, '')}</code>
-					<span class="kind" class:universal={l.kind === 'universal'}>{l.kind}</span>
+					<span class={['kind', { universal: l.kind === 'universal' }]}>{l.kind}</span>
 					{#if l.awaited_parent}<span class="kind parent" title="Kit's parent() ran under this load"
 							>await parent()</span
 						>{/if}
@@ -299,7 +300,7 @@
 </h3>
 <ol class="steps">
 	{#each steps.map((s) => [s, save_at.get(s.i)] as const) as [s, g] (s.i)}
-		<li id="tl-step-{s.i}" class:picked={picked === s.i}>
+		<li id="tl-step-{s.i}" class={{ picked: picked === s.i }}>
 			<i class="sw" style="background:{dot(s.seg)}"></i>
 			<b>{fmt_ms(s.ms)} ms</b>
 			<span class="pct">({s.pct.toFixed(0)}%)</span>

@@ -26,7 +26,7 @@
 	<td class="hr-i">{i}</td>
 	<td class="hr-l">{label}</td>
 	<td class="hr-m">{money.format(value)}</td>
-	<td class="hr-c" class:down={change < 0}>{pct.format(change)}</td>
+	<td class={['hr-c', { down: change < 0 }]}>{pct.format(change)}</td>
 	<td class="hr-t">{ts}</td>
 	<td class="hr-g">{tags}</td>
 </tr>

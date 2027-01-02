@@ -49,9 +49,7 @@
 	<div class="track" role="group" aria-label="the render's steps in order">
 		{#each steps.steps as s (s.i)}
 			<button
-				class="seg"
-				class:wait={s.kind === 'wait'}
-				class:on={s.i === cur.i}
+				class={['seg', { wait: s.kind === 'wait', on: s.i === cur.i }]}
 				style="left:{pct(s.t0)}%;width:{Math.max(pct(s.ms), 0.2)}%;background:{color(s)}"
 				title="{s.label} · {fmt_ms(s.ms)} ms"
 				onclick={() => (i = s.i)}

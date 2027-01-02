@@ -23,7 +23,7 @@
 	});
 </script>
 
-<div class="widget" class:widget--asleep={!width}>
+<div class={['widget', { 'widget--asleep': !width }]}>
 	<div class="widget-head">
 		<span class="widget-label">Media island</span>
 		<span class="widget-state">{width ? 'awake' : 'asleep'}</span>

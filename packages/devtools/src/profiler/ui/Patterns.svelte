@@ -140,8 +140,7 @@
 								class="ctx"
 								tabindex="0"
 								aria-label="source around line {s.line}">{#each dedent(s.context.lines) as ln, i (i)}<span
-										class="cl"
-										class:hot={s.context.start + i === s.line}
+										class={['cl', { hot: s.context.start + i === s.line }]}
 										><span class="cn">{s.context.start + i}</span>{ln}
 </span>{/each}</pre>
 						{:else}

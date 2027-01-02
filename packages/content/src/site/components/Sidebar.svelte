@@ -136,8 +136,7 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 			{:else}
 				<li>
 					<a
-						class="og-nav-link"
-						class:og-active={here(node.href)}
+						class={['og-nav-link', { 'og-active': here(node.href) }]}
 						aria-current={here(node.href) ? 'page' : undefined}
 						href={node.href}
 					>

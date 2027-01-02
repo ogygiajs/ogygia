@@ -1,9 +1,10 @@
 /**
  * The revision the lint job judges a change against (new comments, new waivers, new macro work):
  * a pull request against its merge commit's first parent (the base branch's tip); a push against
- * the tip before it (`github.event.before`), so a push of several commits is judged whole; a first
- * push, or a manual or scheduled run, against its last commit's parent. Run by the lint job, it
- * deepens the shallow checkout until that tip is in it and writes `LINT_BASE` to $GITHUB_ENV.
+ * the tip before it (`github.event.before`), so a push of several commits is judged whole; a manual
+ * or scheduled run against `HEAD`, because it adds no lines; a first push or an unknown event
+ * against its last commit's parent. Run by the lint job, it deepens the shallow checkout until
+ * that tip is in it and writes `LINT_BASE` to $GITHUB_ENV.
  *
  * @packageDocumentation
  */
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 /** The base for `event`, given the push's `before` (empty or all zeros when it has none). */
 export function lint_base(event: string, before: string): string {
+	if (event === 'schedule' || event === 'workflow_dispatch') return 'HEAD';
 	return event === 'push' && /^[0-9a-f]{40}$/.test(before) && /[1-9a-f]/.test(before)
 		? before
 		: 'HEAD^1';

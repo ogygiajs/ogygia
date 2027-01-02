@@ -103,7 +103,7 @@
 	};
 </script>
 
-<div class="widget replay" class:widget--wide={!wide} class:widget--fill={wide}>
+<div class={['widget replay', { 'widget--wide': !wide, 'widget--fill': wide }]}>
 	<div class="widget-head">
 		<span class="widget-label">{label}</span>
 		<button

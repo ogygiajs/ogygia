@@ -42,7 +42,7 @@
 			</label>
 		{/if}
 	</figcaption>
-	<div class="demo-body" class:demo-body--stack={stack}>
+	<div class={['demo-body', { 'demo-body--stack': stack }]}>
 		<div class="demo-code">
 			<Region of={code} />
 		</div>
