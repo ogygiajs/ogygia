@@ -120,10 +120,18 @@ describe('pnpm formal, over what the checker reads of a module', () => {
 		assert.match(failures[0] ?? '', /state/);
 	});
 
+	const CLOSED_THEN_END = dedent`
+		\\* *)
+		====
+	`;
+
 	/** `text`, after words that open a block comment the checker never reads, closed for a reader
 	 *  that does by a comment of the module's last line. */
 	const after_open_prose = (text: string) =>
-		`Words the checker skips. (* never closed\n${text.replace(/^====$/m, '\\* *)\n====')}`;
+		dedent`
+			Words the checker skips. (* never closed
+			${text.replace(/^====$/m, CLOSED_THEN_END)}
+		`;
 
 	it('refuses Bug read in a design after words that open a block comment', () => {
 		const failures = lock_failures((lock) =>
@@ -134,7 +142,16 @@ describe('pnpm formal, over what the checker reads of a module', () => {
 
 	it('refuses Bugs read in a promise a design instances, after words that open a block comment', () => {
 		const modules = edited('LockPromise', (text) =>
-			after_open_prose(text.replace(/^====$/m, 'CONSTANT Bugs\nAsked == Bugs # {}\n===='))
+			after_open_prose(
+				text.replace(
+					/^====$/m,
+					dedent`
+						CONSTANT Bugs
+						Asked == Bugs # {}
+						====
+					`
+				)
+			)
 		);
 		assert.match(
 			check_models([model('Lock')], modules).failures[0] ?? '',
@@ -144,16 +161,35 @@ describe('pnpm formal, over what the checker reads of a module', () => {
 
 	it('runs a design with words around its module that name what only the run reads', () => {
 		const failures = lock_failures(
-			(lock) => `Bug, Bugs, "ENABLED.\n${lock}\nBug(o), Bugs, WF_x (*\n`
+			(lock) => dedent`
+				Bug, Bugs, "ENABLED.
+				${lock}
+				Bug(o), Bugs, WF_x (*
+			`
 		);
 		assert.deepEqual(failures, []);
 	});
 
 	it('refuses Bug read after a module inside a design, and after its end written in a comment', () => {
-		for (const before of ['---- MODULE Inner ----\nOne == 1\n====', '(*\n====\n*)', '\\* ===='])
-			assert.deepEqual(lock_failures(before_init(`${before}\nAsked(o) == Bug(o)`)), [
-				READS_BUG_OF_O
-			]);
+		const inner = dedent`
+			---- MODULE Inner ----
+			One == 1
+			====
+		`;
+		const end_in_a_block = dedent`
+			(*
+			====
+			*)
+		`;
+		for (const before of [inner, end_in_a_block, '\\* ====']) {
+			const failures = lock_failures(
+				before_init(dedent`
+					${before}
+					Asked(o) == Bug(o)
+				`)
+			);
+			assert.deepEqual(failures, [READS_BUG_OF_O]);
+		}
 	});
 });
 

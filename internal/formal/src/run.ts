@@ -102,8 +102,10 @@ const FAIRNESS = /\b[WS]F_/;
 const ENABLED = /\bENABLED\b/;
 const PLANTED = 'Planted';
 const BUGS = /\bBugs\b/;
+/** A string, as the checker reads one: on one line, `\` before the character it escapes. */
+const STRING = String.raw`"(?:\\[^\n]|[^"\\\n])*"`;
 /** A string, or `Bug` and what it is called with: a `Bug` inside a string is none. */
-const BUG = /"(?:\\.|[^"\\\n])*"|\bBug\b(?:\([^)]*\))?/g;
+const BUG = new RegExp(String.raw`${STRING}|\bBug\b(?:\([^)]*\))?`, 'g');
 const BY_NAME = /^Bug\("\w+"\)$/;
 const STARTS = 'StartsAsTheDesign';
 const BUG_STEPS = 'BugAddsNoStep';
@@ -523,7 +525,7 @@ function one_of(
 	const sets = name_sets(m, least);
 	if (sets.length === 0) return null;
 	for (const name of read_by(m, modules)) {
-		const text = uncommented(modules[name]!);
+		const text = code_of(modules[name]!);
 		for (const [set, names] of sets)
 			for (const n of names)
 				if (text.includes(`"${n}"`))
@@ -554,33 +556,55 @@ const GENERATED: ReadonlyMap<string, string> = new Map(
 	Object.entries(read_modules([MACHINES_DIR]))
 );
 
-/** Outside a block comment: a string, a comment to the line's end, or the start of a block. */
-const OUTSIDE_BLOCK = /"(?:\\.|[^"\\\n])*"|\\\*.*|\(\*/g;
+/** Outside a block comment: a string, the operator `\\` (so `\\*` starts no comment), a comment to
+ *  the line's end, the start of a block, or a module's end. */
+const OUTSIDE_BLOCK = new RegExp(String.raw`${STRING}|\\\\|\\\*[^\n]*|\(\*|={4,}`, 'g');
 /** Inside one: the start of a block in it, or an end. */
 const INSIDE_BLOCK = /\(\*|\*\)/g;
+/** Where the checker starts to read a module: the first of these, in a comment or not. */
+const HEADER = /-{4,}[ \t]*MODULE(?![\p{L}\p{N}_])/u;
 
-/** A module's text without its comments: `\*` to the line's end, and `(* ... *)`, with any block
- *  inside it. A mark in a string or in the other kind of comment starts none, so no comment hides
- *  the code after it. */
-function uncommented(text: string): string {
-	let out = '';
+/** `text` without its comments, and where its last module ended (0 if none did). A block becomes
+ *  its line breaks and a space, so the words on each side stay two and every line stays a line;
+ *  one at the start of a line leaves no space, so a definition after it still starts the line. */
+function lexed(text: string): { code: string; end: number } {
+	let code = '';
+	let end = 0;
 	let depth = 0;
+	let block = 0;
 	for (let at = 0; ;) {
 		const marks = depth === 0 ? OUTSIDE_BLOCK : INSIDE_BLOCK;
 		marks.lastIndex = at;
 		const mark = marks.exec(text);
-		if (depth === 0) out += text.slice(at, mark?.index);
-		if (mark === null) return out;
+		if (depth === 0) code += text.slice(at, mark?.index);
+		if (mark === null) return { code, end };
 		at = marks.lastIndex;
-		if (mark[0] === '(*') depth++;
-		else if (mark[0] === '*)') depth--;
-		else if (mark[0].startsWith('"')) out += mark[0];
+		if (mark[0] === '(*') {
+			if (depth++ === 0) block = mark.index;
+		} else if (mark[0] === '*)') {
+			if (--depth > 0) continue;
+			const starts_line = code === '' || code.endsWith('\n');
+			code += text.slice(block, at).replace(/[^\n]/g, '') + (starts_line ? '' : ' ');
+		} else if (!mark[0].startsWith('\\*')) {
+			code += mark[0];
+			if (mark[0].startsWith('=')) end = code.length;
+		}
 	}
 }
 
-/** A module's text without its comments, and with every string empty. */
-const plain_text = (text: string): string =>
-	uncommented(text).replace(/"(?:\\.|[^"\\\n])*"/g, '""');
+/** What the checker reads of a module's text, without its comments: from its header to its end,
+ *  for the words around a module are no code, and a comment opened in them hides none. The end is
+ *  the last one written, so a module inside it never cuts it short. */
+export function code_of(module: string): string {
+	const { code, end } = lexed(module.slice(HEADER.exec(module)?.index ?? 0));
+	return end === 0 ? code : code.slice(0, end);
+}
+
+/** `code` with every string empty. */
+const no_strings = (code: string): string => code.replace(new RegExp(STRING, 'g'), '""');
+
+/** `code_of` a module, with every string empty. */
+const plain_text = (module: string): string => no_strings(code_of(module));
 
 /** The temporal operator a definition's body states that its kind may not (a liveness property's
  *  `~>` once, an action property's `[][A]_vars` once, and nothing else), or null. A `[]` after a
@@ -871,7 +895,7 @@ function live_shape(m: Model, modules: Record<string, string>): string | null {
 		if (promise === null || GENERATED.has(promise)) return null;
 		return { inst: at[1]!, args: s.slice(at[0].length, -1).replace(/\s+/g, ' ').trim() };
 	};
-	const raw = definitions(uncommented(modules[m.name] ?? ''));
+	const raw = definitions(code_of(modules[m.name] ?? ''));
 	for (const p of m.liveness) {
 		const body = raw.get(p)?.trim() ?? '';
 		const prefix = /^(?:\\A\s+\w+(?:\s*,\s*\w+)*\s*\\in\s+\w+\s*:\s*)*/.exec(body)![0];
@@ -903,7 +927,7 @@ function refused(
 		if (name === PLANTED) continue;
 		if (BUGS.test(text))
 			return `${m.name}: ${name}.tla reads Bugs: only ${PLANTED}.tla reads which bugs a run plants; a design asks Bug("name") of one of its planted bugs`;
-		for (const [read] of uncommented(modules[name]!).matchAll(BUG))
+		for (const [read] of code_of(modules[name]!).matchAll(BUG))
 			if (!read.startsWith('"') && !BY_NAME.test(read))
 				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
@@ -1072,7 +1096,7 @@ function disjunction(body: string): boolean {
  *  so the design with no bug planted can be asked the same step from the same state. */
 export function steps_of(m: Model, modules: Record<string, string>): Step[] | string {
 	const names = names_of(m, modules);
-	const own = definitions(uncommented(modules[m.name] ?? ''));
+	const own = definitions(code_of(modules[m.name] ?? ''));
 	const out: Step[] = [];
 	const bug = new Set(['Bug']);
 	const reads_bug = (text: string) => reached(names, text, bug).size > 0;
@@ -1278,7 +1302,7 @@ function bodies_from({ defs }: Names, expr: string): Set<string> {
 	const out = new Set<string>();
 	const seen = new Set<string>();
 	const walk = (text: string) => {
-		for (const at of plain_text(text).matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g))
+		for (const at of no_strings(lexed(text).code).matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g))
 			if (defs.has(at[0]) && !seen.has(at[0])) {
 				seen.add(at[0]);
 				out.add(defs.get(at[0])!);
@@ -1403,6 +1427,10 @@ export function formal_modules(): Record<string, string> {
 const MODULE_LEVEL =
 	/^(?:====|-{4}|(?:VARIABLES?|CONSTANTS?|EXTENDS|ASSUME|ASSUMPTION|AXIOM|INSTANCE|THEOREM|LEMMA|RECURSIVE)\b)/;
 
+/** A definition's head, at the start of a line: its name and parameters, over as many lines as it
+ *  takes, up to its `==`. */
+const HEAD = /(?<![^\n])(?:LOCAL\s+)?([A-Za-z_]\w*)\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==(?!=)/y;
+
 /** The top-level definitions of a module's text, by name: each one's body (its parameters too, as
  *  written), up to the next definition at the start of a line, the next module-level unit, or the
  *  module's end. A body's lines may start anywhere, at the start of a line too. */
@@ -1413,12 +1441,17 @@ function definitions(text: string): Map<string, string> {
 	const done = () => {
 		if (name !== null) defs.set(name, body.join('\n'));
 	};
-	for (const line of text.split('\n')) {
-		const head = /^(?:LOCAL\s+)?([A-Za-z_]\w*)\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==(.*)$/.exec(line);
+	for (let at = 0; at <= text.length;) {
+		HEAD.lastIndex = at;
+		const head = HEAD.exec(text);
+		if (head !== null) at = HEAD.lastIndex;
+		const line_end = text.indexOf('\n', at);
+		const line = text.slice(at, line_end === -1 ? undefined : line_end);
+		at = line_end === -1 ? text.length + 1 : line_end + 1;
 		if (head !== null) {
 			done();
 			name = head[1]!;
-			body = [head[2]!];
+			body = [line];
 		} else if (MODULE_LEVEL.test(line)) {
 			done();
 			name = null;
@@ -1438,10 +1471,10 @@ function names_of(m: Model, modules: Record<string, string>): Names {
 	const defs = new Map<string, string>();
 	const variables = new Set<string>();
 	for (const name of read_by(m, modules, true)) {
-		const text = uncommented(modules[name]!);
+		const text = code_of(modules[name]!);
 		for (const [k, v] of definitions(text)) if (!defs.has(k)) defs.set(k, v);
-		for (const decl of text.matchAll(/^VARIABLES?\s+([\s\S]*?)(?=\n\s*\n|\n[A-Za-z\\])/gm))
-			for (const v of decl[1]!.split(',')) if (v.trim() !== '') variables.add(v.trim());
+		for (const decl of text.matchAll(/^VARIABLES?\s+(\w+(?:\s*,\s*\w+)*)/gm))
+			for (const v of decl[1]!.split(',')) variables.add(v.trim());
 	}
 	return { defs, variables };
 }
@@ -1455,7 +1488,9 @@ function reached({ defs }: Names, expr: string, targets: ReadonlySet<string>): S
 	const read = new Set<string>();
 	const seen = new Set<string>();
 	const walk = (text: string) => {
-		for (const at of plain_text(text).matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g)) {
+		for (const at of no_strings(lexed(text).code).matchAll(
+			/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g
+		)) {
 			const id = at[0];
 			if (targets.has(id)) read.add(id);
 			else if (defs.has(id) && !seen.has(id)) {
