@@ -17,7 +17,7 @@ import { search } from '$lib/server/search';
 export const router = routes({
   '/search/[scope]': page(Search, {
     load: async (c) => {
-      c.setHeaders?.({ 'x-robots-tag': 'noindex' });
+      c.setHeaders({ 'x-robots-tag': 'noindex' });
       return {
         scope: c.params.scope,
         hits: await search(

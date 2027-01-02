@@ -37,7 +37,7 @@ export interface Ctx<
 	 *  header the response already carries is kept; from a catch-all, Kit sets them on top. Set each
 	 *  header once per request (Kit answers 500 on a repeat; `server-timing` values join), and never
 	 *  `set-cookie`: use `cookies`. */
-	setHeaders?: RequestEvent['setHeaders'];
+	setHeaders: RequestEvent['setHeaders'];
 	/** @internal headers collected via setHeaders — the dispatcher merges them onto the response. */
 	collected_headers?: Map<string, string>;
 	/** Who the request is: core's `visitor(c)` from `ogygia/server` (the app's `visitor` option to
