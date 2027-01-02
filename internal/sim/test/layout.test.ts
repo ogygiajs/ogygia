@@ -247,4 +247,21 @@ describe('a layout', () => {
 		>;
 		expect(li[PropertySymbol.cache].computedStyle?.result).toBeTruthy();
 	});
+
+	it('of a large page past LAID_ROOM lets go of its elements’ computed styles too (the computed style cache stayed on every element and ran a worker out of memory: #3162)', () => {
+		const rules = 100;
+		const items = 3000;
+		const { w } = page(
+			`<style>${Array.from({ length: rules }, (_, i) => `.c${i} { margin: 1px }`).join('\n')}</style><ul>${Array.from(
+				{ length: items },
+				(_, i) => `<li class="c${i % rules}">${i}</li>`
+			).join('')}</ul>`
+		);
+		boxes(w.document as unknown as Document);
+		const li = w.document.querySelectorAll('li')[items - 1] as unknown as Record<
+			symbol,
+			{ computedStyle?: { result: unknown } | null }
+		>;
+		expect(li[PropertySymbol.cache].computedStyle).toBeNull();
+	});
 });
