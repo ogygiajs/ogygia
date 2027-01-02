@@ -34,13 +34,15 @@ with no line, or a line naming something that does not exist (`internal/checks/i
 
 **A retry's status:** whether a failed retry's own file came is read from its resource timing. WebKit's has no status, so the runtime asks the same URL once with a `HEAD` (`import-again.ts` `status_told`, 5 s at most). A code origin that answers without CORS (a CDN that sends no `Access-Control-Allow-Origin`) rejects that ask, which reads as no response: the retry falls back to the download rule's backoff (`network.ts` `download_next`), never to a stuck loader or a reload (`packages/core/test/import-again.test.ts`). A page whose CSP `connect-src` does not allow the code origin blocks that ask the same way, and it reads the same: no response. A server that does not take `HEAD` (405, 501) says nothing of the file, so its answer reads as no status too (`runtime/status-told.ts`, `packages/core/test/status-told.test.ts`).
 
+**Known limit (retry cut mid-body, #3181):** In Chromium and Firefox, a retry (`?og-retry=…`) whose body breaks mid-stream after a 2xx head still emits a 2xx resource-timing entry indistinguishable from a complete body whose dependency failed (`import-again.ts:304-310`). Two consecutive mid-body cuts therefore mark the file `stuck`, fail the island for the tab, and emit `chunk_reload_needed` once recovery gives up (`entry-locations.ts:274-278`). Comparing `encodedBodySize` to `HEAD` `Content-Length` is unsound across chunked/compressed streams, missing `Timing-Allow-Origin`, and `connect-src` CSP.
+
 **Do not:**
 
 - Call `import_file` with anything but a `CodeUrl` (only `runtime/code-origins.ts` makes one; the type stops the rest).
 - Re-read `data-og-origins` after boot, or from a script outside the head (a later one would widen the list).
 - Accept a location that is not the same island's file, even on the page's own origin (an uploaded `.js` is on it too).
 
-**Enforced by:** `packages/core/test/browser/code-origins.test.ts`, `packages/core/test/code-origins.test.ts`, `packages/federation/test/code-origins.test.ts`, `packages/rewrite/test/browser/restore.test.ts` (the og-r case)
+**Enforced by:** `packages/core/test/browser/code-origins.test.ts`, `packages/core/test/code-origins.test.ts`, `packages/federation/test/code-origins.test.ts`, `packages/rewrite/test/browser/restore.test.ts` (the og-r case), `packages/core/test/import-file.test.ts > two consecutive mid-body cuts (200 timing entries) leave the file stuck and not dropped (#3181)`
 
 ---
 

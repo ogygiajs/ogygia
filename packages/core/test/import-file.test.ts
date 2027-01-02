@@ -11,7 +11,8 @@ vi.mock('../src/runtime/code-origins.ts', async (original) => ({
 	import_code: (url: string) => import_code(url)
 }));
 
-const { import_again, import_file } = await import('../src/runtime/import-again.ts');
+const { import_again, import_dropped, import_file, import_stuck } =
+	await import('../src/runtime/import-again.ts');
 const { code_url_or_refuse } = await import('../src/runtime/code-origins.ts');
 
 const failed = (url: string) =>
@@ -73,6 +74,21 @@ describe('import_file', () => {
 		await expect(import_file(url)).rejects.toBe(error);
 		expect(import_code).toHaveBeenCalledTimes(1);
 		expect(fetched).not.toHaveBeenCalled();
+	});
+
+	it('two consecutive mid-body cuts (200 timing entries) leave the file stuck and not dropped (#3181)', async () => {
+		const url = code_url_or_refuse('https://shop.test/_app/immutable/chunks/cut-twice.js');
+		const retry = `${url}?og-retry=1`;
+		entries.set(url, 200);
+		entries.set(retry, 200);
+		import_code.mockImplementation(async (asked) => {
+			throw failed(asked);
+		});
+		const first = await import_file(url).catch((error: unknown) => error);
+		await expect(import_stuck(first)).resolves.toBe(retry);
+		await expect(import_dropped(first)).resolves.toBe(false);
+		await expect(import_file(url)).rejects.toBe(first);
+		expect(import_code).toHaveBeenCalledTimes(2);
 	});
 
 	it('a module that threw is not asked for again, and its caller hears at once', async () => {
