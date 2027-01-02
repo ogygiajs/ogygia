@@ -627,7 +627,6 @@ function pick_action(node: PageDef, url: URL): ((c: Ctx) => unknown) | undefined
 	}
 	return actions.default;
 }
-/** The verbs a page takes at `url`: POST only where one would run an action. */
 function page_allow(node: PageDef, url: URL): string[] {
 	return pick_action(node, url) ? ['GET', 'HEAD', 'POST'] : ['GET', 'HEAD'];
 }
