@@ -57,6 +57,11 @@ test('a fenced code block is not read as prose: its lines add no sentences or wo
 	assert.deepEqual(measure(text), { sentences: 1, words: 6 });
 });
 
+test('a line that opens with an inline triple-backtick span is prose, not a fence', () => {
+	const text = file('```x``` is one change. Then there is another.');
+	assert.equal(measure(text).sentences, 2);
+});
+
 test('a period before a closing parenthesis ends a sentence when the next one starts with a capital', () => {
 	const text = file('The page links to the docs.) Next it opens the editor.');
 	assert.equal(measure(text).sentences, 2);
