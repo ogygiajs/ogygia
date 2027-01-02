@@ -8,7 +8,7 @@ import { OG_BLANK, OGYGIA_EMPTY_STYLE } from './wire-markup.ts';
  * before that, `:empty` is the same test for a region with no child at all, so such a region has its
  * box from first paint.
  */
-export const EMPTY_REGION_CSS: string = `ogygia-region:is(:empty,[${OG_BLANK}]):not([data-hydrated],[hidden]):is([wake=visible],[when=visible]){display:inline!important}`;
+export const EMPTY_REGION_CSS: string = `ogygia-region:is(:empty,[${OG_BLANK}]):not([data-hydrated],[data-nested],[hidden]):is([wake=visible],[when=visible]){display:inline!important}`;
 
 /** The tag a head carries. */
 export const EMPTY_REGION_STYLE_TAG: string = `<style ${OGYGIA_EMPTY_STYLE}>${EMPTY_REGION_CSS}</style>`;
