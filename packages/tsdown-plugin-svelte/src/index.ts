@@ -1,5 +1,5 @@
 import { existsSync, globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { preprocess, type PreprocessorGroup } from 'svelte/compiler';
 import { strip_markup_ts } from './strip-ts.ts';
@@ -17,7 +17,8 @@ export interface SvelteOptions {
 	preprocess?: PreprocessorGroup | PreprocessorGroup[];
 	/** generate `.svelte.d.ts` beside each component (default: true; needs `svelte2tsx` and `typescript`) */
 	dts?: boolean;
-	/** the tsconfig the component types are emitted with, relative to `root` (default: `tsconfig.json`) */
+	/** the tsconfig the component types are emitted with, relative to `root` (default:
+	 *  `tsconfig.json`); when it does not exist, the nearest one from `src` up */
 	tsconfig?: string;
 }
 
@@ -70,6 +71,38 @@ function built_extension(files: Iterable<OutputFile>): string | undefined {
 	return undefined;
 }
 
+/** The config file nearest to `src`, upwards: in one folder, a tsconfig before a jsconfig. */
+function nearest_config(src: string): string | undefined {
+	for (let dir = src; ; dir = dirname(dir)) {
+		const found = ['tsconfig.json', 'jsconfig.json']
+			.map((name) => join(dir, name))
+			.find((path) => existsSync(path));
+		if (found !== undefined || dir === dirname(dir)) return found;
+	}
+}
+
+/** Writes the config the component types are emitted with: the library's own, isolatedDeclarations
+ *  off. Returns its path, or undefined for a jsconfig, which svelte2tsx finds and uses as it is. */
+function write_types_config(root: string, src: string, named: string): string | undefined {
+	const base = existsSync(named) ? named : nearest_config(src);
+	if (base === undefined)
+		throw new Error(
+			`@ogygia/tsdown-plugin-svelte: no tsconfig.json for the component types: ${named} does not exist, and no folder from ${src} up has a tsconfig.json or jsconfig.json. Add one to ${root}, or pass \`dts: false\` to ship no component types.`
+		);
+	if (base !== named && basename(base) === 'jsconfig.json') return undefined;
+	const outside = base !== named && slash_relative(root, dirname(base)).startsWith('..');
+	const scratch = join(base === named || outside ? root : dirname(base), DTS_TSCONFIG);
+	writeFileSync(
+		scratch,
+		JSON.stringify({
+			extends: `./${slash_relative(dirname(scratch), base)}`,
+			compilerOptions: { isolatedDeclarations: false },
+			...(outside ? { include: [`${slash_relative(root, src) || '.'}/**/*`], files: [] } : {})
+		})
+	);
+	return scratch;
+}
+
 async function default_preprocess(): Promise<PreprocessorGroup> {
 	try {
 		const { vitePreprocess } = await import('@sveltejs/vite-plugin-svelte');
@@ -91,6 +124,7 @@ export function svelte(options: SvelteOptions = {}) {
 	const root = resolve(options.root ?? process.cwd());
 	const src = resolve(root, options.src ?? 'src');
 	const out = resolve(root, options.out ?? 'dist');
+	const named_config = resolve(root, options.tsconfig ?? 'tsconfig.json');
 	/** each component as it ships, its relative imports still naming `.ts` */
 	const components = new Map<string, string>();
 	/** per output folder, the extension of its ES modules: what a component there imports */
@@ -134,22 +168,13 @@ export function svelte(options: SvelteOptions = {}) {
 			const { emitDts } = await import('svelte2tsx');
 			const all_types = join(root, '.svelte-dts');
 			rmSync(all_types, { recursive: true, force: true });
-			const base = resolve(root, options.tsconfig ?? 'tsconfig.json');
-			const scratch = join(root, DTS_TSCONFIG);
-			if (existsSync(base))
-				writeFileSync(
-					scratch,
-					JSON.stringify({
-						extends: `./${slash_relative(root, base)}`,
-						compilerOptions: { isolatedDeclarations: false }
-					})
-				);
+			const scratch = write_types_config(root, src, named_config);
 			try {
 				await emitDts({
 					libRoot: src,
 					declarationDir: all_types,
 					svelteShimsPath: fileURLToPath(import.meta.resolve('svelte2tsx/svelte-shims-v4.d.ts')),
-					...(existsSync(scratch) ? { tsconfig: DTS_TSCONFIG } : {})
+					...(scratch === undefined ? {} : { tsconfig: DTS_TSCONFIG })
 				});
 				for (const file of globSync('**/*.svelte', { cwd: src })) {
 					const rel = `${slash_relative(src, join(src, file))}.d.ts`;
@@ -164,7 +189,7 @@ export function svelte(options: SvelteOptions = {}) {
 				}
 			} finally {
 				rmSync(all_types, { recursive: true, force: true });
-				rmSync(scratch, { force: true });
+				if (scratch !== undefined) rmSync(scratch, { force: true });
 			}
 		}
 	};
