@@ -169,3 +169,19 @@ test('a viewport watch that did not ask for the mark never sets it, beside a mar
 	expect(el.hasAttribute(BLANK)).toBe(false);
 	plain();
 });
+
+test('a marking watch that joins a watch which already placed a sized region still hears it go blank (#2751)', async () => {
+	const el = placed(
+		'<ogygia-region style="display:inline-block; width:40px; height:20px" wake="visible">x</ogygia-region>'
+	);
+	let placed_on: boolean | undefined;
+	const plain = watch_viewport(el, '0px', (on) => (placed_on = on));
+	expect(await until(() => placed_on !== undefined)).toBe(true);
+	const mark = watch_viewport(el, '0px', () => {}, true);
+	await frame();
+	expect(el.hasAttribute(BLANK)).toBe(false);
+	el.firstChild!.textContent = ' ';
+	expect(await until(() => el.hasAttribute(BLANK))).toBe(true);
+	mark();
+	plain();
+});
