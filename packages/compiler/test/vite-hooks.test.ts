@@ -3057,6 +3057,32 @@ describe('the dev server', () => {
 	});
 });
 
+describe('two ogygia() instances', () => {
+	it('share no Program: an island only one of them compiled is unknown to the other', async () => {
+		app();
+		const one = (await setup('serve')).p;
+		const two = (await setup('serve')).p;
+		// (a host outside src: no prescan finds it, only its transform)
+		const island = write('elsewhere/Late.svelte', '<p>late</p>\n');
+		const host = write(
+			'elsewhere/Host.svelte',
+			dedent`
+				<script>
+					import Late from './Late.svelte' with { wake: 'visible' };
+				</script>
+				<Late />
+			`
+		);
+		const hears = (p: Hooks) =>
+			p.handleHotUpdate({
+				file: island,
+				server: { ws: { send() {} }, moduleGraph: { getModuleById: () => null } }
+			});
+		await one.transform.call(hook_this('ssr'), readFileSync(host, 'utf8'), host, { ssr: true });
+		expect({ one: hears(one), two: hears(two) }).toEqual({ one: [], two: undefined });
+	});
+});
+
 describe('the seed-shaping plugin', () => {
 	it('that says nothing of what it wants is handed every .svelte module the build compiles', async () => {
 		app();
