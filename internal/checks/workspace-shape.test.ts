@@ -367,6 +367,48 @@ test('an unparseable forward file fails explicitly', () => {
 	assert.match(problems[0]!, /^packages\/ogygia\/src\/broken\.ts: does not parse: /);
 });
 
+const APP_TSCONFIG = '{ "extends": "./.svelte-kit/tsconfig.json" }';
+const generated_problems = (texts: Record<string, string>): string[] =>
+	check_workspace({ files: Object.keys(texts), members: ONE, texts });
+
+test('a test that imports from an app whose tsconfig svelte-kit sync writes fails, directly or through another file', () => {
+	const problems = generated_problems({
+		'packages/a/test/direct.test.ts': "import { x } from '../e2e/app/host.ts';",
+		'packages/a/test/through.test.ts': "import { y } from '../e2e/pixels.ts';",
+		'packages/a/e2e/pixels.ts': "export { x as y } from './app/host';",
+		'packages/a/e2e/app/host.ts': 'export const x = 1;',
+		'packages/a/e2e/app/tsconfig.json': APP_TSCONFIG
+	});
+	assert.deepEqual(problems, [
+		'packages/a/test/direct.test.ts: imports packages/a/e2e/app/host.ts, whose tsconfig (packages/a/e2e/app/tsconfig.json) extends a file `svelte-kit sync` writes; move it out of the app',
+		'packages/a/test/through.test.ts: imports packages/a/e2e/app/host.ts, whose tsconfig (packages/a/e2e/app/tsconfig.json) extends a file `svelte-kit sync` writes; move it out of the app'
+	]);
+});
+
+test('a tsconfig that reaches the generated file through another is the same break', () => {
+	const problems = generated_problems({
+		'packages/a/test/a.test.ts': "await import('../e2e/app/lib/host.ts');",
+		'packages/a/e2e/app/lib/host.ts': 'export const x = 1;',
+		'packages/a/e2e/app/lib/tsconfig.json': '{ "extends": "../tsconfig.json" }',
+		'packages/a/e2e/app/tsconfig.json': APP_TSCONFIG
+	});
+	assert.deepEqual(problems, [
+		'packages/a/test/a.test.ts: imports packages/a/e2e/app/lib/host.ts, whose tsconfig (packages/a/e2e/app/lib/tsconfig.json) extends a file `svelte-kit sync` writes; move it out of the app'
+	]);
+});
+
+test("an app's own tests, and a test's import beside the app, are not breaks", () => {
+	const problems = generated_problems({
+		'apps/b/src/x.test.ts': "import { x } from './x.ts';",
+		'apps/b/src/x.ts': 'export const x = 1;',
+		'apps/b/tsconfig.json': APP_TSCONFIG,
+		'packages/a/test/a.test.ts': "import { y } from '../e2e/marks.ts';",
+		'packages/a/e2e/marks.ts': 'export const y = 1;',
+		'packages/a/e2e/tsconfig.json': '{ "extends": "@ogygia/tooling/tsconfig.e2e.json" }'
+	});
+	assert.deepEqual(problems, []);
+});
+
 test("this repository's workspace keeps its shape", () => {
 	const ws = disk_workspace();
 	assert.ok(ws.members.filter((m) => m.dir.startsWith('packages/')).length > 5);
