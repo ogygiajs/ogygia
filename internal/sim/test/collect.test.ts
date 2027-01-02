@@ -208,6 +208,55 @@ describe('a seeded collection schedule', () => {
 		}
 	});
 
+	it('collects a target registered with itself as its unregister token', async () => {
+		const loop = new Loop(rng(8));
+		const collector = new Collector();
+		const { FinalizationRegistry: SimRegistry, restore } = realm_with('tab-1#1', loop, collector);
+		try {
+			const calls: string[] = [];
+			const registry = new SimRegistry((held) => calls.push(String(held)));
+			const self = (() => {
+				const target = {};
+				registry.register(target, 'self', target);
+				return new WeakRef(target);
+			})();
+			await collector.sweep(loop);
+			expect(self.deref()).toBeUndefined();
+			while (await loop.step()) {}
+			expect(calls).toEqual(['self']);
+		} finally {
+			restore();
+		}
+	});
+
+	it('a single realm install undo drops only that realm, not sibling realms on the same collector', async () => {
+		const loop = new Loop(rng(9));
+		const collector = new Collector();
+		const a = realm_with('tab-1#1', loop, collector);
+		const b = realm_with('tab-2#1', loop, collector);
+		const calls: string[] = [];
+		const registry_a = new a.FinalizationRegistry((held) => calls.push(String(held)));
+		const registry_b = new b.FinalizationRegistry((held) => calls.push(String(held)));
+		const register = (
+			registry: { register(target: object, held: unknown): void },
+			held: string
+		): void => {
+			const target = {};
+			registry.register(target, held);
+		};
+		const kept = {};
+		const ref_b = new b.WeakRef(kept);
+		register(registry_a, 'a');
+		register(registry_b, 'b');
+		a.restore();
+		await collector.sweep(loop);
+		expect(ref_b.deref()).toBe(kept);
+		while (await loop.step()) {}
+		expect(calls).toEqual(['b']);
+		b.restore();
+		collector.release();
+	});
+
 	it('is off by default: WeakRef stays strong and FinalizationRegistry never calls back', async () => {
 		const loop = new Loop(rng(4));
 		const {
@@ -238,7 +287,7 @@ describe('a seeded collection schedule', () => {
 		}
 	});
 
-	it('release() drops every strong hold and every registry entry, as World.end() does through install undo', async () => {
+	it('release() drops every strong hold and every registry entry, as World.end() does', async () => {
 		const loop = new Loop(rng(5));
 		const collector = new Collector();
 		const {
@@ -258,6 +307,7 @@ describe('a seeded collection schedule', () => {
 				host_entry: new WeakRef(b)
 			};
 		})();
+		collector.release();
 		restore();
 		await host_collect();
 		expect(made.ref.deref()).toBeUndefined();
