@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THE WORKSPACE KEEPS ITS SHAPE (AGENTS.md, How work lands). Four rules a reviewer used to hold:
+ * THE WORKSPACE KEEPS ITS SHAPE (AGENTS.md, How work lands). Five rules a reviewer used to hold:
  *
  * - a dependency more than one workspace member installs takes its version from the pnpm catalog
  *   (`"x": "catalog:"`), so the repository has one version of it (a peer range is exempt);
@@ -8,7 +8,10 @@
  * - a package's code lives in `src/` (its tests, e2e suite, benches and build scripts beside it in
  *   `test/`, `e2e/`, `bench/`, `scripts/`; a `*.config.*` or `.d.ts` file at its root);
  * - no dependency cycle between the packages (`dependencies`, `peerDependencies`,
- *   `optionalDependencies`; a test-only `devDependencies` edge may point back).
+ *   `optionalDependencies`; a test-only `devDependencies` edge may point back);
+ * - `packages/ogygia` depends only on `@ogygia/core` and `@ogygia/compiler` in its runtime
+ *   dependency fields and no file under its `src/` forwards to another `@ogygia/*` package (no
+ *   plugin subpath).
  *
  * The members are the root package.json and every one a `packages:` glob in pnpm-workspace.yaml
  * covers (read as YAML). A named catalog (`catalog:<name>`) counts as the catalog: it is a second
@@ -32,6 +35,9 @@ const RUNTIME_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencie
 const PACKAGE_DIRS: ReadonlySet<string> = new Set(['src', 'test', 'e2e', 'bench', 'scripts']);
 const CODE_RE = /\.(ts|js|svelte|mjs|cjs|mts|cts)$/;
 const ROOT_FILE_OK_RE = /(\.config\.[a-z]+|\.d\.ts)$/;
+const FRONT_DOOR: ReadonlySet<string> = new Set(['@ogygia/core', '@ogygia/compiler']);
+const SPECIFIER_RE =
+	/^[ \t]*(?:(?:import|export)\b[^;'"]*?\bfrom\s+|import\s+)(['"])([^'"]+)\1|\bimport\s*\(\s*(['"])([^'"]+)\3\s*\)|\brequire\s*\(\s*(['"])([^'"]+)\5\s*\)/gm;
 
 /** One workspace member's package.json, by its directory. */
 export interface Member {
@@ -42,14 +48,20 @@ export interface Member {
 	};
 }
 
-/** What the check reads: the tracked files and the workspace members. */
+/** What the check reads: the tracked files, their text where a rule reads it, and the members. */
 export interface Workspace {
 	readonly files: readonly string[];
 	readonly members: readonly Member[];
+	readonly texts?: Readonly<Record<string, string>>;
 }
 
 const deps_of = (m: Member, fields: readonly string[]): Array<[string, string]> =>
 	fields.flatMap((f) => Object.entries((m.json[f] as Record<string, string> | undefined) ?? {}));
+
+/** Every module specifier an import, export or require in `text` names. */
+function specifiers(text: string): string[] {
+	return [...text.matchAll(SPECIFIER_RE)].map((m) => m[2] ?? m[4] ?? m[6]!);
+}
 
 /** Every break of the four rules, one line each. */
 export function check_workspace(ws: Workspace): string[] {
@@ -122,6 +134,29 @@ export function check_workspace(ws: Workspace): string[] {
 		state.set(name, 'done');
 	};
 	for (const name of [...edges.keys()].sort()) visit(name, []);
+
+	const ogygia = ws.members.find((m) => m.dir === 'packages/ogygia');
+	if (ogygia) {
+		for (const field of RUNTIME_FIELDS)
+			for (const [dep, spec] of deps_of(ogygia, [field]))
+				if (dep.startsWith('@ogygia/') && !FRONT_DOOR.has(dep))
+					problems.push(
+						`${ogygia.dir}/package.json: "${dep}": "${spec}" in ${field}; ogygia depends only on @ogygia/core and @ogygia/compiler`
+					);
+		for (const f of ws.files) {
+			if (!f.startsWith(`${ogygia.dir}/src/`) || !CODE_RE.test(f)) continue;
+			const text = ws.texts?.[f];
+			if (text === undefined) continue;
+			for (const spec of specifiers(text)) {
+				if (!spec.startsWith('@ogygia/')) continue;
+				const name = spec.split('/').slice(0, 2).join('/');
+				if (!FRONT_DOOR.has(name))
+					problems.push(
+						`${f}: forwards to "${spec}"; no ogygia/* path forwards to a plugin package`
+					);
+			}
+		}
+	}
 	return problems;
 }
 
@@ -143,7 +178,11 @@ export function disk_workspace(root: string = ROOT): Workspace {
 		.map((f) => f.slice(0, -'/package.json'.length))
 		.filter((dir) => include.some((re) => re.test(dir)) && !exclude.some((re) => re.test(dir)))
 		.map(read);
-	return { files, members: [read('.'), ...members] };
+	const texts: Record<string, string> = {};
+	for (const f of files)
+		if (f.startsWith('packages/ogygia/src/') && CODE_RE.test(f))
+			texts[f] = readFileSync(path.join(root, f), 'utf8');
+	return { files, members: [read('.'), ...members], texts };
 }
 
 /** The `packages:` globs of a pnpm-workspace.yaml, however it quotes or orders them. */
@@ -167,6 +206,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		process.exit(1);
 	}
 	console.log(
-		'workspace: one catalog version per shared dependency, no .mjs, code in src/, no cycles'
+		'workspace: one catalog version per shared dependency, no .mjs, code in src/, no cycles, ogygia depends only on core and compiler'
 	);
 }
