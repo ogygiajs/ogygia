@@ -103,7 +103,7 @@
 		</thead>
 		<tbody>
 			{#each model.rows as r (r.id)}
-				<tr class:shared={r.reunions > 0}>
+				<tr class={{ shared: r.reunions > 0 }}>
 					<td title={r.tag || r.id}><span class="nm">{name_of(r)}</span></td>
 					<td>
 						<span class="dot" style:background={KIND[r.kind] || '#64748b'}></span>{r.kind || '—'}

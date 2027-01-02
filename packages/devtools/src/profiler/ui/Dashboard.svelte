@@ -93,8 +93,7 @@
 			<form method="POST" action="{base}/reset" style="display:contents">
 				<button
 					type="submit"
-					class="btn danger"
-					class:recording
+					class={['btn danger', { recording }]}
 					title="Stop any running or stuck recording and clear the profiler's state.">Reset</button
 				>
 			</form>
@@ -401,10 +400,10 @@
 			{#if tag_keys.length}
 				<p class="hint">
 					Split by tag (<code>tag()</code> from @ogygia/devtools/profiler):
-					<a href={base} class:active={!by}>none</a>
+					<a href={base} class={{ active: !by }}>none</a>
 					{#each tag_keys as k (k)}· <a
 							href="{base}?by={encodeURIComponent(k)}"
-							class:active={by === k}>{k}</a
+							class={{ active: by === k }}>{k}</a
 						>{/each}
 				</p>
 			{/if}

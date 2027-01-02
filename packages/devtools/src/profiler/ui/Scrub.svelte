@@ -144,9 +144,9 @@
 			· grey is any CPU, green is a component's
 		</span>
 		<span class="views">
-			<button class:on={view === 'self'} onclick={() => (view = 'self')}>self</button>
-			<button class:on={view === 'total'} onclick={() => (view = 'total')}>owners</button>
-			<button class:on={view === 'components'} onclick={() => (view = 'components')}
+			<button class={{ on: view === 'self' }} onclick={() => (view = 'self')}>self</button>
+			<button class={{ on: view === 'total' }} onclick={() => (view = 'total')}>owners</button>
+			<button class={{ on: view === 'components' }} onclick={() => (view = 'components')}
 				>components</button
 			>
 		</span>

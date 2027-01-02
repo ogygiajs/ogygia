@@ -157,10 +157,10 @@
 					width={Math.max(x(b.t1) - x(b.t0), 1.5)}
 					height={ROW - 4}
 					fill={color(b)}
-					class="bar"
-					class:critical={b.critical}
-					class:dim={only_critical && !b.critical}
-					class:blocking={b.blocking}
+					class={[
+						'bar',
+						{ critical: b.critical, dim: only_critical && !b.critical, blocking: b.blocking }
+					]}
 					role="presentation"
 					onmouseenter={(e) => (tip = { bar: b, x: e.clientX, y: e.clientY })}
 					onmousemove={(e) => (tip = { bar: b, x: e.clientX, y: e.clientY })}
@@ -174,8 +174,7 @@
 				y1={TOP - 2}
 				y2={height - 26}
 				stroke={MARK[m.kind] ?? '#9aa4b2'}
-				class="mark"
-				class:soft={m.kind === 'first' || m.kind === 'mark'}
+				class={['mark', { soft: m.kind === 'first' || m.kind === 'mark' }]}
 			/>
 			{#if m.row >= 0}<text
 					x={x(m.t) + 3}

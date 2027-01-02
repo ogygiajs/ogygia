@@ -63,22 +63,19 @@
 			<th>where</th>
 			<th><span class="sr-only">kind of code</span></th>
 			<th
-				class="num sort"
-				class:active={s.key === 'self_ms'}
+				class={['num sort', { active: s.key === 'self_ms' }]}
 				onclick={() => s.click('self_ms')}
 				{@attach pressable}
 				aria-sort={s.aria('self_ms')}>self ms<span class="arr">{s.arrow('self_ms')}</span></th
 			>
 			<th
-				class="num sort"
-				class:active={s.key === 'total_ms'}
+				class={['num sort', { active: s.key === 'total_ms' }]}
 				onclick={() => s.click('total_ms')}
 				{@attach pressable}
 				aria-sort={s.aria('total_ms')}>total ms<span class="arr">{s.arrow('total_ms')}</span></th
 			>
 			<th
-				class="num sort"
-				class:active={s.key === 'per'}
+				class={['num sort', { active: s.key === 'per' }]}
 				title="one call: its time per render ÷ its calls in one render"
 				onclick={() => s.click('per')}
 				{@attach pressable}
@@ -86,8 +83,7 @@
 			>
 			{#if hasAlloc}
 				<th
-					class="num sort"
-					class:active={s.key === 'alloc'}
+					class={['num sort', { active: s.key === 'alloc' }]}
 					onclick={() => s.click('alloc')}
 					{@attach pressable}
 					aria-sort={s.aria('alloc')}>alloc<span class="arr">{s.arrow('alloc')}</span></th
@@ -98,9 +94,8 @@
 	<tbody>
 		{#each s.sorted as f (row_key(f))}
 			<tr
-				class="row"
+				class={['row', { open: open === row_key(f) }]}
 				id={row_id('fn', row_key(f))}
-				class:open={open === row_key(f)}
 				onclick={() => (open = open === row_key(f) ? null : row_key(f))}
 				{@attach pressable}
 			>

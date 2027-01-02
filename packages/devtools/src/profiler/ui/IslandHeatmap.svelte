@@ -119,8 +119,7 @@
 			<th>island</th>
 			{#each cols as c (c.key)}
 				<th
-					class="num col"
-					class:on={sort === c.key}
+					class={['num col', { on: sort === c.key }]}
 					title={c.hint}
 					onclick={() => (sort = sort === c.key ? null : c.key)}
 					{@attach pressable}

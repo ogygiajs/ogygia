@@ -42,10 +42,8 @@
 <div class="rows">
 	{#each rows as r (r.key)}
 		<div
-			class="row"
+			class={['row', { picked: picked === r.key, dropped: !r.shipped }]}
 			id={row_id('seed', r.key)}
-			class:picked={picked === r.key}
-			class:dropped={!r.shipped}
 			onclick={() => (picked = picked === r.key ? null : r.key)}
 			onkeydown={press_key}
 			role="button"
@@ -55,9 +53,7 @@
 			<span class="key"><code>{r.key}</code></span>
 			<div class="track">
 				<div
-					class="fill"
-					class:ref={r.reason === 'referenced'}
-					class:whole={r.reason === 'whole'}
+					class={['fill', { ref: r.reason === 'referenced', whole: r.reason === 'whole' }]}
 					style="width:{Math.max(0.5, r.pct)}%"
 				></div>
 			</div>
@@ -65,9 +61,8 @@
 			<span class="why">
 				{#if !r.shipped}<span class="chip off">dropped</span>
 				{:else}<span
-						class="chip"
-						class:ref={r.reason === 'referenced'}
-						class:whole={r.reason === 'whole'}>{REASON[r.reason ?? ''] ?? 'ships'}</span
+						class={['chip', { ref: r.reason === 'referenced', whole: r.reason === 'whole' }]}
+						>{REASON[r.reason ?? ''] ?? 'ships'}</span
 					>{/if}
 			</span>
 			{#if picked === r.key}

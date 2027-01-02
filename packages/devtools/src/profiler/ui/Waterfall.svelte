@@ -28,9 +28,7 @@
 			<div class="wf-row">
 				<button
 					type="button"
-					class="wf-bar"
-					class:err={r.err}
-					class:sel={selected === r.call}
+					class={['wf-bar', { err: r.err, sel: selected === r.call }]}
 					style="left:{r.left}%;width:{r.width}%"
 					title={r.title}
 					onclick={() => (selected = r.call)}
@@ -56,7 +54,7 @@
 		<div class="wf-drawer-head">
 			<span class="rm">{selected.method}</span>
 			<span class="ru" title={selected.url}>{selected.url}</span>
-			<span class="rs" class:warn={selected.error}
+			<span class={['rs', { warn: selected.error }]}
 				>{selected.error ? 'ERR' : selected.status || '—'}</span
 			>
 			<button type="button" class="wf-close" aria-label="Close" onclick={() => (selected = null)}

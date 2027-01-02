@@ -93,22 +93,19 @@
 			<th>file</th>
 			<th>self / total</th>
 			<th
-				class="num sort"
-				class:active={s.key === 'self_ms'}
+				class={['num sort', { active: s.key === 'self_ms' }]}
 				onclick={() => s.click('self_ms')}
 				{@attach pressable}
 				aria-sort={s.aria('self_ms')}>self ms<span class="arr">{s.arrow('self_ms')}</span></th
 			>
 			<th
-				class="num sort"
-				class:active={s.key === 'total_ms'}
+				class={['num sort', { active: s.key === 'total_ms' }]}
 				onclick={() => s.click('total_ms')}
 				{@attach pressable}
 				aria-sort={s.aria('total_ms')}>total ms<span class="arr">{s.arrow('total_ms')}</span></th
 			>
 			<th
-				class="num sort"
-				class:active={s.key === 'per'}
+				class={['num sort', { active: s.key === 'per' }]}
 				title="one render of it: its time per page render ÷ how many times it rendered in one"
 				onclick={() => s.click('per')}
 				{@attach pressable}
@@ -117,8 +114,7 @@
 			<th class="num">% of busy</th>
 			{#if hasSplit}
 				<th
-					class="sort"
-					class:active={s.key === 'markup_ms'}
+					class={['sort', { active: s.key === 'markup_ms' }]}
 					title="its own time split: Svelte writing the template (markup) vs its script and what it calls (logic); nested components in neither"
 					onclick={() => s.click('markup_ms')}
 					{@attach pressable}
@@ -135,8 +131,7 @@
 				>{/if}
 			{#if hasAlloc}
 				<th
-					class="num sort"
-					class:active={s.key === 'alloc'}
+					class={['num sort', { active: s.key === 'alloc' }]}
 					onclick={() => s.click('alloc')}
 					{@attach pressable}
 					aria-sort={s.aria('alloc')}>alloc<span class="arr">{s.arrow('alloc')}</span></th
@@ -147,9 +142,8 @@
 	<tbody>
 		{#each s.sorted.map((f) => [f, spread(f)] as const) as [f, sp] (f.name)}
 			<tr
-				class="row"
+				class={['row', { open: open === f.name }]}
 				id={row_id('comp', f.name)}
-				class:open={open === f.name}
 				onclick={() => (open = open === f.name ? null : f.name)}
 				{@attach pressable}
 			>

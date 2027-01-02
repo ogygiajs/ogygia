@@ -62,8 +62,7 @@
 	{#if n.fills}
 		<!-- what the row was for: the page-data keys its lines feed; all unread = time for nothing -->
 		<span
-			class="dr-fills"
-			class:unread
+			class={['dr-fills', { unread }]}
 			title={unread
 				? 'Every key this feeds is read by nothing on the page: this time buys nothing. Drop it from the load, or move it where it is used.'
 				: 'The page-data keys this feeds (from the load’s return)'}
@@ -72,7 +71,7 @@
 			→ {#each [...n.fills]
 				.sort((a, b) => Number(b.read) - Number(a.read))
 				.slice(0, 5) as f, i (f.key)}{i ? ', ' : ''}<span
-					class:gone={!f.read && !unread}
+					class={{ gone: !f.read && !unread }}
 					title={f.read ? '' : 'nothing on the page reads this key'}>{f.key}</span
 				>{/each}{n.fills.length > 5 ? ` +${n.fills.length - 5}` : ''}{#if unread}&nbsp;· nothing
 				reads it{/if}
@@ -132,8 +131,7 @@
 			>
 			<span class="dr-ms">{fmt_ms(n.ms)} ms</span>
 			{#if n.kind === 'line'}<code class="dr-lab">{n.at ?? n.label}</code>{:else}<span
-					class="dr-lab"
-					class:dim={n.kind === 'more'}>{n.label}</span
+					class={['dr-lab', { dim: n.kind === 'more' }]}>{n.label}</span
 				>{/if}
 			{@render kind(n)}
 			{@render fills(n)}
