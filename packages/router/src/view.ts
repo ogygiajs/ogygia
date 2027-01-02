@@ -8,14 +8,16 @@ type SegParam<S extends string> = S extends `[[${infer O}]]`
 	? { [K in O]?: string }
 	: S extends `[...${infer R}]`
 		? { [K in R]: string }
-		: S extends `${string}[${infer N}]${string}`
-			? { [K in N]: string }
-			: {};
+		: InnerParams<S>;
+type InnerParams<S extends string> = S extends `${string}[${infer N}]${infer Rest}`
+	? { [K in N]: string } & InnerParams<Rest>
+	: {};
 type ParamsAcc<P extends string> = P extends `${infer A}/${infer B}`
 	? SegParam<A> & ParamsAcc<B>
 	: SegParam<P>;
 /** A route's params, read from its pattern: `/docs/[slug]` → `{ slug: string }`, `/[[lang]]` →
- *  `{ lang?: string }`, `/[...rest]` → `{ rest: string }`, `/[id].json` → `{ id: string }`. */
+ *  `{ lang?: string }`, `/[...rest]` → `{ rest: string }`, `/[id].json` → `{ id: string }`, `/[from]-[to]` →
+ *  `{ from: string; to: string }`. */
 export type Params<P extends string> = Simplify<ParamsAcc<P>>;
 
 /** The params object `href` accepts for a pattern — every param, as a string or number. */

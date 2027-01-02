@@ -2,6 +2,12 @@
 // answer's order, as a fresh load of the page has it, and a code sheet a navigation took out comes
 // back as the same link the next page already lists, never as a second copy.
 import { afterEach, expect, it } from 'vitest';
+import { simulate } from '@ogygia/config/sim';
+import { bootDev } from '../../src/runtime/full.ts';
+import { critical_settled } from '../../src/runtime/load-scheduler.ts';
+import { after_document_painted } from '../../src/runtime/schedule.ts';
+import { done_parcel } from '../../src/server/stream-regions.ts';
+import { _reset } from '../_frames.ts';
 import { note_code_sheets, place_sheet, use_code_sheets } from '../../src/runtime/region-sheets.ts';
 
 const added: Element[] = [];
@@ -16,6 +22,9 @@ function region_style(href: string): HTMLStyleElement {
 	return s;
 }
 
+const raced_styles = () =>
+	Array.from(document.head.querySelectorAll('style[data-ogygia-region-css^="/race-"]'));
+
 it('the region styles of one answer keep the answer’s order in the head', () => {
 	const first = region_style('/a.css');
 	const second = region_style('/b.css');
@@ -27,15 +36,71 @@ it('the region styles of one answer keep the answer’s order in the head', () =
 	expect(order).toEqual([first, second]);
 });
 
-it('known limit: the region styles of two answers in flight land in the order the answers arrive, not the order they were asked', () => {
-	const asked_first = region_style('/first.css');
-	const asked_second = region_style('/second.css');
-	place_sheet(asked_second, 'style[data-ogygia-region-css="/second.css"]');
-	place_sheet(asked_first, 'style[data-ogygia-region-css="/first.css"]');
-	const order = [...document.head.querySelectorAll('style[data-ogygia-region-css]')].filter((s) =>
-		added.includes(s)
+it('known limit: the region styles of two answers in flight land in the order the answers arrive, not the order they were asked (#2700)', async () => {
+	bootDev();
+	const asked = ['first', 'second'] as const;
+	type Name = (typeof asked)[number];
+	const orders = new Set<string>();
+	await after_document_painted();
+	await critical_settled();
+	await simulate.check(
+		[],
+		async (sim) => {
+			document.body.innerHTML = '';
+			_reset();
+			for (const s of raced_styles()) s.remove();
+			const asked_for = new Set<Name>();
+			const arrived: Name[] = [];
+			const both_out = Promise.withResolvers<void>();
+			sim.fetch(async (request) => {
+				if (request.method === 'POST')
+					return new Response(done_parcel(), { headers: { 'content-type': 'text/html' } });
+				const name = asked.find((n) => request.url.includes(`race2700${n}`))!;
+				asked_for.add(name);
+				if (asked_for.size === 2) both_out.resolve();
+				await both_out.promise;
+				const html = `<style data-ogygia-region-css="/race-${name}.css">.race-${name}{color:red}</style><p data-answer>${name}</p>`;
+				const answer = new Response(html, { headers: { 'content-type': 'text/html' } });
+				answer.text = () =>
+					sim.later(`the answer of the ${name} hole is in`, () => {
+						arrived.push(name);
+						return html;
+					});
+				return answer;
+			});
+			sim.finally('both answers painted', () => {
+				const painted = document.querySelectorAll('ogygia-region [data-answer]').length;
+				return painted === 2 ? null : `${painted} painted`;
+			});
+			sim.finally('the styles are in the order the answers arrived', () => {
+				const landed = raced_styles().map((s) => s.getAttribute('data-ogygia-region-css'));
+				const want = arrived.map((n) => `/race-${n}.css`);
+				orders.add(arrived.join());
+				return landed.join() === want.join() ? null : `${landed.join()}, not ${want.join()}`;
+			});
+			await sim.play([
+				[
+					'both holes come onto the page',
+					() => {
+						document.body.innerHTML = asked
+							.map(
+								(n) =>
+									`<ogygia-region render="defer" when="load" endpoint="/__ogygia__?id=race2700${n}&props=W3t9XQ&exp=9999999999&sig=s"><p>${n}</p></ogygia-region>`
+							)
+							.join('');
+					}
+				]
+			]);
+		},
+		{ runs: 60, horizon: 30_000 }
 	);
-	expect(order).toEqual([asked_second, asked_first]);
+	for (const s of raced_styles()) s.remove();
+	document.body.innerHTML = '';
+	_reset();
+	expect([...orders].sort(), 'with both in flight, either answer arrives first').toEqual([
+		'first,second',
+		'second,first'
+	]);
 });
 
 it('the region styles go before the page’s own sheets, so the page’s win', () => {

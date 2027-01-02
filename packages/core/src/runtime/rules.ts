@@ -62,7 +62,8 @@ import {
 	OGYGIA_EMPTY_STYLE,
 	OGYGIA_PREFIX,
 	OGYGIA_RUNTIME,
-	unknown_markers
+	unknown_markers,
+	WAITS_VISIBLE
 } from '../wire-markup.ts';
 import { F_FRAMES, F_LIVE } from '../contract/features.ts';
 import { kept_slot } from './slot-keep.ts';
@@ -513,7 +514,7 @@ function empty_region_styled(): string | null {
 function blank_regions_boxed(): string | null {
 	if (typeof document === 'undefined') return null;
 	for (const el of document.querySelectorAll(
-		`ogygia-region[${OG_BLANK}]:not([data-hydrated],[data-nested],[hidden],[${OG_FAILED}]):is([wake=visible],[when=visible])`
+		`ogygia-region[${OG_BLANK}]:not([data-hydrated],[data-nested],[hidden],[${OG_FAILED}])${WAITS_VISIBLE}`
 	)) {
 		if (!is_blank(el)) return `${entry_of(el)} is marked blank but draws content`;
 		if (getComputedStyle(el).display === 'contents')

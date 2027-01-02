@@ -92,13 +92,25 @@ const STYLESHEET_REL_RE = /(?:^|\s)stylesheet(?:\s|$)/i;
 const ALTERNATE_REL_RE = /(?:^|\s)alternate(?:\s|$)/i;
 const placed_as = new WeakMap<Element, SameSheet>();
 
+/**
+ * Whether `link` is a parked stylesheet: the disabled stand-in Kit leaves for a sheet it put inline
+ * in the page's own `<style>`. It never loads and styles nothing, so it is not the sheet it names
+ * (test/browser/nav-parked-sheet.test.ts). A link the app disabled keeps its own media, and is the
+ * app's sheet still.
+ */
+export function parked_sheet(link: Element): boolean {
+	return link.hasAttribute('disabled') && link.getAttribute('media') === '(max-width: 0)';
+}
+
+const is_sheet = (l: HTMLLinkElement): boolean =>
+	STYLESHEET_REL_RE.test(l.rel) && !ALTERNATE_REL_RE.test(l.rel) && !parked_sheet(l);
+
 export function find_sheet(same: SameSheet): Element | null {
 	if (typeof same === 'string') return document.head.querySelector(same);
 	for (const node of document.head.querySelectorAll(`link, style[${OGYGIA_REGION_CSS}]`)) {
 		if (node.localName === 'link') {
 			const l = node as HTMLLinkElement;
-			if (STYLESHEET_REL_RE.test(l.rel) && !ALTERNATE_REL_RE.test(l.rel) && l.href === same.href)
-				return l;
+			if (is_sheet(l) && l.href === same.href) return l;
 			continue;
 		}
 		const value = node.getAttribute(OGYGIA_REGION_CSS)?.trim();
@@ -202,7 +214,7 @@ export class CodeSheets {
 		for (const n of document.head.children) {
 			const href = (n as HTMLLinkElement).href;
 			if (n.localName !== 'link' || !wanted.has(href) || this.#links.has(href)) continue;
-			if (!STYLESHEET_REL_RE.test((n as HTMLLinkElement).rel)) continue;
+			if (!is_sheet(n as HTMLLinkElement)) continue;
 			if (session.island_head.has(n)) continue;
 			if (!session.page_head.has(n)) {
 				n.setAttribute(OGYGIA_REGION_CSS, '');

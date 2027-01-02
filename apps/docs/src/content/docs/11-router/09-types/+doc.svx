@@ -71,6 +71,7 @@ Each segment syntax produces its corresponding parameter type:
 | `/[[lang]]/docs` | `{ lang?: string }` |
 | `/files/[...path]` | `{ path: string }` |
 | `/report/[id].json` | `{ id: string }` |
+| `/[from]-[to]` | `{ from: string; to: string }` |
 
 Parameter types are strict: accessing `c.params.slug` inside a load, action, or handler for a route without a `slug` segment is a type error. You can extract the same parameter type anywhere using `Params<'/docs/[slug]'>`.
 
