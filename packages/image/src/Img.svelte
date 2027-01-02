@@ -184,12 +184,7 @@ light one's `<img>`.
 	/>
 {/snippet}
 
-{#snippet pic(
-	l: Laid,
-	theme: Theme | undefined,
-	paint: string,
-	files: Files = files_of(theme, l)
-)}
+{#snippet pic(l: Laid, theme: Theme | undefined, paint: string, files: Files = files_of(theme, l))}
 	{#if l.sources.length || theme}
 		<picture data-og-theme={theme}>
 			{#each l.sources as source, i (`${source.media}|${source.type}`)}
