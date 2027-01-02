@@ -8,6 +8,7 @@
  */
 import { always, can, model, notChecked, pick, reaches, state } from 'anumana';
 import { KEYS_KEPT, world, type World } from '../../src/world.ts';
+import { MovesMade, type Move } from './moves-made.ts';
 
 const KEYS = [1, 2, 3, 4] as const;
 const KEPT = 2;
@@ -43,12 +44,6 @@ function real_keys(set: readonly number[]): number[] {
 
 function first_key(k: number): number {
 	return k * KEYS_KEPT;
-}
-
-interface Move {
-	all: boolean;
-	keys: number[];
-	at: number;
 }
 
 /** The real keyed world, the moves made, and what every read answers. */
@@ -119,7 +114,6 @@ class KeyedWorld {
 		if (moved && this.seen.hist.length >= MAX_MOVES) return;
 		const before = this.#answers();
 		const floor_before = this.#floor();
-		const hist_before = [...this.seen.hist];
 		const was = this.#world.stamp();
 		if (set < 0) this.#world.bump();
 		else this.#world.bump(REAL_SETS[set]!);
@@ -129,7 +123,11 @@ class KeyedWorld {
 			this.seen.hist.push({ all: set < 0, keys: [...(set < 0 ? KEYS : SETS[set]!)], at: now });
 		this.#read();
 		if (!moved && this.#answers() !== before) this.seen.empty_moved = true;
-		if (set >= 0 && KeyedWorld.#folded(hist_before, floor_before, this.#floor()) >= 2)
+		if (
+			moved &&
+			set >= 0 &&
+			MovesMade.folded(this.seen.hist, KEYS, floor_before, this.#floor()) >= 2
+		)
 			this.seen.folded_two = true;
 	}
 
@@ -164,9 +162,9 @@ class KeyedWorld {
 	/** The floor the docs promise: the newest move no longer among the newest `KEPT` keys, or the last whole move. */
 	#floor(): number {
 		const hist = this.seen.hist;
-		const last_whole = hist.findLastIndex(KeyedWorld.#is_whole);
+		const last_whole = hist.findLastIndex(MovesMade.is_whole);
 		let floor = last_whole === -1 ? 0 : hist[last_whole]!.at;
-		const last = KEYS.map(KeyedWorld.#last_move.bind(undefined, hist, last_whole));
+		const last = KEYS.map(MovesMade.last_move.bind(undefined, hist, last_whole));
 		for (let t = 0; t <= MAX_MOVES + 1; t++)
 			if (last.filter(KeyedWorld.#at_least.bind(undefined, t)).length > KEPT)
 				floor = Math.max(floor, t);
@@ -212,10 +210,6 @@ class KeyedWorld {
 		return !fresh || at >= floor;
 	}
 
-	static #is_whole(this: void, m: Move): boolean {
-		return m.all;
-	}
-
 	static #moved_after(
 		this: void,
 		first: number,
@@ -226,25 +220,9 @@ class KeyedWorld {
 		return i + 1 > first && (m.all || KeyedWorld.#overlaps(m.keys, keys));
 	}
 
-	static #last_move(this: void, hist: readonly Move[], after: number, k: number): number {
-		for (let i = hist.length - 1; i > after; i--) if (hist[i]!.keys.includes(k)) return hist[i]!.at;
-		return 0;
-	}
-
 	static #overlaps(this: void, a: readonly number[], b: readonly number[]): boolean {
 		for (const k of a) if (b.includes(k)) return true;
 		return false;
-	}
-
-	/** How many keys last moved after `from` and no later than `to`: the moves a floor raised from `from` to `to` folds. */
-	static #folded(this: void, hist: readonly Move[], from: number, to: number): number {
-		const last_whole = hist.findLastIndex(KeyedWorld.#is_whole);
-		let n = 0;
-		for (const k of KEYS) {
-			const last = KeyedWorld.#last_move(hist, last_whole, k);
-			if (last > from && last <= to) n++;
-		}
-		return n;
 	}
 
 	static #at_least(this: void, t: number, x: number): boolean {

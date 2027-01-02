@@ -255,6 +255,20 @@ describe('coverage', () => {
 		expect(unread).toEqual([]);
 	});
 
+	it("reads a var in a static block or a namespace, in a block of its own too, named like a definer, as the app's own", async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import { runDefinition } from '@ogygia/machine';
+			class Door { static { var runDefinition = pick(); keep(runDefinition); } }
+			namespace Lamps { var runDefinition = pick(); keep(runDefinition); }
+			namespace Gates { { var runDefinition = pick(); } keep(runDefinition); }
+			runDefinition<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+		expect(defs.map((d) => d.name)).toEqual(['lamp']);
+		expect(unread).toEqual([]);
+	});
+
 	it("reads a field named like a definer on an object of the app as the app's own", async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`

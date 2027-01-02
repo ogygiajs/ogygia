@@ -105,7 +105,7 @@ describe('pnpm formal', () => {
 			lock_asks_from('Apply(Bug, "lifo")', 'Apply(F(_), v) == F(v)\n\n')
 		);
 		assert.deepEqual(out.failures, [
-			'Lock: Lock.tla reads Bug other than as Bug("name") (Bug,): a design asks Bug("name") of one of its planted bugs, by name'
+			'Lock: Lock.tla reads Bug other than as Bug("name") (Bug): a design asks Bug("name") of one of its planted bugs, by name'
 		]);
 	});
 

@@ -102,7 +102,8 @@ const FAIRNESS = /\b[WS]F_/;
 const ENABLED = /\bENABLED\b/;
 const PLANTED = 'Planted';
 const BUGS = /\bBugs\b/;
-const BUG = /\bBug\b(?:\([^)]*\)|.?)/g;
+/** A string, or `Bug` and what it is called with: a `Bug` inside a string is none. */
+const BUG = /"[^"]*"|\bBug\b(?:\([^)]*\))?/g;
 const BY_NAME = /^Bug\("\w+"\)$/;
 const STARTS = 'StartsAsTheDesign';
 const BUG_STEPS = 'BugAddsNoStep';
@@ -455,13 +456,13 @@ const RUN_BY = 'Init App Owers OwedBy';
  *  checks nothing). */
 function size_dodged(
 	m: Model,
-	modules: Record<string, string>,
+	modules: Modules,
 	least: Readonly<Record<string, Readonly<Record<string, Least>>>>
 ): string | null {
 	const held = Object.keys(least[m.name] ?? {});
 	if (held.length > 0)
 		for (const name of read_by(m, modules)) {
-			const defined = defines(plain_text(modules[name]!), held);
+			const defined = defines(modules[name]!.plain, held);
 			if (defined !== null)
 				return `${m.name}: ${name}.tla defines ${defined}, a constant LEAST gives a least size: a size is the model's to run at, so no design fixes its own below the floor`;
 		}
@@ -472,14 +473,19 @@ function size_dodged(
 	return null;
 }
 
-/** The modules a run of `m` reads, of `modules`: its design and machine, and every module they
- *  extend (and, unless `extended_only`, instance), on down. */
-function read_by(m: Model, modules: Record<string, string>, extended_only = false): string[] {
+/** The modules a run of `m` reads, of those `plain_of` gives the plain text of: its design and
+ *  machine, and every module they extend (and, unless `extended_only`, instance), on down. */
+function walk_modules(
+	m: Model,
+	plain_of: (name: string) => string | undefined,
+	extended_only: boolean
+): string[] {
 	const seen: string[] = [];
 	const next = [m.name, ...(m.over === undefined || extended_only ? [] : [m.over])];
 	for (let name = next.shift(); name !== undefined; name = next.shift()) {
-		const text = modules[name];
-		if (text === undefined || seen.includes(name)) continue;
+		if (seen.includes(name)) continue;
+		const text = plain_of(name);
+		if (text === undefined) continue;
 		seen.push(name);
 		for (const e of text.matchAll(/^EXTENDS\s+(\w+(?:\s*,\s*\w+)*)/gm))
 			for (const n of e[1]!.split(',')) next.push(n.trim());
@@ -488,10 +494,41 @@ function read_by(m: Model, modules: Record<string, string>, extended_only = fals
 	return seen;
 }
 
+const read_by = (m: Model, modules: Modules, extended_only = false): string[] =>
+	walk_modules(m, (name) => modules[name]?.plain, extended_only);
+
+/** Every module of `texts` a run of `m` reads, scanned (`scans` keeps each one's scan for the next
+ *  model), or why each one that is refused is. The checker is given these modules alone, so it
+ *  reads none the run has not. */
+function scanned_for(
+	m: Model,
+	texts: Readonly<Record<string, string>>,
+	scans: Map<string, Scanned>
+): Modules | string[] {
+	const modules: Record<string, Module> = {};
+	const refusals: string[] = [];
+	const plain_of = (name: string): string | undefined => {
+		const text = texts[name];
+		if (text === undefined) return undefined;
+		let scanned = scans.get(name);
+		if (scanned === undefined) scans.set(name, (scanned = scan_module(text)));
+		if (!scanned.ok) {
+			refusals.push(
+				`${m.name}: ${name}.tla, ${scanned.reason} (the run reads only what the checker is sure to read the same way)`
+			);
+			return '';
+		}
+		modules[name] = { text, code: scanned.code, plain: scanned.plain };
+		return scanned.plain;
+	};
+	walk_modules(m, plain_of, false);
+	return refusals.length > 0 ? refusals : modules;
+}
+
 /** The first of `names` that `text` defines, however it is spaced, or null. */
 function defines(text: string, names: readonly string[]): string | null {
 	const at = new RegExp(
-		String.raw`^[ \t]*(?:(?:LOCAL|LET)\s+)?(${names.join('|')})\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==`,
+		String.raw`^[ \t]*(?:(?:LOCAL|LET)\s+)?(${names.join('|')})\s*${PARAMETERS}?\s*==`,
 		'm'
 	).exec(text);
 	return at === null ? null : at[1]!;
@@ -516,13 +553,13 @@ function name_sets(
  *  design is the same for every name, and every property holds of every one. */
 function one_of(
 	m: Model,
-	modules: Record<string, string>,
+	modules: Modules,
 	least: Readonly<Record<string, Readonly<Record<string, Least>>>>
 ): string | null {
 	const sets = name_sets(m, least);
 	if (sets.length === 0) return null;
 	for (const name of read_by(m, modules)) {
-		const text = modules[name]!.replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '');
+		const text = modules[name]!.code;
 		for (const [set, names] of sets)
 			for (const n of names)
 				if (text.includes(`"${n}"`))
@@ -540,8 +577,7 @@ function one_of(
 			for (const pick of body.matchAll(/\bCHOOSE\s+\w+\s*\\in\s*([^:]*):/g))
 				for (const set of reached(names, pick[1]!, set_names))
 					return `${m.name}: ${p} picks one of ${set} (CHOOSE${d === p ? '' : `, through ${d}`}): a property holds of every name of a set, never of one picked`;
-			for (const id of body.replace(/"[^"]*"/g, '""').matchAll(/(?<![.!\w])[A-Za-z_]\w*/g))
-				next.push(id[0]);
+			for (const id of without_strings(body).matchAll(/(?<![.!\w])[A-Za-z_]\w*/g)) next.push(id[0]);
 		}
 	}
 	return null;
@@ -553,12 +589,161 @@ const GENERATED: ReadonlyMap<string, string> = new Map(
 	Object.entries(read_modules([MACHINES_DIR]))
 );
 
-/** A module's text without its comments, and with every string empty. */
-const plain_text = (text: string): string =>
-	text
-		.replace(/\(\*[\s\S]*?\*\)/g, '')
-		.replace(/\\\*.*$/gm, '')
-		.replace(/"[^"]*"/g, '""');
+/** What the run reads of a module: its text as written (the checker's), its lines between its
+ *  header and its end with no comment (`code`), and those with every string empty (`plain`). */
+interface Module {
+	readonly text: string;
+	readonly code: string;
+	readonly plain: string;
+}
+type Modules = Readonly<Record<string, Module>>;
+
+/** A module as `scan_module` reads it, or why it does not (`reason`, with the line). */
+export type Scanned =
+	| { readonly ok: true; readonly code: string; readonly plain: string }
+	| { readonly ok: false; readonly reason: string };
+
+/** A character that shows as nothing, or ends a line for some readers, past a tab and a line feed. */
+const CONTROL = /(?![\t\n])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const BLANK = /^[ \t]*$/;
+const MODULE_HEADER = /^-{4,}[ \t]+MODULE[ \t]+[A-Za-z_]\w*[ \t]+-{4,}[ \t]*$/;
+const MODULE_END = /^={4,}[ \t]*$/;
+
+/** The words that start a unit of a module that is no definition, past `INSTANCE`, which also
+ *  stands for a definition's body. */
+const UNITS =
+	'EXTENDS|VARIABLES?|CONSTANTS?|ASSUME|ASSUMPTION|AXIOM|THEOREM|LEMMA|PROPOSITION|COROLLARY|RECURSIVE|USE|HIDE';
+/** A line at the start of which such a unit starts. */
+const UNIT = new RegExp(String.raw`^(?:${UNITS}|(?:LOCAL[ \t]+)?INSTANCE)\b`);
+/** What a definition takes, one of which may be an operator (`F(_)`). */
+const PARAMETERS = String.raw`(?:\((?:[^()"]|\([^()"]*\))*\)|\[[^\]"]*\])`;
+/** A definition's head, at the start of a line and all on it: its name and its parameters, up to
+ *  its `==`. */
+const HEAD = new RegExp(
+	String.raw`^(?:LOCAL[ \t]+)?([A-Za-z_]\w*)[ \t]*${PARAMETERS}?[ \t]*==(?!=)`
+);
+/** What tells where a definition is: its `==`, `LET` and `IN` (`field`: as a record's, no scope),
+ *  and the words of a unit. */
+const MARKS = new RegExp(
+	String.raw`(?<def>(?<!=)==(?!=))|(?<field>(?<=\.\s*)(?:LET|IN)\b|\b(?:LET|IN)\b(?=\s*(?:\|->|:)))|\b(?<scope>LET|IN)\b|\b(?<unit>${UNITS})\b|\b(?<instance>INSTANCE)\b`,
+	'g'
+);
+
+/** `module`, read one character at a time, or refused at the first thing the checker could read
+ *  otherwise. It is no parser of TLA+: it reads plain `\*` comments, plain strings and definitions
+ *  that start their line, and refuses the rest, so a design never hides from the run what the
+ *  checker runs (test/scan-module.test.ts holds it to the checker). */
+export function scan_module(module: string): Scanned {
+	const no = (line: number, why: string): Scanned => ({
+		ok: false,
+		reason: `line ${line + 1}: ${why}`
+	});
+	const lines = module.split('\n');
+	for (const [n, line] of lines.entries()) {
+		const control = CONTROL.exec(line)?.[0];
+		if (control !== undefined)
+			return no(
+				n,
+				`a control character (U+${control.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}): a module holds none but tabs and line feeds`
+			);
+	}
+	const first = Math.max(
+		lines.findIndex((l) => !BLANK.test(l)),
+		0
+	);
+	const last = Math.max(
+		lines.findLastIndex((l) => !BLANK.test(l)),
+		0
+	);
+	if (!MODULE_HEADER.test(lines[first]!))
+		return no(
+			first,
+			'the first line is no module header (---- MODULE Name ----): no words go before it'
+		);
+	if (!MODULE_END.test(lines[last]!))
+		return no(last, 'the last line is no module end (====): no words go after it');
+	const code: string[] = [];
+	const plain: string[] = [];
+	for (let n = first + 1; n < last; n++) {
+		const line = lines[n]!;
+		const code_line: string[] = [];
+		const plain_line: string[] = [];
+		for (let i = 0; i < line.length; i++) {
+			const c = line[i]!;
+			if (c === '"') {
+				const from = i++;
+				for (; i < line.length && line[i] !== '"'; i++)
+					if (line[i] === '\\' || line[i]! > '\x7f')
+						return no(n, 'a string with a \\ or a letter past ASCII in it: write it without');
+				if (i === line.length) return no(n, 'a string that does not end on its line');
+				code_line.push(line.slice(from, i + 1));
+				plain_line.push('""');
+				continue;
+			}
+			if (c > '\x7f') return no(n, `${c} outside a comment: code is written in ASCII`);
+			if (line.startsWith('\\*', i)) {
+				if (i === 0 || line[i - 1] === ' ' || line[i - 1] === '\t') break;
+				return no(n, 'a comment right after code (\\*): put a space before it');
+			}
+			if (line.startsWith('(*', i) || line.startsWith('*)', i))
+				return no(n, 'a block comment, (* or *): write each comment line with \\*');
+			if (line.startsWith('----', i) || line.startsWith('====', i))
+				return no(n, `${line.slice(i, i + 4)} inside the module: it holds no other module or end`);
+			code_line.push(c);
+			plain_line.push(c);
+		}
+		code.push(code_line.join(''));
+		plain.push(plain_line.join(''));
+	}
+	const wrong = misplaced(plain);
+	if (wrong !== null) return no(first + 1 + wrong.line, wrong.what);
+	return { ok: true, code: code.join('\n'), plain: plain.join('\n') };
+}
+
+/** The first definition, unit, `LET` or `IN` among a module's plain lines that is not where
+ *  `definitions` looks for one, or null. */
+function misplaced(lines: readonly string[]): { line: number; what: string } | null {
+	const text = lines.join('\n');
+	let n = 0;
+	let start = 0;
+	let depth = 0;
+	let opened = 0;
+	for (const mark of text.matchAll(MARKS)) {
+		while (start + lines[n]!.length < mark.index) start += lines[n++]!.length + 1;
+		const column = mark.index - start;
+		const { def, field, scope, unit } = mark.groups!;
+		const word = mark[0];
+		const no = (what: string) => ({ line: n, what });
+		if (def !== undefined) {
+			const heads = HEAD.exec(lines[n]!)?.[0].length === column + word.length;
+			if (heads && depth > 0)
+				return no('a definition at the start of a line, == inside LET .. IN: indent it');
+			if (!heads && depth === 0)
+				return no(
+					'== of no definition that starts its line (its name, its parameters and == at the start of one line, one to a line)'
+				);
+		} else if (field !== undefined)
+			return no(`${word} as the name of a field: it reads as the start or end of a scope`);
+		else if (scope === 'LET') {
+			if (depth++ === 0) opened = n;
+		} else if (scope === 'IN') {
+			if (--depth < 0) return no('IN with no LET before it');
+		} else if (unit !== undefined) {
+			if (column > 0 || depth > 0) return no(`${word} that does not start a line of the module`);
+		} else {
+			const starts_line = /^(?:LOCAL[ \t]+)?$/.test(lines[n]!.slice(0, column));
+			const is_body = text.slice(0, mark.index).trimEnd().endsWith('==');
+			if (starts_line === is_body || (starts_line && depth > 0))
+				return no(
+					'INSTANCE that is no body of a definition (right after its ==, never at the start of a line) and starts no line of the module'
+				);
+		}
+	}
+	return depth > 0 ? { line: opened, what: 'LET with no IN after it' } : null;
+}
+
+/** `text` with every string empty. */
+const without_strings = (text: string): string => text.replace(/"[^"]*"/g, '""');
 
 /** The temporal operator a definition's body states that its kind may not (a liveness property's
  *  `~>` once, an action property's `[][A]_vars` once, and nothing else), or null. A `[]` after a
@@ -585,13 +770,13 @@ function shape(body: string, kind: 'liveness' | 'property' | 'none'): string | n
  *  module the run reads (past the generated machines, as written) states nothing temporal at all.
  *  So no property holds only where an antecedent of its own does (`[]<>Taken => ...`, fairness of
  *  its own), and no behavior the run checks is left out of one. */
-function temporal(m: Model, modules: Record<string, string>): string | null {
+function temporal(m: Model, modules: Modules): string | null {
 	const wrong = (name: string, def: string, what: string) =>
 		`${m.name}: ${name}.tla, in ${def}, states ${what}: a property's temporal shape is the run's, P ~> Q once in a liveness property and [][A]_vars once in an action property, so no property brings fairness of its own or holds only of some behaviors`;
 	const defs = new Map<string, { readonly module: string; readonly body: string }>();
 	for (const name of read_by(m, modules)) {
-		if (GENERATED.get(name) === modules[name]) continue;
-		for (const [def, body] of definitions(plain_text(modules[name]!))) {
+		if (GENERATED.get(name) === modules[name]!.text) continue;
+		for (const [def, body] of definitions(modules[name]!.plain)) {
 			if (name !== m.name) {
 				const what = shape(body, 'none');
 				if (what !== null) return wrong(name, def, what);
@@ -628,15 +813,15 @@ interface Def {
 
 /** The definitions `name`'s text can name: its own, then those of each module it extends, on
  *  down (the first of a name wins), each kept with the module that defines it. */
-function scope_of(name: string, modules: Record<string, string>): ReadonlyMap<string, Def> {
+function scope_of(name: string, modules: Modules): ReadonlyMap<string, Def> {
 	const scope = new Map<string, Def>();
 	const seen = new Set<string>();
 	const next = [name];
 	for (let at = next.shift(); at !== undefined; at = next.shift()) {
-		const text = modules[at];
-		if (text === undefined || seen.has(at)) continue;
+		if (modules[at] === undefined || seen.has(at)) continue;
 		seen.add(at);
-		for (const [def, body] of definitions(plain_text(text)))
+		const text = modules[at].plain;
+		for (const [def, body] of definitions(text))
 			if (!scope.has(def)) scope.set(def, { module: at, name: def, body });
 		for (const e of text.matchAll(/^EXTENDS\s+(\w+(?:\s*,\s*\w+)*)/gm))
 			for (const n of e[1]!.split(',')) next.push(n.trim());
@@ -651,11 +836,7 @@ const instance_of = (def: Def): string | null => /^\s*INSTANCE\s+(\w+)/.exec(def
  *  name read in the module that defines the body naming it, and `I!Op` in the module `I` stands
  *  for: by meaning, across the design, the modules it extends and the promises it instances. Each
  *  with the definition that named it first. */
-function reads_from(
-	modules: Record<string, string>,
-	module: string,
-	def: string
-): Map<Def, string> {
+function reads_from(modules: Modules, module: string, def: string): Map<Def, string> {
 	const scopes = new Map<string, ReadonlyMap<string, Def>>();
 	const scope = (name: string) => {
 		let s = scopes.get(name);
@@ -686,7 +867,7 @@ function reads_from(
  *  definition it reads on down, asks `Bug`. A planted bug changes a step of the design; a
  *  property that asks one holds of nothing in the design's own run, and checks only the runs that
  *  plant it, so the design could break it unseen. */
-function planted_in_property(m: Model, modules: Record<string, string>): string | null {
+function planted_in_property(m: Model, modules: Modules): string | null {
 	for (const p of [...m.invariants, ...m.properties, ...m.liveness])
 		for (const [def, by] of reads_from(modules, m.name, p))
 			if (def.module === PLANTED && def.name === 'Bug')
@@ -699,12 +880,12 @@ function planted_in_property(m: Model, modules: Record<string, string>): string 
  *  lists reads, through any definition on down, and its model does not waive by name with a
  *  reason (`unread`); or a waiver of one that is read, or of no such operator. So a model cannot
  *  drop a promised property together with the bug planted for it. */
-function promise_unread(m: Model, modules: Record<string, string>): string | null {
+function promise_unread(m: Model, modules: Modules): string | null {
 	const promised: string[] = [];
 	for (const def of scope_of(m.name, modules).values()) {
 		const promise = instance_of(def);
 		if (def.module !== m.name || promise === null || GENERATED.has(promise)) continue;
-		for (const op of definitions(plain_text(modules[promise] ?? '')).keys())
+		for (const op of definitions(modules[promise]?.plain ?? '').keys())
 			promised.push(`${promise}!${op}`);
 	}
 	const read = new Set<string>();
@@ -786,18 +967,20 @@ const BINDER = /(?:\\[AE]|\bCHOOSE)\s+(\w+(?:\s*,\s*\w+)*)\s*\\in\b|[{[]\s*(\w+)
  *  (`{1}`, `Flights \ {2}`). A property holds of every element alike; it tells elements apart only
  *  by what the state says of them. This is `one_of`'s rule for every set a property ranges over,
  *  number sets too. */
-function narrowed(m: Model, modules: Record<string, string>): string | null {
+function narrowed(m: Model, modules: Modules): string | null {
 	const names = names_of(m, modules);
 	const run_by = (def: string) => reached(names, RUN_BY, new Set([def])).has(def);
 	for (const p of [...m.invariants, ...m.properties, ...m.liveness])
 		for (const [def, by] of reads_from(modules, m.name, p)) {
 			if (def.module !== m.name || run_by(def.name)) continue;
 			const where = def.name === p ? '' : `, in ${def.name}${by === p ? '' : ` (through ${by})`}`;
-			const params = new RegExp(String.raw`^(?:LOCAL\s+)?${def.name}\s*\(([^)]*)\)\s*==`, 'm').exec(
-				plain_text(modules[def.module]!)
-			);
+			const params = new RegExp(
+				String.raw`^(?:LOCAL\s+)?${def.name}\s*\(((?:[^()]|\([^()]*\))*)\)\s*==`,
+				'm'
+			).exec(modules[def.module]!.plain);
 			const bound = new Set(
 				(params?.[1] ?? '')
+					.replace(/\([^()]*\)/g, '')
 					.split(',')
 					.map((x) => x.trim())
 					.filter((x) => x !== '')
@@ -837,7 +1020,7 @@ function narrowed(m: Model, modules: Record<string, string>): string | null {
  *  same promise, over the same words: `~P!Op(a) ~> P!Op(a)` (what the promise has not yet given
  *  comes), or `P!From(a) ~> P!To(a)`. So where it leads from is the promise's, written from the
  *  docs, never an antecedent of the model's own that holds only where its planted bug shows. */
-function live_shape(m: Model, modules: Record<string, string>): string | null {
+function live_shape(m: Model, modules: Modules): string | null {
 	const scope = scope_of(m.name, modules);
 	const call = (side: string): { inst: string; args: string } | null => {
 		let s = side.trim();
@@ -849,9 +1032,7 @@ function live_shape(m: Model, modules: Record<string, string>): string | null {
 		if (promise === null || GENERATED.has(promise)) return null;
 		return { inst: at[1]!, args: s.slice(at[0].length, -1).replace(/\s+/g, ' ').trim() };
 	};
-	const raw = definitions(
-		(modules[m.name] ?? '').replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '')
-	);
+	const raw = definitions(modules[m.name]?.code ?? '');
 	for (const p of m.liveness) {
 		const body = raw.get(p)?.trim() ?? '';
 		const prefix = /^(?:\\A\s+\w+(?:\s*,\s*\w+)*\s*\\in\s+\w+\s*:\s*)*/.exec(body)![0];
@@ -870,11 +1051,11 @@ function live_shape(m: Model, modules: Record<string, string>): string | null {
  *  take either definition without a word). */
 function refused(
 	m: Model,
-	modules: Record<string, string>,
+	modules: Modules,
 	least: Readonly<Record<string, Readonly<Record<string, Least>>>>
 ): string | null {
 	for (const name of read_by(m, modules)) {
-		const text = modules[name]!;
+		const text = modules[name]!.plain;
 		const fair = FAIRNESS.exec(text);
 		if (fair !== null)
 			return `${m.name}: ${name}.tla states fairness itself (${fair[0]}...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes`;
@@ -883,9 +1064,9 @@ function refused(
 		if (name === PLANTED) continue;
 		if (BUGS.test(text))
 			return `${m.name}: ${name}.tla reads Bugs: only ${PLANTED}.tla reads which bugs a run plants; a design asks Bug("name") of one of its planted bugs`;
-		for (const [read] of text.matchAll(BUG))
-			if (!BY_NAME.test(read))
-				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
+		for (const [read] of modules[name]!.code.matchAll(BUG))
+			if (!read.startsWith('"') && !BY_NAME.test(read))
+				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
 	const steps = steps_of(m, modules);
 	if (typeof steps === 'string') return steps;
@@ -899,7 +1080,7 @@ function refused(
 	if (one !== null) return one;
 	const built = [...root_of(m, true).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
 	for (const name of read_by(m, modules, true)) {
-		const defined = defines(modules[name]!, built);
+		const defined = defines(modules[name]!.plain, built);
 		if (defined !== null)
 			return `${m.name}: ${name}.tla defines ${defined} itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to`;
 	}
@@ -1050,11 +1231,9 @@ function disjunction(body: string): boolean {
 /** Each step `App` and `OwedBy` name, or why they cannot be read as steps. A guard, a range or an
  *  argument on the way to a step that reads `Bug` is refused: a planted bug is read inside a step,
  *  so the design with no bug planted can be asked the same step from the same state. */
-export function steps_of(m: Model, modules: Record<string, string>): Step[] | string {
+export function steps_of(m: Model, modules: Modules): Step[] | string {
 	const names = names_of(m, modules);
-	const own = definitions(
-		(modules[m.name] ?? '').replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '')
-	);
+	const own = definitions(modules[m.name]?.code ?? '');
 	const out: Step[] = [];
 	const bug = new Set(['Bug']);
 	const reads_bug = (text: string) => reached(names, text, bug).size > 0;
@@ -1162,7 +1341,7 @@ export function steps_of(m: Model, modules: Record<string, string>): Step[] | st
 		return walk(body, frame, [], body, 0);
 	};
 	const app = own.get('App');
-	const owed_by = /^OwedBy\((\w+)\)\s*==/m.exec(plain_text(modules[m.name] ?? ''));
+	const owed_by = /^OwedBy\((\w+)\)\s*==/m.exec(modules[m.name]?.plain ?? '');
 	const owed = owed_by === null ? undefined : own.get('OwedBy');
 	if (app === undefined || owed === undefined || owed_by === null)
 		return `${m.name}: ${m.name}.tla defines no App or no OwedBy(o) of its own: the run reads each step of the design from them`;
@@ -1207,7 +1386,7 @@ const planted_as = (bug: string): string => `Planted_${bug}`;
  *    of the design's own run. A planted run starts in the design's states, so the first step it
  *    takes that the design cannot is found there: a planted bug changes what a step does, or takes
  *    a step away, never lets one be taken where the design cannot. */
-function steps_text(m: Model, modules: Record<string, string>, steps: readonly Step[]): string {
+function steps_text(m: Model, modules: Modules, steps: readonly Step[]): string {
 	const names = names_of(m, modules);
 	const all = (of: readonly Step[], inner: (s: Step) => string) =>
 		of.length === 0 ? 'TRUE' : of.map((s) => `(${framed(s.frame, inner(s))})`).join(' /\\ ');
@@ -1260,8 +1439,7 @@ function bodies_from({ defs }: Names, expr: string): Set<string> {
 	const out = new Set<string>();
 	const seen = new Set<string>();
 	const walk = (text: string) => {
-		const plain = text.replace(/"[^"]*"/g, '""').replace(/\\\*.*$/gm, '');
-		for (const at of plain.matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g))
+		for (const at of without_strings(text).matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g))
 			if (defs.has(at[0]) && !seen.has(at[0])) {
 				seen.add(at[0]);
 				out.add(defs.get(at[0])!);
@@ -1340,7 +1518,7 @@ const spec_for = (m: Model, p: string): string =>
 
 function check_model(
 	m: Model,
-	modules: Record<string, string>,
+	modules: Modules,
 	bugs: readonly string[],
 	invariants: readonly string[],
 	properties: readonly string[],
@@ -1357,7 +1535,8 @@ function check_model(
 		!of_steps || typeof steps === 'string' ? '' : steps_text(m, modules, steps)
 	);
 	const cfg = config(m, bugs, invariants, properties, spec);
-	return run_check(root.name, { ...modules, [root.name]: root.text }, cfg, print);
+	const texts = Object.fromEntries(Object.entries(modules).map(([name, { text }]) => [name, text]));
+	return run_check(root.name, { ...texts, [root.name]: root.text }, cfg, print);
 }
 
 const said = (c: Checked): string =>
@@ -1382,14 +1561,10 @@ export function formal_modules(): Record<string, string> {
 	return read_modules([join(FORMAL, 'promises'), join(FORMAL, 'designs'), MACHINES_DIR]);
 }
 
-/** A line at the start of which a module-level unit starts that is no definition. */
-const MODULE_LEVEL =
-	/^(?:====|-{4}|(?:VARIABLES?|CONSTANTS?|EXTENDS|ASSUME|ASSUMPTION|AXIOM|INSTANCE|THEOREM|LEMMA|RECURSIVE)\b)/;
-
-/** The top-level definitions of a module's text, by name: each one's body (its parameters too, as
- *  written), up to the next definition at the start of a line, the next module-level unit, or the
+/** The top-level definitions of a scanned module's text, by name: each one's body (its parameters
+ *  too, as written), up to the next definition or unit of the module at the start of a line, or the
  *  module's end. A body's lines may start anywhere, at the start of a line too. */
-function definitions(text: string): Map<string, string> {
+export function definitions(text: string): Map<string, string> {
 	const defs = new Map<string, string>();
 	let name: string | null = null;
 	let body: string[] = [];
@@ -1397,12 +1572,12 @@ function definitions(text: string): Map<string, string> {
 		if (name !== null) defs.set(name, body.join('\n'));
 	};
 	for (const line of text.split('\n')) {
-		const head = /^(?:LOCAL\s+)?([A-Za-z_]\w*)\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==(.*)$/.exec(line);
+		const head = HEAD.exec(line);
 		if (head !== null) {
 			done();
 			name = head[1]!;
-			body = [head[2]!];
-		} else if (MODULE_LEVEL.test(line)) {
+			body = [line.slice(head[0].length)];
+		} else if (UNIT.test(line)) {
 			done();
 			name = null;
 		} else if (name !== null) body.push(line);
@@ -1417,14 +1592,14 @@ interface Names {
 	readonly variables: ReadonlySet<string>;
 }
 
-function names_of(m: Model, modules: Record<string, string>): Names {
+function names_of(m: Model, modules: Modules): Names {
 	const defs = new Map<string, string>();
 	const variables = new Set<string>();
 	for (const name of read_by(m, modules, true)) {
-		const text = modules[name]!;
+		const text = modules[name]!.code;
 		for (const [k, v] of definitions(text)) if (!defs.has(k)) defs.set(k, v);
-		for (const decl of text.matchAll(/^VARIABLES?\s+([\s\S]*?)(?=\n\s*\n|\n[A-Za-z\\])/gm))
-			for (const v of decl[1]!.split(',')) if (v.trim() !== '') variables.add(v.trim());
+		for (const decl of text.matchAll(/^VARIABLES?\s+(\w+(?:\s*,\s*\w+)*)/gm))
+			for (const v of decl[1]!.split(',')) variables.add(v.trim());
 	}
 	return { defs, variables };
 }
@@ -1438,8 +1613,7 @@ function reached({ defs }: Names, expr: string, targets: ReadonlySet<string>): S
 	const read = new Set<string>();
 	const seen = new Set<string>();
 	const walk = (text: string) => {
-		const plain = text.replace(/"[^"]*"/g, '""').replace(/\\\*.*$/gm, '');
-		for (const at of plain.matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g)) {
+		for (const at of without_strings(text).matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g)) {
 			const id = at[0];
 			if (targets.has(id)) read.add(id);
 			else if (defs.has(id) && !seen.has(id)) {
@@ -1459,7 +1633,7 @@ function reached({ defs }: Names, expr: string, targets: ReadonlySet<string>): S
  *  own is not one a TLA+ operator can carry. */
 function app_code_refused(
 	m: Model,
-	modules: Record<string, string>,
+	modules: Modules,
 	app_code: Readonly<Record<string, AppCode>>
 ): string | null {
 	const wanted = app_code[m.name];
@@ -1496,7 +1670,7 @@ function app_code_refused(
 	for (const [move, limit] of Object.entries(m.app_calls.limits ?? {})) {
 		if (!wanted.moves.includes(move))
 			return `${m.name}: app_calls limits ${move}, which is no move APP_CODE lists for it`;
-		const plain = limit.replace(/"[^"]*"/g, '""');
+		const plain = without_strings(limit);
 		for (const name of plain.match(/(?<![.!\w])[A-Za-z_]\w*/g) ?? []) {
 			const outside = [...reads_of(names, name)].filter((v) => !sizes.has(v));
 			if (outside.length > 0)
@@ -1514,14 +1688,15 @@ function app_code_refused(
 	return null;
 }
 
-/** Checks `models` over `modules`: each design with no bug, and each planted bug alone, its app
+/** Checks `models` over the modules `texts`: each design with no bug, and each planted bug alone, its app
  *  code held to `app_code` and its sizes to `least`. */
 export function check_models(
 	models: readonly Model[],
-	modules: Record<string, string>,
+	texts: Readonly<Record<string, string>>,
 	app_code: Readonly<Record<string, AppCode>> = APP_CODE,
 	least: Readonly<Record<string, Readonly<Record<string, Least>>>> = LEAST
 ): Outcome {
+	const scans = new Map<string, Scanned>();
 	const failures: string[] = [];
 	const traces = new Map<string, string>();
 	const lines: string[] = [];
@@ -1546,6 +1721,11 @@ export function check_models(
 						failures.push(
 							`${m.name}: its rig's ${field} names ${bug}, which is not one of its planted bugs`
 						);
+		const modules = scanned_for(m, texts, scans);
+		if (Array.isArray(modules)) {
+			failures.push(...modules);
+			continue;
+		}
 		const why = too_small(m, least) ?? size_dodged(m, modules, least) ?? refused(m, modules, least);
 		if (why !== null) {
 			failures.push(why);
@@ -1689,7 +1869,9 @@ export function check_models(
 			const start = check_model(m, modules, [b.name], [STARTS], [], INIT_ONLY);
 			if (start.result.status !== 'ok') {
 				failures.push(
-					`${m.name}: planted bug ${b.name} starts from a state the design with no bug planted never starts from (${said(start)}): each planted run starts from the design's own initial states`
+					start.result.name === STARTS
+						? `${m.name}: planted bug ${b.name} starts from a state the design with no bug planted never starts from (${said(start)}): each planted run starts from the design's own initial states`
+						: `${m.name}: planted bug ${b.name}: where its run starts could not be checked (${said(start)}): a planted bug changes what a step does, never whether the design can be run`
 				);
 				continue;
 			}

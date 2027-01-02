@@ -90,6 +90,11 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
      is held to a liveness property even when the design states none of its own. App code a
      design calls ends too: a handler waits at most `MaxWaits` times.
 
+   The run cannot tell whose step a step is. One the app chooses (a close, a cancel) listed in
+   `OwedBy` counts as the design's own progress, and can hide a stuck state. So a review reads
+   `Busy` and `OwedBy` against the docs: each step owed is one the docs say the code takes, or one
+   app code the code called must end with.
+
 6. Define each property as an operator of the design that reads the promise: a state property
    for `invariants`, an action property (`[][...]_vars`) for `properties`, and `P ~> Q` for
    `liveness` (what the docs promise will happen, under the fairness of step 5). A design with a
@@ -207,6 +212,27 @@ A design that needs a machine's states and steps reads its generated module: set
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
 reads stage's.
 
+## What a module may be written in
+
+The run's own checks read a module's text, and the checker parses it. Where the two could read one
+text two ways, a design could hide a definition from the run. So `scan_module`
+(`internal/formal/src/run.ts`) reads every module a run reads, character by character, before any
+other check, and refuses what it is not sure of, by module, line and reason.
+
+- Ignored, as the checker ignores them: `\*` comments, at the start of a line or after a space or a
+  tab, and what a `"..."` string says.
+- Refused, comments and strings: block comments (`(* ... *)`), `\\*` and `/\*`, a `\` in a string, a
+  string that goes past its line, letters past ASCII outside a comment, and control characters
+  other than tabs and line feeds (so no CRLF and no byte order mark).
+- Refused, modules: words before the header or after the end, and a module inside a module.
+- Refused, definitions: any whose name, parameters and `==` are not together at the start of one
+  line, one to a line (one in a `LET` is indented, never at the start of a line); `LET` or `IN` as
+  a field's name; `EXTENDS`, `VARIABLES`, `ASSUME` and the like anywhere but at the start of a line;
+  and an `INSTANCE` at the start of the line after its `==`.
+
+`scan-module.test.ts` holds it to the checker: thousands of random modules from one seed, and on
+each one the scan reads, the run finds a definition exactly where the checker does.
+
 ## Plant a bug
 
 A property nothing can break checks nothing. So each one gets a bug planted in the design:
@@ -222,14 +248,18 @@ would get wrong, in plain words. `pnpm formal` runs the design once with no bug 
 hold, and no state is stuck), then once per bug with only that bug planted and only its property
 checked: the checker must find that property broken. A bug it does not catch fails the run. A
 design reads `Bug` only as `Bug("name")`, by a bug's name (never passed to another operator), and
-never reads `Bugs`; each is refused by name. A bug is planted in a step, never in a property:
+never reads `Bugs`; each is refused by name (a comment or a string that names one reads nothing:
+"What a module may be written in", below).
+A bug is planted in a step, never in a property:
 a property that reads `Bug`, itself or through any definition it reads on down (into the promise
 it instances too), is refused by name, with the definition that reads it. Such a property would
 hold of nothing in the design's own run (`Bug("x") => ...`), so the design could break it unseen
 while the bug's own run still caught it. Each planted run starts from the design's own initial
 states: the run checks, by meaning, that every initial state with the bug planted is one of the
 design's with no bug (`StartsAsTheDesign`, the design instanced with `Bugs <- {}`, over `Init`
-alone), however `Init` reaches `Bug`, and fails a planted run with no state to start from. A run
+alone), however `Init` reaches `Bug`, and fails a planted run with no state to start from. An
+`ASSUME` or an `Init` that fails only with the bug planted fails the run as what it is, never as
+another start. A run
 with no bug that finds no state fails too, since it checks nothing.
 
 A planted bug changes what a step does (a value it sets, a branch it picks) or takes a step away;

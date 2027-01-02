@@ -6,6 +6,7 @@
 import { always, can, model, notChecked, pick, reaches, state } from 'anumana';
 import { create, define, type Run, type State } from '../../src/run.ts';
 import { STALE, type Stale } from '../../src/stale.ts';
+import { StepMap } from './step-map.ts';
 
 const STEPS: Readonly<Record<string, readonly string[]>> = {
 	building: ['built', 'discarded'],
@@ -16,43 +17,10 @@ const STEPS: Readonly<Record<string, readonly string[]>> = {
 };
 const STATES = Object.keys(STEPS) as [string, ...string[]];
 const TARGETS = ['built', 'committing', 'committed', 'discarded'] as const;
-const PAIRS = Object.entries(STEPS).flatMap(pairs_of) as [string, ...string[]];
+const MAP = new StepMap(STEPS);
+const PAIRS = MAP.pairs() as [string, ...string[]];
 const WAITERS = ['w1', 'w2'] as const;
 type Waiter = (typeof WAITERS)[number];
-
-function pairs_of([from, tos]: [string, readonly string[]]): string[] {
-	return tos.map(pair.bind(null, from));
-}
-
-function pair(from: string, to: string): string {
-	return `${from}>${to}`;
-}
-
-/** The states `s` reaches in one or more steps, read from the steps as written. */
-function reach(s: string): string[] {
-	const out = new Set<string>();
-	const todo = [...STEPS[s]!];
-	for (let x = todo.pop(); x !== undefined; x = todo.pop())
-		if (!out.has(x)) {
-			out.add(x);
-			todo.push(...STEPS[x]!);
-		}
-	return [...out];
-}
-
-/** The fewest steps from `from` to `to`, or -1 if `to` is out of reach. */
-function distance(from: string, to: string): number {
-	let at = [from];
-	for (let d = 0; at.length > 0; d++) {
-		if (at.includes(to)) return d;
-		at = at.flatMap(steps_of);
-	}
-	return -1;
-}
-
-function steps_of(s: string): readonly string[] {
-	return STEPS[s]!;
-}
 
 interface Wait {
 	kind: string;
@@ -82,7 +50,7 @@ class WaitsWorld {
 		const kind = pick(...STATES);
 		if (this.seen.waits[w] !== undefined) return;
 		const wait: Wait = { kind, status: 'pending', got: '' };
-		const far = distance(this.seen.state, kind) === 3;
+		const far = MAP.distance(this.seen.state, kind) === 3;
 		this.seen.waits[w] = wait;
 		void this.#machine.$wait(kind).then(this.#settled.bind(this, wait, far));
 	}
@@ -150,7 +118,7 @@ class WaitsWorld {
 	#settled(wait: Wait, far: boolean, value: State | Stale): void {
 		if (value === STALE) {
 			wait.status = 'stale';
-			if (!this.seen.stopped && reach(this.seen.state).includes(wait.kind))
+			if (!this.seen.stopped && MAP.reach(this.seen.state).includes(wait.kind))
 				this.seen.stale_too_soon = true;
 		} else {
 			wait.status = 'value';
@@ -162,7 +130,7 @@ class WaitsWorld {
 	#can_still_come(wait: Wait): boolean {
 		return (
 			wait.status !== 'pending' ||
-			(!this.seen.stopped && reach(this.seen.state).includes(wait.kind))
+			(!this.seen.stopped && MAP.reach(this.seen.state).includes(wait.kind))
 		);
 	}
 

@@ -152,13 +152,14 @@ interface Definers {
 	readonly reads_definer: (id: Node) => boolean;
 }
 
-/** Node types periscopic opens no scope for, though each is one, read as the block each is. */
-const BLOCKS: ReadonlySet<string> = new Set(['TSModuleBlock', 'StaticBlock']);
+/** Node types periscopic opens no scope for, though each is one that keeps its `var`s too, as a
+ *  function does. */
+const VAR_SCOPES: ReadonlySet<string> = new Set(['TSModuleBlock', 'StaticBlock']);
 
 /**
- * `n`, with a `namespace` body and a class's `static {}` read as blocks, and a constructor's
- * parameter property as its parameter, so periscopic scopes and binds them; `n` itself where none
- * is below it. Identifiers are never copied.
+ * `n`, with a `namespace` body and a class's `static {}` each read as a function's body, and a
+ * constructor's parameter property as its parameter, so periscopic scopes and binds them; `n`
+ * itself where none is below it. Identifiers are never copied.
  */
 function scoped(n: unknown): unknown {
 	if (Array.isArray(n)) {
@@ -176,7 +177,9 @@ function scoped(n: unknown): unknown {
 		if (out === node) out = { ...node };
 		out[k] = c;
 	}
-	return BLOCKS.has(node.type) ? { ...out, type: 'BlockStatement' } : out;
+	return VAR_SCOPES.has(node.type)
+		? { type: 'ArrowFunctionExpression', params: [], body: { ...out, type: 'BlockStatement' } }
+		: out;
 }
 
 /**

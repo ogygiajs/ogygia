@@ -504,6 +504,7 @@ test('the anumana models run in CI on Node 26 whenever check runs, and ci ok wai
 	assert.ok(at >= 0, 'e2e.yml has an anumana job');
 	const job = yml.slice(at, yml.indexOf('\n\n  #', at + 1));
 	assert.match(job, /\n {4}if: needs\.plan\.outputs\.check == 'true'\n/);
+	assert.match(job, /\n {4}timeout-minutes: 30\n/);
 	assert.match(job, /\n {10}node-version: '26\.4'\n/);
 	assert.match(job, /run: pnpm exec vitest run --project anumana --no-file-parallelism\n/);
 	assert.match(job, /\n {10}OGYGIA_ANUMANA: '1'$/);

@@ -174,12 +174,7 @@ describe('pnpm formal', () => {
 	it('fails a design that writes its own Rests, however it is spaced, or in a module it extends, and says so', () => {
 		const lock = model('Lock');
 		const rests = 'Rests == cur = 0 /\\ queue = <<>> /\\ UNCHANGED vars';
-		for (const written of [
-			rests,
-			rests.replace(' ==', '=='),
-			rests.replace(' ==', '  =='),
-			rests.replace(' ==', '\n    ==')
-		]) {
+		for (const written of [rests, rests.replace(' ==', '=='), rests.replace(' ==', '  ==')]) {
 			const out = check_models(
 				[lock],
 				edited('Lock', (text) => before_app(text, written))
@@ -188,6 +183,15 @@ describe('pnpm formal', () => {
 				'Lock: Lock.tla defines Rests itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
 			]);
 		}
+		const over_two_lines = check_models(
+			[lock],
+			edited('Lock', (text) => before_app(text, rests.replace(' ==', '\n    ==')))
+		);
+		assert.equal(over_two_lines.failures.length, 1);
+		assert.match(
+			over_two_lines.failures[0]!,
+			/^Lock: Lock\.tla, line \d+: == of no definition that starts its line/
+		);
 		const out = check_models(
 			[lock],
 			edited('Prelude', (text) => text.replace(/^====$/m, 'Rests == TRUE\n===='))
