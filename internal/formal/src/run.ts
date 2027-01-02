@@ -666,8 +666,8 @@ export function scan_module(module: string): Scanned {
 	const plain: string[] = [];
 	for (let n = first + 1; n < last; n++) {
 		const line = lines[n]!;
-		let code_line = '';
-		let plain_line = '';
+		const code_line: string[] = [];
+		const plain_line: string[] = [];
 		for (let i = 0; i < line.length; i++) {
 			const c = line[i]!;
 			if (c === '"') {
@@ -676,8 +676,8 @@ export function scan_module(module: string): Scanned {
 					if (line[i] === '\\' || line[i]! > '\x7f')
 						return no(n, 'a string with a \\ or a letter past ASCII in it: write it without');
 				if (i === line.length) return no(n, 'a string that does not end on its line');
-				code_line += line.slice(from, i + 1);
-				plain_line += '""';
+				code_line.push(line.slice(from, i + 1));
+				plain_line.push('""');
 				continue;
 			}
 			if (c > '\x7f') return no(n, `${c} outside a comment: code is written in ASCII`);
@@ -689,11 +689,11 @@ export function scan_module(module: string): Scanned {
 				return no(n, 'a block comment, (* or *): write each comment line with \\*');
 			if (line.startsWith('----', i) || line.startsWith('====', i))
 				return no(n, `${line.slice(i, i + 4)} inside the module: it holds no other module or end`);
-			code_line += c;
-			plain_line += c;
+			code_line.push(c);
+			plain_line.push(c);
 		}
-		code.push(code_line);
-		plain.push(plain_line);
+		code.push(code_line.join(''));
+		plain.push(plain_line.join(''));
 	}
 	const wrong = misplaced(plain);
 	if (wrong !== null) return no(first + 1 + wrong.line, wrong.what);

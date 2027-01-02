@@ -102,18 +102,42 @@ describe('pnpm formal, over a module it could read otherwise than the checker', 
 		['a definition indented by a block comment', 'Asked == 1 (* a\n*)  Gate == Bug("lifo")'],
 		[
 			'code after the operator \\\\ and a star',
-			'Asked == {1} \\\\* (*\nGate == Bug("lifo")\n\\* *)'
+			dedent`
+				Asked == {1} \\\\* (*
+				Gate == Bug("lifo")
+				\\* *)
+			`
 		],
-		['code after an escaped line break', 'Asked == "a\\\n(*"\nGate == Bug("lifo")\nEnds == "*)"'],
+		[
+			'code after an escaped line break',
+			dedent`
+				Asked == "a\\
+				(*"
+				Gate == Bug("lifo")
+				Ends == "*)"
+			`
+		],
 		['a block comment in a block comment', '(* a (* Bug(o) *) b *)'],
 		['ENABLED right after a block comment', 'Asked == IF TRUE THEN(* a *)ENABLED App ELSE FALSE'],
 		['a head over two lines', 'Gate(* of\n*) == ~Bug("lifo")'],
 		['an indented definition', 'Asked == 1\n  Gate == Bug("lifo")'],
 		[
 			'a definition between fields named LET and IN',
-			'A == [LET |-> 1]\n  Gate == 1\n  B == [IN |-> 1]'
+			dedent`
+				A == [LET |-> 1]
+				  Gate == 1
+				  B == [IN |-> 1]
+			`
 		],
-		['a module in it', '---- MODULE Inner ----\nOne == 1\n====\nAsked(o) == Bug(o)'],
+		[
+			'a module in it',
+			dedent`
+				---- MODULE Inner ----
+				One == 1
+				====
+				Asked(o) == Bug(o)
+			`
+		],
 		['a second end', '====\nAsked(o) == Bug(o)']
 	] as const)
 		it(`refuses a design with ${what}`, () => {
@@ -137,7 +161,8 @@ describe('pnpm formal, over a module it could read otherwise than the checker', 
 		const end_of = (text: string) => text.replace(/^====$/m, '(* a *)\n====');
 		const modules = {
 			...edited('LockPromise', end_of),
-			...{ Prelude: end_of(MODULES.Prelude!), Queue: end_of(MODULES.Queue!) }
+			Prelude: end_of(MODULES.Prelude!),
+			Queue: end_of(MODULES.Queue!)
 		};
 		const { failures } = check_models([model('Lock')], modules);
 		assert.equal(failures.length, 2);

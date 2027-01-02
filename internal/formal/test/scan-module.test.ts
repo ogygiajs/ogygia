@@ -22,7 +22,12 @@ const PLAIN = [
 	'S$ == "---- MODULE M ----"',
 	'N$ == LET a == 1 IN a',
 	'N$ == LET a == LET b == 1 IN b IN a',
-	'N$ ==\n    LET a == 1\n        b == 2\n    IN a',
+	dedent`
+		N$ ==
+		    LET a == 1
+		        b == 2
+		    IN a
+	`,
 	'N$(F(_), v) == F(v)',
 	'f$[a \\in {1, 2}] == a',
 	'ASSUME TRUE',
@@ -38,7 +43,12 @@ const ODD = [
 	'(**)',
 	'(* a *)',
 	'(* a (* b *) c *)',
-	'(* a\n(* b\n*) c\n*)',
+	dedent`
+		(* a
+		(* b
+		*) c
+		*)
+	`,
 	'N$ == 1 (* a *)',
 	'N$ == 1 (* a\n*)',
 	'(* a\n*)  ',
@@ -55,7 +65,11 @@ const ODD = [
 	'S$ == "open',
 	'"',
 	'====',
-	'---- MODULE M$ ----\nOne == 1\n====',
+	dedent`
+		---- MODULE M$ ----
+		One == 1
+		====
+	`,
 	'---- MODULE M$ ----',
 	'N$ == [LET |-> 1]',
 	'  N$ == [IN |-> 1]',
@@ -84,20 +98,53 @@ const PROBES = [
 	'Probe (* a\n*) == x = 0',
 	'N$ == 1 (* a\n*)Probe == x = 0',
 	'(* a *)Probe == x = 0',
-	'(* a\nProbe == x = 0\n*)',
+	dedent`
+		(* a
+		Probe == x = 0
+		*)
+	`,
 	'\\* Probe == x = 0',
 	'N$ == 1 \\* Probe == x = 0',
 	'S$ == "Probe == x = 0"',
 	'S$ == "\\" \\* \\\nProbe == x = 0 \\* "',
-	'S$ == "a\\\n(*"\nProbe == x = 0',
-	'N$ == {1} \\\\* (*\n    {2}\nProbe == x = 0',
+	dedent`
+		S$ == "a\\
+		(*"
+		Probe == x = 0
+	`,
+	dedent`
+		N$ == {1} \\\\* (*
+		    {2}
+		Probe == x = 0
+	`,
 	'N$ == LET a == 1.5IN a\n  Probe == x = 0',
 	'N$ == LET Probe == x = 0 IN Probe',
-	'N$ ==\n    LET a == 1\n        Probe == x = 0\n    IN Probe',
-	'N$ == LET\nProbe == x = 0\nIN Probe',
-	'N$ == LET a == 1\nProbe == x = 0\nIN Probe',
-	'N$ == [LET |-> 1]\n  Probe == x = 0\n  N$ == [IN |-> 1]',
-	'N$ == LET a == 1.5IN a\n  Probe == x = 0\n  N$ == [IN |-> 1]',
+	dedent`
+		N$ ==
+		    LET a == 1
+		        Probe == x = 0
+		    IN Probe
+	`,
+	dedent`
+		N$ == LET
+		Probe == x = 0
+		IN Probe
+	`,
+	dedent`
+		N$ == LET a == 1
+		Probe == x = 0
+		IN Probe
+	`,
+	dedent`
+		N$ == [LET |-> 1]
+		  Probe == x = 0
+		  N$ == [IN |-> 1]
+	`,
+	dedent`
+		N$ == LET a == 1.5IN a
+		  Probe == x = 0
+		  N$ == [IN |-> 1]
+	`,
 	'THEOREM Probe == TRUE',
 	'COROLLARY Probe == TRUE',
 	''
@@ -206,16 +253,19 @@ describe('the scan of a module', () => {
 			B == {1} \\\\ {2}
 			====
 		`);
-		assert.deepEqual(scanned, {
-			ok: true,
-			code: 'A == "a (* b" \n\nB == {1} \\\\ {2}',
-			plain: 'A == "" \n\nB == {1} \\\\ {2}'
-		});
+		assert.ok(scanned.ok);
+		assert.deepEqual(scanned.code.split('\n'), ['A == "a (* b" ', '', 'B == {1} \\\\ {2}']);
+		assert.deepEqual(scanned.plain.split('\n'), ['A == "" ', '', 'B == {1} \\\\ {2}']);
 	});
 });
 
 describe('what the scan refuses', () => {
-	const WHOLE = (body: string) => `---- MODULE R ----\n${body}\n====\n`;
+	const WHOLE = (body: string) =>
+		`${dedent`
+			---- MODULE R ----
+			${body}
+			====
+		`}\n`;
 
 	for (const [what, text, reason] of [
 		['a carriage return', WHOLE('A == 1\r'), /^line 2: .*U\+000D/],
@@ -224,7 +274,15 @@ describe('what the scan refuses', () => {
 		['a line separator in a comment', WHOLE('\\* a\u2028A == 1'), /^line 2: .*U\+2028/],
 		['a byte order mark', `\uFEFF${WHOLE('A == 1')}`, /^line 1: .*U\+FEFF/],
 		['words before the header', `Words.\n${WHOLE('A == 1')}`, /^line 1: .*header/],
-		['a header with no space', '----MODULE R----\nA == 1\n====', /^line 1: .*header/],
+		[
+			'a header with no space',
+			dedent`
+				----MODULE R----
+				A == 1
+				====
+			`,
+			/^line 1: .*header/
+		],
 		['words after the end', `${WHOLE('A == 1')}Words.`, /^line 4: .*end/],
 		['a module with no end', '---- MODULE R ----\nA == 1', /^line 2: .*end/],
 		['an empty text', '', /^line 1: .*header/],
@@ -251,8 +309,24 @@ describe('what the scan refuses', () => {
 		['IN with no LET', WHOLE('A == 1\nIN 2'), /^line 3: IN/],
 		['LET with no IN', WHOLE('A == LET b == 1'), /^line 2: LET/],
 		['LET with no IN before a definition', WHOLE('A == LET b == 1\nB == 1 IN 1'), /^line 3: /],
-		['a LET definition at the start of a line', WHOLE('A == LET\nb == 1\nIN b'), /^line 3: /],
-		['a declaration in a LET', WHOLE('A == LET\nRECURSIVE f(_)\n f(n) == n IN 1'), /^line 3: /],
+		[
+			'a LET definition at the start of a line',
+			WHOLE(dedent`
+				A == LET
+				b == 1
+				IN b
+			`),
+			/^line 3: /
+		],
+		[
+			'a declaration in a LET',
+			WHOLE(dedent`
+				A == LET
+				RECURSIVE f(_)
+				 f(n) == n IN 1
+			`),
+			/^line 3: /
+		],
 		['INSTANCE at the start of a line after ==', WHOLE('P ==\nINSTANCE Q'), /^line 3: INSTANCE/],
 		['INSTANCE after a definition', WHOLE('A == 1 INSTANCE Q'), /^line 2: INSTANCE/]
 	] as const)
