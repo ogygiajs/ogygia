@@ -260,3 +260,25 @@ describe('lay_out agrees with the endpoint', () => {
 		for (const path of asked) expect(parse_recipe(path), path).not.toBeNull();
 	});
 });
+
+describe('a fullWidth image with a width and a height', () => {
+	test('reserves the box its files fill: as wide as the widest file, in the shape the width and height ask for', () => {
+		const source = image({ width: 1600, height: 900 });
+		const laid = lay_out(source, { layout: 'fullWidth', width: 1200, height: 630 }, CFG, url);
+		expect(laid.srcset?.split(', ').at(-1)).toBe('/1600x840.webp 1600w');
+		expect([laid.width, laid.height, laid.cover]).toEqual([1600, 840, true]);
+	});
+
+	test('an SVG keeps the same shape', () => {
+		const mark = image({ format: 'svg', src: '/a/mark.svg', width: 120, height: 60 });
+		const laid = lay_out(mark, { layout: 'fullWidth', width: 1200, height: 600 }, CFG, url);
+		expect([laid.width, laid.height]).toEqual([120, 60]);
+	});
+
+	test('a constrained or fixed one keeps the exact box it asks for', () => {
+		for (const layout of ['constrained', 'fixed'] as const) {
+			const laid = lay_out(image(), { layout, width: 1200, height: 630 }, CFG, url);
+			expect([laid.width, laid.height], layout).toEqual([1200, 630]);
+		}
+	});
+});
