@@ -266,7 +266,6 @@ async function serve_expose(fed: Federation, event: RequestEvent): Promise<Respo
 	let html = '';
 	try {
 		res = await fed.expose.fetch(fwd, event);
-		// @why a streamed page reads its sources and varies while its body is read (test: test/stored-page-thaw.test.ts › names that peer’s tags and reads in its own fragment (streamed))
 		if (res && !is_redirect_status(res.status)) html = await res.text();
 	} finally {
 		capture.end();

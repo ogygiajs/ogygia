@@ -111,7 +111,6 @@ const DROPPED_READS = 16;
 const NEVER_ABORTS: AbortSignal = new AbortController().signal;
 const NO_REQUEST = new Request('http://peer-docs.invalid/');
 
-/** What a peer's answer says it was made from: its path, its data sources and the varies it read. */
 type Receipts = Pick<FragmentDocument, 'sources' | 'path' | 'reads'>;
 
 type SignedInit = Pick<Hop, 'method' | 'headers' | 'body'>;

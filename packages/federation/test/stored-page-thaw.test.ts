@@ -188,7 +188,7 @@ describe('a stored page whose peer did not answer leaves the store when the peer
 
 describe('an exposed page that mounts another peer', () => {
 	for (const stream of [false, true])
-		it(`names that peer’s tags and reads in its own fragment (${stream ? 'streamed' : 'whole'})`, async () => {
+		it(`names that peer’s tags and reads in its own fragment, ${stream ? 'streamed' : 'whole'}`, async () => {
 			vi.stubGlobal('fetch', async () =>
 				Response.json({
 					status: 200,
