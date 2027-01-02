@@ -120,6 +120,28 @@ test('a region waiting on a visible wake that holds only text takes no box: its 
 	expect(boxes('wake="visible"', '<!--[--><!--]-->\n\t<!----> ')).toBe(0);
 });
 
+test('an empty region waiting on a visible wake whose wake failed takes no box: the failed mark ends the wait (#2735)', () => {
+	expect(boxes('wake="visible" data-og-failed=""')).toBe(0);
+	expect(boxes('render="defer" when="visible" data-og-failed=""')).toBe(0);
+	expect(boxes('wake="visible" data-og-blank="" data-og-failed=""')).toBe(0);
+	expect(boxes('render="defer" when="visible" data-og-blank="" data-og-failed=""')).toBe(0);
+});
+
+test('the empty-region style selector excludes the failed mark (#2735)', () => {
+	const sheet = new CSSStyleSheet();
+	sheet.replaceSync(EMPTY_REGION_CSS);
+	const selector = (sheet.cssRules[0] as CSSStyleRule).selectorText;
+	expect(selector).toContain('data-og-failed');
+});
+
+test('a page whose head ogygia did not write (a foreign head) holds an empty visible region with no style and keeps the rule: the style and its CSP hash are the handle’s, a documented limit (#2735)', () => {
+	document.body.innerHTML =
+		'<ogygia-region style="display:contents" wake="visible"></ogygia-region>';
+	expect(style_rule()).toEqual([]);
+	expect(document.head.querySelector('style[data-ogygia-empty-style]')).toBeNull();
+	expect(getComputedStyle(document.querySelector('ogygia-region')!).display).toBe('contents');
+});
+
 test('the empty-region style is one rule every engine keeps: :empty before paint, the blank mark after the watch (#2748)', () => {
 	const sheet = new CSSStyleSheet();
 	sheet.replaceSync(EMPTY_REGION_CSS);
@@ -144,6 +166,13 @@ test('a region marked blank that the empty-region style did not reach breaks the
 		'carousel is marked blank and waits on a visible wake, but the empty-region style did not reach it'
 	]);
 	document.head.insertAdjacentHTML('beforeend', EMPTY_REGION_STYLE_TAG);
+	expect(blank_rule()).toEqual([]);
+});
+
+test('a marked region that failed keeps the blank-region rule: the style no longer reaches it because the wait ended (#2735)', () => {
+	styled();
+	document.body.innerHTML =
+		'<ogygia-region style="display:contents" wake="visible" entry="carousel" data-og-blank="" data-og-failed=""><!----> </ogygia-region>';
 	expect(blank_rule()).toEqual([]);
 });
 
