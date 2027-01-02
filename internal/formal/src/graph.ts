@@ -155,14 +155,15 @@ export function walks_through(
  * Walks that between them take every pair of steps of `g` one right after the other (and each step
  * a walk can start with as its first): each starts at a start state, takes a step that makes a
  * pair not yet taken while there is one (one whose own pairs are not all taken first), else
- * stitches a fixed depth to a nearby open pair, and ends where none is left. So each step is taken
- * too. `ends_at(state)` says where a walk may end (a rig ends a walk only where nothing of the
- * code's is half done): a walk goes on by the fewest steps to the nearest such state. The start,
- * end and pending-step structures are drawn once, so the work is linear in the graph, its pairs
- * and the steps walked.
+ * stitches within a fixed depth and visit budget to a nearby open pair, and ends where none is left.
+ * So each step is taken too. `ends_at(state)` says where a walk may end (a rig ends a walk only
+ * where nothing of the code's is half done): a walk goes on by the fewest steps to the nearest such
+ * state. The start, end and pending-step structures are drawn once, so the work is linear in the
+ * graph, its pairs and the steps walked.
  */
 export function walks(g: Graph, ends_at: (s: State) => boolean = () => true): number[][] {
-	const stitch_depth = 4;
+	const stitch_depth = 16;
+	const stitch_budget = 512;
 	const count = g.edges.length;
 	const state_count = g.states.length;
 	const from = new Int32Array(count);
@@ -302,12 +303,16 @@ export function walks(g: Graph, ends_at: (s: State) => boolean = () => true): nu
 		stitch_parent[here] = -1;
 		let head = 0;
 		let depth = 0;
+		let budget = stitch_budget;
 		while (head < line.length && depth < stitch_depth) {
 			const end = line.length;
 			for (; head < end; head++) {
 				const u = line[head]!;
+				const last_depth = depth + 1 >= stitch_depth;
+				if (last_depth && open_out[u] === 0) continue;
 				for (const p of out_of[u]!) {
-					if (left[p]! > 0) {
+					if (budget-- <= 0) return null;
+					if (open_out[u]! > 0 && left[p]! > 0) {
 						const steps = [p, choose_after(p)];
 						for (let v = u; v !== here;) {
 							const pe = stitch_parent[v]!;
@@ -316,7 +321,7 @@ export function walks(g: Graph, ends_at: (s: State) => boolean = () => true): nu
 						}
 						return steps;
 					}
-					if (depth + 1 >= stitch_depth) continue;
+					if (last_depth) continue;
 					const w = to[p]!;
 					if (stitch_seen[w] === round) continue;
 					stitch_seen[w] = round;

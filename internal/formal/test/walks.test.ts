@@ -152,3 +152,36 @@ it('every rig walk starts at an init state and ends at a rest whenever one is re
 		}
 	}
 });
+
+it('walks a 50k+ state graph with hub fan-out, pairs and rests in linear time', () => {
+	const n = 24_000;
+	const k = (i: number) => 5 + i;
+	const r = (i: number) => 5 + n + i;
+	const y = (j: number) => 5 + 2 * n + j;
+	const edges: Array<[number, number]> = [];
+	for (let i = 0; i < n; i++) edges.push([0, k(i)], [k(i), 1]);
+	for (let i = 0; i < n; i++) edges.push([0, r(i)], [r(i), 2]);
+	edges.push([2, 3], [3, 1], [1, 4]);
+	for (let j = 0; j < n; j++) edges.push([4, y(j)]);
+	const g: Graph = {
+		states: Array.from({ length: 5 + 3 * n }, (_, s) => ({ s })),
+		init: [0],
+		edges
+	};
+	const leaves_from = 5 + 2 * n;
+	const started = performance.now();
+	const ws = walks(g, (s) => (s.s as number) >= leaves_from);
+	const elapsed = performance.now() - started;
+	assert.deepEqual(coverage(g, ws), {
+		steps: [edges.length, edges.length],
+		pairs: [5 * n + 2, 5 * n + 2]
+	});
+	for (const w of ws) {
+		assert.equal(w[0], 0);
+		assert.ok(w.at(-1)! >= leaves_from);
+	}
+	assert.ok(
+		elapsed < 2_000,
+		`walks() took ${Math.round(elapsed)} ms on ${g.states.length} states with hub fan-out; it must stay linear`
+	);
+});
