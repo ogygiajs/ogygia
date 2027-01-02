@@ -95,7 +95,7 @@ test('buying stays quick', async ({ page, ogygia }) => {
 
 ## Primitives
 
-The fixture provides four measurement methods and a settling helper. Every measurement returns a plain JSON report and is automatically recorded for the test's [CI attachment](/docs/testing/ci).
+The fixture provides four measurement methods, a settling helper, and a trace helper. Every measurement returns a plain JSON report and is automatically recorded for the test's [CI attachment](/docs/testing/ci).
 
 | Call | What it returns | Page |
 | --- | --- | --- |
@@ -103,7 +103,25 @@ The fixture provides four measurement methods and a settling helper. Every measu
 | `ogygia.hydration()` | Hydration status for every island on the page, including markup diffs when an island changed. | [Hydration checks](/docs/testing/hydration) |
 | `ogygia.record(actions)` | Interactive session metrics: slow interactions, dead clicks, network requests, long tasks, layout shifts, errors, and optional server metrics. | [Session recording](/docs/testing/sessions) |
 | `ogygia.profile(path)` | The SSR profiler report for a path: score, forecast, findings, render timings, and page weight. | [Server profiles](/docs/testing/profiles) |
+| `ogygia.trace(options?)` | An `OgygiaTraceReport`: the devtools events, a plain-text story of each region, and any server restore mismatches. | [Tracing](#tracing) |
 | `ogygia.settled()` | Resolves to `true` once no islands are waking or hydrating, or `false` if the timeout elapses first. | [Page load](/docs/testing/page-load#settling) |
+
+### Tracing
+
+`ogygia.trace(options?)` returns an `OgygiaTraceReport`, a plain-JSON report that tells what the runtime did on the page region by region. Load the page first, with the devtools active (`devtools()` from `@ogygia/devtools/vite` beside `ogygia()`; on a build, add `?og-devtools=on`). It waits for `window.__ogygia_devtools` up to the `timeout` option (otherwise it throws [`testing_devtools_absent`](/e/testing_devtools_absent)), pauses for `wait` milliseconds (default `2500`, clamped between `200` and `8000`), scrolls the page in steps to wake `visible` regions (pass `scroll: false` to skip that), and clicks a `click` selector when given.
+
+The report has `kind: 'trace'`, `engine`, `events` (the buffered devtools events), `story` (a Markdown summary of each region's render, connection, wake, hydration, holes, and anomalies), `restores` (hosts the server transform's restorer reached too late or could not put back exactly, each with its `type`, `host`, and `diff`), and `clicked` (`true` or `false` when `click` was given, otherwise `null`).
+
+```ts title=tests/trace.spec.ts
+import { test, expect } from './fixtures';
+
+test('what the cart did after a click', async ({ page, ogygia }) => {
+  await page.goto('/cart');
+  const report = await ogygia.trace({ click: '#add-to-cart' });
+  console.log(report.story);
+  expect(report.clicked).toBe(true);
+});
+```
 
 ## Runners
 

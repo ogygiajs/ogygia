@@ -298,6 +298,8 @@ To keep a theme's layout and typography while adjusting colors, fonts, or widths
 
 To match an existing design system, omit `theme.css`, keep `shell.css` for the responsive layout, and style the `.og-*` classes directly (`.og-sidebar`, `.og-nav-link`, `.og-active`, `.og-doc`, `.og-title`, `.og-body`, `.og-pager`, `.og-search-trigger`, and so on). Bridge your existing design tokens onto the handful of properties `shell.css` reads (`--og-bg`, `--og-bg-raised`, `--og-bg-subtle`, `--og-text`, `--og-text-dim`, `--og-text-faint`, `--og-line`, `--og-font`, `--og-mono`, `--og-accent`, `--og-side-w`, `--og-bar-h`). This documentation site uses this approach, importing only `shell.css` and styling the classes in its own stylesheets. Omit both stylesheets if you want completely unstyled markup and full control over layout.
 
+A sidebar group with `collapsed` set renders a `<details class="og-nav-fold">` inside its `li.og-nav-group`, with the label in a `<summary class="og-nav-label">` and the nested `.og-nav-list` beside it. A selector that expects them as direct children of the group, such as `.og-nav-group > .og-nav-list`, does not reach a folded group, so also match `.og-nav-fold > .og-nav-label` and `.og-nav-fold > .og-nav-list`.
+
 ```css title=src/lib/styles/docs-skin.css
 :root {
   --og-bg: var(--surface);

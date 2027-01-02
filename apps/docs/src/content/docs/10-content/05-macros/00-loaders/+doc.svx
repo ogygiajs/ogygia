@@ -128,7 +128,7 @@ At build time, the plugin performs a shallow checkout of the target path under `
 
 The first build records the resolved commit under `node_modules/.ogygia/git/`, and subsequent builds reuse the cached checkout offline. Hosts that cache `node_modules` avoid re-cloning on every build. Because cached branch refs stay pinned to the recorded commit, delete `node_modules/.ogygia/git/` to pull newer commits from a branch, or pin intentionally with a tag or full SHA (`owner/repo@v2.1.0:docs`).
 
-Malformed specs or unsafe refs/paths (starting with `-` or containing `..`) throw [`content_git_spec_invalid`](/e/content_git_spec_invalid). If `node_modules/.ogygia` is not writable, the build throws [`content_git_cache_unavailable`](/e/content_git_cache_unavailable). The build environment must have `git` installed.
+A malformed spec throws [`content_git_spec_invalid`](/e/content_git_spec_invalid). So does a ref that starts with `-`, `+`, or `^`, or that sits under `refs/` without being a branch or tag, and so does a path that starts with `-`, has a `.` or `..` segment, or holds glob characters. If `node_modules/.ogygia` is not writable, the build throws [`content_git_cache_unavailable`](/e/content_git_cache_unavailable). The build environment must have `git` installed.
 
 ```ts title=src/lib/docs.server.ts
 import { content, numbered } from '@ogygia/content';
