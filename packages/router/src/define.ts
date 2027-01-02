@@ -328,6 +328,12 @@ type WithLayout<D, Def extends LayoutDef> =
 		? PageDef<readonly [Def, ...L], Load, A, PS, SS, KP>
 		: D;
 
+/** A table under a table-wide load, for `$infer`: the load sits outermost on each page's chain, as a
+ *  layout without a name, so its data is in every page's and layout's and it adds no key. */
+export type WithRootLoad<T, Load> = undefined extends Load
+	? T
+	: { [K in keyof T]: WithLayout<T[K], LayoutDef<never, Load>> };
+
 export interface LayoutFn<Def extends LayoutDef> {
 	readonly __oglayout: Def;
 	<const T extends KeyedTable<T>>(table: T): NoInfer<{ [K in keyof T]: WithLayout<T[K], Def> }>;
@@ -418,7 +424,9 @@ export type PageFor<K extends string> = PageDef<
  *  with the table: the constraint depends on the keys alone, so it is a complete contextual type even
  *  while the entries are being inferred — a wrapper (`GET(fn)`, `page(C, { load })`, `when(gate,
  *  entry)`, a spread `layout()`) reads its key's params through it. No condition on an ENTRY here for the same reason:
- *  a type that waits on the entry gives its handlers no contextual type at all. */
+ *  a type that waits on the entry gives its handlers no contextual type at all. (`routes()` infers
+ *  its table-wide load's type too, so it infers the keys on their own, and its constraint is complete
+ *  whichever is inferred first: test/router-infer.test-d.ts.) */
 export type KeyedTable<T> = {
 	[K in keyof T]: EndpointFor<K & string> | PageFor<K & string>;
 };

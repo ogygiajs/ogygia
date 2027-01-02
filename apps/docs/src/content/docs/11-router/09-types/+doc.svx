@@ -39,11 +39,11 @@ Every inferred type comes from your table definition (the route patterns, load r
 | A layout name in parentheses, such as `'(app)'` | `{ data, children }` |
 | An endpoint pattern, such as `'/api/posts/[id]'` | One lowercase key per verb (`{ out, in }`) plus `params` |
 
-- A page's `data` merges the return types of every load on its branch, from enclosing layouts down to the page itself. If a load can also return a `Response`, the `Response` union branch is stripped out.
+- A page's `data` merges the return types of every load on its branch: the [table-wide load](/docs/router/loads#table-wide-loads), then enclosing layouts down to the page itself. If a load can also return a `Response`, the `Response` union branch is stripped out.
 - `form` is the union of all action return types on that page (with each `fail()` unwrapped to its data payload) plus `null`. See [Form action types](/docs/router/forms#types).
 - `params` is inferred from the route pattern, or replaced by the `params` schema's output type.
 - `search` is the `search` schema's output type, or `{}` if no schema is set.
-- A layout's `data` is typed from its own load and any ancestor layouts. At runtime, it receives the page's complete merged `data` object.
+- A layout's `data` is typed from its own load, any ancestor layouts and the table-wide load. At runtime, it receives the page's complete merged `data` object.
 - Each endpoint verb exposes `out` (the handler's plain return type, or `unknown` if it returns a `Response`) and `in` (the body schema's output type, or `undefined` if none is set). Both are consumed by the [typed client](/docs/router/endpoints#typed-client).
 
 Because route keys always start with `/` and layout keys always start with `(`, the two namespaces never collide.
@@ -202,7 +202,6 @@ The [API reference](/docs/router/api/router) is generated from JSDoc comments in
 
 ## Limits
 
-- *Table-wide load data.* Data returned by `routes(table, { load })` merges into every page's `data` at runtime, but is not yet included in `App` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). If page components need those keys typed, return them from a layout load or read them in islands via `page.data`.
 - *Islands reading `page`.* `page.data` from `$app/state` is typed by SvelteKit's global `App.PageData` interface rather than the route table. Declare shared keys in `App.PageData` or pass values down as props.
 - *`form` on `GET` requests.* `App['/path']['form']` includes `null`, whereas on an initial `GET` the prop is actually `undefined` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Reading fields with `form?.x` safely handles both.
 - *`c.href()`* accepts any string pattern without checking it against the table's keys. Use `router.href()` when you want compile-time pattern checking.

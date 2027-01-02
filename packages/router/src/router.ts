@@ -25,8 +25,10 @@ import {
 	type EndpointDef,
 	type LoadDef,
 	type LoadInput,
+	type WithRootLoad,
 	type PageDef,
-	type KeyedTable,
+	type EndpointFor,
+	type PageFor,
 	type PageHtmlView,
 	type RouteTable,
 	type TableShape
@@ -166,10 +168,14 @@ const LAST_SLASH_RE = /\/$/;
  * its layouts; an endpoint runs its verb. `redirect()` and `error()` throw, `fail()` returns.
  * `typeof app.$infer` types the whole table.
  */
-export function routes<const T extends KeyedTable<T>>(
-	typed: T,
-	opts: RoutesOptions = {}
-): Router<T> {
+export function routes<
+	const T extends { [P in K]: EndpointFor<P> | PageFor<P> },
+	L extends LoadInput | undefined,
+	K extends string = keyof T & string
+>(
+	typed: T & { [P in K]: unknown },
+	opts: Omit<RoutesOptions, 'load'> & { load?: L } = {}
+): Router<WithRootLoad<T, L>> {
 	const table = typed as RouteTable;
 	const base = (opts.base ?? '').replace(LAST_SLASH_RE, '');
 	const slash = opts.slash ?? 'ignore';
@@ -313,7 +319,10 @@ export function routes<const T extends KeyedTable<T>>(
 		}
 		try {
 			if ((leaf.def as { __ogkind?: string }).__ogkind === 'endpoint')
-				return with_collected(ctx, await run_endpoint(leaf.def as EndpointDef, ctx, request.method));
+				return with_collected(
+					ctx,
+					await run_endpoint(leaf.def as EndpointDef, ctx, request.method)
+				);
 			return with_collected(ctx, await render_page(leaf.def as PageDef, ctx, request.method, url));
 		} catch (thrown) {
 			const stopped = thrown instanceof Stopped ? thrown : new Stopped(PAST_LOADS, thrown);
@@ -524,7 +533,7 @@ export function routes<const T extends KeyedTable<T>>(
 		});
 	}
 
-	const self: Router<T> = {
+	const self: Router<WithRootLoad<T, L>> = {
 		__ogrouter: true,
 		fetch: dispatch,
 		handle: async ({ event, resolve }) => {
@@ -532,7 +541,7 @@ export function routes<const T extends KeyedTable<T>>(
 			return r ? CookieCarry.send(event, r) : resolve(event);
 		},
 		href: ((pattern: string, params?: Record<string, string | number>) =>
-			href_fn(pattern, params)) as Router<T>['href'],
+			href_fn(pattern, params)) as Router<WithRootLoad<T, L>>['href'],
 		async entries() {
 			const out: Array<{ path: string }> = [];
 			for (const leaf of leaves) {
