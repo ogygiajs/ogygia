@@ -17,6 +17,8 @@ request and every push to `main`.
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `attack-surface.ts`    | `internal/notes/ATTACK-SURFACE.md` is the map the code makes now: run it after a change                                                                                                     |
 | `blocked-filenames.ts` | browser-shipped source paths and client chunk naming sources hold no ad-blocker trigger word (#2977)                                                                                        |
+| `changeset-private.ts` | a changeset names a public package, never only private ones (`packages/config`, `packages/tooling`; `e2e.yml`'s `lint` job)                                                                 |
+| `fixed-group-npm.ts`   | every public package in the changesets fixed group is on npm before `release.yml` publishes                                                                                                 |
 | `doc-imports.ts`       | every `import { … } from '<our package>/…'` in a doc sample names what that entry exports                                                                                                   |
 | `doc-refs.ts`          | every path, link, `Test:` line, note and cited note section the agent docs name exists; every line a formal promise quotes is still in the machine docs; the skill says nothing twice       |
 | `no-ai-coauthor.ts`    | no commit a PR adds, made after the cutoff, has a `Co-Authored-By` trailer naming Claude or Anthropic (a PR step and `pnpm lint`, against its base)                                         |

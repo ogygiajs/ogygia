@@ -186,6 +186,11 @@ jobs:
       - name: Changesets are short
         run: node internal/checks/changeset-length.ts
 
+      # a changeset naming only private packages bumps nothing and blocks the release
+      # (internal/checks/changeset-private.ts)
+      - name: No changeset names only private packages
+        run: node internal/checks/changeset-private.ts
+
       - name: Lint rules' and checks' own tests
         run: pnpm run lint:test
 

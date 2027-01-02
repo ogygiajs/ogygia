@@ -75,6 +75,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+      # a public package in the fixed group missing on npm would stop `changeset publish` partway
+      # (internal/checks/fixed-group-npm.ts)
+      - name: Every public fixed-group package is on npm
+        run: node internal/checks/fixed-group-npm.ts
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       # built here from source: no TURBO_TOKEN in this job, and --force skips the local cache too
