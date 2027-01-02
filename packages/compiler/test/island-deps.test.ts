@@ -818,7 +818,7 @@ describe('collectIslandDepModulepreloads', () => {
 describe("Kit's public env map (KIT-PUBLIC-ENV)", () => {
 	const KIT_ENV_MODULE = '/app/.svelte-kit/generated/build/env/public/client.js';
 	// the reader a patched module imports: only a module that reads a dynamic variable imports it
-	const READER = '\0ogygia:boot/kit-env';
+	const READER = '/app/node_modules/@ogygia/core/dist/runtime/kit-env.js';
 	const KIT_ENV = [KIT_ENV_MODULE, READER];
 	const chunk = (fileName: string, moduleIds: string[], dynamicImports: string[] = []) => ({
 		type: 'chunk',
