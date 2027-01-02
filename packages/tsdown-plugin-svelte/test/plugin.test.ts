@@ -210,3 +210,41 @@ describe('the modules a shipped component imports', () => {
 		);
 	}, 60_000);
 });
+
+describe('the tsconfig the component types are emitted with', () => {
+	it('is the nearest one, isolatedDeclarations off, when the named one is missing', async () => {
+		const dist = await build_library(library(FILES), {}, { tsconfig: 'tsconfig.types.json' });
+		expect(existsSync(join(dist, 'Button.svelte.d.ts'))).toBe(true);
+		expect(readFileSync(join(dist, 'Button.svelte.d.ts'), 'utf8')).toContain('name: string');
+	}, 60_000);
+
+	it("is a parent folder's, isolatedDeclarations off, for a package with none of its own", async () => {
+		const { 'tsconfig.json': config, ...sources } = FILES;
+		const repo = library({
+			'tsconfig.json': config.replace('"src"', '"packages/*/src"'),
+			...Object.fromEntries(
+				Object.entries(sources).map(([path, text]) => [`packages/ui/${path}`, text])
+			)
+		});
+		const root = join(repo, 'packages/ui');
+		const dist = await build_library(root);
+		expect(existsSync(join(dist, 'Button.svelte.d.ts'))).toBe(true);
+		expect(readFileSync(join(dist, 'Button.svelte.d.ts'), 'utf8')).toContain('name: string');
+		expect(globSync('**/.svelte-dts*', { cwd: repo })).toEqual([]);
+	}, 60_000);
+
+	it('missing everywhere fails the build, naming the plugin, the folder and the way out', async () => {
+		const root = mkdtempSync(join(tmpdir(), 'svelte-no-tsconfig-'));
+		made.push(root);
+		mkdirSync(join(root, 'src'));
+		writeFileSync(join(root, 'src/index.ts'), 'export const one = 1;\n');
+		writeFileSync(join(root, 'src/Plain.svelte'), '<p>hi</p>\n');
+		const failed = await build_library(root, { entry: ['src/index.ts'], dts: false }).then(
+			() => 'built',
+			(e: unknown) => String(e)
+		);
+		expect(failed).toContain('@ogygia/tsdown-plugin-svelte: no tsconfig.json');
+		expect(failed).toContain(root);
+		expect(failed).toContain('dts: false');
+	}, 60_000);
+});
