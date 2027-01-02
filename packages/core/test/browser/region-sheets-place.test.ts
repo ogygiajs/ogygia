@@ -47,6 +47,23 @@ it('the region styles go before the page’s own sheets, so the page’s win', (
 	expect(region.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
+it('a region sheet is placed beside an alternate stylesheet of the same URL, not taken for it: an alternate sheet does not apply (#2700)', () => {
+	const href = new URL('/test/browser/fixtures/code-sheet-2583.css', location.href);
+	const alternate = document.createElement('link');
+	alternate.rel = 'alternate stylesheet';
+	alternate.title = 'another look';
+	alternate.href = href.href;
+	added.push(alternate);
+	document.head.appendChild(alternate);
+	const sheet = document.createElement('link');
+	sheet.rel = 'stylesheet';
+	sheet.href = href.href;
+	sheet.setAttribute('data-ogygia-region-css', '');
+	added.push(sheet);
+	expect(place_sheet(sheet, href)).toBe(sheet);
+	expect(sheet.isConnected).toBe(true);
+});
+
 it('a code sheet a navigation took out comes back as the link the next page already has, a full URL matching a relative one', async () => {
 	const href = new URL('/test/browser/fixtures/code-sheet-2583.css', location.href).href;
 	const brought = document.createElement('link');
