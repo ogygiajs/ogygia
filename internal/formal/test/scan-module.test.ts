@@ -19,7 +19,7 @@ const PLAIN = [
 	'S$ == "(*"',
 	'S$ == "*)"',
 	'S$ == "===="',
-	'S$ == "\\* ---- MODULE M ----"',
+	'S$ == "---- MODULE M ----"',
 	'N$ == LET a == 1 IN a',
 	'N$ == LET a == LET b == 1 IN b IN a',
 	'N$ ==\n    LET a == 1\n        b == 2\n    IN a',
@@ -45,6 +45,8 @@ const ODD = [
 	'(* say " once *)',
 	'N$ == {1} \\\\* (*',
 	'N$ == {1} \\\\* {2} (*',
+	'N$ == {1} \\\\* (*\n    {2}',
+	'N$ == {1} \\\\* a\n    {2}',
 	'N$ == x /\\* (*',
 	'S$ == "a\\\n(*"',
 	'S$ == "\\"(*"',
@@ -86,6 +88,10 @@ const PROBES = [
 	'\\* Probe == x = 0',
 	'N$ == 1 \\* Probe == x = 0',
 	'S$ == "Probe == x = 0"',
+	'S$ == "\\" \\* \\\nProbe == x = 0 \\* "',
+	'S$ == "a\\\n(*"\nProbe == x = 0',
+	'N$ == {1} \\\\* (*\n    {2}\nProbe == x = 0',
+	'N$ == LET a == 1.5IN a\n  Probe == x = 0',
 	'N$ == LET Probe == x = 0 IN Probe',
 	'N$ ==\n    LET a == 1\n        Probe == x = 0\n    IN Probe',
 	'N$ == LET\nProbe == x = 0\nIN Probe',
@@ -195,14 +201,14 @@ describe('the scan of a module', () => {
 	it('keeps strings in the code, empties them in the plain text, and drops comments from both', () => {
 		const scanned = scan_module(dedent`
 			---- MODULE R ----
-			A == "a \\* (* b" \\* "c"
+			A == "a (* b" \\* "c"
 			\\* § any words
 			B == {1} \\\\ {2}
 			====
 		`);
 		assert.deepEqual(scanned, {
 			ok: true,
-			code: 'A == "a \\* (* b" \n\nB == {1} \\\\ {2}',
+			code: 'A == "a (* b" \n\nB == {1} \\\\ {2}',
 			plain: 'A == "" \n\nB == {1} \\\\ {2}'
 		});
 	});

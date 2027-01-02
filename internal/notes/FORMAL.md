@@ -212,6 +212,27 @@ A design that needs a machine's states and steps reads its generated module: set
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
 reads stage's.
 
+## What a module may be written in
+
+The run's own checks read a module's text, and the checker parses it. Where the two could read one
+text two ways, a design could hide a definition from the run. So `scan_module`
+(`internal/formal/src/run.ts`) reads every module a run reads, character by character, before any
+other check, and refuses what it is not sure of, by module, line and reason.
+
+- Ignored, as the checker ignores them: `\*` comments, at the start of a line or after a space or a
+  tab, and what a `"..."` string says.
+- Refused, comments and strings: block comments (`(* ... *)`), `\\*` and `/\*`, a `\` in a string, a
+  string that goes past its line, letters past ASCII outside a comment, and control characters
+  other than tabs and line feeds (so no CRLF and no byte order mark).
+- Refused, modules: words before the header or after the end, and a module inside a module.
+- Refused, definitions: any whose name, parameters and `==` are not together at the start of one
+  line, one to a line (one in a `LET` is indented, never at the start of a line); `LET` or `IN` as
+  a field's name; `EXTENDS`, `VARIABLES`, `ASSUME` and the like anywhere but at the start of a line;
+  and an `INSTANCE` at the start of the line after its `==`.
+
+`scan-module.test.ts` holds it to the checker: thousands of random modules from one seed, and on
+each one the scan reads, the run finds a definition exactly where the checker does.
+
 ## Plant a bug
 
 A property nothing can break checks nothing. So each one gets a bug planted in the design:
@@ -227,7 +248,8 @@ would get wrong, in plain words. `pnpm formal` runs the design once with no bug 
 hold, and no state is stuck), then once per bug with only that bug planted and only its property
 checked: the checker must find that property broken. A bug it does not catch fails the run. A
 design reads `Bug` only as `Bug("name")`, by a bug's name (never passed to another operator), and
-never reads `Bugs`; each is refused by name (a comment or a string that names one reads nothing).
+never reads `Bugs`; each is refused by name (a comment or a string that names one reads nothing:
+"What a module may be written in", below).
 A bug is planted in a step, never in a property:
 a property that reads `Bug`, itself or through any definition it reads on down (into the promise
 it instances too), is refused by name, with the definition that reads it. Such a property would
