@@ -40,6 +40,33 @@ test('dots inside code, versions and abbreviations do not end a sentence', () =>
 	assert.equal(measure(text).sentences, 1);
 });
 
+test('CRLF headers are stripped like LF ones, so their words are not counted', () => {
+	const lf = file('A short and plain change.');
+	const crlf = lf.replace(/\n/g, '\r\n');
+	assert.deepEqual(measure(crlf), { sentences: 1, words: 5 });
+});
+
+test('a fenced code block is not read as prose: its lines add no sentences or words', () => {
+	const text = file(dedent`
+		A change that keeps its length.
+
+		\`\`\`ts
+		const first = 1. Then second = 2.
+		\`\`\`
+	`);
+	assert.deepEqual(measure(text), { sentences: 1, words: 6 });
+});
+
+test('a period before a closing parenthesis ends a sentence when the next one starts with a capital', () => {
+	const text = file('The page links to the docs.) Next it opens the editor.');
+	assert.equal(measure(text).sentences, 2);
+});
+
+test('a capital after e.g. stays in the same sentence', () => {
+	const text = file('The page reads the fields, e.g. The title, from frontmatter.');
+	assert.equal(measure(text).sentences, 1);
+});
+
 test('a list of points is several sentences, one per item', () => {
 	const list = dedent`
 		Two fixes:
