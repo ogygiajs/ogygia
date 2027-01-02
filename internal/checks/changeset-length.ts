@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const MAX_SENTENCES = 1;
 const MAX_WORDS = 40;
 const FRONTMATTER = /^---\n[\s\S]*?\n---(?:\n|$)/;
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE_OPEN = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/;
 const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 const CODE_SPAN = /`[^`\n]*`/g;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+/;
