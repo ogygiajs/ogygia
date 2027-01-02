@@ -233,6 +233,28 @@ describe('the tsconfig the component types are emitted with', () => {
 		expect(globSync('**/.svelte-dts*', { cwd: repo })).toEqual([]);
 	}, 60_000);
 
+	it("is found for components in a folder outside the package, its own or a parent folder's", async () => {
+		const { 'tsconfig.json': config, 'src/index.ts': _index, ...shared } = FILES;
+		const sources = {
+			'packages/ui/src/index.ts': 'export const one = 1;\n',
+			...Object.fromEntries(
+				Object.entries(shared).map(([path, text]) => [`packages/shared/${path}`, text])
+			)
+		};
+		for (const place of ['tsconfig.json', 'packages/ui/tsconfig.json']) {
+			const repo = library({ ...sources, [place]: config });
+			const dist = await build_library(
+				join(repo, 'packages/ui'),
+				{ entry: ['src/index.ts'], dts: false },
+				{ src: '../shared/src' }
+			);
+			const types = join(dist, 'Button.svelte.d.ts');
+			expect(existsSync(types), place).toBe(true);
+			expect(readFileSync(types, 'utf8'), place).toContain('name: string');
+			expect(globSync('**/.svelte-dts*', { cwd: repo }), place).toEqual([]);
+		}
+	}, 60_000);
+
 	it('missing everywhere fails the build, naming the plugin, the folder and the way out', async () => {
 		const root = mkdtempSync(join(tmpdir(), 'svelte-no-tsconfig-'));
 		made.push(root);
