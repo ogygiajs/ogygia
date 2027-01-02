@@ -816,7 +816,7 @@ export const BUILD_ERRORS = {
 			`plugin \`${a.plugin}\`: macro \`import.meta.og.${a.name}\` must be a camelCase name core does not own.`,
 		details: (): string => prose`
 			A plugin's macro is a camelCase name under \`import.meta.og\`. The names \`wire\`,
-			\`$\`, \`source\`, \`store\` and \`bake\` are ogygia's own.
+			\`$\`, \`source\` and \`store\` are ogygia's own.
 		`
 	},
 	plugin_markup_text_missing: {

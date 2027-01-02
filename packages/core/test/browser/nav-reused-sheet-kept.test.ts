@@ -103,3 +103,15 @@ test('once no region uses it, the next navigation takes the page link out', asyn
 	await new SpaRouter().navigate(new URL('/nav-reused-sheet-next', location.href));
 	expect(link.isConnected).toBe(false);
 });
+
+test('a page link a body region uses goes out with the region in the one navigation that leaves both (#2700)', async () => {
+	const link = page_link('swapped');
+	const region = document.createElement('ogygia-region');
+	document.body.append(region);
+	connected_regions.add(region, page);
+	use_sheets(region, [link]);
+	await new SpaRouter().navigate(new URL('/nav-reused-sheet-next', location.href));
+	expect(document.querySelector('p')?.textContent).toBe('next');
+	expect(region.isConnected, 'the swap took the region out').toBe(false);
+	expect(link.isConnected, 'nothing on the page uses the link').toBe(false);
+});

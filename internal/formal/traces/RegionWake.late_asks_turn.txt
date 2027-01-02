@@ -74,8 +74,6 @@ It breaks LiveInItsVisit.
        -> [r1 |-> "none", r2 |-> "none"]
      hooked: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 0, r2 |-> 0]
-     places: [r1 |-> {1}, r2 |-> {}]
-       -> [r1 |-> {}, r2 |-> {}]
      ends: [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
        -> [r1 |-> <<1, 0>>, r2 |-> <<0, 0>>]
 8. Connects.
@@ -99,6 +97,8 @@ It breaks LiveInItsVisit.
        -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
      run: [r1 |-> "none", r2 |-> "none"]
        -> [r1 |-> "queued", r2 |-> "none"]
+     places: [r1 |-> {1}, r2 |-> {}]
+       -> [r1 |-> {}, r2 |-> {}]
 11. Gets turn.
      call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
        -> [r |-> "r1", kind |-> "mount", v |-> 1, n |-> 1]

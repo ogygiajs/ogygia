@@ -22,7 +22,8 @@ import {
 	OG_KEPT,
 	OG_STAND_INS,
 	OG_STATIC,
-	OGYGIA_REGION_CSS
+	OGYGIA_REGION_CSS,
+	WAITS_VISIBLE
 } from '../wire-markup.ts';
 import {
 	failed_download,
@@ -1370,7 +1371,7 @@ class OgygiaRegion extends HTMLElement {
 	#gave_up(): void {
 		if (!this.#answered_here()) {
 			this.#hole.$go('failed');
-			if (HAS & F_VISIBLE) {
+			if (HAS & F_VISIBLE && this.matches(WAITS_VISIBLE)) {
 				this.setAttribute(OG_FAILED, '');
 				this.#hole.visit().defer(() => this.#clear_failed());
 			}
@@ -1554,7 +1555,7 @@ class OgygiaRegion extends HTMLElement {
 				hydrate_settled(this);
 				if (failure) {
 					this.#wake.$go('failed', failure);
-					if (HAS & F_VISIBLE) {
+					if (HAS & F_VISIBLE && this.matches(WAITS_VISIBLE)) {
 						this.setAttribute(OG_FAILED, '');
 						this.#wake.visit().defer(() => this.#clear_failed());
 					}

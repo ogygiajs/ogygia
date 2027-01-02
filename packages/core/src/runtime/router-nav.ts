@@ -66,6 +66,7 @@ import {
 	L_PAGE_CLASSES_FOR,
 	L_PAGE_APPLIED,
 	L_NOSCRIPT_READY,
+	L_PARKED_SHEET,
 	L_PARSE_PAGE_DOCUMENT,
 	L_PRIORITY,
 	L_REGIONS_IN_SHADOW,
@@ -351,7 +352,11 @@ export function head_node_key(node: Element): string {
 			return `META:${node.outerHTML}`;
 		}
 		case 'LINK':
-			return `LINK:${node.getAttribute('rel') || ''}:${url_of(node, 'href')}:${node.getAttribute('as') || ''}`;
+			return `LINK:${node.getAttribute('rel') || ''}:${url_of(node, 'href')}:${
+				node.hasAttribute('disabled') && nav_link()[L_PARKED_SHEET](node)
+					? 'parked'
+					: node.getAttribute('as') || ''
+			}`;
 		case 'SCRIPT': {
 			const src = url_of(node, 'src');
 			if (src) return `SCRIPT:src:${src}:${node.getAttribute('type') || ''}`;

@@ -50,7 +50,7 @@ Patterns use SvelteKit's route grammar written as path strings instead of direct
 | `/trips/[from]/[to]` | `/trips/paris/rome` | `{ from: string; to: string }` |
 
 - *`[param]`* matches a single path segment. You can mix static text and parameters within a segment, such as `[id].json`.
-- A single segment can also contain multiple parameters: `/[from]-[to]` matches `/paris-rome`, with each parameter taking the shortest match before the following literal text and the last parameter taking the remainder, just as in SvelteKit. Both values arrive in `c.params` at runtime, though only the first is typed today: accessing `c.params.to` is a type error, and both `href()` and the typed client reject `to` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Until that is fixed, give each parameter its own segment, as in `/trips/[from]/[to]`.
+- A single segment can also contain multiple parameters: `/[from]-[to]` matches `/paris-rome`, with each parameter taking the shortest match before the following literal text and the last parameter taking the remainder, just as in SvelteKit.
 - *`[[optional]]`* matches an entire segment that may be omitted, in which case its param value is `undefined`.
 - *`[...rest]`* must be the final segment. It captures everything after it, including slashes, and can be empty (`''`).
 - Parameter names must be valid JavaScript identifiers: starting with a letter, `_`, or `$`, followed by letters, digits, `_`, or `$`.

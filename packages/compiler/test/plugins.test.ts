@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
 	check_plugins,
 	client_hook_names,
+	CORE_MACROS,
 	definePlugin,
 	find_plugins,
 	PLUGIN,
@@ -19,6 +20,7 @@ import {
 	type BuildContext,
 	type PluginDefinition
 } from '../src/vite/plugin-api.ts';
+import { BUILD_ERRORS } from '../src/messages.ts';
 import { EVERY_BARREL } from '../src/exports/index.ts';
 import { server_plugins_module, route_config_module, type ServerRealm } from '../src/link/caps.ts';
 import { SERVER_HOOK_NAMES } from '@ogygia/core/contract';
@@ -292,6 +294,11 @@ describe('realms, named by the plugin', () => {
 					true
 				)
 			).toThrow(/plugin_macro_name_invalid/);
+	});
+	it('the page of plugin_macro_name_invalid lists the names core owns, and no other', () => {
+		const sentence = BUILD_ERRORS.plugin_macro_name_invalid.details().split('The names ')[1]!;
+		const listed = [...sentence.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
+		expect(listed.toSorted()).toEqual([...CORE_MACROS].toSorted());
 	});
 	it('a markup format with no text reader fails at registration, naming the plugin', () => {
 		const register = (markup: (b: BuildContext) => void) =>

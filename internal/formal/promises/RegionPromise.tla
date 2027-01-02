@@ -21,7 +21,9 @@ EndsOnce(ends) == ends <= 1
 \* 4.5: "The region is removed: teardown, `waking → cold`. The visit's scope closes", so what was
 \* in flight mounts nothing. A
 \* region off the page, its teardown done, is at rest: detached, cold, nothing mounted, nothing in
-\* flight.
+\* flight. A download already out goes on without it, and keeps its place of the downloads line, and
+\* that place alone, until it is done (load-scheduler.ts `LoadSlot`: "a `release` to call when the
+\* download is done").
 LeftAtRest(left, detached, cold, live, running) == left => (detached /\ cold /\ ~live /\ ~running)
 
 \* region-wake.md 4.4: "Hydrating throws: `waking → failed {error}`. The error is said with its
