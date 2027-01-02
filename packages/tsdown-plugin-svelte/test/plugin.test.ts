@@ -6,12 +6,14 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'tsdown';
-import { svelte } from '../src/index.ts';
+import { build, type InlineConfig } from 'tsdown';
+import { svelte, type SvelteOptions } from '../src/index.ts';
 
 const pkg = join(dirname(fileURLToPath(import.meta.url)), '..');
 const made: string[] = [];
@@ -22,7 +24,17 @@ afterEach(() => {
 /** A small library under the package's node_modules (so svelte and typescript resolve from it). */
 function library(files: Record<string, string>): string {
 	mkdirSync(join(pkg, 'node_modules'), { recursive: true });
-	const root = mkdtempSync(join(pkg, 'node_modules/.plugin-test-'));
+	return written(mkdtempSync(join(pkg, 'node_modules/.plugin-test-')), files);
+}
+
+/** The same outside node_modules, where tsdown writes the declarations of the `.ts` modules too. */
+function typed_library(files: Record<string, string>): string {
+	const root = written(mkdtempSync(join(tmpdir(), 'svelte-plugin-test-')), files);
+	symlinkSync(join(pkg, 'node_modules'), join(root, 'node_modules'), 'junction');
+	return root;
+}
+
+function written(root: string, files: Record<string, string>): string {
 	made.push(root);
 	for (const [path, text] of Object.entries(files)) {
 		mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -56,7 +68,11 @@ const FILES = {
 	})
 };
 
-async function build_library(root: string): Promise<string> {
+async function build_library(
+	root: string,
+	tsdown: InlineConfig = {},
+	options: SvelteOptions = {}
+): Promise<string> {
 	await build({
 		cwd: root,
 		config: false,
@@ -66,17 +82,37 @@ async function build_library(root: string): Promise<string> {
 		dts: true,
 		clean: true,
 		logLevel: 'silent',
-		plugins: [svelte({ root, preprocess: [] })]
+		...tsdown,
+		plugins: [svelte({ root, preprocess: [], ...options })]
 	});
 	return join(root, 'dist');
 }
+
+/** The relative modules `text` imports, `.svelte` files aside. */
+const relative_imports = (text: string): string[] =>
+	[...text.matchAll(/(?:from|import\()\s*['"](\.{1,2}\/[^'"]+)['"]/g)]
+		.map((m) => m[1]!)
+		.filter((spec) => !spec.endsWith('.svelte'));
+
+/** A component in a folder of its own, importing a value and, in its props, a type. */
+const NESTED = {
+	...FILES,
+	'src/types.ts': "export interface Greeting { text: string }\nexport const KIND = 'greeting';\n",
+	'src/ui/Card.svelte': `<script lang="ts">
+	import { greet } from '../util.ts';
+	import type { Greeting } from '../types.ts';
+	let { greeting }: { greeting: Greeting } = $props();
+</script>
+<p>{greet(greeting.text)}</p>`
+};
+const NESTED_ENTRY = { entry: ['src/**/*.ts'] };
 
 describe('svelte() in a tsdown build', () => {
 	it('ships each component as plain JS beside its types, and a .css as it is, after clean', async () => {
 		const root = library(FILES);
 		mkdirSync(join(root, 'dist'));
 		writeFileSync(join(root, 'dist/stale.js'), '');
-		const dist = await build_library(root);
+		const dist = await build_library(root, { fixedExtension: false });
 		expect(existsSync(join(dist, 'stale.js'))).toBe(false);
 		const button = readFileSync(join(dist, 'Button.svelte'), 'utf8');
 		expect(button).not.toContain('lang=');
@@ -99,5 +135,78 @@ describe('svelte() in a tsdown build', () => {
 			types.filter((t) => t.endsWith('.d.mts'))
 		);
 		expect(globSync('.svelte-dts*', { cwd: root })).toEqual([]);
+	}, 60_000);
+});
+
+describe('the modules a shipped component imports', () => {
+	it('exist beside it when tsdown writes .mjs, its default', async () => {
+		const dist = await build_library(typed_library(NESTED), NESTED_ENTRY);
+		const card = relative_imports(readFileSync(join(dist, 'ui/Card.svelte'), 'utf8'));
+		expect(card).toContain('../util.mjs');
+		for (const spec of card) expect(existsSync(join(dist, 'ui', spec)), spec).toBe(true);
+		const types = relative_imports(readFileSync(join(dist, 'ui/Card.svelte.d.ts'), 'utf8'));
+		expect(types).toEqual(['../types.mjs']);
+		expect(existsSync(join(dist, 'types.d.mts'))).toBe(true);
+	}, 60_000);
+
+	it('exist beside it when the library names its own extension', async () => {
+		const dist = await build_library(typed_library(NESTED), {
+			...NESTED_ENTRY,
+			outExtensions: () => ({ js: '.es.js', dts: '.es.d.ts' })
+		});
+		const card = relative_imports(readFileSync(join(dist, 'ui/Card.svelte'), 'utf8'));
+		expect(card).toContain('../util.es.js');
+		for (const spec of card) expect(existsSync(join(dist, 'ui', spec)), spec).toBe(true);
+		const types = relative_imports(readFileSync(join(dist, 'ui/Card.svelte.d.ts'), 'utf8'));
+		expect(types).toEqual(['../types.es.js']);
+		expect(existsSync(join(dist, 'types.es.d.ts'))).toBe(true);
+	}, 60_000);
+
+	it('exist beside it when the library is opened through a symlink', async () => {
+		const real = typed_library(NESTED);
+		const link = `${real}-link`;
+		symlinkSync(real, link, 'junction');
+		made.push(link);
+		const dist = await build_library(link, NESTED_ENTRY);
+		const card = relative_imports(readFileSync(join(dist, 'ui/Card.svelte'), 'utf8'));
+		expect(card).toContain('../util.mjs');
+		for (const spec of card) expect(existsSync(join(dist, 'ui', spec)), spec).toBe(true);
+	}, 60_000);
+
+	it('are the ES modules when a CommonJS build shares the output folder, in either order', async () => {
+		for (const format of [
+			['esm', 'cjs'],
+			['cjs', 'esm']
+		] as const) {
+			const dist = await build_library(typed_library(NESTED), {
+				...NESTED_ENTRY,
+				format: [...format]
+			});
+			expect(existsSync(join(dist, 'util.cjs'))).toBe(true);
+			for (const file of ['ui/Card.svelte', 'ui/Card.svelte.d.ts'])
+				for (const spec of relative_imports(readFileSync(join(dist, file), 'utf8'))) {
+					expect(spec, file).toMatch(/\.mjs$/);
+					expect(existsSync(join(dist, 'ui', spec)), spec).toBe(true);
+				}
+		}
+	}, 60_000);
+
+	it('are named in the build result too, when nothing is written to disk', async () => {
+		const root = typed_library(NESTED);
+		const { bundles } = await build({
+			cwd: root,
+			config: false,
+			...NESTED_ENTRY,
+			format: 'esm',
+			unbundle: true,
+			dts: false,
+			write: false,
+			logLevel: 'silent',
+			plugins: [svelte({ root, preprocess: [], dts: false })]
+		});
+		const card = bundles[0]!.chunks.find((c) => c.fileName === 'ui/Card.svelte');
+		expect(relative_imports(String(card?.type === 'asset' && card.source))).toContain(
+			'../util.mjs'
+		);
 	}, 60_000);
 });
