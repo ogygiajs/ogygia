@@ -14,6 +14,13 @@ const MESSAGE_RENDER_CONTEXT =
 	'Every `svelte/server` `render()` in packages/core/src passes a `context` from server/kit-context.ts (`kit_render_context()` or `held_root_context()`, directly or through a helper): otherwise federated and held regions lose the page store (#2976).';
 
 type Binding = { source: string; imported: string };
+type Decl = {
+	name: string;
+	value: Node | null;
+	scope: Node;
+	reassigned: boolean;
+	derived: boolean;
+};
 
 function name_of(node: unknown): string | undefined {
 	const n = node as { type?: string; name?: string; value?: unknown } | undefined;
@@ -55,6 +62,106 @@ function is_svelte_server_import(node: unknown): boolean {
 function static_key(node: Node | undefined): string | undefined {
 	if (!node || node.computed) return undefined;
 	return name_of(node.key);
+}
+
+/** The property name of a MemberExpression, computed string or not. */
+function property_name(node: Node | undefined): string | undefined {
+	if (!node || node.type !== 'MemberExpression') return undefined;
+	if (!node.computed) return name_of(node.property);
+	const property = clean(node.property);
+	if (property?.type === 'Literal' && typeof property.value === 'string') return property.value;
+	if (property?.type === 'TemplateLiteral') {
+		const expressions = property.expressions as Node[] | undefined;
+		if (expressions && expressions.length > 0) return undefined;
+		const quasis = property.quasis as { value?: { cooked?: string } }[] | undefined;
+		return quasis?.[0]?.value?.cooked;
+	}
+	return undefined;
+}
+
+/** Comments replaced by spaces, strings kept intact. */
+function strip_comments(text: string): string {
+	const parts: string[] = [];
+	let i = 0;
+	while (i < text.length) {
+		const c = text[i];
+		const next = text[i + 1];
+		if (c === '/' && next === '/') {
+			parts.push('  ');
+			i += 2;
+			while (i < text.length && text[i] !== '\n') {
+				parts.push(' ');
+				i++;
+			}
+			continue;
+		}
+		if (c === '/' && next === '*') {
+			parts.push('  ');
+			i += 2;
+			while (i < text.length && !(text[i] === '*' && text[i + 1] === '/')) {
+				parts.push(text[i] === '\n' ? '\n' : ' ');
+				i++;
+			}
+			if (i < text.length) {
+				parts.push('  ');
+				i += 2;
+			}
+			continue;
+		}
+		if (c === '"' || c === "'" || c === '`') {
+			const quote = c;
+			parts.push(c);
+			i++;
+			while (i < text.length) {
+				const ch = text[i];
+				parts.push(ch);
+				i++;
+				if (ch === '\\' && i < text.length) {
+					parts.push(text[i]);
+					i++;
+					continue;
+				}
+				if (ch === quote) break;
+			}
+			continue;
+		}
+		parts.push(c);
+		i++;
+	}
+	return parts.join('');
+}
+
+/** String and template contents replaced by spaces; comments must already be stripped. */
+function strip_strings(text: string): string {
+	const parts: string[] = [];
+	let i = 0;
+	while (i < text.length) {
+		const c = text[i];
+		if (c === '"' || c === "'" || c === '`') {
+			const quote = c;
+			parts.push(' ');
+			i++;
+			while (i < text.length) {
+				const ch = text[i];
+				if (ch === '\\') {
+					parts.push('  ');
+					i += 2;
+					continue;
+				}
+				if (ch === quote) {
+					parts.push(' ');
+					i++;
+					break;
+				}
+				parts.push(ch === '\n' ? '\n' : ' ');
+				i++;
+			}
+			continue;
+		}
+		parts.push(c);
+		i++;
+	}
+	return parts.join('');
 }
 
 /** The brace-matched body starting at `open`. */
@@ -128,12 +235,109 @@ function helper_uses_kit(from_file: string, source: string, name: string): boole
 	let ok = false;
 	const text = module_text(file);
 	if (text) {
-		const imports_kit = /from\s+['"][^'"]*kit-context(?:\.[cm]?[jt]s)?['"]/.test(text);
-		const body = function_body(text, name);
+		const no_comments = strip_comments(text);
+		const cleaned = strip_strings(no_comments);
+		const imports_kit =
+			/(?:^|[;\n])\s*import\b[^;]*?\bfrom\s*['"][^'"]*kit-context(?:\.[cm]?[jt]s)?['"]/.test(
+				no_comments
+			);
+		const body = function_body(cleaned, name);
 		ok = imports_kit && body !== null && /\b(kit_render_context|held_root_context)\s*\(/.test(body);
 	}
 	helper_cache.set(key, ok);
 	return ok;
+}
+
+/** All return expressions of `fn`, skipping nested functions. */
+function return_arguments(fn: Node): Node[] {
+	const out: Node[] = [];
+	const body = fn.body as Node | undefined;
+	if (!body) return out;
+	if (body.type !== 'BlockStatement') {
+		out.push(body);
+		return out;
+	}
+	const visit = (node: unknown): void => {
+		if (!node || typeof node !== 'object') return;
+		if (Array.isArray(node)) {
+			for (const x of node) visit(x);
+			return;
+		}
+		const n = node as Node;
+		if (typeof n.type !== 'string') return;
+		if (
+			n.type === 'FunctionDeclaration' ||
+			n.type === 'FunctionExpression' ||
+			n.type === 'ArrowFunctionExpression'
+		)
+			return;
+		if (n.type === 'ReturnStatement' && n.argument) out.push(n.argument as Node);
+		for (const [key, value] of Object.entries(n)) {
+			if (key === 'parent' || key === 'loc' || key === 'range' || key === 'start' || key === 'end')
+				continue;
+			if (value && typeof value === 'object') visit(value);
+		}
+	};
+	visit(body);
+	return out;
+}
+
+const FUNCTION_TYPES = new Set([
+	'FunctionDeclaration',
+	'FunctionExpression',
+	'ArrowFunctionExpression'
+]);
+const SCOPE_TYPES = new Set([
+	'Program',
+	'BlockStatement',
+	'ForStatement',
+	'ForInStatement',
+	'ForOfStatement',
+	'CatchClause',
+	'SwitchCase',
+	'StaticBlock'
+]);
+const is_function_node = (n: Node | undefined): boolean => !!n && FUNCTION_TYPES.has(n.type);
+const is_scope_node = (n: Node | undefined): boolean =>
+	!!n && (SCOPE_TYPES.has(n.type) || FUNCTION_TYPES.has(n.type));
+
+function pattern_names(node: unknown, out: Set<string>): void {
+	const n = clean(node);
+	if (!n) return;
+	if (n.type === 'Identifier') {
+		const name = (n as { name?: string }).name;
+		if (name) out.add(name);
+		return;
+	}
+	if (n.type === 'AssignmentPattern') return pattern_names(n.left, out);
+	if (n.type === 'RestElement') return pattern_names(n.argument, out);
+	if (n.type === 'TSParameterProperty') return pattern_names(n.parameter, out);
+	if (n.type === 'ObjectPattern') {
+		for (const prop of (n.properties as Node[]) ?? [])
+			pattern_names(prop.type === 'Property' ? prop.value : prop, out);
+		return;
+	}
+	if (n.type === 'ArrayPattern')
+		for (const el of (n.elements as Node[]) ?? []) pattern_names(el, out);
+}
+
+function pattern_nodes(node: unknown, out: Node[]): void {
+	const n = clean(node);
+	if (!n) return;
+	if (n.type === 'Identifier') {
+		out.push(n);
+		return;
+	}
+	if (n.type === 'AssignmentPattern') return pattern_nodes(n.left, out);
+	if (n.type === 'RestElement') return pattern_nodes(n.argument, out);
+	if (n.type === 'TSParameterProperty') return pattern_nodes(n.parameter, out);
+	if (n.type === 'ObjectPattern') {
+		for (const prop of (n.properties as Node[]) ?? [])
+			pattern_nodes(prop.type === 'Property' ? prop.value : prop, out);
+		return;
+	}
+	if (n.type === 'ArrayPattern')
+		for (const el of (n.elements as Node[]) ?? []) pattern_nodes(el, out);
 }
 
 export const render_context = {
@@ -152,79 +356,161 @@ export const render_context = {
 		const render_names = new Set<string>();
 		const render_namespaces = new Set<string>();
 		const local_functions = new Map<string, Node>();
-		const derived = new Set<string>();
-		const declarations: { name: string; value: Node }[] = [];
+		const declarations: Decl[] = [];
+		const decls_by_scope = new Map<Node, Map<string, Decl>>();
+		const params_by_function = new Map<Node, Set<string>>();
+		const reassignment_targets: Node[] = [];
 		const calls: Node[] = [];
+		let program_node: Node | null = null;
 
-		function mentions_kit(
-			node: unknown,
-			derived_set: ReadonlySet<string>,
+		function enclosing_scope(node: Node): Node | null {
+			let scope = node.parent as Node | undefined;
+			while (scope) {
+				if (is_scope_node(scope)) return scope;
+				scope = scope.parent as Node | undefined;
+			}
+			return program_node;
+		}
+
+		function register_decl(name: string, value: Node | null, node: Node): void {
+			const scope = enclosing_scope(node) ?? program_node;
+			if (!scope) return;
+			const decl: Decl = { name, value, scope, reassigned: false, derived: false };
+			declarations.push(decl);
+			let map = decls_by_scope.get(scope);
+			if (!map) {
+				map = new Map();
+				decls_by_scope.set(scope, map);
+			}
+			map.set(name, decl);
+		}
+
+		function register_params(fn: Node, params: unknown): void {
+			const names = new Set<string>();
+			for (const param of (params as Node[]) ?? []) pattern_names(param, names);
+			if (names.size > 0) params_by_function.set(fn, names);
+		}
+
+		function resolve_decl(id_node: Node): Decl | null {
+			const name = (id_node as { name?: string }).name;
+			if (!name) return null;
+			let scope = id_node.parent as Node | undefined;
+			while (scope) {
+				if (is_function_node(scope)) {
+					const params = params_by_function.get(scope);
+					if (params?.has(name)) return null;
+				}
+				if (is_scope_node(scope)) {
+					const map = decls_by_scope.get(scope);
+					const decl = map?.get(name);
+					if (decl) return decl;
+				}
+				scope = scope.parent as Node | undefined;
+			}
+			return null;
+		}
+
+		function function_returns_kit(
+			fn: Node,
+			args: Node[] | undefined,
 			seen: ReadonlySet<string>
 		): boolean {
-			if (!node || typeof node !== 'object') return false;
-			if (Array.isArray(node)) return node.some((n) => mentions_kit(n, derived_set, seen));
+			const returns = return_arguments(fn);
+			if (returns.length === 0) return false;
+			const param_index = new Map<string, number>();
+			((fn.params as Node[]) ?? []).forEach((param, index) => {
+				const names = new Set<string>();
+				pattern_names(param, names);
+				for (const name of names) if (!param_index.has(name)) param_index.set(name, index);
+			});
+			return returns.every((returned) => {
+				const expr = clean(returned);
+				if (expr?.type === 'Identifier') {
+					const name = (expr as { name?: string }).name;
+					const index = name !== undefined ? param_index.get(name) : undefined;
+					if (index !== undefined)
+						return args?.[index] !== undefined && is_kit_value(args[index], seen);
+				}
+				return is_kit_value(returned, seen);
+			});
+		}
+
+		function is_kit_value(node: unknown, seen: ReadonlySet<string>): boolean {
 			const n = clean(node);
-			if (!n || typeof n.type !== 'string') return false;
-			if (n.type === 'Identifier') return derived_set.has((n as { name?: string }).name ?? '');
+			if (!n) return false;
+			if (n.type === 'Identifier') {
+				const decl = resolve_decl(n);
+				return decl !== null && decl.derived && !decl.reassigned;
+			}
 			if (n.type === 'CallExpression') {
 				const callee = clean(n.callee);
+				const args = n.arguments as Node[] | undefined;
 				if (callee?.type === 'Identifier') {
 					const name = (callee as { name?: string }).name;
 					if (name && kit_producers.has(name)) return true;
-					const fn = name ? local_functions.get(name) : undefined;
-					if (name && fn && !seen.has(name)) {
-						const inner = new Set(seen);
-						inner.add(name);
-						if (mentions_kit(fn, derived_set, inner)) return true;
+					if (name) {
+						const fn = local_functions.get(name);
+						if (fn && !seen.has(`local:${name}`)) {
+							const inner = new Set(seen);
+							inner.add(`local:${name}`);
+							return function_returns_kit(fn, args, inner);
+						}
+						const binding = bindings.get(name);
+						if (binding && !seen.has(`import:${name}`)) {
+							const inner = new Set(seen);
+							inner.add(`import:${name}`);
+							if (helper_uses_kit(file, binding.source, binding.imported)) return true;
+						}
 					}
-					const binding = name ? bindings.get(name) : undefined;
-					if (
-						name &&
-						binding &&
-						!seen.has(`import:${name}`) &&
-						helper_uses_kit(file, binding.source, binding.imported)
-					)
-						return true;
 				}
-				if (mentions_kit(n.callee, derived_set, seen)) return true;
-				return Array.isArray(n.arguments) && mentions_kit(n.arguments, derived_set, seen);
+				return is_kit_value_arguments(args, seen);
 			}
-			if (n.type === 'MemberExpression') {
-				if (mentions_kit(n.object, derived_set, seen)) return true;
-				return n.computed ? mentions_kit(n.property, derived_set, seen) : false;
+			if (n.type === 'ConditionalExpression')
+				return is_kit_value(n.consequent, seen) && is_kit_value(n.alternate, seen);
+			if (n.type === 'LogicalExpression')
+				return is_kit_value(n.left, seen) && is_kit_value(n.right, seen);
+			if (n.type === 'SequenceExpression') {
+				const exprs = n.expressions as Node[] | undefined;
+				return (
+					Array.isArray(exprs) && exprs.length > 0 && is_kit_value(exprs[exprs.length - 1], seen)
+				);
 			}
-			if (n.type === 'Property') {
-				if (n.computed && mentions_kit(n.key, derived_set, seen)) return true;
-				return mentions_kit(n.value, derived_set, seen);
-			}
-			for (const [key, value] of Object.entries(n)) {
-				if (
-					key === 'parent' ||
-					key === 'loc' ||
-					key === 'range' ||
-					key === 'start' ||
-					key === 'end' ||
-					key === 'type'
-				)
-					continue;
-				if (value && typeof value === 'object' && mentions_kit(value, derived_set, seen))
-					return true;
-			}
+			if (n.type === 'AssignmentExpression') return is_kit_value(n.right, seen);
+			if (n.type === 'AwaitExpression') return is_kit_value(n.argument, seen);
 			return false;
+		}
+
+		function is_kit_value_arguments(args: Node[] | undefined, seen: ReadonlySet<string>): boolean {
+			if (!Array.isArray(args)) return false;
+			return args.some((arg) => is_kit_value(arg, seen));
 		}
 
 		function recompute_derived(): void {
 			let changed = true;
 			while (changed) {
 				changed = false;
-				for (const declaration of declarations) {
-					if (derived.has(declaration.name)) continue;
-					if (mentions_kit(declaration.value, derived, new Set())) {
-						derived.add(declaration.name);
+				for (const decl of declarations) {
+					if (decl.derived || decl.reassigned || !decl.value) continue;
+					if (is_kit_value(decl.value, new Set())) {
+						decl.derived = true;
 						changed = true;
 					}
 				}
 			}
+		}
+
+		function is_render_value(node: unknown): boolean {
+			const n = clean(node);
+			if (!n) return false;
+			if (n.type === 'Identifier') return render_names.has((n as { name?: string }).name ?? '');
+			if (n.type === 'MemberExpression') {
+				if (property_name(n) !== 'render') return false;
+				const object = clean(n.object);
+				if (object?.type === 'Identifier')
+					return render_namespaces.has((object as { name?: string }).name ?? '');
+				return is_svelte_server_import(object);
+			}
+			return false;
 		}
 
 		function is_render_callee(call: Node): boolean {
@@ -232,13 +518,12 @@ export const render_context = {
 			if (!callee) return false;
 			if (callee.type === 'Identifier')
 				return render_names.has((callee as { name?: string }).name ?? '');
-			if (callee.type === 'MemberExpression' && !callee.computed) {
-				if (name_of(callee.property) !== 'render') return false;
+			if (callee.type === 'MemberExpression') {
+				if (property_name(callee) !== 'render') return false;
 				const object = clean(callee.object);
-				return (
-					object?.type === 'Identifier' &&
-					render_namespaces.has((object as { name?: string }).name ?? '')
-				);
+				if (object?.type === 'Identifier')
+					return render_namespaces.has((object as { name?: string }).name ?? '');
+				return is_svelte_server_import(object);
 			}
 			return false;
 		}
@@ -247,15 +532,19 @@ export const render_context = {
 			const args = call.arguments as Node[] | undefined;
 			const options = args?.[1] ? clean(args[1]) : null;
 			if (options?.type !== 'ObjectExpression') return false;
+			let found = false;
+			let last: Node | undefined;
 			for (const prop of (options.properties as Node[]) ?? []) {
 				if (prop.type !== 'Property' || static_key(prop) !== 'context') continue;
-				return mentions_kit(prop.value, derived, new Set());
+				found = true;
+				last = prop.value as Node;
 			}
-			return false;
+			return found && last !== undefined && is_kit_value(last, new Set());
 		}
 
 		return {
 			Program(node: Node) {
+				program_node = node;
 				for (const stmt of (node.body as Node[]) ?? []) {
 					if (stmt.type !== 'ImportDeclaration') continue;
 					const source = name_of(stmt.source);
@@ -280,29 +569,36 @@ export const render_context = {
 			FunctionDeclaration(node: Node) {
 				const name = (node.id as { name?: string } | undefined)?.name;
 				if (name) local_functions.set(name, node);
+				register_params(node, node.params);
+			},
+			FunctionExpression(node: Node) {
+				register_params(node, node.params);
+			},
+			ArrowFunctionExpression(node: Node) {
+				register_params(node, node.params);
 			},
 			VariableDeclarator(node: Node) {
 				const id = node.id as Node | undefined;
 				const init = node.init as Node | null | undefined;
-				if (!id || !init) return;
+				if (!id) return;
 				if (id.type === 'Identifier') {
 					const name = (id as { name?: string }).name;
 					if (!name) return;
 					if (is_svelte_server_import(init)) render_namespaces.add(name);
-					else {
+					else if (init) {
 						const member = unwrap_import(init);
 						if (
 							member?.type === 'MemberExpression' &&
-							!member.computed &&
-							name_of(member.property) === 'render' &&
+							property_name(member) === 'render' &&
 							is_svelte_server_import(member.object)
 						)
 							render_names.add(name);
 					}
-					declarations.push({ name, value: init });
-					const fn = clean(init);
+					if (init && is_render_value(init)) render_names.add(name);
+					register_decl(name, init ?? null, node);
+					const fn = init ? clean(init) : null;
 					if (fn && (fn.type === 'ArrowFunctionExpression' || fn.type === 'FunctionExpression'))
-						local_functions.set(name, init);
+						local_functions.set(name, init as Node);
 				} else if (id.type === 'ObjectPattern' && is_svelte_server_import(init)) {
 					for (const prop of (id.properties as Node[]) ?? []) {
 						if (prop.type !== 'Property' || static_key(prop) !== 'render') continue;
@@ -313,16 +609,24 @@ export const render_context = {
 			},
 			AssignmentExpression(node: Node) {
 				const left = node.left as Node | undefined;
-				const right = node.right as Node | undefined;
-				if (left?.type === 'Identifier' && right) {
-					const name = (left as { name?: string }).name;
-					if (name) declarations.push({ name, value: right });
-				}
+				if (left?.type === 'Identifier') reassignment_targets.push(left);
+			},
+			UpdateExpression(node: Node) {
+				const argument = node.argument as Node | undefined;
+				if (argument?.type === 'Identifier') reassignment_targets.push(argument);
 			},
 			CallExpression(node: Node) {
 				calls.push(node);
 			},
 			'Program:exit'() {
+				for (const target of reassignment_targets) {
+					const ids: Node[] = [];
+					pattern_nodes(target, ids);
+					for (const id of ids) {
+						const decl = resolve_decl(id);
+						if (decl) decl.reassigned = true;
+					}
+				}
 				recompute_derived();
 				for (const call of calls) {
 					if (!is_render_callee(call)) continue;
