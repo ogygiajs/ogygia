@@ -177,6 +177,11 @@ jobs:
       - name: No NUL byte in source
         run: node internal/checks/nul-bytes.ts
 
+      # browser-shipped source paths and chunk naming sources avoid ad-blocker trigger words
+      # (internal/checks/blocked-filenames.ts, #2977)
+      - name: No ad-blocker trigger words in browser-shipped filenames
+        run: node internal/checks/blocked-filenames.ts
+
       # one changeset per change: one plain sentence of at most 40 words (internal/checks/changeset-length.ts)
       - name: Changesets are short
         run: node internal/checks/changeset-length.ts
