@@ -9,7 +9,16 @@
 				"$TURBO_ROOT$/internal/formal/designs/**",
 				"$TURBO_ROOT$/internal/formal/promises/**",
 				"$TURBO_ROOT$/internal/formal/machines/**",
-				"$TURBO_ROOT$/internal/formal/src/**"
+				"$TURBO_ROOT$/internal/formal/src/**",
+				"$TURBO_ROOT$/internal/macros/macros.d.ts"
+			]
+		},
+		"test": {
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!e2e/**",
+				"!playwright.config.ts",
+				"$TURBO_ROOT$/internal/macros/macros.d.ts"
 			]
 		}
 	}
