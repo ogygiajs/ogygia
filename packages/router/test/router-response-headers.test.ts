@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { routes } from '../src/index.ts';
+import { error, redirect, routes } from '../src/index.ts';
 
 const req = (path: string) => new Request(`http://x${path}`);
 
@@ -84,5 +84,29 @@ describe('c.setHeaders() in a handler (#2293)', () => {
 		expect(res.status).toBe(302);
 		expect(res.headers.get('x-a')).toBe('1');
 		expect(res.headers.get('location')).toBe('http://x/elsewhere');
+	});
+
+	it('reaches what miss answers: a value, a redirect and an error', async () => {
+		const app = routes(
+			{ '/': { GET: () => 'home' } },
+			{
+				base: '/app',
+				miss: (c) => {
+					c.setHeaders?.({ 'x-a': '1' });
+					if (c.search.to) redirect(303, c.search.to);
+					if (c.search.gone) error(410, 'gone');
+					return { missed: true };
+				}
+			}
+		);
+		for (const [path, status] of [
+			['/app/nope', 200],
+			['/app/nope?to=/app', 303],
+			['/app/nope?gone=1', 410]
+		] as const) {
+			const res = (await app.fetch(req(path)))!;
+			expect(res.status).toBe(status);
+			expect(res.headers.get('x-a')).toBe('1');
+		}
 	});
 });
