@@ -126,6 +126,51 @@ test('the store’s end settles a caller waiting on its fetch with STALE', async
 	expect(await got).toBe(STALE);
 });
 
+test('no path from the network to the DOM through the frame store: a fetched answer reaches only the store and its subscriber, touching no DOM', async () => {
+	const DOM = [
+		'document',
+		'window',
+		'HTMLElement',
+		'Element',
+		'Node',
+		'ShadowRoot',
+		'customElements',
+		'MutationObserver'
+	] as const;
+	const touched: string[] = [];
+	const saved = DOM.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
+	for (const name of DOM)
+		Object.defineProperty(globalThis, name, {
+			configurable: true,
+			get() {
+				touched.push(name);
+				return undefined;
+			}
+		});
+	let answer: unknown;
+	const heard: string[] = [];
+	let stored: unknown;
+	try {
+		const off = frames.subscribe('/from-network', (f) => heard.push(f.html));
+		try {
+			answer = await frames.ensure('/from-network', async () => 'from the network');
+			stored = frames.peek('/from-network');
+		} finally {
+			off();
+		}
+	} finally {
+		DOM.forEach((name, i) => {
+			const d = saved[i];
+			if (d === undefined) delete (globalThis as Record<string, unknown>)[name];
+			else Object.defineProperty(globalThis, name, d);
+		});
+	}
+	expect(answer).toBe('from the network');
+	expect(heard).toEqual(['from the network']);
+	expect(stored).toMatchObject({ html: 'from the network' });
+	expect(touched).toEqual([]);
+});
+
 test('one store per document: a second copy of the module writes where the first one’s binder hears', async () => {
 	const other = (await import(
 		// @ts-expect-error -- the module again under another id: a second instance, as a second bundle's copy is
