@@ -17,7 +17,7 @@ import {
 	store_tag,
 	is_store
 } from '../src/store-transport.ts';
-import { classify_boundary, boundary_problems } from '../src/boundary.ts';
+import { classify_boundary, boundary_problems, configure_boundary } from '../src/boundary.ts';
 import { serialize_provided_context, serialize_context } from '../src/context-bridge.ts';
 import { REF_WIRE_KEY, ref_reviver } from '../src/ref.ts';
 
@@ -283,6 +283,80 @@ describe('boundary classifier', () => {
 
 	it('clean values produce no problems', () => {
 		expect(boundary_problems({ dir: 'rtl', n: 1, store: writable(0) })).toEqual([]);
+	});
+});
+
+// ─── Boundary traps (census C4/C10/C16/C17/C19) ───────────────────────────────
+
+describe('boundary traps', () => {
+	it('reunify ids are identity-based: one object under two keys stays one instance (C4/C20)', () => {
+		const block = { id: 'blk-1', options: { n: 1 } };
+		const out = dec_client(enc({ a: block, b: { nested: block } })) as {
+			a: object;
+			b: { nested: object };
+		};
+		expect(out.a).toBe(out.b.nested);
+
+		const shared = writable('dark');
+		const stores = dec_client(enc({ a: shared, b: { nested: shared } })) as {
+			a: { subscribe: typeof shared.subscribe };
+			b: { nested: { subscribe: typeof shared.subscribe } };
+		};
+		expect(stores.a).toBe(stores.b.nested);
+	});
+
+	it('secrets ride plain values: only policy catches them (C16)', () => {
+		const secret = 'eyJhbGciOi...';
+		expect(dec_client(enc({ emailToken: secret }))).toEqual({ emailToken: secret });
+		expect(
+			classify_boundary(secret, 'emailToken').some(
+				(f) => f.kind === 'refuse' && /secret/.test(f.detail)
+			)
+		).toBe(true);
+		try {
+			configure_boundary({ allow: ['emailToken'] });
+			expect(classify_boundary(secret, 'emailToken').some((f) => f.kind === 'refuse')).toBe(false);
+		} finally {
+			configure_boundary({});
+		}
+	});
+
+	it('decode may run in the browser: a factory side-effect does not re-fire per island (C17)', () => {
+		let creations = 0;
+		const tag = 'seam/trap-side-effect#factory';
+		function create(seed: { width: number }) {
+			creations++;
+			const { subscribe, set } = writable(seed);
+			return mark_store({ subscribe, set }, tag);
+		}
+		__register_store_factory(tag, create);
+		const payload = enc(create({ width: 0 }));
+		creations = 0;
+		dec_client(payload);
+		dec_client(payload);
+		expect(creations).toBe(1);
+	});
+
+	it('derived has no seed: seeding it always warns (C10)', () => {
+		const base = writable(2);
+		const doubled = derived(base, (n) => n * 2);
+		const findings = classify_boundary({ doubled });
+		expect(
+			findings.some((f) => f.kind === 'warn' && f.path === 'doubled' && /derivation/.test(f.detail))
+		).toBe(true);
+		const revived = dec_client(enc({ doubled })) as { doubled: never };
+		expect(get(revived.doubled)).toBe(4);
+	});
+
+	it('module singletons are a cross-request hazard, surfaced not hidden: each server decode is its own (C19)', () => {
+		const shared = writable(0);
+		const payload = enc({ shared });
+		const first = dec_server(payload) as { shared: ReturnType<typeof writable> };
+		const second = dec_server(payload) as { shared: ReturnType<typeof writable> };
+		expect(first.shared).not.toBe(second.shared);
+		first.shared.set(1);
+		expect(get(second.shared)).toBe(0);
+		expect(get(shared)).toBe(0);
 	});
 });
 

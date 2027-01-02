@@ -124,6 +124,9 @@ const CALM = process.argv.includes('--calm');
 /** `--crowd`: the workload may draw a crowd of other visitors (workload.ts `crowd`): server-side
  *  chaos, their requests among the visitor's. Off, every seed draws as it did before crowds. */
 const CROWD = process.argv.includes('--crowd') && !CALM;
+/** `--collect`: a seeded host collection schedule (`WorldOptions.collect`), drawn from its own
+ *  stream. Off, every seed keeps the never-collect trace it had. */
+const COLLECT = process.argv.includes('--collect') && !CALM;
 /** `--observe <dir>`: each run's plan and what the visitor saw after each action
  *  (@ogygia/tooling/e2e/sim-observe.ts) go to `<dir>/<app>-<seed>.sim.json`, for the differential. */
 const OBSERVE = arg('--observe');
@@ -471,7 +474,8 @@ export async function run(
 				? { on: 1, fires: 0.5, aim: BUGGIFY_AIM }
 				: { on: 0.3, fires: 0.2 },
 		// (a plan replays on its own engine; a seed's own workload draws one)
-		...(plan ? { idle: plan.idle ?? true } : {})
+		...(plan ? { idle: plan.idle ?? true } : {}),
+		...(COLLECT ? { collect: { rate: 0.02 } } : {})
 	});
 	running = world;
 	world.loop.note(
@@ -1339,8 +1343,10 @@ const MACRO_HOOK = fileURLToPath(new URL('../../heisenbench/src/macro-hook.ts', 
 
 /** A worker process running this file with `--worker` and the batch's own options. */
 function fork_worker(): WorkerProcess {
+	const execArgv = ['--experimental-vm-modules', '--no-warnings', '--import', MACRO_HOOK];
+	if (COLLECT) execArgv.push('--expose-gc');
 	return fork(import.meta.filename, worker_args(process.argv.slice(2)), {
-		execArgv: ['--experimental-vm-modules', '--no-warnings', '--import', MACRO_HOOK],
+		execArgv,
 		stdio: ['ignore', 'ignore', 'pipe', 'ipc']
 	}) as ChildProcess & WorkerProcess;
 }
