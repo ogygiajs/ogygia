@@ -14,7 +14,7 @@
 	});
 </script>
 
-<div class="widget" class:widget--asleep={!waited}>
+<div class={['widget', { 'widget--asleep': !waited }]}>
 	<div class="widget-head">
 		<span class="widget-label">Idle island</span>
 		<span class="widget-state">{waited ? 'awake' : 'asleep'}</span>

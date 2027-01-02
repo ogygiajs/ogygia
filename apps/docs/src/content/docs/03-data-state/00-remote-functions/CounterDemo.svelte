@@ -28,7 +28,7 @@
 		<span class="widget-state">{busy ? 'saving…' : 'on the server'}</span>
 	</div>
 	<div class="widget-row">
-		<strong class="widget-value counter-value" class:is-busy={busy}>{c?.current ?? '—'}</strong>
+		<strong class={['widget-value counter-value', { 'is-busy': busy }]}>{c?.current ?? '—'}</strong>
 		<span class="counter-actions">
 			<button type="button" onclick={() => run(bump)} disabled={busy}>+1</button>
 			<button type="button" class="ghost" onclick={() => run(reset)} disabled={busy}>Reset</button>

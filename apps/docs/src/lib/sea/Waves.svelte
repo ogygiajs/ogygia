@@ -14,7 +14,7 @@
 
 <div class="waves {cls}" aria-hidden="true">
 	{#each { length: rows }, i (i)}
-		<div class="strip" class:flip={i % 2 === 1}>
+		<div class={['strip', { flip: i % 2 === 1 }]}>
 			<div class="tiles">
 				{#each [0, 1, 2] as copy (copy)}
 					<img

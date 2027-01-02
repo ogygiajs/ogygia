@@ -11,7 +11,7 @@
 	});
 </script>
 
-<div class="widget" class:widget--asleep={!wokeAt} data-interaction-widget>
+<div class={['widget', { 'widget--asleep': !wokeAt }]} data-interaction-widget>
 	<div class="widget-head">
 		<span class="widget-label">Interaction island</span>
 		<span class="widget-state">{wokeAt ? 'awake' : 'asleep'}</span>

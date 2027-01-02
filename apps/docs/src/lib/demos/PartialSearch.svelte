@@ -56,7 +56,7 @@
 		</button>
 	</form>
 
-	<div class="search-demo-result" class:is-busy={busy} aria-live="polite" aria-busy={busy}>
+	<div class={['search-demo-result', { 'is-busy': busy }]} aria-live="polite" aria-busy={busy}>
 		{#if run}
 			{#key run.n}
 				<div class="search-demo-answer" {@attach landed(run.n)}>
