@@ -554,8 +554,8 @@ function put_back(region: HTMLElement, ssr_html: string, before: Before): string
 			if (!slots_by_hand(el)) el.replaceChildren(...to.childNodes);
 			to.replaceWith(el);
 		} else {
-			carry_value(el, to, before.fields.get(el) ?? field_of(el));
-			if (shadow_holds_state(el)) lost.add(named(el));
+			const carried = carry_value(el, to, before.fields.get(el) ?? field_of(el));
+			if (!carried || shadow_holds_state(el)) lost.add(named(el));
 		}
 	}
 	for (const el of live.apart)
@@ -608,13 +608,15 @@ function attrs_back(el: Element, attrs: readonly AttrWas[]): void {
 		if (el.getAttributeNS(ns, local) !== value) el.setAttributeNS(ns, name, value);
 }
 
-function carry_value(live: Element, copy: Element, was: Field | null): void {
-	if (was === null) return;
+function carry_value(live: Element, copy: Element, was: Field | null): boolean {
+	if (was === null) return true;
 	const [value, on, half] = was;
 	if (live instanceof HTMLInputElement) {
 		const input = copy as HTMLInputElement;
-		if (live.type === 'file') input.files = live.files;
-		else if (live.type === 'checkbox' || live.type === 'radio') {
+		if (input.type === 'file') {
+			if (live.type !== 'file') return value === '';
+			input.files = live.files;
+		} else if (input.type === 'checkbox' || input.type === 'radio') {
 			input.checked = on;
 			input.indeterminate = half;
 		} else input.value = value;
@@ -622,6 +624,7 @@ function carry_value(live: Element, copy: Element, was: Field | null): void {
 	else if (live.localName === 'option') (copy as HTMLOptionElement).selected = on;
 	else if (live instanceof HTMLDetailsElement) (copy as HTMLDetailsElement).open = on;
 	else if (live instanceof HTMLDialogElement) (copy as HTMLDialogElement).open = on;
+	return true;
 }
 
 function align_to(live: Element, want: Element | DocumentFragment): boolean {
