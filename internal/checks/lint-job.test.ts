@@ -36,6 +36,7 @@ const LINT_COMMANDS: readonly string[] = [
 	'node internal/checks/new-waivers.ts --base "$LINT_BASE"',
 	'node internal/checks/new-drift.ts --base "$LINT_BASE"',
 	'node internal/checks/nul-bytes.ts',
+	'node internal/checks/blocked-filenames.ts',
 	'node internal/checks/changeset-length.ts',
 	'pnpm run lint:test',
 	'pnpm run ci:test',
