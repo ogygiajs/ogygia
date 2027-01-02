@@ -163,9 +163,7 @@ test('a region waiting on anything but a visible wake takes no failed mark when 
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
 	window.fetch = async () =>
 		new Response('', { status: 403, headers: { 'x-ogygia-deny': 'bad-mac' } });
-	document.body.innerHTML =
-		`<ogygia-region style="display:contents" wake="load" entry="${ISLAND}"></ogygia-region>` +
-		`<ogygia-region style="display:contents" render="defer" when="load" endpoint="${ep('failload0001')}"></ogygia-region>`;
+	document.body.innerHTML = `<ogygia-region style="display:contents" wake="load" entry="${ISLAND}"></ogygia-region><ogygia-region style="display:contents" render="defer" when="load" endpoint="${ep('failload0001')}"></ogygia-region>`;
 	const [island, hole] = document.querySelectorAll<HTMLElement>('ogygia-region');
 	const failed: string[] = [];
 	const off = observe((name, _from, to) => {
