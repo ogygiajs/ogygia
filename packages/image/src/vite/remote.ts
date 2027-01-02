@@ -144,7 +144,6 @@ function write_atomic(file: string, data: string | Uint8Array): void {
 	fs.renameSync(tmp, file);
 }
 
-/** What a URL's host answered with: an image, kept in `file`, or something else, and what. */
 type Answer = { file: string } | { file: null; reason: string };
 
 async function asked_for(ask: Ask): Promise<Answer> {
