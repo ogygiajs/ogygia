@@ -272,6 +272,7 @@ export function card_digest(
 		const id = stack.pop()!;
 		if (seen.has(id)) continue;
 		const i = info(id);
+		// oxlint-disable-next-line ogygia/no-built-code-digest -- a virtual module has no file to hash, and of a file's built code only its compiled CSS is hashed
 		seen.set(id, i?.code ?? null);
 		if (i) stack.push(...i.importedIds, ...i.dynamicallyImportedIds);
 	}
