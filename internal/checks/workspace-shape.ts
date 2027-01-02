@@ -36,8 +36,7 @@ const PACKAGE_DIRS: ReadonlySet<string> = new Set(['src', 'test', 'e2e', 'bench'
 const CODE_RE = /\.(ts|js|svelte|mjs|cjs|mts|cts)$/;
 const ROOT_FILE_OK_RE = /(\.config\.[a-z]+|\.d\.ts)$/;
 const FRONT_DOOR: ReadonlySet<string> = new Set(['@ogygia/core', '@ogygia/compiler']);
-const SPECIFIER_RE =
-	/^[ \t]*(?:(?:import|export)\b[^;'"]*?\bfrom\s+|import\s+)(['"])([^'"]+)\1|\bimport\s*\(\s*(['"])([^'"]+)\3\s*\)|\brequire\s*\(\s*(['"])([^'"]+)\5\s*\)/gm;
+const IDENT_RE = /[\w$]/;
 
 /** One workspace member's package.json, by its directory. */
 export interface Member {
@@ -58,12 +57,179 @@ export interface Workspace {
 const deps_of = (m: Member, fields: readonly string[]): Array<[string, string]> =>
 	fields.flatMap((f) => Object.entries((m.json[f] as Record<string, string> | undefined) ?? {}));
 
-/** Every module specifier an import, export or require in `text` names. */
+/** Every module specifier an import, export or require in `text` names, comments and strings skipped. */
 function specifiers(text: string): string[] {
-	return [...text.matchAll(SPECIFIER_RE)].map((m) => m[2] ?? m[4] ?? m[6]!);
+	const out: string[] = [];
+	let i = 0;
+	const n = text.length;
+	const is_ident = (c: string | undefined): boolean => c !== undefined && IDENT_RE.test(c);
+	const at_keyword = (word: string): boolean =>
+		text.startsWith(word, i) &&
+		!is_ident(text[i - 1]) &&
+		text[i - 1] !== '.' &&
+		!is_ident(text[i + word.length]);
+	const read_quoted = (q: string): string => {
+		i++;
+		let value = '';
+		while (i < n) {
+			const c = text[i]!;
+			if (c === '\\') {
+				if (i + 1 < n) value += text[i + 1];
+				i += 2;
+				continue;
+			}
+			if (c === q) {
+				i++;
+				break;
+			}
+			value += c;
+			i++;
+		}
+		return value;
+	};
+	const skip_quoted = (): void => {
+		read_quoted(text[i]!);
+	};
+	const skip_template = (): void => {
+		i++;
+		while (i < n) {
+			const c = text[i]!;
+			if (c === '\\') {
+				i += 2;
+				continue;
+			}
+			if (c === '`') {
+				i++;
+				break;
+			}
+			i++;
+		}
+	};
+	const skip_space = (): void => {
+		while (i < n) {
+			const c = text[i]!;
+			if (c === '/' && text[i + 1] === '/') {
+				i += 2;
+				while (i < n && text[i] !== '\n') i++;
+				continue;
+			}
+			if (c === '/' && text[i + 1] === '*') {
+				i += 2;
+				while (i < n && !(text[i] === '*' && text[i + 1] === '/')) i++;
+				i = Math.min(n, i + 2);
+				continue;
+			}
+			if (c === ' ' || c === '\t' || c === '\n' || c === '\r') {
+				i++;
+				continue;
+			}
+			break;
+		}
+	};
+	const read_specifier = (): void => {
+		skip_space();
+		const q = text[i];
+		if (q === "'" || q === '"') out.push(read_quoted(q));
+	};
+	const find_from = (): boolean => {
+		while (i < n) {
+			skip_space();
+			if (i >= n) return false;
+			const c = text[i]!;
+			if (c === ';') return false;
+			if (c === "'" || c === '"') {
+				skip_quoted();
+				continue;
+			}
+			if (c === '`') {
+				skip_template();
+				continue;
+			}
+			if (at_keyword('from')) {
+				i += 'from'.length;
+				return true;
+			}
+			if (is_ident(c)) {
+				while (i < n && is_ident(text[i])) i++;
+				continue;
+			}
+			i++;
+		}
+		return false;
+	};
+	const on_import = (): void => {
+		i += 'import'.length;
+		skip_space();
+		const c = text[i];
+		if (c === "'" || c === '"') {
+			out.push(read_quoted(c));
+			return;
+		}
+		if (c === '(') {
+			i++;
+			read_specifier();
+			return;
+		}
+		if (c === '.') return;
+		if (find_from()) read_specifier();
+	};
+	const on_export = (): void => {
+		i += 'export'.length;
+		skip_space();
+		if (at_keyword('type')) {
+			i += 'type'.length;
+			skip_space();
+		}
+		const c = text[i];
+		if (c !== '*' && c !== '{') return;
+		if (find_from()) read_specifier();
+	};
+	const on_require = (): void => {
+		i += 'require'.length;
+		skip_space();
+		if (text[i] !== '(') return;
+		i++;
+		read_specifier();
+	};
+	while (i < n) {
+		const c = text[i]!;
+		if (c === '/' && text[i + 1] === '/') {
+			i += 2;
+			while (i < n && text[i] !== '\n') i++;
+			continue;
+		}
+		if (c === '/' && text[i + 1] === '*') {
+			i += 2;
+			while (i < n && !(text[i] === '*' && text[i + 1] === '/')) i++;
+			i = Math.min(n, i + 2);
+			continue;
+		}
+		if (c === "'" || c === '"') {
+			skip_quoted();
+			continue;
+		}
+		if (c === '`') {
+			skip_template();
+			continue;
+		}
+		if (at_keyword('import')) {
+			on_import();
+			continue;
+		}
+		if (at_keyword('export')) {
+			on_export();
+			continue;
+		}
+		if (at_keyword('require')) {
+			on_require();
+			continue;
+		}
+		i++;
+	}
+	return out;
 }
 
-/** Every break of the four rules, one line each. */
+/** Every break of the five rules, one line each. */
 export function check_workspace(ws: Workspace): string[] {
 	const problems: string[] = [];
 	if (!ws.members.some((m) => /^packages\/[^/]+$/.test(m.dir)))
@@ -139,7 +305,7 @@ export function check_workspace(ws: Workspace): string[] {
 	if (ogygia) {
 		for (const field of RUNTIME_FIELDS)
 			for (const [dep, spec] of deps_of(ogygia, [field]))
-				if (dep.startsWith('@ogygia/') && !FRONT_DOOR.has(dep))
+				if (!FRONT_DOOR.has(dep) && (field !== 'peerDependencies' || dep.startsWith('@ogygia/')))
 					problems.push(
 						`${ogygia.dir}/package.json: "${dep}": "${spec}" in ${field}; ogygia depends only on @ogygia/core and @ogygia/compiler`
 					);

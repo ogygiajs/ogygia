@@ -187,6 +187,111 @@ test('ogygia forwards to core and compiler only; devDependencies and peer ranges
 	assert.deepEqual(problems, []);
 });
 
+test('ogygia depends only on core and compiler: a non-@ogygia runtime dependency fails', () => {
+	const problems = check_workspace({
+		files: [],
+		members: [
+			member('packages/ogygia', {
+				name: 'ogygia',
+				dependencies: {
+					'@ogygia/core': 'workspace:*',
+					'@ogygia/compiler': 'workspace:*',
+					devalue: 'catalog:'
+				},
+				optionalDependencies: { picocolors: 'catalog:' }
+			})
+		]
+	});
+	assert.deepEqual(problems, [
+		'packages/ogygia/package.json: "devalue": "catalog:" in dependencies; ogygia depends only on @ogygia/core and @ogygia/compiler',
+		'packages/ogygia/package.json: "picocolors": "catalog:" in optionalDependencies; ogygia depends only on @ogygia/core and @ogygia/compiler'
+	]);
+});
+
+test('ogygia peer ranges are allowed, but an @ogygia plugin peer fails', () => {
+	const members = [
+		member('packages/ogygia', {
+			name: 'ogygia',
+			dependencies: { '@ogygia/core': 'workspace:*', '@ogygia/compiler': 'workspace:*' },
+			peerDependencies: { svelte: 'catalog:peers' }
+		})
+	];
+	assert.deepEqual(check_workspace({ files: [], members }), []);
+	const bad = check_workspace({
+		files: [],
+		members: [
+			member('packages/ogygia', {
+				name: 'ogygia',
+				dependencies: { '@ogygia/core': 'workspace:*', '@ogygia/compiler': 'workspace:*' },
+				peerDependencies: { '@ogygia/insights': 'workspace:*', svelte: 'catalog:peers' }
+			}),
+			member('packages/insights', { name: '@ogygia/insights' })
+		]
+	});
+	assert.deepEqual(bad, [
+		'packages/ogygia/package.json: "@ogygia/insights": "workspace:*" in peerDependencies; ogygia depends only on @ogygia/core and @ogygia/compiler'
+	]);
+});
+
+test('a second forward on the same line is still read', () => {
+	const problems = check_workspace({
+		files: ['packages/ogygia/src/both.ts'],
+		members: [
+			member('packages/ogygia', {
+				name: 'ogygia',
+				dependencies: { '@ogygia/core': 'workspace:*', '@ogygia/compiler': 'workspace:*' }
+			})
+		],
+		texts: {
+			'packages/ogygia/src/both.ts':
+				"export * from '@ogygia/core'; export * from '@ogygia/insights';\n"
+		}
+	});
+	assert.deepEqual(problems, [
+		'packages/ogygia/src/both.ts: forwards to "@ogygia/insights"; no ogygia/* path forwards to a plugin package'
+	]);
+});
+
+test('forwards named only in comments are ignored', () => {
+	const problems = check_workspace({
+		files: ['packages/ogygia/src/index.ts'],
+		members: [
+			member('packages/ogygia', {
+				name: 'ogygia',
+				dependencies: { '@ogygia/core': 'workspace:*', '@ogygia/compiler': 'workspace:*' }
+			})
+		],
+		texts: {
+			'packages/ogygia/src/index.ts': [
+				"// export * from '@ogygia/insights'; import('@ogygia/flags');",
+				"/* require('@ogygia/devtools') */",
+				"export * from '@ogygia/core';",
+				''
+			].join('\n')
+		}
+	});
+	assert.deepEqual(problems, []);
+});
+
+test('a // inside a quoted string does not hide a later forward', () => {
+	const problems = check_workspace({
+		files: ['packages/ogygia/src/index.ts'],
+		members: [
+			member('packages/ogygia', {
+				name: 'ogygia',
+				dependencies: { '@ogygia/core': 'workspace:*', '@ogygia/compiler': 'workspace:*' }
+			})
+		],
+		texts: {
+			'packages/ogygia/src/index.ts':
+				"const url = 'http://example.com'; export * from '@ogygia/insights';\n"
+		}
+	});
+	assert.deepEqual(problems, [
+		'packages/ogygia/src/index.ts: forwards to "@ogygia/insights"; no ogygia/* path forwards to a plugin package'
+	]);
+});
+
 test("this repository's workspace keeps its shape", () => {
 	const ws = disk_workspace();
 	assert.ok(ws.members.filter((m) => m.dir.startsWith('packages/')).length > 5);
