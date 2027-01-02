@@ -189,8 +189,8 @@ const sheet_file = (el: Element, from: string): string | null =>
 /** The owners a page's tail names for its head tags (core src/head-owners.ts): the router puts them
  *  on the tag as it visits, a full load only once it navigates, so each tag reads with both. */
 class TailOwners {
-	readonly #sheets = new Map<string, unknown>();
-	readonly #heads = new Map<string, unknown>();
+	readonly #sheets = new Map<string, Set<string>>();
+	readonly #heads = new Map<string, Set<string>>();
 
 	constructor(root: Element | null, base: string) {
 		for (const script of root?.querySelectorAll('script[data-og-owners]') ?? []) {
@@ -202,9 +202,15 @@ class TailOwners {
 				// ok: a record a changed byte broke names no owner, as the router reads it
 				continue;
 			}
-			for (const [name, owners] of Object.entries(record ?? {}))
-				if (by_head) this.#heads.set(name, owners);
-				else this.#sheets.set(path_of(name, base) ?? name, owners);
+			if (record === null || typeof record !== 'object') continue;
+			const map = by_head ? this.#heads : this.#sheets;
+			for (const [name, owners] of Object.entries(record)) {
+				if (!Array.isArray(owners)) continue;
+				const key = by_head ? name : (path_of(name, base) ?? name);
+				const all = map.get(key) ?? new Set<string>();
+				for (const owner of owners) if (typeof owner === 'string') all.add(owner);
+				map.set(key, all);
+			}
 		}
 	}
 
@@ -214,7 +220,7 @@ class TailOwners {
 			? this.#sheets.get(sheet_file(el, from) ?? '')
 			: this.#heads.get(el.getAttribute('data-og-head') ?? '');
 		const own = (el.getAttribute('data-og-owner') ?? '').split(' ').filter(Boolean);
-		const all = new Set([...own, ...(Array.isArray(more) ? more.map(String) : [])]);
+		const all = new Set([...own, ...(more ?? [])]);
 		return all.size === 0 ? [] : [`data-og-owner="${[...all].sort().join(' ')}"`];
 	}
 }
