@@ -142,7 +142,7 @@ export default defineConfig({
 
 Any frontmatter string that begins with `./` or `../` and ends with an image extension is converted into a descriptor at build time, even inside nested objects or arrays. A missing file fails the build with [`image_not_found`](/e/image_not_found). URLs on hosts listed in `image({ remote: { hosts } })` (such as `cover: https://images.example.com/c.jpg`) are also fetched at build time and converted into descriptors.
 
-Note that URLs on an allowed host do not require an image extension: any `http(s)` URL on that host is fetched as an image, so a non-image link like `source: https://images.example.com/post.pdf` fails the build with [`image_remote_failed`](/e/image_remote_failed) ("not an image"). Keep non-image links to that host out of frontmatter or host them separately ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+A URL on a listed host does not need an image extension. The build asks the host for it, and the host's answer decides: an image becomes a descriptor, and anything else (`source: https://images.example.com/post.pdf`, a link to a page) stays the string you wrote. The build still fails with [`image_remote_failed`](/e/image_remote_failed) when the host does not answer or answers with an error, or when a URL that ends with an image extension is not an image.
 
 All other strings, including bare paths like `images/share.png` or `diagram.png` and URLs on unlisted hosts, remain plain strings.
 

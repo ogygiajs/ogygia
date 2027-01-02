@@ -85,6 +85,7 @@ import {
 	remote_module,
 	remote_url,
 	RemoteImages,
+	url_of_link_src,
 	url_of_remote_src
 } from './remote.ts';
 import { theme_css } from './theme.ts';
@@ -146,7 +147,8 @@ function render_config(
 	paths: AppPaths,
 	warmed: boolean,
 	widths: readonly number[] | null,
-	stills: boolean
+	stills: boolean,
+	cards: boolean
 ): RenderConfig {
 	return {
 		formats: opts.formats ?? DEFAULT_FORMATS,
@@ -157,7 +159,8 @@ function render_config(
 		warmed,
 		...(widths ? { widths } : {}),
 		...(opts.theme ? { themed: true as const } : {}),
-		...(stills ? {} : { stills: false as const })
+		...(stills ? {} : { stills: false as const }),
+		...(cards ? {} : { cards: false as const })
 	};
 }
 
@@ -400,7 +403,8 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			}
 			if (id.startsWith(CARD_PREFIX)) return `\0${id}`;
 			const [bare, query] = id.split('?', 2) as [string, string | undefined];
-			const url = url_of_remote_src(bare);
+			const linked = url_of_link_src(bare);
+			const url = linked === null ? url_of_remote_src(bare) : new URL(linked).href;
 			if (url !== null) {
 				const where = importer
 					? path
@@ -409,7 +413,12 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 							.join('/')
 					: url;
 				if (remote === null) remote_url(where, url, null);
-				const file = await remote!.file(handoff?.remote ?? '', url, where);
+				const dir = handoff?.remote ?? '';
+				const file =
+					linked === null
+						? await remote!.file(dir, url, where)
+						: await remote!.image_file(dir, url, where);
+				if (file === null) return `\0${bare}`;
 				return query === undefined ? file : `${file}?${query}`;
 			}
 			if (bare === THEME_ID || bare === THEME_FILE || bare === `/@fs${THEME_FILE}`)
@@ -426,6 +435,8 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 					cards.emitted(name, this.emitFile({ type: 'chunk', id: `${CARD_PREFIX}${name}` }));
 				return cards.module(name, server_mode(this)) ?? 'export const spec = null;\n';
 			}
+			const link = id.startsWith('\0') ? url_of_link_src(id.slice(1)) : null;
+			if (link !== null) return `export default ${JSON.stringify(link)};\n`;
 			if (id === `\0${CARDS_ID}`) return cards.list_module(server_mode(this));
 			if (id === `\0${MAKER_ID}`) return maker_module(encoders, !build());
 			if (id === `\0${NAMER_ID}`) return namer_module(encoders, !build());
@@ -434,7 +445,14 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			if (id.split('?', 1)[0] === THEME_FILE) return theme_css(opts.theme);
 			if (id === `\0${CONFIG_ID}`) {
 				if (!paths) throw new OgygiaError('image_no_kit');
-				const cfg = render_config(opts, paths, build(), widths, !build() || stills);
+				const cfg = render_config(
+					opts,
+					paths,
+					build(),
+					widths,
+					!build() || stills,
+					!build() || maker_of(encoders) !== null
+				);
 				return `export default ${JSON.stringify(cfg)};\n`;
 			}
 			if (id === `\0${SOURCES_ID}`)
@@ -535,7 +553,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 					try {
 						await write_built(
 							run,
-							render_config(opts, app, true, widths, stills),
+							render_config(opts, app, true, widths, stills, true),
 							warmed.values(),
 							output,
 							remote ? (url, where) => remote.file(run.remote, url, where) : undefined,

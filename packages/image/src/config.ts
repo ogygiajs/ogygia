@@ -88,6 +88,9 @@ export interface RenderConfig {
 	/** The app's encoders cannot make the first frame of a moving image (`vercel()` alone): no
 	 *  reduced-motion still is offered. */
 	stills?: false;
+	/** The live server draws a share card's own PNG and makes no other file of it (`vercel()`
+	 *  alone): `<Img>` names that PNG for each. */
+	cards?: false;
 }
 
 export const DEFAULT_BREAKPOINTS: readonly number[] = [320, 480, 640, 960, 1280, 1600, 2048];

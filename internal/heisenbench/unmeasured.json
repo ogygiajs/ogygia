@@ -7981,11 +7981,15 @@
 			"reason": "build only, network bound: one remote image into the build cache, once per image per process; test/remote.test.ts runs it"
 		},
 		{
+			"id": "packages/image/src/vite/remote.ts > asked_for",
+			"reason": "build only, network bound: one remote image into the build cache, once per image per process; test/remote.test.ts runs it"
+		},
+		{
 			"id": "packages/image/src/vite/remote.ts > make_fetches",
 			"reason": "once per process: makes the slot's flights"
 		},
 		{
-			"id": "packages/image/src/vite/remote.ts > slot:0~e5b52c > make",
+			"id": "packages/image/src/vite/remote.ts > slot:0~0631c9 > make",
 			"reason": "once per process: the slot's first use"
 		},
 		{
@@ -7995,6 +7999,14 @@
 		{
 			"id": "packages/image/src/vite/remote.ts > RemoteImages > file",
 			"reason": "build only: joins one process-wide flight per remote image import; test/remote.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/remote.ts > RemoteImages > #asked",
+			"reason": "build only: joins one process-wide flight per remote image import; test/remote.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/remote.ts > RemoteImages > image_file",
+			"reason": "build only: joins one process-wide flight per frontmatter link; test/frontmatter-links.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/remote.ts > RemoteImages > names",

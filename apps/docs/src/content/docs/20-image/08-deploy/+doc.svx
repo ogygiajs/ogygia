@@ -218,7 +218,7 @@ If you configure `vercel()` by itself without `sharp()` after it, the serverless
 - Dynamic pages requesting anything Vercel cannot handle fail to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the missing capability. In dev, all pages enforce this check ([see above](#encoder-support-why-dev-refuses-more-than-production)).
 - Animated images omit reduced-motion stills and log [`image_still_left_out`](/e/image_still_left_out), including on prerendered pages ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 - Dynamic share cards still render at their native size, but any card containing embedded images fails with [`image_card_source`](/e/image_card_source), since `sharp` is required to normalize card images.
-- Rendering a share card through `<Img>` or `getImage()` on a dynamic page requests resized AVIF and WebP variants that cannot be encoded, returning `500` with [`image_settle_failed`](/e/image_settle_failed) in production even though dev succeeds with `sharp` ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Use the card's `src` directly or prerender the page.
+- A share card shown through `<Img>` or `getImage()` on a dynamic page is the card's own full-size PNG at every width and format, since nothing on that server can resize it. Prerender the page to get resized AVIF and WebP files.
 
 Each width still emits two `<source>` rows (AVIF at quality 60, WebP at 80) so the browser selects the candidate and Vercel negotiates the format. Note that `vercel dev` does not run the image optimizer, so `/_vercel/image` links only resolve once deployed.
 
@@ -242,7 +242,7 @@ export const encoder = [vercel(), sharp()]; // fine
 
 ## Encoder support
 
-When a dynamic page requests a variant that none of your configured encoders can produce, rendering fails with [`image_encoder_cannot`](/e/image_encoder_cannot), naming both the encoder and the unsupported feature. You can switch to a supported position or operation, prerender the page, or warm the preset (since the build uses `sharp` for prerendered and warmed files). Keep in mind that prerendering or warming only resolves production; dev still checks against your runtime encoder list ([below](#encoder-support-why-dev-refuses-more-than-production)).
+When a dynamic page requests a variant that none of your configured encoders can produce, rendering fails with [`image_encoder_cannot`](/e/image_encoder_cannot), naming both the encoder and the unsupported feature. You can switch to a supported position or operation, prerender the page, or warm the preset (since the build uses `sharp` for prerendered and warmed files). Keep in mind that prerendering only resolves production; dev still checks that page against your runtime encoder list ([below](#encoder-support-why-dev-refuses-more-than-production)). Warming resolves both.
 
 | A file that needs | sharp | Cloudflare (links and binding) | Vercel |
 | --- | --- | --- | --- |
@@ -271,6 +271,6 @@ When a dynamic page requests a variant that none of your configured encoders can
 
 ### Why dev refuses more than production
 
-Because no platform CDN runs locally, the dev server encodes every image with `sharp`, yet it validates each variant against your configured encoder list as if the page were dynamically rendered. As a result, a crop, operation, or format unsupported by your runtime encoders fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on every page in dev, even on prerendered pages or warmed presets that succeed in production because the build uses `sharp` ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+Because no platform CDN runs locally, the dev server encodes every image with `sharp`, yet it validates each variant against your configured encoder list as if the page were dynamically rendered. As a result, a crop, operation, or format unsupported by your runtime encoders fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on every page in dev, even on a prerendered page that succeeds in production because the build uses `sharp`: the dev server cannot tell that a page will be prerendered. A preset the source is warmed with is the exception. The build makes its files with `sharp` wherever the page is rendered, so dev makes them too.
 
-Until that changes, pages only work in dev when your encoder list supports the requested operation. On Vercel, `[vercel(), sharp()]` handles everything; with `cloudflare()` (which cannot be paired with `sharp()`), dev only accepts crops and operations that Cloudflare supports.
+For anything else, a page works in dev only when your encoder list supports the requested operation, so warm the preset, or list an encoder that can. On Vercel, `[vercel(), sharp()]` handles everything; with `cloudflare()` (which cannot be paired with `sharp()`), dev only accepts crops and operations that Cloudflare supports.

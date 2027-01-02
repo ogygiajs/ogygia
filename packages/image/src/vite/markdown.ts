@@ -2,7 +2,8 @@
  * Markdown images, for `@ogygia/content`: a local `![alt](./harbor.jpg)` renders through `<Img>`, and
  * a frontmatter value that is a path to a local image (`cover: ./cover.jpg`) becomes a descriptor. A
  * body image or frontmatter URL on a host `image({ remote: { hosts } })` lists does too (fetched at
- * build, ./remote.ts); one on any other host stays a plain `<img>` or string.
+ * build, ./remote.ts); one on any other host stays a plain `<img>` or string. So does a frontmatter
+ * URL with no image extension whose host answers with no image (a link to a page or a PDF).
  *
  * The two packages do not import each other. The image plugin offers a markdown extension on its
  * Vite plugin object (`api.ogygiaMarkdown`); `content()` holds it for as long as the config lists the
@@ -20,7 +21,7 @@ import { next_any_tag, tag_name } from '@ogygia/core/contract';
 import { random } from '@ogygia/machine';
 import { image_specifier } from './macro.ts';
 import { RemoteHosts } from '../remote-hosts.ts';
-import { is_listed, REMOTE_PREFIX, remote_src } from './remote.ts';
+import { is_listed, link_src, REMOTE_PREFIX, remote_src } from './remote.ts';
 import { OgygiaError } from '../messages.ts';
 import type {
 	MARKDOWN_EXTENSION_API,
@@ -101,6 +102,11 @@ function is_local_image(src: string): boolean {
 
 function is_frontmatter_image(value: string): boolean {
 	return (value.startsWith('./') || value.startsWith('../')) && IMAGE_EXT_RE.test(value);
+}
+
+function remote_value_src(value: string): string {
+	const { href, pathname } = new URL(value);
+	return IMAGE_EXT_RE.test(pathname) ? remote_src(href) : link_src(value);
 }
 
 function path_of_url(filename: string, src: string): string {
@@ -271,7 +277,7 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 					return image_name(spec);
 				}
 				if (typeof value === 'string' && is_listed(value, hosts))
-					return image_name(image_specifier(remote_src(new URL(value).href)));
+					return image_name(image_specifier(remote_value_src(value)));
 				if (Array.isArray(value)) return `[${value.map(emit).join(',')}]`;
 				if (value !== null && typeof value === 'object')
 					return `{${Object.entries(value)

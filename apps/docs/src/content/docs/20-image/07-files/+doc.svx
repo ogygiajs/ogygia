@@ -110,7 +110,7 @@ Pass a preset name or an array of preset names to `import.meta.og.image()`. The 
 - *Overriding file-affecting props* (such as `<Img of={hero} preset="cover" width={300}>`, or changing `layout`, size, crop, or `art`) requires different variants, which fall back to the live image endpoint. Props that do not change the generated files (`sizes`, `priority`, `placeholder`, and `morph`) continue using the warmed static files.
 - *Referencing an unknown preset* in `warm` fails the build with [`image_warm_unknown`](/e/image_warm_unknown).
 - *In dev*, all variants are still served through the dev image endpoint whether warmed or not.
-- *On edge runtimes* or with encoders that cannot run certain crops or operations at runtime, warmed variants are built with `sharp` during the build so they work in production, although dev still rejects them ([Why dev refuses more than production](/docs/image/deploy#encoder-support-why-dev-refuses-more-than-production)).
+- *On edge runtimes* or with encoders that cannot run certain crops or operations at runtime, warmed variants are built with `sharp` during the build, so they work in production, and the dev server makes them with `sharp` too.
 
 ```ts title=src/lib/images.ts
 export const hero = import.meta.og.image('./images/hero.jpg', {

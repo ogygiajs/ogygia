@@ -31,12 +31,14 @@ export function preset_of(name: string | undefined): ImagePreset {
 	});
 }
 
-/** The URL of one file; `built` when the build made it (a warmed preset's). */
+/** The URL of one file; `built` when it is the build's to make (a warmed preset's): in dev, where no
+ *  build ran, the endpoint makes it with sharp, as the build would. */
 export function file_url(recipe: Recipe, built: boolean): string {
 	const url = mint(recipe, built);
 	if (url !== null) return url;
-	if (built) return built_url(config.paths, recipe);
-	const link = recipe.from === 'card' || recipe.from === 'remote' ? null : name(recipe);
+	if (built && config.warmed) return built_url(config.paths, recipe);
+	const linked = !built && recipe.from !== 'card' && recipe.from !== 'remote';
+	const link = linked ? name(recipe) : null;
 	if (link !== null) return link;
 	if (typeof window === 'undefined') throw new RenderError('image_no_server');
 	return recipe.src;
@@ -57,7 +59,6 @@ export function getImage(of: ImageDescriptor, request: GetImageOptions = {}): La
 	const p = preset_of(preset);
 	const req = preset_request(p, own);
 	const warmed =
-		config.warmed &&
 		preset !== undefined &&
 		of.warm?.includes(preset) === true &&
 		same_files(req, preset_request(p));
