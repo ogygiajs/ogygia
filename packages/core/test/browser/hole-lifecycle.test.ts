@@ -846,3 +846,71 @@ test('a re-minted hole put back, whose repaint of its old address’s answer lan
 		hear_none();
 	}
 });
+
+test('a re-minted hole put back, whose repaint of its old address’s answer lands after its new address erred, keeps retrying and settles', async () => {
+	const E1 = ep('life00000019', 'cHJvcHMx');
+	const E2 = ep('life00000019', 'cHJvcHMy');
+	let new_asks = 0;
+	const first_new = Promise.withResolvers<Response>();
+	window.fetch = (input) => {
+		if (!String(input).includes('cHJvcHMy'))
+			return Promise.resolve(html('<p data-testid="old">old props</p>'));
+		return ++new_asks === 1
+			? first_new.promise
+			: new_asks === 2
+				? Promise.resolve(new Response('', { status: 500 }))
+				: Promise.resolve(html('<p data-testid="new">new props</p>'));
+	};
+	const held = Promise.withResolvers<void>();
+	let parses = 0;
+	const { moves, off } = hole_moves();
+	vi.spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const host = live_host('life0019');
+		bootDev();
+		hear({
+			answerParsed: ({ fragment }) => {
+				if (!fragment.querySelector('[data-testid="old"]')) return;
+				if (++parses < 2) return;
+				return held.promise;
+			}
+		});
+		await host.tick(E1);
+		await expect
+			.poll(() => host.hole().querySelector('[data-testid="old"]') !== null, { timeout: 5_000 })
+			.toBe(true);
+		await host.tick(E2);
+		await expect.poll(() => new_asks, { timeout: 5_000 }).toBe(1);
+		const hole = host.hole();
+		const parent = hole.parentElement!;
+		hole.remove();
+		await tick();
+		parent.append(hole);
+		await expect
+			.poll(() => moves.at(-1), { timeout: 5_000, message: 'the new address erred' })
+			.toBe('hole: fetching -> retrying');
+		expect(parses).toBe(2);
+		held.resolve();
+		await expect
+			.poll(() => new_asks, {
+				timeout: 10_000,
+				message: 'the page’s try asks the new address again'
+			})
+			.toBe(3);
+		await expect
+			.poll(() => hole.querySelector('[data-testid="new"]') !== null, {
+				timeout: 5_000,
+				message: 'the new address’s answer paints'
+			})
+			.toBe(true);
+		expect(
+			moves.filter((m) => m.startsWith('hole:')),
+			'the old answer, painted again, does not end the new address’s retry'
+		).not.toContain('hole: retrying -> idle');
+	} finally {
+		first_new.resolve(new Response('', { status: 403 }));
+		held.resolve();
+		off();
+		hear_none();
+	}
+});

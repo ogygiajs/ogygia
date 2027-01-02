@@ -2320,7 +2320,7 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/region-machines.ts',
 			'packages/core/src/server/view.ts'
 		],
-		states: 15813,
+		states: 15917,
 		constants: {
 			Addresses: '{"a1", "a2"}',
 			MaxVisits: '2',
@@ -2336,7 +2336,7 @@ export const MODELS: readonly Model[] = [
 			'ViewPerVisitor',
 			'SeenDedupes'
 		],
-		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'ToldOnlyItsOwn'],
+		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'ToldOnlyItsOwn', 'RestsOnlyForItsAddress'],
 		liveness: ['Settles'],
 		bugs: [
 			{
@@ -2395,6 +2395,11 @@ export const MODELS: readonly Model[] = [
 				what: "a hole put back with an old address's answer, whose fetch failed, is not tried again when the page's try comes: it stays retrying (#3066)"
 			},
 			{
+				name: 'repaint_ends_hole',
+				breaks: 'RestsOnlyForItsAddress',
+				what: "a put-back repaint of an old address's answer moves a failed or retrying hole to idle (#3060)"
+			},
+			{
 				name: 'view_in_capability',
 				breaks: 'ViewPerVisitor',
 				what: "the view id is minted into the hole's capability as the page renders, so every visitor a stored copy of the page is served to sends the same one (#82)"
@@ -2423,6 +2428,7 @@ export const MODELS: readonly Model[] = [
 			rests: (s) =>
 				s.current === 0 &&
 				s.hole !== 'retrying' &&
+				!(s.repaint as boolean) &&
 				Object.values(s.fetch as Record<string, { state: string }>).every((f) => f.state !== 'out'),
 			test: 'packages/core/test/browser/formal-region-hole.test.ts',
 			apart: 'packages/core/test/browser/formal-region-hole-apart.test.ts',

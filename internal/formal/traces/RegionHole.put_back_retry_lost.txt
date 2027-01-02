@@ -15,6 +15,7 @@ It breaks Settles.
      told = FALSE
      stored = [a1 |-> "none", a2 |-> "none"]
      arrived = 0
+     repaint = FALSE
      visit = 0
      tries = 0
      hole = "idle"
@@ -77,6 +78,8 @@ It breaks Settles.
        -> <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "out", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
      bound: FALSE
        -> TRUE
+     repaint: FALSE
+       -> TRUE
      visit: 1
        -> 2
      hole: "idle"
@@ -94,6 +97,9 @@ It breaks Settles.
      stuck: FALSE
        -> TRUE
 11. Owed by.
+     repaint: TRUE
+       -> FALSE
+12. Owed by.
      fetch: <<[state |-> "out", visit |-> 1, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
        -> <<[state |-> "landed", visit |-> 1, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "landed", visit |-> 2, addr |-> "a1", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}], [state |-> "unborn", visit |-> 0, addr |-> "none", beaten |-> FALSE, view |-> "browser", seen |-> {"page"}]>>
 Then nothing more happens, for ever.
