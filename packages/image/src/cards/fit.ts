@@ -57,7 +57,7 @@ export async function fit_to_card(
 	});
 	const why = too_large(meta);
 	if (why !== null) throw new SourceUnreadable(why);
-	const { width, height } = shown_size(meta, {}, (meta.pages ?? 1) > 1);
+	const { width, height } = shown_size(meta, {});
 	const scale = card_scale(width, height, card_w, card_h);
 	if (scale === 1 && drawn_as_is(bytes, meta)) return { bytes, type };
 	const w = Math.max(1, Math.round(width * scale));

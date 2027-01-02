@@ -14,24 +14,36 @@ import { FRAME_PIXELS_MAX, REMOTE_TAIL } from './recipe.ts';
 /** The libvips version the files are made with: part of every cache key. */
 export const VIPS_VERSION: string = sharp.versions.vips;
 
-/** A source's shown size: its stored size turned by its EXIF orientation and its operations. */
-export function shown_size(
-	meta: Metadata,
-	ops: ImageOps,
-	animated: boolean
-): { width: number; height: number } {
+const FRAMED: ReadonlySet<string> = new Set(['gif', 'webp']);
+
+/** Whether a source with `meta` moves: a GIF or a WebP of more than one frame. The pages of a TIFF
+ *  or an AVIF are pictures of their own, not frames: its first is the image. */
+export function moves(meta: Metadata): boolean {
+	return FRAMED.has(meta.format) && (meta.pages ?? 1) > 1;
+}
+
+/** A source's shown size: one frame's stored size turned by its EXIF orientation and its
+ *  operations. */
+export function shown_size(meta: Metadata, ops: ImageOps): { width: number; height: number } {
 	let w = meta.width;
-	let h = animated && meta.pageHeight ? meta.pageHeight : meta.height;
+	let h = meta.pageHeight ?? meta.height;
 	// @why EXIF orientations 5–8 store the picture turned a quarter, so its stored width is its shown height (test: packages/image/test/plan.test.ts › EXIF orientation is applied: a portrait stored sideways reports its shown size)
 	if ((meta.orientation ?? 1) >= 5) [w, h] = [h, w];
 	if (ops.rotate && Math.abs(ops.rotate) % 180 === 90) [w, h] = [h, w];
 	return { width: w, height: h };
 }
 
-/** The source's metadata, every frame counted. Its header only: no pixel is read, so no limit
- *  applies (see {@link too_large}). */
-export function metadata_of(bytes: Uint8Array): Promise<Metadata> {
-	return sharp(bytes, { animated: true, limitInputPixels: false }).metadata();
+/** The source's metadata, every frame counted; the first page's alone for a file whose pages are of
+ *  different sizes (a scan and its thumbnail), which libvips does not read together. Its header
+ *  only: no pixel is read, so no limit applies (see {@link too_large}). */
+export async function metadata_of(bytes: Uint8Array): Promise<Metadata> {
+	try {
+		return await sharp(bytes, { animated: true, limitInputPixels: false }).metadata();
+	} catch (e) {
+		const first = await sharp(bytes, { limitInputPixels: false }).metadata();
+		if (moves(first)) throw e;
+		return first;
+	}
 }
 
 export { FRAME_PIXELS_MAX };
@@ -53,7 +65,7 @@ export function too_large(meta: Metadata): string | null {
 	const frame = meta.width * (pages > 1 && meta.pageHeight ? meta.pageHeight : meta.height);
 	if (frame > FRAME_PIXELS_MAX)
 		return `${meta.width} × ${frame / meta.width} pixels a frame, past the ${FRAME_PIXELS_MAX} one frame may have`;
-	if (pages > 1 && frame * pages > ANIMATION_PIXELS_MAX)
+	if (moves(meta) && frame * pages > ANIMATION_PIXELS_MAX)
 		return `${pages} frames of ${meta.width} × ${frame / meta.width} pixels, ${frame * pages} in all, past the ${ANIMATION_PIXELS_MAX} an animation may have`;
 	return null;
 }
@@ -156,10 +168,10 @@ export async function placeholder_of(
 	return `data:image/webp;base64,${tiny.toString('base64')}`;
 }
 
-/** One recipe's file from its original's bytes (every frame kept when the original moves, its
- *  first only for a `still`), AVIF at `avif_effort`. An original {@link too_large} to read, or
- *  whose header or pixels do not decode, fails as `SourceUnreadable`, saying why; any other failure
- *  (memory) is thrown as it is. */
+/** One recipe's file from its original's bytes, AVIF at `avif_effort`. Every frame is kept when the
+ *  original moves and the format holds frames; a `still`, and an AVIF, PNG or JPEG, is the first
+ *  alone. An original {@link too_large} to read, or whose header or pixels do not decode, fails as
+ *  `SourceUnreadable`, saying why; any other failure (memory) is thrown as it is. */
 export async function encode_recipe(
 	bytes: Uint8Array,
 	recipe: {
@@ -179,9 +191,9 @@ export async function encode_recipe(
 	});
 	const why = too_large(meta);
 	if (why !== null) throw new SourceUnreadable(`the original is too large to read: ${why}`);
-	const animated = !recipe.still && (meta.pages ?? 1) > 1;
+	const animated = !recipe.still && moves(meta) && FRAMED.has(recipe.format);
 	const box = recipe.tail?.startsWith(REMOTE_TAIL)
-		? within(recipe, shown_size(meta, recipe.ops ?? {}, animated))
+		? within(recipe, shown_size(meta, recipe.ops ?? {}))
 		: recipe;
 	return encode(bytes, box, animated, pixels_read(meta), avif_effort).catch((e: unknown) => {
 		throw source_failure(e);
