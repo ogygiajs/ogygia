@@ -122,11 +122,8 @@ else.
 - Use the `opencode` provider with the `opencode-go/` prefix in `build` mode by default. Fall back
   to BYOK `opencode/deepseek-v4.1-flash` (`variant: "high"`, `agent: "build"`) ONLY if OpenCode Go
   denies requests on a 5h/weekly quota cap; never use other `opencode/` API models.
-- #1 default: `opencode-go/deepseek-v4.1-flash` (`high` or `max`), rotated every 2-3 PRs or about
+- Default: `opencode-go/deepseek-v4.1-flash` (`high` or `max`), rotated every 2-3 PRs or about
   250 steps.
-- #2 short surgical hard-logic only (under 50 steps, no long polling):
-  `opencode-go/glm-5.3` (`high`), never `glm-5.4`.
-- #3 last-resort escalation: `opencode-go/kimi-k3.1-pro` (`high`).
 - Do not use OpenAI GPT or Antigravity Opus. Claude Code is a fallback only after a Neon Architect
   rethink stalls on a Hard blocker.
 
