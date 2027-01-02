@@ -59,7 +59,9 @@ export const IMAGE_RENDER_ERRORS = {
 			List an encoder that can after it (\`encoder: [vercel(), sharp()]\`: the first that can
 			make a file makes it), pick a crop or operation the encoder can make, prerender the page,
 			or warm the preset (\`import.meta.og.image(src, { warm: 'cover' })\`) so the build makes
-			those files. The docs list what each encoder can make.
+			those files. The dev server cannot tell that a page will be prerendered, so there this
+			fails on that page too; a warmed preset is made in dev as in the build. The docs list
+			what each encoder can make.
 		`
 	},
 	image_no_server: {
