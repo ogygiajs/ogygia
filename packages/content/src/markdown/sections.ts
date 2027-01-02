@@ -65,7 +65,9 @@ const joined = (a: string, b: string): string => (a && b ? `${a} ${b}` : a || b)
  * Fold a page's plain-text sections into one chunk per collected heading: a section whose heading
  * is not collected joins the chunk before it, and a collected heading no section shows keeps an
  * empty chunk, so the anchors after it stay in place. A section pairs with the next collected
- * heading of its depth that has its id or the slug of its text.
+ * heading of its depth that has its id or the slug of its text. A pairing by text alone that would
+ * pass over a collected heading the next section pairs with is a twin further down: the section
+ * joins the chunk before it instead.
  *
  * @heisenbench linear in sections
  */
@@ -79,26 +81,33 @@ export function fold_sections(
 		by_id.add(`${h.depth} ${h.id}`, i);
 		by_text.add(`${h.depth} ${slugify(h.text)}`, i);
 	});
+	const id_at = (s: TextSection, from: number): number =>
+		s.depth === 0 || s.id === undefined ? Infinity : by_id.first_from(`${s.depth} ${s.id}`, from);
+	const text_at = (s: TextSection, from: number): number =>
+		s.depth === 0 ? Infinity : by_text.first_from(`${s.depth} ${slugify(s.heading)}`, from);
 	const chunks: PageSection[] = [{ heading: null, text: '' }];
 	let current = chunks[0]!;
 	let next = 0;
-	for (const s of sections) {
-		const at =
-			s.depth === 0
-				? Infinity
-				: Math.min(
-						s.id === undefined ? Infinity : by_id.first_from(`${s.depth} ${s.id}`, next),
-						by_text.first_from(`${s.depth} ${slugify(s.heading)}`, next)
-					);
+	sections.forEach((s, k) => {
+		const by_own_id = id_at(s, next);
+		let at = Math.min(by_own_id, text_at(s, next));
+		const after = sections[k + 1];
+		if (
+			at > next &&
+			at < by_own_id &&
+			after &&
+			Math.min(id_at(after, next), text_at(after, next)) < at
+		)
+			at = Infinity;
 		if (at === Infinity) {
 			current.text = joined(current.text, flat(s.depth === 0 ? s.text : `${s.heading} ${s.text}`));
-			continue;
+			return;
 		}
 		for (; next < at; next++) chunks.push({ heading: headings[next]!, text: '' });
 		current = { heading: headings[at]!, text: flat(s.text) };
 		chunks.push(current);
 		next = at + 1;
-	}
+	});
 	for (; next < headings.length; next++) chunks.push({ heading: headings[next]!, text: '' });
 	return chunks.filter((c) => c.text || c.heading);
 }
