@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const APP = fileURLToPath(new URL('../../../../apps/palaestra', import.meta.url));
-const built = existsSync(`${APP}/.svelte-kit/output/server/index.js`);
+const built = ['/.svelte-kit/sim-builds/v1', '/.svelte-kit/output'].some((b) =>
+	existsSync(`${APP}${b}/server/index.js`)
+);
 
 const SEED = 1000203320;
 const STEPS = 40;

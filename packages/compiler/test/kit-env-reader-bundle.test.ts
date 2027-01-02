@@ -29,7 +29,7 @@ describe('a pure re-export kit env reader (KIT-PUBLIC-ENV)', () => {
 			write('runtime/kit-env.js', 'export function kit_env() { return {}; }\n')
 		);
 		write('.svelte-kit/generated/build/env/public/payload.js', 'export const payload = {};\n');
-		const env_id = path.join(dir, '.svelte-kit/generated/build/env/public/client.js');
+		const env_id = real_posix(path.join(dir, '.svelte-kit/generated/build/env/public/client.js'));
 		const env_source = patch_kit_module(
 			dedent`
 				import { payload } from './payload.js';
