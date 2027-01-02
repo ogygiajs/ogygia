@@ -247,7 +247,9 @@ class Tracker {
 		const known = this.decided.get(el);
 		if (known !== undefined)
 			tasks.micro(() => {
-				if (this.heard.get(el)?.has(heard)) heard(known);
+				if (!this.heard.get(el)?.has(heard)) return;
+				heard(known);
+				if (HAS & F_VISIBLE && mark) this.#settle(el);
 			});
 		else if (this.seen.has(el)) tasks.micro(() => this.#settle(el));
 		return () => {
