@@ -276,6 +276,12 @@ export function resolve_head_urls(head: HTMLHeadElement, page: URL): void {
 			if (resolved !== value) el.setAttribute(attr, resolved);
 		}
 	}
+	for (const el of head.querySelectorAll(`style[${OGYGIA_REGION_CSS}]`)) {
+		const value = el.getAttribute(OGYGIA_REGION_CSS);
+		if (value === null || value.trim() === '') continue;
+		const resolved = page_relative_resolved(value, page);
+		if (resolved !== value) el.setAttribute(OGYGIA_REGION_CSS, resolved);
+	}
 }
 
 function own_live_head(page: URL): void {
@@ -343,8 +349,8 @@ export function head_node_key(node: Element): string {
 		case 'STYLE': {
 			// @why SvelteKit writes one `<style data-sveltekit>` per document, holding that page's own CSS (test: test/browser/router-nav-claims.test.ts › the FOUC bag is a fresh node on every page, even with the same CSS)
 			if (node.hasAttribute('data-sveltekit')) return 'STYLE:data-sveltekit';
-			const region_css = node.getAttribute(OGYGIA_REGION_CSS);
-			if (region_css) return `STYLE:og-css:${region_css}`;
+			if (node.getAttribute(OGYGIA_REGION_CSS))
+				return `LINK:stylesheet:${url_of(node, OGYGIA_REGION_CSS)}:`;
 			const vite_id = node.getAttribute('data-vite-dev-id');
 			if (vite_id) return `STYLE:vite:${vite_id}`;
 			return `STYLE:${node.textContent || ''}`;
@@ -1251,7 +1257,10 @@ function preload_stylesheets(
 ): Promise<unknown> {
 	const present = new Set<string>();
 	for (const node of Array.from(document.head.children)) {
-		if (node.tagName === 'LINK' && node.getAttribute('rel') === 'stylesheet') {
+		if (
+			(node.tagName === 'LINK' && node.getAttribute('rel') === 'stylesheet') ||
+			(node.tagName === 'STYLE' && node.getAttribute(OGYGIA_REGION_CSS))
+		) {
 			present.add(head_node_key(node));
 		}
 	}
