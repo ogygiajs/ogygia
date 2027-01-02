@@ -1,5 +1,5 @@
 // `@ogygia/image/types` — `import.meta.og.image` (merged into core's `ImportMetaOg` from
-// `ogygia/types`). Reference both from the app's `src/app.d.ts`:
+// `ogygia/types`). Reference both from the app's `src/ogygia.d.ts`:
 //
 //   /// <reference types="ogygia/types" />
 //   /// <reference types="@ogygia/image/types" />

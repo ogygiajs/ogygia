@@ -142,7 +142,7 @@ export function card(spec: CardSpec): (props: CardProps) => ImageDescriptor {
 			source: { format: 'png' }
 		};
 		const src = mint(recipe, false);
-		if (src === null) throw new RenderError('image_no_server');
+		if (src === null) throw new RenderError('image_no_server', { card: 'server' });
 		return {
 			id: recipe.id,
 			src,
