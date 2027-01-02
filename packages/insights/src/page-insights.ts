@@ -29,6 +29,7 @@ import { barrel_left_fix, barrel_left_words, type IslandBarrel } from './barrel-
 const without_comments = (html: string): string => without_runtime_marks(strip_comments(html));
 import { fn_label, fn_label as label_of, type CpuFn, type CpuSummary } from './cpu.ts';
 import { third_party, third_party_findings, type ThirdParty } from './third-party.ts';
+import { median } from './stats.ts';
 
 export interface PageIsland {
 	fp: string;
@@ -1278,7 +1279,9 @@ export function analyze_page(
 			if (idle >= HELD_IDLE_MS) held.push({ r, idle });
 		}
 		if (held.length) {
-			const med = [...held].sort((x, y) => x.idle - y.idle)[held.length >> 1].idle;
+			const idles: number[] = [];
+			for (const h of held) idles.push(h.idle);
+			const med = median(idles);
 			findings.push({
 				code: 'held-idle',
 				severity: 'warn',
