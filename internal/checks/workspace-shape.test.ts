@@ -143,6 +143,50 @@ test('the root package.json is a member: a pin beside a catalog version fails', 
 	]);
 });
 
+test('packages/ogygia depends only on @ogygia/core and @ogygia/compiler and forwards no plugin subpath', () => {
+	const problems = check_workspace({
+		files: ['packages/ogygia/src/index.ts', 'packages/ogygia/src/insights.ts'],
+		members: [
+			member('packages/ogygia', {
+				name: 'ogygia',
+				dependencies: {
+					'@ogygia/core': 'workspace:*',
+					'@ogygia/compiler': 'workspace:*',
+					'@ogygia/insights': 'workspace:*'
+				}
+			}),
+			member('packages/insights', { name: '@ogygia/insights' })
+		],
+		texts: {
+			'packages/ogygia/src/index.ts': "export * from '@ogygia/core';\n",
+			'packages/ogygia/src/insights.ts': "export * from '@ogygia/insights';\n"
+		}
+	});
+	assert.deepEqual(problems, [
+		'packages/ogygia/package.json: "@ogygia/insights": "workspace:*" in dependencies; ogygia depends only on @ogygia/core and @ogygia/compiler',
+		'packages/ogygia/src/insights.ts: forwards to "@ogygia/insights"; no ogygia/* path forwards to a plugin package'
+	]);
+});
+
+test('ogygia forwards to core and compiler only; devDependencies and peer ranges stay allowed', () => {
+	const problems = check_workspace({
+		files: ['packages/ogygia/src/index.ts', 'packages/ogygia/src/vite.ts'],
+		members: [
+			member('packages/ogygia', {
+				name: 'ogygia',
+				dependencies: { '@ogygia/core': 'workspace:*', '@ogygia/compiler': 'workspace:*' },
+				devDependencies: { '@ogygia/config': 'workspace:*' },
+				peerDependencies: { svelte: 'catalog:peers' }
+			})
+		],
+		texts: {
+			'packages/ogygia/src/index.ts': "export * from '@ogygia/core';\n",
+			'packages/ogygia/src/vite.ts': "export * from '@ogygia/compiler/vite';\n"
+		}
+	});
+	assert.deepEqual(problems, []);
+});
+
 test("this repository's workspace keeps its shape", () => {
 	const ws = disk_workspace();
 	assert.ok(ws.members.filter((m) => m.dir.startsWith('packages/')).length > 5);
