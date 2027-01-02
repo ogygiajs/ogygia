@@ -18,11 +18,8 @@ export interface ActionFailure<T = Record<string, unknown>> {
 	data: T;
 }
 
-/** Throw a redirect from a load / action / handler — Kit's `redirect(303, '/login')`, verbatim. A
- *  status outside 300 to 308 throws an error instead, as Kit's does. */
+/** Throw a redirect from a load / action / handler — Kit's `redirect(303, '/login')`, verbatim. */
 export function redirect(status: number, location: string | URL): never {
-	if (!(status >= 300 && status <= 308))
-		throw new Error(`[@ogygia/router] a redirect status is 300 to 308, not ${status}`);
 	throw { [REDIRECT]: true, status, location: String(location) } satisfies Redirect;
 }
 
