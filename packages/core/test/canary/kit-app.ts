@@ -5,6 +5,7 @@
  * canaries ask the running app what Kit does, so a Kit refactor that only moves code stays green.
  */
 import { spawn, type ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -35,6 +36,10 @@ export interface KitAppOptions {
 /** The `kit.outDir` and `kit.appDir` every canary app sets, so a canary sees Kit honour both. */
 export const OUT_DIR = '.kit-out';
 export const APP_DIR = '_canary';
+
+/** The path where a canary app's server answers its own token, so the helper knows it reached its
+ *  app and not another process that took the port first. */
+const READY_PATH = '/__canary_ready';
 
 /** A deferred module script that stands for ogygia's runtime: it loads slowly, then sets
  *  `window.__canary_runtime`. Put it in a page with {@link KitApp.start_in}'s `rewrite`. */
@@ -77,6 +82,7 @@ export class KitApp {
 	readonly #owner: Scope = scope();
 	#server: ChildProcess | null = null;
 	#log = '';
+	readonly #token = randomUUID();
 
 	constructor(kit_root: string, mode: KitMode, options: KitAppOptions = {}) {
 		this.#mode = mode;
@@ -139,7 +145,9 @@ export class KitApp {
 			path.join(this.dir, 'vite.config.js'),
 			dedent`
 				import { sveltekit } from '@sveltejs/kit/vite';
-				export default { plugins: [sveltekit(${plugin})], resolve: { dedupe: ['@sveltejs/kit', 'svelte'] }, logLevel: 'warn' };
+				const ready = (server) => void server.middlewares.use((req, res, next) => (req.url === ${JSON.stringify(READY_PATH)} ? res.end(${JSON.stringify(this.#token)}) : next()));
+				const told = { name: 'canary-ready', configureServer: ready, configurePreviewServer: ready };
+				export default { plugins: [sveltekit(${plugin}), told], resolve: { dedupe: ['@sveltejs/kit', 'svelte'] }, logLevel: 'warn' };
 			`
 		);
 	}
@@ -314,8 +322,8 @@ export class KitApp {
 		for (let i = 0; i < 300; i++) {
 			if (!this.#server || exited(this.#server))
 				throw new Error(`the canary app's server exited:\n${this.#log}`);
-			const up = await fetch(this.url).then(
-				() => true,
+			const up = await fetch(new URL(READY_PATH, this.url)).then(
+				async (res) => (await res.text()) === this.#token,
 				() => false
 			);
 			if (up) return;
