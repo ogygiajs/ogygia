@@ -9,6 +9,7 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import { BuildCache } from '@ogygia/compiler';
 import type { Metadata } from 'sharp';
 import type { ImageFormat, ImageOps } from '../descriptor.ts';
@@ -87,7 +88,15 @@ export async function plan_image(file: string, settings: Settings): Promise<Plan
 	} catch {
 		throw new OgygiaError('image_not_found', { file, src: file });
 	}
-	const { metadata_of, moves, placeholder_of, shown_size, too_large, VIPS_VERSION } = await pixels();
+	const { metadata_of, moves, placeholder_of, refused_op, shown_size, too_large, VIPS_VERSION } =
+		await pixels();
+	const refused = VECTOR_RE.test(file) ? null : refused_op(settings.ops);
+	if (refused !== null)
+		throw new OgygiaError('image_option_invalid', {
+			where: path.basename(file),
+			key: `ops.${refused.key}`,
+			rule: refused.rule
+		});
 	const id = await source_id(bytes);
 	const key = digest([
 		id,

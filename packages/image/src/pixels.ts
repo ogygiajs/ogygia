@@ -87,7 +87,11 @@ export function pipeline(
 	position?: string,
 	pixels: number = FRAME_PIXELS_MAX
 ): Sharp {
-	let img = sharp(bytes, { animated, limitInputPixels: pixels }).autoOrient();
+	const img = with_ops(sharp(bytes, { animated, limitInputPixels: pixels }).autoOrient(), ops);
+	return img.resize({ width, height, fit: 'cover', position: position_of(position) });
+}
+
+function with_ops(img: Sharp, ops: ImageOps): Sharp {
 	if (ops.rotate) img = img.rotate(ops.rotate);
 	if (ops.flip) img = img.flip();
 	if (ops.flop) img = img.flop();
@@ -99,7 +103,42 @@ export function pipeline(
 	if (ops.gamma) img = img.gamma(ops.gamma);
 	if (ops.tint) img = img.tint(ops.tint);
 	if (ops.modulate) img = img.modulate(ops.modulate);
-	return img.resize({ width, height, fit: 'cover', position: position_of(position) });
+	return img;
+}
+
+const OP_RULES: Readonly<Record<string, string>> = {
+	rotate: 'a number of degrees',
+	blur: 'a number from 0.3 to 1000',
+	gamma: 'a number from 1 to 3',
+	tint: "a CSS color, like '#3366ff'",
+	modulate: 'an object of numbers, { brightness, saturation, hue, lightness }',
+	'modulate.brightness': 'a number, 0 or more',
+	'modulate.saturation': 'a number, 0 or more',
+	'modulate.hue': 'a number of degrees',
+	'modulate.lightness': 'a number'
+};
+
+function takes(ops: ImageOps): boolean {
+	try {
+		with_ops(sharp({ create: { width: 1, height: 1, channels: 3, background: '#000000' } }), ops);
+		return true;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- sharp throws at once on a value it cannot use: that is the answer
+	} catch {
+		return false;
+	}
+}
+
+/** The first operation of `ops` whose value sharp refuses, by its path (`modulate.hue`), and what it
+ *  must be; or null when sharp takes them all. sharp checks a value when it is handed it, before
+ *  any pixel is read, so nothing is decoded. */
+export function refused_op(ops: ImageOps): { key: string; rule: string } | null {
+	const each: [string, ImageOps][] = Object.entries(ops.modulate ?? {}).map(([k, v]) => [
+		`modulate.${k}`,
+		{ modulate: { [k]: v } }
+	]);
+	for (const [k, v] of Object.entries(ops)) each.push([k, { [k]: v }]);
+	const key = each.find(([, one]) => !takes(one))?.[0];
+	return key === undefined ? null : { key, rule: OP_RULES[key] ?? 'a value sharp takes' };
 }
 
 function position_of(position: string | undefined): string | number {
