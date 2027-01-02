@@ -100,7 +100,9 @@ most pages never use loads on use or folds out at build time.
 
 ## Agent orchestration
 
-The owner's permanent workflow for running agents on ogygia.
+The owner's permanent workflow for running agents on ogygia. The provider and model identifiers in
+this section are required for this workflow; the no-vendor-names rule above still applies everywhere
+else.
 
 ### Thin coordinator / dispatcher
 
@@ -130,9 +132,13 @@ five cases:
 
 1. Hard-tier paths: `packages/*/src`, formal TLA+ specs, security and gates, or `AGENTS.md`.
 2. Any edit, skip, or weakening of an existing test or fixture.
-3. A failed Round-2 review: automatic rethink, with no third blind retry.
+3. A failed Round-2 review: automatic rethink (see below), with no third blind retry.
 4. A new public API, a semantic ruling, or a cross-PR conflict.
 5. An owner-facing design choice.
+
+This refines the review-rounds rule above: a failed Round-2 review triggers the Neon Architect
+rethink immediately (no third blind retry), and if a review still fails after that (the third failed
+round), the change stops and goes to the owner.
 
 Use `thought_level: "medium"` by default. Use `thought_level: "high"` only for core soundness,
 formal-invariant designs, and Round-2 rethinks.
@@ -140,6 +146,10 @@ formal-invariant designs, and Round-2 rethinks.
 ### Tiered cold code reviewers
 
 Each review round starts with a fresh, read-only context.
+
+Tiers: Easy is docs, lint fixes, renames, and mechanical edits; Medium is ordinary features and bug
+fixes; Hard is runtime (`packages/*/src`), races, compiler, security and gates, formal specs, public
+API, and `AGENTS.md`.
 
 - Easy and Medium tiers: `gemini-helium` (`high`) approves directly. Escalate to `gemini-4-neon`
   (`high`) after one or two failed Helium rounds, or when soundness or design is in doubt.
