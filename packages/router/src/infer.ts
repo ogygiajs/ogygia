@@ -9,7 +9,7 @@ type UnionToIntersection<U> = (U extends unknown ? (k: U) => void : never) exten
 	? I
 	: never;
 
-type Obj<D> = [D] extends [never] ? {} : D extends object ? D : {};
+type Obj<D> = D extends object ? D : {};
 type DataWithoutShortCircuit<D> = Obj<Exclude<D, Response>>;
 type DataOf<L> =
 	L extends LoadDef<infer D, string, never, never>
