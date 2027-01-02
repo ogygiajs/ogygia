@@ -40,13 +40,13 @@ import {
 	OGYGIA_RUNTIME,
 	kit_meta_of,
 	tags,
-	text_of
+	text_of,
+	parked_sheet
 } from '../wire-markup.ts';
 import { OgygiaError, warn } from '../messages/lazy.ts';
 import { KNOWN_HEADER_CAP } from '../contract/known-copies.ts';
 import { add_head_owners, adopt_owner_record, head_owners } from '../head-owners.ts';
 import { release_head_nodes } from './head-release.ts';
-import { parked_sheet } from './parked-sheet.ts';
 import {
 	L_ADOPT_RESPONSE,
 	L_FETCH_PRIORITY_OF,

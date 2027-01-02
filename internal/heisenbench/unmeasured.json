@@ -21,7 +21,7 @@
 			"reason": "browser only: holds the head sheets a region's waiting answer uses (a keyed registry slot by a live element, owned by its lifetime, not cloneable), constant work; proven in packages/core/test/browser/region-sheet-waiting.test.ts (#3119)"
 		},
 		{
-			"id": "packages/core/src/runtime/parked-sheet.ts > parked_sheet",
+			"id": "packages/core/src/wire-markup.ts > parked_sheet",
 			"reason": "browser only: two attribute reads of a live link element (not cloneable), constant work; proven in packages/core/test/browser/nav-parked-sheet.test.ts (#2700)"
 		},
 		{
