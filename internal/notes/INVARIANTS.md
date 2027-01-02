@@ -549,6 +549,30 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 ---
 
+## PEER-THAW — a peer thaws only tags under its own name
+
+**What:** A thaw notice (`POST /og/thaw`, `packages/federation/src/serve.ts` `serve_thaw`) is from whichever configured peer's key verifies its signature. The receiver prefixes the tags with that peer's name (`map_thaw_tags`: `p:<path>` → `p:<peer>:<path>`, `a:…` → `a:<peer>`, anything else → `r:<peer>:<tag>`) and ignores any name in the body: eviction, purging and forwarding are all under the signer's name. An unsigned or badly signed call answers 401 before any work: no evict, no purge, no outbox send.
+
+**Why:** Peers trust each other only per peer and bound to the key that signed the notice. A peer cannot thaw another peer's tags (a shell files a peer's pages under `r:<peer>:…`, `p:<peer>:…` and `a:<peer>`). A notice carries no data, only tags, so its blast radius is re-rendering some pages.
+
+**Do not:** Take the sender's name from the notice body or a header instead of the key that verified it. Do work (evict, purge, pass on) before the signature is verified.
+
+**Enforced by:** `packages/federation/test/thaw-claims.test.ts > thaws only tags under the signer name, never the body name`, `packages/federation/test/thaw-claims.test.ts > is a 401 and does no work: no evict, no purge, no outbox send`
+
+---
+
+## FRAME-STORE — no path from the network to the DOM through the frame store
+
+**What:** Every network arrival (a defer fetch, a streamed parcel, a mutation fragment, a live refresh) writes the frame store at its address (`packages/core/src/runtime/frame-store.ts` `write`) and holds only vouched HTML (`VerifiedHtml`); DOM elements are subscribers (`subscribe`) that apply the store's state to themselves. The store and the path that writes an answer do not touch a DOM global: a fetched answer lands and reaches its subscriber with no DOM present.
+
+**Why:** The store is the only meeting point between a network answer and the DOM. One address per call and one order in the store (`older_by`) mean a preload or prefetch cannot clobber another address's DOM, N instances share one fetch, and a stale answer cannot overwrite a newer one.
+
+**Do not:** Let a network channel write a region's DOM directly, or give the frame store a DOM dependency; write the store and let its subscribers apply the answer.
+
+**Enforced by:** `packages/core/test/frame-store-claims.test.ts > no path from the network to the DOM through the frame store: a fetched answer reaches only the store and its subscriber, touching no DOM`
+
+---
+
 ## Related docs
 
 - Product vocabulary: the docs glossary (`apps/docs/src/content/docs/08-reference/04-glossary/+doc.svx`)
