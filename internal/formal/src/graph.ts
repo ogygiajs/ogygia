@@ -35,11 +35,15 @@ function var_names(text: string): string[] {
 export function state_graph(
 	name: string,
 	constants?: Readonly<Record<string, string>>,
-	bugs: readonly string[] = []
+	bugs: readonly string[] = [],
+	run: typeof run_check = run_check
 ): Graph {
 	const found = MODELS.find((m) => m.name === name);
 	if (found === undefined) throw new Error(`formal: no model ${name}`);
 	const m: Model = { ...found, constants: constants ?? found.constants };
+	const constants_text = Object.entries(m.constants)
+		.map(([k, v]) => `${k} = ${v}`)
+		.join(', ');
 	const modules = formal_modules();
 	const names = var_names(modules[m.name]!);
 	const record = (prime: string) => `[${names.map((v) => `${v} |-> ${v}${prime}`).join(', ')}]`;
@@ -65,7 +69,7 @@ export function state_graph(
 			====
 		`;
 		const out: Array<[string, ...string[]]> = [];
-		const checked = run_check(
+		const checked = run(
 			name,
 			{ ...modules, [root.name]: root.text, [name]: `${text}\n` },
 			config(m, bugs, ['Dump'], from_init ? [] : ['Edges'], from_init ? 'InitOnly' : 'Spec'),
@@ -74,10 +78,14 @@ export function state_graph(
 				out.push([parts[0], ...parts.slice(1).map((p) => JSON.stringify(p))]);
 			}
 		);
-		if (checked.result.status === 'error' || checked.result.status === 'init-error')
-			throw new Error(
-				`formal: the graph of ${m.name} could not be drawn: ${checked.result.message ?? ''}`
-			);
+		if (checked.result.status === 'error' || checked.result.status === 'init-error') {
+			const message = checked.result.message ?? '';
+			if (/stack overflow/i.test(message))
+				throw new Error(
+					`formal: the graph of ${m.name} at ${constants_text} ran out of everystate's stack (recursion too deep): lower this rig's sizes in models.ts (rig.sizes or bug_sizes) so its graph draws within the stack`
+				);
+			throw new Error(`formal: the graph of ${m.name} could not be drawn: ${message}`);
+		}
 		return out;
 	};
 	const init = collect(true).map(([, s]) => at(s!));
