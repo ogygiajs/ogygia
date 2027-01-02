@@ -518,10 +518,10 @@ export class PeerHandle implements Peer {
 		for (const tag of this.#adopt_tags(doc)) if (!sources.includes(tag)) sources.push(tag);
 	}
 
-	/** A document this request uses: its receipts join the page's, its runtime's origin joins the request's code origins, so the
-	 *  page's runtime loads the peer's islands from where the peer serves them (core
-	 *  runtime/code-origins.ts), and its region endpoints become this request's holes. A kept
-	 *  document is not changed: each request mints its own. */
+	/** A document this request uses: its receipts join the page's; its runtime's origin joins the
+	 *  request's code origins, so the page's runtime loads the peer's islands from where the peer
+	 *  serves them (core runtime/code-origins.ts); and its region endpoints become this request's
+	 *  holes. A kept document is not changed: each request mints its own. */
 	#used(doc: FragmentDocument, facts: RequestFacts | null): FragmentDocument {
 		this.#file(doc, facts);
 		note_fragment_styles(doc.css);
