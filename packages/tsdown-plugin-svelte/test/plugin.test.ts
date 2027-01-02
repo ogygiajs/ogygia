@@ -97,7 +97,7 @@ const relative_imports = (text: string): string[] =>
 /** A component in a folder of its own, importing a value and, in its props, a type. */
 const NESTED = {
 	...FILES,
-	'src/types.ts': "export interface Greeting { text: string }\nexport const KIND = 'greeting';\n",
+	'src/types.ts': 'export interface Greeting { text: string }\n',
 	'src/ui/Card.svelte': `<script lang="ts">
 	import { greet } from '../util.ts';
 	import type { Greeting } from '../types.ts';
