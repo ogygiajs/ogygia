@@ -91,7 +91,7 @@ export function plugin_capabilities(signer: CapabilitySigner): PluginCapabilitie
 			const params = url.searchParams;
 			const exp = params.get('exp') ?? '';
 			const renewal = params.get('renew') === '1';
-			const now = Math.floor(clock.wall() / 1000); // wall: against the capability's signed epoch expiry
+			const now = Math.floor(clock.wall() / 1000);
 			const refused = expiry_refusal(exp, now, renewal, lifetime.renew_window);
 			if (refused) return refuse(signer.deny(refused));
 			// (one minted before capabilities named their key carries none: left to the MAC)

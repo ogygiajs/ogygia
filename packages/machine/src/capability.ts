@@ -139,7 +139,6 @@ export function capability(options: CapabilityOptions): Capability {
 	const skew = options.skew ?? 0;
 	if (!Number.isFinite(skew) || skew < 0) bad('skew', skew, 'a finite number of ms, 0 or more');
 	// (read at each call: a test's fake clock installed after this capability was made still counts)
-	// wall: a token's expiry is read on another machine (one that mints, one that checks)
 	const now = options.now ?? (() => wall_clock());
 	const head = `${lp(name)}|${lp(String(version))}|`;
 	const seen = replay_max === undefined ? undefined : nonces({ max: replay_max });
