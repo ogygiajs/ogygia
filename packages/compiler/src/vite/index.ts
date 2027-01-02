@@ -1335,6 +1335,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 							const info = this.getModuleInfo(id);
 							if (!info) continue;
 							const fanout = info.importedIds.filter((d) => !d.startsWith('\0')).length;
+							// oxlint-disable-next-line ogygia/no-built-code-digest -- a size for the barrel report; the hash in this hook is of a module's path
 							const own = info.code?.length ?? Infinity;
 							if (fanout >= 6 && own <= fanout * 160) {
 								const name = summarize_chunk_contents([id], 1, 1)[0];

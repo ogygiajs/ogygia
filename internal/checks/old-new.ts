@@ -39,6 +39,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
 	as_text,
 	Blobs,
+	build_key_of,
 	compare,
 	first_difference,
 	links_in,
@@ -46,6 +47,7 @@ import {
 	normalize_headers,
 	normalize_text,
 	route_detail,
+	shared_keys,
 	static_routes,
 	type AppShot,
 	type BuildFacts,
@@ -355,9 +357,7 @@ async function capture_app(
 		throw new Error(
 			`${app.dir}: no og-server-handoff.json beside the output, so its build key cannot be told from its content`
 		);
-	const build: BuildFacts = {
-		build_key: (JSON.parse(readFileSync(handoff, 'utf8')) as { build_key?: string }).build_key ?? ''
-	};
+	const build: BuildFacts = { build_key: build_key_of(readFileSync(handoff, 'utf8')) };
 
 	const files: Record<string, string> = {};
 	for (const rel of walk(join(kit_out, 'output'))) {
@@ -405,7 +405,13 @@ async function capture_app(
 	console.log(
 		`  ${app.dir}: built in ${built_s}s, ${Object.keys(files).length} files, ${per_module.size} modules, ${routes.length} routes (${routes.filter((r) => !r.stable).length} answered two ways)${crawled.capped ? `, crawl capped at ${MAX_URLS}` : ''}`
 	);
-	return { files, modules, routes: crawled.routes, capped: crawled.capped };
+	return {
+		build_key: createHash('sha256').update(build.build_key).digest('hex'),
+		files,
+		modules,
+		routes: crawled.routes,
+		capped: crawled.capped
+	};
 }
 
 async function capture(label: string, ref: string, apps: typeof APPS, dir: string): Promise<Shot> {
@@ -476,7 +482,7 @@ function report(
 	// package gains code, and so does the server chunk that bundles it. What an app ships and serves
 	// (client and prerendered files, every response, the transform of its own modules) must not.
 	const library = differences.filter(library_code);
-	const output = differences.filter((d) => !library_code(d));
+	const output = [...shared_keys(base, next), ...differences.filter((d) => !library_code(d))];
 	if (library.length)
 		lines.push(
 			`library code changed (not app output): ${library.length} ${library.map((d) => `${d.app} ${d.kind} ${d.key.replace(/^.*\/packages\//, 'packages/')}`).join('; ')}`
