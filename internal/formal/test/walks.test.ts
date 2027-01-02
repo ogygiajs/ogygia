@@ -104,3 +104,20 @@ it('walks take every pair of steps of a graph with dead ends, self-loops, two st
 		}
 	}
 });
+
+it('walks a graph of 50k+ states in linear time, not the square of its steps', () => {
+	const leaves = 60_000;
+	const g: Graph = {
+		states: Array.from({ length: leaves + 1 }, (_, s) => ({ s })),
+		init: [0],
+		edges: Array.from({ length: leaves }, (_, i): [number, number] => [0, i + 1])
+	};
+	const started = performance.now();
+	const ws = walks(g);
+	const elapsed = performance.now() - started;
+	assert.deepEqual(coverage(g, ws), { steps: [leaves, leaves], pairs: [0, 0] });
+	assert.ok(
+		elapsed < 5_000,
+		`walks() took ${Math.round(elapsed)} ms on ${g.states.length} states; it must stay linear`
+	);
+});
