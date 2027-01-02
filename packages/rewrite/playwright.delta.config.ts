@@ -9,7 +9,8 @@ export default {
 		port: 3096,
 		serve: fileURLToPath(new URL('./e2e/app', import.meta.url)),
 		ready: '/restore-lab/keep-a',
-		env: { OGYGIA_LAB_SERVER_DELTA: '1' }
+		env: { OGYGIA_LAB_SERVER_DELTA: '1' },
+		report: 'server-delta'
 	}),
 	testMatch: /server-delta\.spec\.ts$/
 };
