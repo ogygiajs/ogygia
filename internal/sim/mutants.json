@@ -706,7 +706,7 @@
 		"id": "rewrite-outside-lost-at-end",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "left_at_end",
-		"code": "const left = `${res.outside}${res.waiting ? res.waiting.script() : ''}`;",
+		"code": "const left = `${res.outside}${res.waiting ? res.waiting.script() : ''}${late_owners(res)}`;",
 		"operator": "statement",
 		"from": "${res.outside}${res.waiting",
 		"to": "${res.waiting"
