@@ -6,12 +6,15 @@
  * (internal/formal/designs/PeerMount.tla).
  *
  * The peer is one or two local servers, its origins. Each page call, and each POST, is held at the
- * origin it reached until the design's step answers it: a document of the version the step names
- * (its page, its error page with status 500, or a redirect), a 503, a 500, or no answer: the socket
- * is destroyed, or the origin stays silent until the hop's timeout fires. The hop's timer is the
- * rig's own: each timer of the peer's `timeout` is held, not started, and paired with the call it
- * bounds (the rig's `fetch` names the call in a header), and the design's step fires it, so no
- * walk waits on the clock. A thaw notice it is sent back (the app passes each notice on to its peers) is
+ * origin it reached until the design's step answers it: an answer's headers first (200, its body
+ * kept open), then a document of the version the step names (its page, its error page with status
+ * 500, or a redirect) written to that body, a body cut partway (the socket destroyed), a 503, a
+ * 500, or no answer: the socket is destroyed before headers, or the origin stays silent until the
+ * hop's timeout fires. The hop's timer is the rig's own: each timer of the peer's `timeout` is
+ * held, not started, and paired with the call it bounds (the rig's `fetch` names the call in a
+ * header), and the design's step fires it, so no walk waits on the clock. Every hop response the
+ * code was handed is kept, to compare whether its body is being read and how many answers were
+ * neither read nor let go. A thaw notice it is sent back (the app passes each notice on to its peers) is
  * answered at once. Every answer closes its connection, so no call is sent on a socket kept from an
  * earlier one. A read is a request through the table, made inside the rig's own request context
  * (`set_current_request`), so the request's end cancels its read as the handle's does; a request
@@ -28,13 +31,15 @@
  * After each step the rig waits for the code to settle (each wait on a signal: a call arriving, a
  * connection closing, a response or a chunk of one, with a cap on the turns it waits), then
  * compares with the design's state: the calls the servers hold (none, or one at the design's
- * origin, the same call or a new one as the design's step says), the copy the cache keeps (read
- * from the store's own memory backend, which the rig hands the peer handle wrapped only to learn its
- * keys: whether there is one, its version, whether it is a good page, and whether its ttl ran out as
- * the store reads it), each read (waiting, its streamed placeholder shown or nothing yet; or answered with
- * the status and the view the design's step shows, and the version its page carries), the POST out
- * and the origin it went to, and the warnings said (one `federation_peer_unreachable` or `federation_peer_answer_invalid` per
- * call that failed, and nothing else).
+ * origin, the same call or a new one as the design's step says, and whether its body is being
+ * read), how many answers were neither read nor let go (the design's `loose`), the copy the cache
+ * keeps (read from the store's own memory backend, which the rig hands the peer handle wrapped only
+ * to learn its keys: whether there is one, its version, whether it is a good page, and whether its
+ * ttl ran out as the store reads it), each read (waiting, its streamed placeholder shown or nothing
+ * yet; or answered with the status and the view the design's step shows, and the version its page
+ * carries), the POST out and the origin it went to, and the warnings said (one
+ * `federation_peer_unreachable` or `federation_peer_answer_invalid` per call that failed, and
+ * nothing else).
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { generateKeyPairSync } from 'node:crypto';
@@ -117,15 +122,23 @@ globalThis.setTimeout = ((fn: () => void, ms?: number, ...args: unknown[]) => {
 }) as typeof setTimeout;
 
 const real_fetch = globalThis.fetch;
+/** The hop responses the code was handed, by the hop timer that bounded the call. */
+const answers: { timer: number; res: Response }[] = [];
 globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
 	if (unpaired === null) return real_fetch(input, init);
+	const timer = unpaired;
 	const headers = new Headers(init?.headers);
-	headers.set(TIMER_HEADER, String(unpaired));
+	headers.set(TIMER_HEADER, String(timer));
 	unpaired = null;
-	return real_fetch(input, { ...init, headers });
+	const fetched = real_fetch(input, { ...init, headers });
+	fetched.then(
+		(res) => void answers.push({ timer, res }),
+		() => {}
+	);
+	return fetched;
 };
 
-type Flight = { out: boolean; from: number; at: number; sent: string };
+type Flight = { out: boolean; from: number; at: number; sent: string; reading: boolean };
 type Entry = { has: boolean; ver: number; expired: boolean; got: string };
 type Rd = { st: string; kind: string; shown: string };
 type Note = { what: string; ver: number; st: string };
@@ -139,6 +152,7 @@ type State = {
 	rd: Rd[];
 	notes: Note[];
 	others: number;
+	loose: number;
 	post: { out: boolean; n: number; at: number };
 	last: Last;
 };
@@ -153,6 +167,8 @@ type Held = {
 	timer: number | null;
 	res: ServerResponse;
 	req: IncomingMessage;
+	/** Its headers were sent (a readable answer's body is now read). */
+	headers: boolean;
 	answered: boolean;
 	closed: boolean;
 };
@@ -174,6 +190,7 @@ function listen(origin: number): Promise<Server> {
 			timer: Number(req.headers[TIMER_HEADER]) || null,
 			req,
 			res,
+			headers: false,
 			answered: false,
 			closed: false
 		};
@@ -194,8 +211,18 @@ const open = (method = 'GET') =>
 
 function send(h: Held, status: number, body: string): void {
 	h.answered = true;
+	h.headers = true;
 	h.res.writeHead(status, { 'content-type': 'application/json', connection: 'close' });
 	h.res.end(body);
+}
+
+/** Sends call `h`'s readable headers, keeping its body open for the step that ends it. */
+function send_headers(h: Held): string | null {
+	if (h.headers) return `the call at origin ${h.origin} already sent its headers`;
+	h.headers = true;
+	h.res.writeHead(200, { 'content-type': 'application/json', connection: 'close' });
+	h.res.write(' ');
+	return null;
 }
 
 /** The page's document at version `v`, as the peer answers it for answer `o`. */
@@ -238,7 +265,15 @@ function answer(h: Held, o: string, v: number): string | null {
 	}
 	if (o === 'busy') send(h, 503, '');
 	else if (o === 'broken') send(h, 500, '');
-	else send(h, 200, doc_of(o, v));
+	else if (o === 'cut') {
+		if (!h.headers) return `the call at origin ${h.origin} has no headers to cut`;
+		h.answered = true;
+		h.req.socket.destroy();
+	} else {
+		if (!h.headers) return `the call at origin ${h.origin} has no headers to end with its document`;
+		h.answered = true;
+		h.res.end(doc_of(o, v));
+	}
 	return null;
 }
 
@@ -481,6 +516,7 @@ function kept(): Entry[] {
 
 type Step =
 	| { kind: 'read'; r: number; k: string }
+	| { kind: 'headers' }
 	| { kind: 'leave'; r: number }
 	| { kind: 'ages' }
 	| { kind: 'change'; n: number; c: string }
@@ -495,6 +531,8 @@ function step_of(s: State, t: State): Step {
 	switch (l.kind) {
 		case 'read':
 			return { kind: 'read', r: l.r as number, k: l.k as string };
+		case 'headers':
+			return { kind: 'headers' };
 		case 'leave':
 			return { kind: 'leave', r: l.r as number };
 		case 'ages':
@@ -519,6 +557,8 @@ const describe_step = (step: Step): string => {
 	switch (step.kind) {
 		case 'read':
 			return `read ${step.r} starts (${step.k === 'load' ? 'a plain mount' : 'a streamed mount'})`;
+		case 'headers':
+			return "the call's origin answers its headers, and its body starts to read";
 		case 'leave':
 			return `read ${step.r}'s request ends`;
 		case 'ages':
@@ -566,6 +606,12 @@ async function act(w: World, step: Step, _s: State, _t: State): Promise<string |
 		case 'read':
 			start_read(w, step.k);
 			return null;
+		case 'headers': {
+			const calls = open();
+			const h = calls.find((c) => c.id === w.call);
+			if (!h) return 'no call out at the peer to answer with its headers';
+			return send_headers(h);
+		}
 		case 'leave':
 			w.readers[step.r - 1]!.ctl.abort();
 			return null;
@@ -621,6 +667,16 @@ function differs(w: World, step: Step, s: State, t: State, fresh: boolean): stri
 		if (!fresh && w.call !== null && c.id !== w.call)
 			out.push('the code made a new call, the design went on with the one out');
 	}
+	const reading = calls.some(
+		(c) => c.headers && answers.some((a) => a.timer === c.timer && a.res.bodyUsed)
+	);
+	if (reading !== t.flight.reading)
+		out.push(
+			`the call's body is ${reading ? '' : 'not '}being read, the design's ${t.flight.reading ? '' : 'not'}`
+		);
+	const loose = answers.filter((a) => !a.res.bodyUsed).length;
+	if (loose !== t.loose)
+		out.push(`the code left ${loose} answer(s) unread and not let go, the design ${t.loose}`);
 	const posts = open('POST');
 	if (posts.length !== (t.post.out ? 1 : 0))
 		out.push(`the code has ${posts.length} POST(s) out, the design ${t.post.out ? 1 : 0}`);
@@ -716,6 +772,7 @@ async function walk(plan: Plan, path: number[]): Promise<string | null> {
 		for (const h of open('GET').concat(open('POST'))) h.req.socket.destroy();
 		await settle(() => (open().length + open('POST').length > 0 ? 'calls out' : null));
 		held.length = 0;
+		answers.length = 0;
 		hop_timers.clear();
 		unpaired = null;
 	}

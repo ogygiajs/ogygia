@@ -4,10 +4,11 @@ It breaks PostToFirst.
 1. It starts.
      entry = [has |-> FALSE, ver |-> 0, expired |-> FALSE, got |-> "ok"]
      pv = 0
+     loose = 0
      rd = <<[st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
      notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
      others = 0
-     flight = [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
+     flight = [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing", reading |-> FALSE]
      last = [kind |-> "none"]
      known = 0
      post = [out |-> FALSE, at |-> 1, n |-> 0]

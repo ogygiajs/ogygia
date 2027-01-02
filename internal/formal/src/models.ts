@@ -5269,12 +5269,13 @@ export const MODELS: readonly Model[] = [
 		name: 'PeerMount',
 		code: [
 			'packages/federation/src/peer.ts',
+			'packages/federation/src/hop.ts',
 			'packages/federation/src/mount.ts',
 			'packages/federation/src/serve.ts',
 			'packages/core/src/server/vary-store.ts',
 			'packages/core/src/server/vary-memory.ts'
 		],
-		states: 92445,
+		states: 136541,
 		constants: {
 			MaxReads: '3',
 			MaxChanges: '1',
@@ -5295,7 +5296,8 @@ export const MODELS: readonly Model[] = [
 			'FailureStatus',
 			'SaidOnce',
 			'PlaceholderFirst',
-			'Shows'
+			'Shows',
+			'Released'
 		],
 		properties: [],
 		liveness: ['Settles'],
@@ -5359,6 +5361,21 @@ export const MODELS: readonly Model[] = [
 				name: 'no_failover',
 				breaks: 'FailsOver',
 				what: 'a call fails when its first origin gives no answer or a 5xx, without asking the next'
+			},
+			{
+				name: 'cut_no_failover',
+				breaks: 'FailsOver',
+				what: 'a call whose body is cut partway fails at that origin, without asking the next'
+			},
+			{
+				name: 'leave_hops_on',
+				breaks: 'CancelledWhenAllLeft',
+				what: 'the last read leaves while its call is out before the last origin, and the call goes on to the next origin instead of being cancelled'
+			},
+			{
+				name: 'bodies_left',
+				breaks: 'Released',
+				what: 'an answer the call does not read (a 503 or 500 before the next origin or at the last, or a refused POST) is neither read nor let go: its body and its connection stay held until they are collected'
 			},
 			{
 				name: 'post_fails_over',
@@ -5427,6 +5444,9 @@ export const MODELS: readonly Model[] = [
 			bug_sizes: {
 				post_end_no_move: { MaxPosts: '1' },
 				no_failover: { Origins: '2' },
+				cut_no_failover: { Origins: '2' },
+				leave_hops_on: { Origins: '2' },
+				bodies_left: { Origins: '2' },
 				post_fails_over: { MaxPosts: '1', Origins: '2' },
 				ended_said: { Origins: '2' },
 				failure_quiet: { Origins: '2' },

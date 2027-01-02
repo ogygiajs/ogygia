@@ -4,29 +4,30 @@ It breaks FailureStatus.
 1. It starts.
      entry = [has |-> FALSE, ver |-> 0, expired |-> FALSE, got |-> "ok"]
      pv = 0
+     loose = 0
      rd = <<[st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
      notes = <<[ver |-> 0, st |-> "none", what |-> "deploy"]>>
      others = 0
-     flight = [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
+     flight = [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing", reading |-> FALSE]
      last = [kind |-> "none"]
      known = 0
      post = [out |-> FALSE, at |-> 1, n |-> 0]
 2. Starts.
      rd: <<[st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
        -> <<[st |-> "waiting", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
-     flight: [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
-       -> [out |-> TRUE, from |-> 0, at |-> 1, sent |-> "nothing"]
+     flight: [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing", reading |-> FALSE]
+       -> [out |-> TRUE, from |-> 0, at |-> 1, sent |-> "nothing", reading |-> FALSE]
      last: [kind |-> "none"]
        -> [ver |-> 0, expired |-> FALSE, kind |-> "read", r |-> 1, k |-> "load", served |-> FALSE, found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
 3. Owed by.
-     flight: [out |-> TRUE, from |-> 0, at |-> 1, sent |-> "nothing"]
-       -> [out |-> TRUE, from |-> 0, at |-> 2, sent |-> "busy"]
+     flight: [out |-> TRUE, from |-> 0, at |-> 1, sent |-> "nothing", reading |-> FALSE]
+       -> [out |-> TRUE, from |-> 0, at |-> 2, sent |-> "busy", reading |-> FALSE]
      last: [ver |-> 0, expired |-> FALSE, kind |-> "read", r |-> 1, k |-> "load", served |-> FALSE, found_kept |-> FALSE, found_out |-> FALSE, started |-> TRUE, seen |-> {}]
        -> [o |-> "busy", at |-> 1, sent |-> "busy", v |-> 0, kind |-> "lands", status |-> 502, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
 4. Owed by.
      rd: <<[st |-> "waiting", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
        -> <<[st |-> "over", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"], [st |-> "idle", kind |-> "load", shown |-> "nothing"]>>
-     flight: [out |-> TRUE, from |-> 0, at |-> 2, sent |-> "busy"]
-       -> [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing"]
+     flight: [out |-> TRUE, from |-> 0, at |-> 2, sent |-> "busy", reading |-> FALSE]
+       -> [out |-> FALSE, from |-> 0, at |-> 1, sent |-> "nothing", reading |-> FALSE]
      last: [o |-> "busy", at |-> 1, sent |-> "busy", v |-> 0, kind |-> "lands", status |-> 502, seen |-> {}, said |-> 0, ended |-> FALSE, answered |-> FALSE, failed |-> FALSE]
        -> [o |-> "busy", at |-> 2, sent |-> "busy", v |-> 0, kind |-> "lands", status |-> 502, seen |-> {[got |-> "failed", kind |-> "load", shown |-> "error", r |-> 1, status |-> 502, code |-> 502]}, said |-> 1, ended |-> TRUE, answered |-> FALSE, failed |-> TRUE]
