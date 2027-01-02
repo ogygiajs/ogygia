@@ -2,7 +2,8 @@
 // decode, a batch body that is not JSON, a client the adapter cannot name) is answered with its
 // status, never thrown; a page whose render throws still ends the request's owner; and options
 // the handle refuses are refused when it is made.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { OgygiaHandleOptions } from '../src/hooks.ts';
 
 vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
 vi.mock('ogygia:server/rate-limit', () => ({ rate_limit: { max: 0, windowMs: 60_000 } }));
@@ -312,5 +313,36 @@ describe('options the handle refuses', () => {
 		expect(() => handle({ secret: 'short' })).toThrow(
 			expect.objectContaining({ code: 'handle_secret_too_short' })
 		);
+	});
+});
+
+describe('config in a second home is not representable', () => {
+	it('handle() is value-free: plugin config is not in its options type', () => {
+		expectTypeOf<OgygiaHandleOptions>().not.toHaveProperty('presets');
+		expectTypeOf<OgygiaHandleOptions>().not.toHaveProperty('content');
+		expectTypeOf<OgygiaHandleOptions>().not.toHaveProperty('markdown');
+	});
+
+	it('handle() behaves identically with or without plugin config values', async () => {
+		const html =
+			'<!doctype html><html><head><title>t</title></head><body><p>page</p></body></html>';
+		const ev = event('/p');
+		const through = async (opts: OgygiaHandleOptions = {}): Promise<string> => {
+			let out = '';
+			await handle(opts)({
+				event: ev,
+				resolve: async (_e, o) => {
+					out = (await o!.transformPageChunk!({ html, done: true })) ?? '';
+					return new Response(out, { headers: { 'content-type': 'text/html' } });
+				}
+			});
+			return out;
+		};
+		const plugin_config = {
+			presets: { card: { wake: 'load' } },
+			content: { markdown: {}, presets: { pg: { markdown: {} } } },
+			markdown: { headingIds: true }
+		};
+		expect(await through(plugin_config as never)).toBe(await through());
 	});
 });
