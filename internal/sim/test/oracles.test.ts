@@ -287,6 +287,11 @@ describe('normalize', () => {
 		expect(page(rewrite('o1 o3'), by_key)).not.toBe(page(rewrite('o1'), by_key));
 		// a record of another sheet names no owner of this one
 		expect(page(sheet(`/${A}`, 'o1'), tail({ './other.css': ['o2'] }))).not.toBe(fresh);
+		// two records that name one sheet, or one head tag, add up, as the router adds them
+		const more = tail({ [`/${A}`]: ['o3'] });
+		expect(page(sheet(`/${A}`, 'o1 o2 o3'), '')).toBe(page(sheet(`/${A}`, 'o1'), named + more));
+		const key_more = tail({ 'card.page': ['o3'] }, 'data-og-head');
+		expect(page(rewrite('o1 o2 o3'), '')).toBe(page(rewrite('o1'), by_key + key_more));
 	});
 
 	it('tells a head with a shadow sheet twice from one with it once, and a sheet of other text from its own (#2581)', async () => {
